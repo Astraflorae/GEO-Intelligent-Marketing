@@ -1,0 +1,456 @@
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import {
+  createItem,
+  clearLibrary,
+  deleteItem,
+  deleteItems,
+  deleteJob,
+  getJob,
+  getLibrary,
+  listItems,
+  listJobs,
+  startJob,
+  updateItem,
+  type CrawlJob,
+  type KnowledgeItem,
+  type KnowledgeLibrary,
+} from "../api/knowledge";
+import { listMerchants, type Merchant } from "../api/merchants";
+import { ease } from "../motion";
+
+const REVIEW: Record<KnowledgeItem["review_status"], string> = {
+  pending: "待审核",
+  confirmed: "已确认",
+  rejected: "已拒绝",
+  needs_review: "需要核实",
+};
+
+const TRUST: Record<KnowledgeItem["trust_status"], string> = {
+  extracted: "网页提取",
+  conflict: "来源不一致",
+  manual: "手工录入",
+};
+
+function modeLabel(mode: string) {
+  if (mode === "rendered") return "动态渲染";
+  if (mode === "render_failed") return "渲染未完成";
+  if (mode === "static") return "静态提取";
+  return "";
+}
+
+export function KnowledgePage() {
+  const reduce = useReducedMotion();
+  const [params, setParams] = useSearchParams();
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [merchantId, setMerchantId] = useState(params.get("merchant") ?? "");
+  const [library, setLibrary] = useState<KnowledgeLibrary | null>(null);
+  const [job, setJob] = useState<CrawlJob | null>(null);
+  const [jobs, setJobs] = useState<CrawlJob[]>([]);
+  const [items, setItems] = useState<KnowledgeItem[]>([]);
+  const [kind, setKind] = useState("");
+  const [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState("");
+  const [draft, setDraft] = useState("");
+  const [manualKind, setManualKind] = useState("stores");
+  const [manualContent, setManualContent] = useState("");
+  const [manualEvidence, setManualEvidence] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    listMerchants({})
+      .then((rows) => {
+        setMerchants(rows);
+        setMerchantId((current) => current || params.get("merchant") || rows[0]?.id || "");
+      })
+      .catch(() => setError("商家目录暂时无法读取。"));
+  }, [params]);
+
+  useEffect(() => {
+    if (!merchantId) return;
+    const next = new URLSearchParams(params);
+    if (next.get("merchant") !== merchantId) {
+      next.set("merchant", merchantId);
+      setParams(next, { replace: true });
+    }
+    setError("");
+    getLibrary(merchantId)
+      .then((row) => {
+        setLibrary(row);
+        setJob(row.latest_job);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识库没有读到。"));
+    listJobs(merchantId)
+      .then(setJobs)
+      .catch(() => setJobs([]));
+  }, [merchantId]);
+
+  useEffect(() => {
+    if (!merchantId) return;
+    listItems(merchantId, { kind, status, q: query.trim() })
+      .then(setItems)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识条目没有读到。"));
+  }, [merchantId, kind, status, query, library?.updated_at, job?.status, job?.pages_done]);
+
+  const runningId = job?.status === "running" ? job.id : "";
+  useEffect(() => {
+    if (!runningId) return;
+    const handle = window.setInterval(() => {
+      getJob(runningId)
+        .then((row) => {
+          setJob(row);
+          setJobs((current) => current.map((item) => (item.id === row.id ? row : item)));
+          if (row.status !== "running") {
+            setNotice(row.status === "failed" ? row.error_message || "采集没有完成。" : "采集已结束。");
+            getLibrary(merchantId)
+              .then(setLibrary)
+              .catch(() => setError("采集结束后没有读到知识库。"));
+          }
+        })
+        .catch(() => setError("采集进度暂时没有读到。"));
+    }, 700);
+    return () => window.clearInterval(handle);
+  }, [runningId, merchantId]);
+
+  function begin() {
+    if (!merchantId || submitting) return;
+    setError("");
+    setNotice("");
+    setSubmitting(true);
+    startJob(merchantId)
+        .then((row) => {
+        setJob(row);
+        setJobs((current) => [row, ...current.filter((item) => item.id !== row.id)]);
+        setNotice(row.status === "running" ? "采集已开始。进度来自后端已经处理的页面，不是预估进度。" : row.status === "failed" ? row.error_message || "采集没有完成。" : "采集已结束。");
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "采集没有开始。"))
+      .finally(() => setSubmitting(false));
+  }
+
+  function review(item: KnowledgeItem, reviewStatus: KnowledgeItem["review_status"]) {
+    setError("");
+    updateItem(item.id, { review_status: reviewStatus })
+      .then((row) => {
+        setItems((current) => current.map((entry) => (entry.id === row.id ? row : entry)));
+        setNotice(`已保存为${REVIEW[row.review_status]}。`);
+        return getLibrary(merchantId);
+      })
+      .then(setLibrary)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "审核没有保存。"));
+  }
+
+  function saveContent(item: KnowledgeItem) {
+    const content = draft.trim();
+    if (!content) {
+      setError("知识内容不能为空。");
+      return;
+    }
+    updateItem(item.id, { content })
+      .then((row) => {
+        setItems((current) => current.map((entry) => (entry.id === row.id ? row : entry)));
+        setOpenId("");
+        setNotice("修改已保存。原始摘录仍留在这条知识上。");
+        return getLibrary(merchantId);
+      })
+      .then(setLibrary)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "修改没有保存。"));
+  }
+
+  function remove(item: KnowledgeItem) {
+    if (confirmDelete !== item.id) {
+      setConfirmDelete(item.id);
+      return;
+    }
+    const warning = item.review_status === "confirmed"
+      ? "将删除这一条已确认的结构化知识。网页正文和采集记录不会删除。"
+      : "将删除这一条结构化知识。网页正文和采集记录不会删除。";
+    if (!window.confirm(warning)) {
+      setConfirmDelete("");
+      return;
+    }
+    deleteItem(item.id)
+      .then(() => {
+        setItems((current) => current.filter((entry) => entry.id !== item.id));
+        setSelected((current) => current.filter((id) => id !== item.id));
+        setConfirmDelete("");
+        setNotice("这条结构化知识已删除。网页正文和采集记录仍保留。");
+        return getLibrary(merchantId);
+      })
+      .then(setLibrary)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "删除没有完成。"));
+  }
+
+  function removeSelected() {
+    if (selected.length === 0) return;
+    const confirmed = items.filter((item) => selected.includes(item.id) && item.review_status === "confirmed").length;
+    if (!window.confirm(`将删除 ${selected.length} 条结构化知识，其中已确认 ${confirmed} 条。不会删除网页正文和采集记录。`)) return;
+    deleteItems(selected)
+      .then((result) => {
+        setItems((current) => current.filter((item) => !selected.includes(item.id)));
+        setSelected([]);
+        setNotice(`已删除 ${result.deleted} 条结构化知识，其中已确认 ${result.confirmed} 条。网页正文和采集记录仍保留。`);
+        return getLibrary(merchantId);
+      })
+      .then(setLibrary)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "批量删除没有完成。"));
+  }
+
+  function clearScope(scope: "items" | "passages" | "crawls" | "all") {
+    if (!merchantId) return;
+    const prompts = {
+      items: "将删除这个商家的全部结构化知识，包括已确认条目。网页正文和采集记录保留。",
+      passages: "将删除这个商家的全部网页正文。结构化知识（含已确认）和采集记录保留。",
+      crawls: "将删除这个商家的全部采集记录和页面摘要。结构化知识（含已确认）保留。网页正文保留，只是不再指向这些采集。",
+      all: "将清空这个商家的整个知识库，包括结构化知识、网页正文和采集记录。商家本身保留。",
+    };
+    if (!window.confirm(prompts[scope])) return;
+    clearLibrary(merchantId, scope)
+      .then((result) => {
+        setNotice(result.note);
+        setSelected([]);
+        setJob(null);
+        return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, { kind, status, q: query.trim() })]);
+      })
+      .then(([libraryRow, jobRows, itemRows]) => {
+        setLibrary(libraryRow);
+        setJobs(jobRows);
+        setJob(libraryRow.latest_job);
+        setItems(itemRows);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "清空没有完成。"));
+  }
+
+  function removeJob(jobId: string) {
+    if (!window.confirm("只删除这一次采集记录和当时的页面摘要。结构化知识会保留，已确认的知识不会删除。网页正文会保留，只是不再指向这次采集。")) return;
+    deleteJob(jobId)
+      .then(() => {
+        setNotice("这次采集记录已删除。结构化知识和网页正文仍保留。");
+        return Promise.all([listJobs(merchantId), getLibrary(merchantId)]);
+      })
+      .then(([jobRows, libraryRow]) => {
+        setJobs(jobRows);
+        setLibrary(libraryRow);
+        setJob(libraryRow.latest_job);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "采集记录没有删除。"));
+  }
+
+  function addManual() {
+    const content = manualContent.trim();
+    if (!merchantId || !content) {
+      setError("请填写要手工录入的内容。");
+      return;
+    }
+    createItem({ merchant_id: merchantId, kind: manualKind, content, evidence: manualEvidence.trim() })
+      .then((row) => {
+        setItems((current) => [row, ...current]);
+        setManualContent("");
+        setManualEvidence("");
+        setNotice("手工条目已保存，来源标记为手工录入。");
+        return getLibrary(merchantId);
+      })
+      .then(setLibrary)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "手工条目没有保存。"));
+  }
+
+  const found = job?.pages_found ?? 0;
+  const done = job?.pages_done ?? 0;
+  const width = found > 0 ? Math.round((done / found) * 100) : 0;
+  const discovered = job?.pages.filter((page) => page.status === "ok").length ?? 0;
+  const running = job?.status === "running";
+
+  return (
+    <div>
+      <p className="text-[11px] tracking-[0.22em] text-pine">KNOWLEDGE</p>
+      <h1 className="mt-2 text-4xl font-semibold text-ink">商家知识库</h1>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">条目只来自官网摘录或手工录入。没有找到的字段保持未发现。知识检索只返回这里保存的条目。问答只在配置了模型服务后生成，并且必须关联这些条目。知识图谱尚未实现。</p>
+
+      <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
+        <select
+          value={merchantId}
+          onChange={(event) => setMerchantId(event.target.value)}
+          className="border-b border-line bg-transparent py-2 text-sm text-ink outline-none"
+        >
+          {merchants.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted">{library?.site || "选择商家后读取官网"}</p>
+        <button type="button" disabled={!merchantId || submitting || running} onClick={begin} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine disabled:opacity-60">
+          {running ? "采集中" : job ? "重新采集" : "开始采集"}
+        </button>
+      </div>
+      {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
+      {notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
+
+      <section className="mt-6 rounded-[24px] bg-white px-5 py-4">
+        <h2 className="text-sm font-semibold text-ink">资料管理</h2>
+        <p className="mt-2 text-xs leading-5 text-muted">四种操作范围不同。删除采集记录不会删除已确认知识。清空整个知识库才会同时删除结构化知识、网页正文和采集记录，商家本身仍保留。</p>
+        <p className="mt-2 text-xs text-pine">结构化知识 {Object.values(library?.counts ?? {}).reduce((sum, count) => sum + count, 0)} 条 · 已确认 {library?.counts.confirmed ?? 0} 条 · 网页正文 {library?.passage_count ?? 0} 块 · 采集 {library?.job_count ?? 0} 次</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={selected.length === 0} onClick={removeSelected} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除所选结构化知识</button>
+          <button type="button" onClick={() => clearScope("items")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空结构化知识</button>
+          <button type="button" onClick={() => clearScope("passages")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空网页正文</button>
+          <button type="button" onClick={() => clearScope("crawls")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空采集历史</button>
+          <button type="button" onClick={() => clearScope("all")} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">清空整个知识库</button>
+        </div>
+      </section>
+
+      <div className="mt-6 grid gap-4 md:grid-cols-[1.4fr_0.8fr]">
+        <div className="rounded-[28px] bg-white p-6">
+          <div className="flex items-baseline justify-between gap-4">
+            <p className="text-sm text-ink">{running ? job?.current_step || "正在等待后端返回页面" : job?.status === "failed" ? "采集没有完成" : job?.status === "completed" ? (job.current_step && job.current_step !== "采集完成" ? job.current_step : "采集已结束") : "还没有采集"}</p>
+            <p className="text-sm text-pine">已发现 {discovered} 页</p>
+          </div>
+          <div className="mt-4 h-1 overflow-hidden bg-jade">
+            <motion.div className="h-full bg-pine" animate={{ width: `${width}%` }} transition={{ duration: reduce ? 0 : 0.45, ease }} />
+          </div>
+          <p className="mt-3 text-xs text-muted">{found > 0 ? `已处理 ${done} / ${found}` : "页面数量会在后端发现页面后增加。"}</p>
+          {job?.status === "failed" ? (
+            <div className="mt-4 rounded-2xl bg-jade px-4 py-3 text-sm text-ink">
+              <p>{job.error_message || "采集中断。"}</p>
+              <button type="button" onClick={begin} className="mt-3 text-sm text-pine">重试采集</button>
+            </div>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {(
+            [
+              ["pending", "待审核"],
+              ["confirmed", "已确认"],
+              ["needs_review", "需要核实"],
+              ["rejected", "已拒绝"],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} type="button" onClick={() => setStatus((current) => (current === key ? "" : key))} className={`rounded-[24px] px-4 py-4 text-left ${status === key ? "bg-ink text-white" : "bg-white text-ink"}`}>
+              <span className="block text-2xl font-semibold">{library?.counts[key] ?? 0}</span>
+              <span className="mt-1 block text-xs">{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-8 flex gap-2 overflow-x-auto pb-2">
+        <button type="button" onClick={() => setKind("")} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
+          {kind === "" ? <motion.span layoutId="kind-chip" className="absolute inset-0 rounded-full bg-jade" transition={{ duration: reduce ? 0 : 0.35, ease }} /> : null}
+          <span className="relative">全部</span>
+        </button>
+        {(library?.kinds ?? []).map((item) => (
+          <button key={item.key} type="button" onClick={() => setKind(item.key)} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
+            {kind === item.key ? <motion.span layoutId="kind-chip" className="absolute inset-0 rounded-full bg-jade" transition={{ duration: reduce ? 0 : 0.35, ease }} /> : null}
+            <span className="relative">{item.title}{item.absent ? " · 未发现" : ` · ${item.count}`}</span>
+          </button>
+        ))}
+      </div>
+
+      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索知识内容" className="mt-4 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold text-ink">已采集网页</h2>
+        <ul className="mt-3 divide-y divide-line">
+          <AnimatePresence initial={false}>
+            {(job?.pages ?? []).map((page) => (
+              <motion.li key={page.id} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="truncate text-sm text-ink">{page.title || page.url}</p>
+                  <span className="shrink-0 text-xs text-muted">{page.status === "ok" ? modeLabel(page.extract_mode) || "已采集" : "失败"}</span>
+                </div>
+                <p className={`mt-1 text-xs text-muted ${page.redirect_chain ? "break-all" : "truncate"}`}>{page.redirect_chain || page.final_url || page.url}</p>
+                {page.status === "failed" ? <p className="mt-1 text-sm text-[#9a5a4a]">{page.error_message}</p> : <p className="mt-1 text-sm leading-6 text-pine">{page.summary || "这一页没有可摘录的正文。"}</p>}
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+        {job && job.pages.length === 0 ? <p className="mt-3 text-sm text-muted">{running ? "正在发现网页。" : "这次采集没有留下网页。"}</p> : null}
+        {job ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {jobs.length > 1
+              ? jobs.map((item) => (
+                  <button key={item.id} type="button" onClick={() => setJob(item)} className={`rounded-full px-3 py-1 text-xs ${job.id === item.id ? "bg-ink text-white" : "bg-white text-ink"}`}>
+                    {item.status === "running" ? "进行中" : item.status === "failed" ? "未完成" : "已完成"} · {item.pages_done} 页
+                  </button>
+                ))
+              : null}
+            <button type="button" onClick={() => removeJob(job.id)} disabled={job.status === "running"} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a] disabled:opacity-40">删除这次采集</button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold text-ink">知识条目</h2>
+        <ul className="mt-4 grid gap-3">
+          <AnimatePresence initial={false}>
+            {items.map((item) => {
+              const open = openId === item.id;
+              return (
+                <motion.li layout key={item.id} initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease }} className="rounded-[24px] bg-white px-5 py-4">
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={selected.includes(item.id)}
+                      aria-label={`选择 ${item.kind_label}`}
+                      onChange={() => setSelected((current) => (current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]))}
+                    />
+                    <button type="button" onClick={() => { setOpenId(open ? "" : item.id); setDraft(item.content); }} className="flex w-full items-start justify-between gap-4 text-left">
+                    <span>
+                      <span className="text-xs text-pine">{item.kind_label} · {REVIEW[item.review_status]} · {TRUST[item.trust_status]}</span>
+                      <span className="mt-1 block text-sm leading-6 text-ink">{item.content}</span>
+                    </span>
+                    <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {open ? (
+                      <motion.div key="detail" initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease }} className="overflow-hidden">
+                        <div className="mt-4 border-t border-line pt-4 text-sm leading-6">
+                          <p className="text-xs text-muted">来源</p>
+                          <p className="break-all text-ink">{item.source_url || "没有网页来源"}</p>
+                          <p className="mt-3 text-xs text-muted">原始摘录</p>
+                          <p className="text-pine">{item.evidence}</p>
+                          <label className="mt-4 block text-xs text-muted">修改内容</label>
+                          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-1 w-full rounded-2xl bg-jade px-3 py-2 text-sm text-ink outline-none" rows={3} />
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => saveContent(item)} className="rounded-full bg-ink px-3 py-1 text-xs text-white">保存修改</button>
+                            <button type="button" onClick={() => review(item, "confirmed")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">确认</button>
+                            <button type="button" onClick={() => review(item, "needs_review")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">需核实</button>
+                            <button type="button" onClick={() => review(item, "rejected")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">拒绝</button>
+                            <button type="button" onClick={() => remove(item)} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">{confirmDelete === item.id ? "确认删除" : "删除"}</button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                  </div>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ul>
+        {items.length === 0 ? <p className="mt-4 text-sm text-muted">{kind && library?.kinds.find((item) => item.key === kind)?.absent ? "这个分类还没有可靠来源，没有生成条目。" : "当前筛选下没有知识条目。"}</p> : null}
+      </section>
+
+      <section className="mt-10 rounded-[28px] bg-jade p-6">
+        <h2 className="text-lg font-semibold text-ink">手工录入</h2>
+        <p className="mt-2 text-sm text-pine">只保存你写下的内容，不会替你补全其他字段。</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <select value={manualKind} onChange={(event) => setManualKind(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
+            {(library?.kinds ?? []).map((item) => (
+              <option key={item.key} value={item.key}>{item.title}</option>
+            ))}
+          </select>
+          <input value={manualContent} onChange={(event) => setManualContent(event.target.value)} placeholder="知识内容" className="min-w-[220px] flex-1 bg-transparent text-sm outline-none" />
+        </div>
+        <input value={manualEvidence} onChange={(event) => setManualEvidence(event.target.value)} placeholder="备注，可选" className="mt-3 w-full bg-transparent text-sm outline-none" />
+        <button type="button" onClick={addManual} className="mt-4 rounded-full bg-ink px-4 py-2 text-sm text-white">保存条目</button>
+      </section>
+    </div>
+  );
+}

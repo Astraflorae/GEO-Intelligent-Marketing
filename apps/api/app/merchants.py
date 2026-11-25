@@ -1,0 +1,126 @@
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
+
+from app.db import get_db
+from app.models import INDUSTRIES, Competitor, CrawlJob, DiagnosisReport, KnowledgeItem, KnowledgeLibrary, Merchant, MonitoringTask, PagePassage
+from app.schemas import MerchantIn, MerchantOut
+
+router = APIRouter(prefix="/merchants", tags=["merchants"])
+
+
+def _to_out(merchant: Merchant) -> MerchantOut:
+    return MerchantOut(
+        id=merchant.id,
+        name=merchant.name,
+        site=merchant.site,
+        industry=merchant.industry,
+        city=merchant.city,
+        competitors=[item.name for item in merchant.competitors],
+    )
+
+
+def _query(q: str, industry: str):
+    statement = select(Merchant).options(selectinload(Merchant.competitors)).order_by(Merchant.created_at.asc(), Merchant.id.asc())
+    if industry:
+        if industry not in INDUSTRIES:
+            raise HTTPException(status_code=422, detail="请选择行业。")
+        statement = statement.where(Merchant.industry == industry)
+    keyword = q.strip()
+    if keyword:
+        escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        statement = statement.where(or_(Merchant.name.ilike(pattern, escape="\\"), Merchant.site.ilike(pattern, escape="\\")))
+    return statement
+
+
+@router.get("", response_model=list[MerchantOut])
+def list_merchants(q: str = "", industry: str = "", db: Session = Depends(get_db)) -> list[MerchantOut]:
+    rows = db.scalars(_query(q, industry)).all()
+    return [_to_out(row) for row in rows]
+
+
+@router.post("", response_model=MerchantOut, status_code=201)
+def create_merchant(body: MerchantIn, db: Session = Depends(get_db)) -> MerchantOut:
+    merchant = Merchant(name=body.name, site=body.site, industry=body.industry, city=body.city)
+    merchant.competitors = [Competitor(name=name, sort_order=index) for index, name in enumerate(body.competitors)]
+    db.add(merchant)
+    db.commit()
+    created = db.scalar(select(Merchant).options(selectinload(Merchant.competitors)).where(Merchant.id == merchant.id))
+    if created is None:
+        raise HTTPException(status_code=500, detail="商家已写入，但读取失败。")
+    return _to_out(created)
+
+
+@router.get("/count")
+def count_merchants(db: Session = Depends(get_db)) -> dict[str, int]:
+    total = db.scalar(select(func.count()).select_from(Merchant))
+    return {"total": total or 0}
+
+
+def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
+    library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
+    items = int(db.scalar(select(func.count()).select_from(KnowledgeItem).where(KnowledgeItem.library_id == library.id)) or 0) if library else 0
+    confirmed = (
+        int(
+            db.scalar(
+                select(func.count()).select_from(KnowledgeItem).where(KnowledgeItem.library_id == library.id, KnowledgeItem.review_status == "confirmed")
+            )
+            or 0
+        )
+        if library
+        else 0
+    )
+    passages = int(db.scalar(select(func.count()).select_from(PagePassage).where(PagePassage.library_id == library.id)) or 0) if library else 0
+    jobs = int(db.scalar(select(func.count()).select_from(CrawlJob).where(CrawlJob.merchant_id == merchant.id)) or 0)
+    tasks = int(db.scalar(select(func.count()).select_from(MonitoringTask).where(MonitoringTask.merchant_id == merchant.id)) or 0)
+    reports = int(db.scalar(select(func.count()).select_from(DiagnosisReport).where(DiagnosisReport.merchant_id == merchant.id)) or 0)
+    blockers: list[str] = []
+    if tasks:
+        blockers.append(f"监测任务 {tasks} 个")
+    if reports:
+        blockers.append(f"诊断报告 {reports} 份")
+    if library is not None:
+        blockers.append("知识库")
+    if jobs and library is None:
+        blockers.append(f"采集记录 {jobs} 次")
+    detail = "没有挡住删除的关联数据。" if not blockers else "数据库不允许直接删除，需要先处理：" + "、".join(blockers) + "。这些外键限制不能跳过。可以只清空知识资料并保留商家。"
+    return {
+        "merchant_id": merchant.id,
+        "library_id": library.id if library is not None else None,
+        "knowledge_items": items,
+        "confirmed_items": confirmed,
+        "passages": passages,
+        "crawl_jobs": jobs,
+        "monitoring_tasks": tasks,
+        "diagnosis_reports": reports,
+        "blockers": blockers,
+        "detail": detail,
+    }
+
+
+@router.get("/{merchant_id}/relations")
+def merchant_relations(merchant_id: str, db: Session = Depends(get_db)) -> dict[str, object]:
+    merchant = db.scalar(select(Merchant).where(Merchant.id == merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="没有找到这个商家。")
+    return _relations(db, merchant)
+
+
+@router.delete("/{merchant_id}", status_code=204)
+def delete_merchant(merchant_id: str, db: Session = Depends(get_db)) -> Response:
+    merchant = db.scalar(select(Merchant).options(selectinload(Merchant.competitors)).where(Merchant.id == merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="没有找到这个商家。")
+    relations = _relations(db, merchant)
+    blockers = relations["blockers"]
+    if blockers:
+        raise HTTPException(status_code=409, detail=str(relations["detail"]))
+    db.delete(merchant)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="删除被数据库外键拦住了。请先处理监测任务、诊断报告或知识库，不能跳过这些限制。") from None
+    return Response(status_code=204)

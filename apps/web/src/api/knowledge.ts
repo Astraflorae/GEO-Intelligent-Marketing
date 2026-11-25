@@ -1,0 +1,138 @@
+export type CrawlPage = {
+  id: string;
+  url: string;
+  final_url: string;
+  redirect_chain: string;
+  title: string;
+  summary: string;
+  status: "ok" | "failed";
+  error_message: string;
+  extract_mode: string;
+  depth: number;
+  created_at: string;
+};
+
+export type CrawlJob = {
+  id: string;
+  library_id: string;
+  merchant_id: string;
+  requested_url: string;
+  status: "running" | "completed" | "failed";
+  current_step: string;
+  pages_found: number;
+  pages_done: number;
+  error_message: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  pages: CrawlPage[];
+};
+
+export type KnowledgeItem = {
+  id: string;
+  library_id: string;
+  job_id: string | null;
+  page_id: string | null;
+  kind: string;
+  kind_label: string;
+  content: string;
+  source_url: string;
+  evidence: string;
+  review_status: "pending" | "confirmed" | "rejected" | "needs_review";
+  trust_status: "extracted" | "conflict" | "manual";
+  version: number;
+  extracted_at: string;
+  updated_at: string;
+};
+
+export type KnowledgeLibrary = {
+  merchant_id: string;
+  merchant_name: string;
+  site: string;
+  library_id: string | null;
+  updated_at: string | null;
+  counts: Record<string, number>;
+  kinds: { key: string; title: string; count: number; absent: boolean }[];
+  latest_job: CrawlJob | null;
+  passage_count: number;
+  job_count: number;
+};
+
+async function readError(response: Response) {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") return body.detail;
+  } catch {
+    return "知识库服务返回了无法识别的结果。";
+  }
+  return "知识库请求没有完成。";
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+  if (!response.ok) throw new Error(await readError(response));
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export function getLibrary(merchantId: string) {
+  return request<KnowledgeLibrary>(`/api/knowledge/library?merchant_id=${encodeURIComponent(merchantId)}`);
+}
+
+export function listJobs(merchantId: string) {
+  return request<CrawlJob[]>(`/api/knowledge/jobs?merchant_id=${encodeURIComponent(merchantId)}`);
+}
+
+export function getJob(id: string) {
+  return request<CrawlJob>(`/api/knowledge/jobs/${id}`);
+}
+
+export function startJob(merchantId: string) {
+  return request<CrawlJob>("/api/knowledge/jobs", { method: "POST", body: JSON.stringify({ merchant_id: merchantId }) });
+}
+
+export function deleteJob(id: string) {
+  return request<void>(`/api/knowledge/jobs/${id}`, { method: "DELETE" });
+}
+
+export function listItems(merchantId: string, filters: { kind?: string; status?: string; q?: string }) {
+  const search = new URLSearchParams({ merchant_id: merchantId });
+  if (filters.kind) search.set("kind", filters.kind);
+  if (filters.status) search.set("status", filters.status);
+  if (filters.q) search.set("q", filters.q);
+  return request<KnowledgeItem[]>(`/api/knowledge/items?${search.toString()}`);
+}
+
+export function createItem(input: { merchant_id: string; kind: string; content: string; source_url?: string; evidence?: string }) {
+  return request<KnowledgeItem>("/api/knowledge/items", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function updateItem(id: string, input: { content?: string; review_status?: string }) {
+  return request<KnowledgeItem>(`/api/knowledge/items/${id}`, { method: "PUT", body: JSON.stringify(input) });
+}
+
+export function deleteItem(id: string) {
+  return request<void>(`/api/knowledge/items/${id}`, { method: "DELETE" });
+}
+
+export function deleteItems(ids: string[]) {
+  return request<{ deleted: number; confirmed: number }>("/api/knowledge/items/batch-delete", {
+    method: "POST",
+    body: JSON.stringify({ item_ids: ids }),
+  });
+}
+
+export function clearLibrary(merchantId: string, scope: "items" | "passages" | "crawls" | "all") {
+  return request<{
+    scope: string;
+    deleted_items: number;
+    deleted_passages: number;
+    deleted_jobs: number;
+    deleted_library: boolean;
+    kept_confirmed_items: number;
+    note: string;
+  }>("/api/knowledge/library/clear", {
+    method: "POST",
+    body: JSON.stringify({ merchant_id: merchantId, scope }),
+  });
+}

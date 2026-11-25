@@ -1,0 +1,27 @@
+
+# Local database and runtime data
+.local/
+
+# Python environments and caches
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.cache/
+*.py[cod]
+
+# Node.js dependencies
+**/node_modules/
+
+# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build outputs
+**/dist/
+**/build/
+coverage/
+
+# Logs and system files
+*.log
+.DS_Store

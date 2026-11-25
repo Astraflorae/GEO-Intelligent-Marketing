@@ -1,0 +1,34 @@
+本目录的检测项和评分取舍借鉴了以下开源项目的公开规则，没有复制其源码。
+
+项目：geo-optimizer-skill
+地址：https://github.com/Auriti-Labs/geo-optimizer-skill
+许可证：MIT License
+Copyright (c) 2026 Juan Camilo Auriti
+
+借鉴的判断包括：robots.txt 缺失时按允许抓取理解，而不是判成 AI 无法访问；
+llms.txt 只占较低权重，缺失不等于网站无法被访问；Schema.org、标题、描述和
+内容结构分项计分；综合分限制在 0 到 100，并给出分数段。
+见引的权重版本是 jianyin-geo-tech-v1，定义在 rules.py，可以整模块替换。
+该分数是网站技术诊断，不是真实 AI 推荐率。
+
+MIT License
+
+Copyright (c) 2026 Juan Camilo Auriti
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

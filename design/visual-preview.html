@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>见引 GEO · 视觉预览</title>
+  <style>
+    :root {
+      --ink: #0b1220;
+      --ink-2: #162033;
+      --canvas: #e7edf6;
+      --paper: #f7f9fc;
+      --card: #ffffff;
+      --line: #d9e2ef;
+      --text: #121826;
+      --muted: #5c6b82;
+      --faint: #8b97ab;
+      --accent: #2f6bff;
+      --cyan: #2ad4b8;
+      --amber: #f0b429;
+      --copper: #2f6bff;
+      --copper-ink: #1e3a8a;
+      --copper-soft: #e8efff;
+      --pine: #0f9f6e;
+      --pine-soft: #e5f8f0;
+      --amber-ink: #b45309;
+      --amber-soft: #fff4e5;
+      --red: #e11d48;
+      --red-soft: #ffe4ea;
+      --blue: #1d4ed8;
+      --blue-soft: #e8efff;
+      --shadow: 0 16px 40px rgba(16, 28, 52, 0.08);
+      --sidebar: 252px;
+      --radius: 18px;
+      --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(900px 320px at 100% 0%, rgba(47, 107, 255, 0.16), transparent 60%),
+        radial-gradient(700px 280px at 0% 0%, rgba(42, 212, 184, 0.12), transparent 55%),
+        var(--canvas);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; min-height: 100%; }
+    .sidebar {
+      width: var(--sidebar);
+      flex: none;
+      background:
+        radial-gradient(240px 160px at 0% 0%, rgba(42, 212, 184, 0.22), transparent 70%),
+        linear-gradient(180deg, #121a2e 0%, #0b1220 100%);
+      color: #e7edf7;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand { display: flex; gap: 12px; align-items: center; padding: 0 8px 18px; }
+    .mark {
+      width: 40px; height: 40px; border-radius: 13px;
+      background: linear-gradient(145deg, #6aa2ff, #2f6bff 55%, #163a9a);
+      color: #fff; display: grid; place-items: center;
+      font-weight: 750; font-size: 18px;
+      box-shadow: 0 10px 20px rgba(47, 107, 255, 0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .brand b { display: block; font-size: 17px; font-weight: 750; letter-spacing: 0.06em; }
+    .brand span { display: block; color: #9eb0cc; font-size: 12px; margin-top: 1px; }
+    .nav-label {
+      margin: 14px 10px 8px;
+      color: #7d8ba3;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+    }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: #c9d3e4;
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2px;
+      font-size: 14px;
+    }
+    .nav-btn .left { display: flex; align-items: center; gap: 8px; }
+    .nav-btn svg { width: 16px; height: 16px; opacity: 0.8; flex: none; }
+    .nav-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(47, 107, 255, 0.95), rgba(42, 212, 184, 0.35));
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(47, 107, 255, 0.28);
+    }
+    .nav-btn small {
+      color: #0b1220;
+      background: #d7fff6;
+      border-radius: 99px;
+      min-width: 18px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 750;
+      padding: 1px 6px;
+    }
+    .side-foot {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.06);
+      color: #c5d0e2;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .side-foot strong { color: #8ef0dc; font-weight: 700; }
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 28px;
+      background: rgba(247, 249, 252, 0.82);
+      border-bottom: 1px solid rgba(180, 196, 220, 0.45);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      backdrop-filter: blur(16px);
+    }
+    .scope, .period {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+    .env-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #0b1220; color: #f4f7ff;
+      border-radius: 999px; padding: 6px 11px 6px 8px;
+      font-size: 12px; font-weight: 700;
+    }
+    .env-pill i {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--amber);
+      box-shadow: 0 0 0 3px rgba(240, 180, 41, 0.28);
+    }
+    .topbar .grow { flex: 1; }
+    .user {
+      display: flex; align-items: center; gap: 10px;
+      background: #fff; border: 1px solid var(--line);
+      border-radius: 999px; padding: 4px 12px 4px 4px;
+      font-size: 13px; font-weight: 700;
+    }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(145deg, #6aa2ff, #163a9a);
+      color: #fff; display: grid; place-items: center; font-size: 12px;
+    }
+    .user small { display: block; color: var(--faint); font-weight: 550; font-size: 11px; }
+    .content { padding: 22px 28px 48px; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .eyebrow { margin: 0 0 6px; color: #1d4ed8; font-size: 12px; font-weight: 750; letter-spacing: 0.14em; }
+    h1 { font-size: 30px; font-weight: 750; margin: 0; letter-spacing: -0.03em; }
+    .sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 10px 16px;
+      background: linear-gradient(180deg, #4d84ff, #2f6bff 46%, #1d4ed8);
+      color: #fff;
+      font-weight: 750;
+      box-shadow: 0 10px 18px rgba(47, 107, 255, 0.32), inset 0 1px 0 rgba(255,255,255,0.28);
+    }
+    .btn.secondary { background: #fff; color: var(--text); border-color: var(--line); box-shadow: 0 8px 18px rgba(16, 28, 52, 0.05); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .stage {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      padding: 22px 22px 8px;
+      margin-bottom: 16px;
+      color: #f4f7ff;
+      background:
+        radial-gradient(520px 220px at 92% 0%, rgba(42, 212, 184, 0.35), transparent 60%),
+        radial-gradient(420px 240px at 0% 100%, rgba(47, 107, 255, 0.45), transparent 55%),
+        linear-gradient(145deg, #16305f 0%, #0d1830 55%, #10192e 100%);
+      box-shadow: 0 24px 50px rgba(13, 24, 48, 0.28);
+    }
+    .stage::before {
+      content: "";
+      position: absolute; inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px);
+      background-size: 18px 18px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.55), transparent 70%);
+      pointer-events: none;
+    }
+    .stage-head, .stage-metrics, .stage .pad { position: relative; z-index: 1; }
+    .stage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .stage h1 { color: #fff; font-size: 32px; }
+    .stage .eyebrow { color: #9ae8da; }
+    .stage .sub { color: #c9d6ee; max-width: 560px; }
+    .stage-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0 6px; }
+    .glass {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 12px 14px 10px;
+      backdrop-filter: blur(8px);
+    }
+    .glass .label { color: #c5d2ea; font-size: 12px; font-weight: 650; }
+    .glass .value { font-size: 28px; font-weight: 750; letter-spacing: -0.04em; margin-top: 4px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .glass .delta { margin-top: 6px; font-size: 12px; font-weight: 700; }
+    .glass .up { color: #8ef0c8; }
+    .glass .down { color: #ffb4c4; }
+    .glass .flat { color: #d5deee; }
+    .stage .card-h h2, .stage .legend { color: #fff; }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: #d5deee; }
+    .legend b { display: inline-block; width: 18px; height: 3px; border-radius: 99px; margin-right: 6px; vertical-align: middle; }
+    .legend .v { background: #7dffe8; }
+    .legend .c { background: #f0b429; }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(210, 220, 236, 0.9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 14px; margin-bottom: 14px; }
+    .grid-2.even { grid-template-columns: 1.15fr 0.85fr; }
+    .card h2 { margin: 0; font-size: 16px; font-weight: 750; }
+    .card-h { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 0; gap: 12px; }
+    .card-h span, .hint { color: var(--faint); font-size: 12px; }
+    .pad { padding: 4px 8px 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 12px; color: var(--muted); font-weight: 700;
+      padding: 12px; border-bottom: 1px solid var(--line); background: #f6f8fc;
+    }
+    td { padding: 12px; border-bottom: 1px solid #eef2f8; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover td { background: #f5f8ff; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .who-cell { display: flex; align-items: center; gap: 10px; }
+    .who-cell b { display: block; }
+    .who-cell small { color: var(--faint); font-weight: 500; }
+    .mono {
+      width: 36px; height: 36px; border-radius: 12px; flex: none;
+      display: grid; place-items: center; color: #fff; font-weight: 750;
+    }
+    .mono.food { background: linear-gradient(145deg, #ff8a5b, #e11d48); }
+    .mono.med { background: linear-gradient(145deg, #6aa2ff, #1d4ed8); }
+    .mono.shop { background: linear-gradient(145deg, #5ee0b5, #0f9f6e); }
+    .mono.local { background: linear-gradient(145deg, #ffd36a, #b45309); }
+    .meter-wrap { display: flex; align-items: center; gap: 8px; }
+    .meter { width: 76px; height: 8px; background: #e7edf6; border-radius: 99px; overflow: hidden; display: inline-block; }
+    .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #1d4ed8, #2ad4b8); }
+    .tag {
+      display: inline-flex; align-items: center;
+      border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 750;
+      background: var(--blue-soft); color: var(--blue);
+    }
+    .tag.ok { background: var(--pine-soft); color: var(--pine); }
+    .tag.warn { background: var(--amber-soft); color: var(--amber-ink); }
+    .tag.bad { background: var(--red-soft); color: var(--red); }
+    .tag.mock { background: #e7fff9; color: #0f766e; }
+    .list { list-style: none; margin: 0; padding: 8px 10px 12px; }
+    .list li {
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border-radius: 14px;
+      margin-bottom: 4px;
+      background: #f7f9fd;
+    }
+    .rank {
+      width: 36px; height: 36px; border-radius: 12px;
+      display: grid; place-items: center;
+      background: #0b1220; color: #fff; font-size: 12px; font-weight: 750;
+    }
+    .list li:nth-child(2) .rank { background: #1d4ed8; }
+    .list li:nth-child(3) .rank { background: #0f9f6e; }
+    .list li:nth-child(4) .rank { background: #b45309; }
+    .list button.link { border: 0; background: transparent; padding: 0; text-align: left; color: inherit; }
+    .list .who { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .focus {
+      padding: 18px;
+      background:
+        radial-gradient(180px 80px at 100% 0%, rgba(42, 212, 184, 0.25), transparent 70%),
+        #fff;
+    }
+    .focus .k { color: var(--muted); font-size: 12px; margin-top: 12px; }
+    .focus .n { font-size: 22px; font-weight: 750; letter-spacing: -0.03em; }
+    .focus-top { display: flex; justify-content: space-between; align-items: center; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+    .toolbar input, .toolbar select, .field input, .field select, .field textarea {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+    }
+    .toolbar input { width: 260px; }
+    .field input:focus, .field select:focus, .field textarea:focus, .toolbar input:focus, .scope:focus, .period:focus {
+      border-color: #8eafff; box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.15);
+    }
+    .error { color: var(--red); font-size: 12px; min-height: 16px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .score-row { display: flex; gap: 28px; align-items: center; padding: 8px 20px 20px; }
+    .ring-wrap { position: relative; width: 156px; height: 156px; flex: none; }
+    .ring { width: 156px; height: 156px; }
+    .ring-caption { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; }
+    .ring-caption b { font-size: 40px; letter-spacing: -0.04em; line-height: 1; display: block; }
+    .ring-caption span { color: var(--muted); font-size: 12px; }
+    .bars { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .bar-line { display: grid; grid-template-columns: 92px 1fr 36px; gap: 10px; align-items: center; font-size: 13px; font-weight: 650; }
+    .track { height: 10px; background: #e7edf6; border-radius: 99px; overflow: hidden; }
+    .fill { height: 100%; background: linear-gradient(90deg, #1d4ed8, #2ad4b8); border-radius: 99px; }
+    .fill.mid { background: linear-gradient(90deg, #b45309, #f0b429); }
+    .fill.low { background: linear-gradient(90deg, #be123c, #fb7185); }
+    .diff { display: grid; grid-template-columns: 1fr 1fr; }
+    .diff > div { padding: 18px 18px 22px; }
+    .diff > div + div {
+      border-left: 1px solid var(--line);
+      background: linear-gradient(180deg, #f3f7ff, #fff);
+    }
+    .diff h3 { margin: 0 0 10px; font-size: 12px; color: var(--muted); font-weight: 750; letter-spacing: 0.08em; }
+    .diff p { margin: 0; font-size: 16px; line-height: 1.7; }
+    .graph { height: 300px; }
+    .node-label { font-size: 12px; fill: var(--text); font-weight: 700; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px;
+      background: #0b1220; color: #fff;
+      padding: 12px 16px; border-radius: 14px;
+      display: none; z-index: 30;
+      box-shadow: 0 16px 40px rgba(11, 18, 32, 0.28);
+    }
+    .toast.show { display: block; }
+    .mask {
+      position: fixed; inset: 0; background: rgba(11, 18, 32, 0.5);
+      display: none; align-items: center; justify-content: center; z-index: 20;
+      backdrop-filter: blur(4px);
+    }
+    .mask.show { display: flex; }
+    .modal {
+      width: 480px; background: var(--paper); border-radius: 20px;
+      border: 1px solid var(--line);
+      box-shadow: 0 24px 70px rgba(11, 18, 32, 0.32);
+    }
+    .modal header, .modal footer { padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; }
+    .modal header { border-bottom: 1px solid var(--line); }
+    .modal footer { border-top: 1px solid var(--line); gap: 8px; }
+    .modal h2 { margin: 0; font-size: 18px; }
+    .modal form { padding: 16px 18px 4px; display: flex; flex-direction: column; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .detail-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; }
+    .meta { padding: 18px; }
+    .meta dt { color: var(--muted); font-size: 12px; margin-top: 12px; font-weight: 700; }
+    .meta dd { margin: 3px 0 0; font-size: 15px; }
+    .pager { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: var(--muted); font-size: 12px; }
+    .icon-btn { border: 0; background: #eef2f8; color: var(--text); padding: 6px 10px; border-radius: 8px; font-weight: 700; }
+    .actions { display: flex; gap: 8px; }
+    @media (max-width: 1100px) {
+      .stage-metrics, .grid-2, .grid-2.even, .detail-grid, .diff { grid-template-columns: 1fr; }
+      .diff > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    }
+    @media (max-width: 860px) {
+      .sidebar { display: none; }
+      .content, .topbar { padding-left: 16px; padding-right: 16px; }
+      h1, .stage h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="mark">见</div>
+        <div><b>见引</b><span>GEO 工作台</span></div>
+      </div>
+      <div class="nav-label">经营</div>
+      <button class="nav-btn active" data-view="dash"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>总览</span></button>
+      <button class="nav-btn" data-view="merchants"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 7.5 8 3l5.5 4.5V13a1 1 0 0 1-1 1h-3.2v-3.2H6.7V14H3.5a1 1 0 0 1-1-1V7.5z"/></svg>商家</span> <small id="merchant-count">6</small></button>
+      <button class="nav-btn" data-view="monitors"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.2"/><circle cx="8" cy="8" r="2"/></svg>监测</span></button>
+      <div class="nav-label">诊断与优化</div>
+      <button class="nav-btn" data-view="diagnosis"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 13.5 13.5"/></svg>网站诊断</span></button>
+      <button class="nav-btn" data-view="knowledge"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="8" r="1.6"/><circle cx="12" cy="4.5" r="1.6"/><circle cx="12" cy="11.5" r="1.6"/><path d="M5.5 7.3 10.4 5.2M5.5 8.7l4.9 2.1"/></svg>商家知识</span></button>
+      <button class="nav-btn" data-view="optimize"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2.2 9.1 6h4l-3.2 2.4 1.2 3.8L8 9.9 4.9 12.2 6.1 8.4 2.9 6h4L8 2.2z"/></svg>智能优化</span></button>
+      <div class="nav-label">研究</div>
+      <button class="nav-btn" data-view="analytics"><span class="left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12.5V8M8 12.5V4M13 12.5V6.5"/></svg>数据分析</span></button>
+      <div class="side-foot">当前为<strong>设计预览</strong><br />图表使用示意数据，不是监测结果</div>
+    </aside>
+    <section class="main">
+      <header class="topbar">
+        <span class="env-pill"><i></i>示意环境</span>
+        <select class="scope" aria-label="商家范围">
+          <option>全部商家</option>
+          <option>南山茶事</option>
+          <option>江岸烘焙</option>
+          <option>澄明口腔</option>
+        </select>
+        <select class="period" aria-label="时间范围">
+          <option>近 30 天</option>
+          <option>近 7 天</option>
+          <option>本季度</option>
+        </select>
+        <div class="grow"></div>
+        <div class="user"><span class="avatar">林</span><span>林可<small>运营</small></span></div>
+      </header>
+      <div class="content">
+        <section class="view active" id="view-dash">
+          <section class="stage">
+            <div class="stage-head">
+              <div>
+                <p class="eyebrow">经营总览 · 近 30 天</p>
+                <h1>可见性在回升</h1>
+                <p class="sub">6 家在管商家，数值按监测任务均值。引用还没跟上可见性，优先处理下面 4 条建议。</p>
+              </div>
+              <button class="btn" id="open-merchant">新增商家</button>
+            </div>
+            <div class="stage-metrics">
+              <article class="glass">
+                <div class="label">在管商家</div>
+                <div class="value" id="kpi-merchants">6</div>
+                <div class="delta up">本月新接入 1 家</div>
+              </article>
+              <article class="glass">
+                <div class="label">平均 Visibility</div>
+                <div class="value">42.6%</div>
+                <div class="delta up">较上期 +3.1</div>
+              </article>
+              <article class="glass">
+                <div class="label">品牌提及率</div>
+                <div class="value">31.4%</div>
+                <div class="delta down">较上期 −1.2</div>
+              </article>
+              <article class="glass">
+                <div class="label">待审优化</div>
+                <div class="value">8</div>
+                <div class="delta flat">3 条等待人工确认</div>
+              </article>
+            </div>
+            <div class="card-h">
+              <h2>GEO 可见性趋势</h2>
+              <div class="legend"><span><b class="v"></b>Visibility</span><span><b class="c"></b>Citation</span></div>
+            </div>
+            <div class="pad">
+              <svg viewBox="0 0 640 210" width="100%" height="210" role="img" aria-label="可见性从 36% 升至 43%，引用率从 14% 升至 18%">
+                <defs>
+                  <linearGradient id="visFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#7dffe8" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#7dffe8" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <line x1="36" y1="28" x2="620" y2="28" stroke="rgba(255,255,255,0.08)"/>
+                <line x1="36" y1="74" x2="620" y2="74" stroke="rgba(255,255,255,0.08)"/>
+                <line x1="36" y1="120" x2="620" y2="120" stroke="rgba(255,255,255,0.08)"/>
+                <line x1="36" y1="166" x2="620" y2="166" stroke="rgba(255,255,255,0.16)"/>
+                <text x="4" y="32" font-size="11" fill="#9eb0cc">50%</text>
+                <text x="8" y="170" font-size="11" fill="#9eb0cc">0</text>
+                <polygon fill="url(#visFill)" points="40,96 136,88 232,100 328,78 424,70 520,62 616,58 616,166 40,166"/>
+                <polyline fill="none" stroke="#7dffe8" stroke-width="3" points="40,96 136,88 232,100 328,78 424,70 520,62 616,58"/>
+                <polyline fill="none" stroke="#f0b429" stroke-width="3" points="40,132 136,128 232,124 328,118 424,114 520,108 616,102"/>
+                <circle cx="616" cy="58" r="4.5" fill="#7dffe8"/>
+                <circle cx="616" cy="102" r="4.5" fill="#f0b429"/>
+                <text x="40" y="196" font-size="11" fill="#9eb0cc">11-01</text>
+                <text x="300" y="196" font-size="11" fill="#9eb0cc">11-12</text>
+                <text x="560" y="196" font-size="11" fill="#9eb0cc">11-24</text>
+              </svg>
+            </div>
+          </section>
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-h"><h2>待处理建议</h2><span>按影响排序</span></div>
+              <ul class="list">
+                <li><span class="rank">01</span><button class="link" data-view-jump="optimize"><b>补齐 Organization 结构化数据</b><div class="who">澄明口腔 · 诊断</div></button><span class="tag bad">高</span></li>
+                <li><span class="rank">02</span><button class="link" data-view-jump="optimize"><b>首页缺少可引用的价格说明</b><div class="who">江岸烘焙 · 内容</div></button><span class="tag warn">中</span></li>
+                <li><span class="rank">03</span><button class="link" data-view-jump="optimize"><b>竞品在「儿童齿科」回答中领先</b><div class="who">澄明口腔 · 监测</div></button><span class="tag warn">中</span></li>
+                <li><span class="rank">04</span><button class="link" data-view-jump="knowledge"><b>地址在大众点评与官网不一致</b><div class="who">拾光花店 · 知识冲突</div></button><span class="tag mock">冲突</span></li>
+              </ul>
+            </article>
+            <article class="card focus">
+              <div class="focus-top">
+                <h2>本周焦点</h2>
+                <span class="tag bad">待优化</span>
+              </div>
+              <div class="who-cell" style="margin-top:14px">
+                <span class="mono med">澄</span>
+                <div><b>澄明口腔</b><small>医疗 · chengming.example</small></div>
+              </div>
+              <div class="k">Visibility</div>
+              <div class="n">29%</div>
+              <div class="k">相对竞品</div>
+              <div class="n">落后 12</div>
+              <p class="sub">儿童齿科相关回答里，竞品被提到得更频繁。先补结构化数据和可引用价格。</p>
+            </article>
+          </div>
+          <article class="card">
+            <div class="card-h"><h2>商家表现</h2><span>点击进入商家</span></div>
+            <table>
+              <thead><tr><th>商家</th><th>行业</th><th>Visibility</th><th>提及率</th><th>Citation</th><th>相对竞品</th><th>状态</th></tr></thead>
+              <tbody id="dash-merchants"></tbody>
+            </table>
+          </article>
+        </section>
+
+        <section class="view" id="view-merchants">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">经营 / 商家</p>
+              <h1>商家</h1>
+              <p class="sub">品牌、官网和竞品都挂在商家资料上</p>
+            </div>
+            <button class="btn" id="open-merchant-2">新增商家</button>
+          </div>
+          <div class="toolbar">
+            <input id="q" placeholder="搜索商家或官网" />
+            <select id="industry">
+              <option value="">全部行业</option>
+              <option>餐饮</option>
+              <option>医疗</option>
+              <option>零售</option>
+              <option>本地服务</option>
+            </select>
+          </div>
+          <article class="card">
+            <table>
+              <thead><tr><th>商家</th><th>行业</th><th>官网</th><th>竞品</th><th>资料完整度</th></tr></thead>
+              <tbody id="merchant-rows"></tbody>
+            </table>
+            <div class="pager"><span id="page-info"></span><span class="actions"><button class="btn secondary" id="prev">上一页</button> <button class="btn secondary" id="next">下一页</button></span></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-detail">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">商家 / 详情</p>
+              <h1 id="detail-name">商家详情</h1>
+              <p class="sub" id="detail-sub"></p>
+            </div>
+            <button class="btn secondary" data-view-jump="merchants">返回列表</button>
+          </div>
+          <div class="detail-grid">
+            <article class="card meta">
+              <h2>品牌资料</h2>
+              <dl>
+                <dt>官网</dt><dd id="detail-site"></dd>
+                <dt>别名</dt><dd id="detail-alias"></dd>
+                <dt>主要竞品</dt><dd id="detail-rivals"></dd>
+                <dt>资料来源</dt><dd>官网、营业执照、大众点评</dd>
+              </dl>
+            </article>
+            <article class="card">
+              <div class="card-h"><h2>最近监测</h2><span class="tag mock">模拟数据</span></div>
+              <table>
+                <thead><tr><th>问题</th><th>模型</th><th>提及</th><th>引用官网</th></tr></thead>
+                <tbody>
+                  <tr><td>附近值得去的店</td><td>演示模型 A</td><td><span class="tag ok">提及</span></td><td>否</td></tr>
+                  <tr><td>和竞品相比怎么选</td><td>演示模型 B</td><td><span class="tag bad">未提及</span></td><td>否</td></tr>
+                  <tr><td>价格和营业时间</td><td>演示模型 A</td><td><span class="tag ok">提及</span></td><td>是</td></tr>
+                </tbody>
+              </table>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-monitors">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">经营 / 监测</p>
+              <h1>监测中心</h1>
+              <p class="sub">任务状态来自队列。未接模型时，结果标记为模拟数据。</p>
+            </div>
+            <button class="btn" id="open-task">创建监测任务</button>
+          </div>
+          <article class="card">
+            <table>
+              <thead><tr><th>任务</th><th>商家</th><th>问题数</th><th>状态</th><th>来源</th></tr></thead>
+              <tbody id="task-rows">
+                <tr><td><b>11 月第三周可见性</b></td><td>南山茶事</td><td class="num">12</td><td><span class="tag ok">已完成</span></td><td><span class="tag mock">模拟数据</span></td></tr>
+                <tr><td><b>儿童齿科对比</b></td><td>澄明口腔</td><td class="num">8</td><td><span class="tag warn">执行中</span></td><td><span class="tag mock">模拟数据</span></td></tr>
+                <tr><td><b>周末蛋糕推荐</b></td><td>江岸烘焙</td><td class="num">6</td><td><span class="tag">排队</span></td><td><span class="tag mock">模拟数据</span></td></tr>
+              </tbody>
+            </table>
+          </article>
+        </section>
+
+        <section class="view" id="view-diagnosis">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">诊断 / 澄明口腔</p>
+              <h1>网站诊断</h1>
+              <p class="sub">https://chengming.example · 规则评分，不是模型主观打分</p>
+            </div>
+            <button class="btn" id="run-diagnosis">开始诊断</button>
+          </div>
+          <article class="card" style="margin-bottom:14px">
+            <div class="card-h"><h2>综合诊断</h2><span id="diagnosis-state">上次完成于今天 09:40</span></div>
+            <div class="score-row">
+              <div class="ring-wrap">
+                <svg class="ring" viewBox="0 0 156 156" aria-label="综合分 72">
+                  <defs>
+                    <linearGradient id="score" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#2ad4b8"/>
+                      <stop offset="100%" stop-color="#1d4ed8"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="78" cy="78" r="60" fill="none" stroke="#e7edf6" stroke-width="14"/>
+                  <circle cx="78" cy="78" r="60" fill="none" stroke="url(#score)" stroke-width="14" stroke-dasharray="271 377" stroke-linecap="round" transform="rotate(-90 78 78)"/>
+                </svg>
+                <div class="ring-caption"><div><b>72</b><span>综合分</span></div></div>
+              </div>
+              <div class="bars" id="bars"></div>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-h"><h2>问题详情</h2><span>点击进入优化建议</span></div>
+            <table>
+              <thead><tr><th>问题</th><th>维度</th><th>证据</th><th>影响</th></tr></thead>
+              <tbody>
+                <tr data-view-jump="optimize"><td><b>缺少 Organization JSON-LD</b></td><td>结构化数据</td><td>首页未发现类型</td><td><span class="tag bad">高</span></td></tr>
+                <tr data-view-jump="optimize"><td><b>未声明 AI 爬虫访问策略</b></td><td>可访问性</td><td>robots.txt 无对应规则</td><td><span class="tag warn">中</span></td></tr>
+                <tr data-view-jump="optimize"><td><b>价格段落无法被直接引用</b></td><td>可引用性</td><td>价格只出现在图片中</td><td><span class="tag warn">中</span></td></tr>
+              </tbody>
+            </table>
+          </article>
+        </section>
+
+        <section class="view" id="view-knowledge">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">知识 / 拾光花店</p>
+              <h1>商家知识</h1>
+              <p class="sub">实体、来源和冲突。冲突未核验前不自动合并。</p>
+            </div>
+          </div>
+          <div class="grid-2 even">
+            <article class="card">
+              <div class="card-h"><h2>知识关系</h2><span>示意布局</span></div>
+              <svg class="graph" viewBox="0 0 560 300" width="100%" height="300">
+                <line x1="280" y1="78" x2="120" y2="196" stroke="#c9d6ee" stroke-width="2"/>
+                <line x1="280" y1="78" x2="280" y2="206" stroke="#fda4af" stroke-width="2"/>
+                <line x1="280" y1="78" x2="440" y2="196" stroke="#c9d6ee" stroke-width="2"/>
+                <circle cx="280" cy="70" r="36" fill="#0b1220"/>
+                <text x="280" y="74" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">拾光花店</text>
+                <rect x="40" y="180" width="160" height="44" rx="12" fill="#fff" stroke="#d9e2ef"/>
+                <text class="node-label" x="120" y="207" text-anchor="middle">地址 · 官网</text>
+                <rect x="196" y="200" width="168" height="44" rx="12" fill="#ffe4ea" stroke="#fda4af"/>
+                <text class="node-label" x="280" y="227" text-anchor="middle">地址 · 冲突</text>
+                <rect x="372" y="180" width="156" height="44" rx="12" fill="#e5f8f0" stroke="#99e6c8"/>
+                <text class="node-label" x="450" y="207" text-anchor="middle">主营 · 鲜花零售</text>
+              </svg>
+            </article>
+            <article class="card">
+              <div class="card-h"><h2>信息冲突</h2><span class="tag bad">待处理</span></div>
+              <div class="pad" style="padding:8px 18px 18px">
+                <p style="margin:10px 0 4px"><b>门店地址</b></p>
+                <p class="sub">官网：杭州市西湖区学院路 18 号</p>
+                <p class="sub">大众点评：杭州市西湖区学院路 18-2 号</p>
+                <p class="sub">可信度：两边都未核验，先不自动合并。</p>
+                <div class="actions" style="margin-top:16px">
+                  <button class="btn" id="resolve">采纳官网</button>
+                  <button class="btn secondary" id="ignore">暂不处理</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-optimize">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">优化 / 待审</p>
+              <h1>智能优化</h1>
+              <p class="sub">建议必须经过人工审核才记入优化记录</p>
+            </div>
+          </div>
+          <article class="card" style="margin-bottom:14px">
+            <div class="card-h"><h2>修改前后</h2><span class="tag mock">模拟生成</span></div>
+            <div class="diff">
+              <div>
+                <h3>当前页面</h3>
+                <p>我们提供专业齿科服务，欢迎到店咨询。价格面议。</p>
+              </div>
+              <div>
+                <h3>建议稿</h3>
+                <p>澄明口腔位于杭州市西湖区。儿童涂氟参考价 180 元/次，含检查。最终以面诊为准。</p>
+              </div>
+            </div>
+          </article>
+          <div class="actions">
+            <button class="btn" id="approve">通过并保存记录</button>
+            <button class="btn secondary" id="reject">退回修改</button>
+          </div>
+        </section>
+
+        <section class="view" id="view-analytics">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">研究 / 对比</p>
+              <h1>数据分析</h1>
+              <p class="sub">商家与竞品、问题、模型三个切面 · 示意数据</p>
+            </div>
+            <button class="btn secondary" id="export">导出 CSV</button>
+          </div>
+          <article class="card">
+            <div class="card-h"><h2>澄明口腔与竞品提及率</h2><span>近 30 天 · 示意</span></div>
+            <div class="pad" style="padding:12px 18px 18px">
+              <svg viewBox="0 0 640 220" width="100%" height="220" aria-label="澄明口腔 34%，竞品甲 46%，竞品乙 21%">
+                <text x="24" y="58" font-size="13" fill="#5c6b82" font-weight="700">澄明口腔</text>
+                <rect x="120" y="40" width="250" height="24" rx="8" fill="#1d4ed8"/>
+                <text x="380" y="57" font-size="14" fill="#121826" font-weight="750">34%</text>
+                <text x="24" y="112" font-size="13" fill="#5c6b82" font-weight="700">竞品甲</text>
+                <rect x="120" y="94" width="340" height="24" rx="8" fill="#e11d48"/>
+                <text x="470" y="111" font-size="14" fill="#121826" font-weight="750">46%</text>
+                <text x="24" y="166" font-size="13" fill="#5c6b82" font-weight="700">竞品乙</text>
+                <rect x="120" y="148" width="154" height="24" rx="8" fill="#f0b429"/>
+                <text x="284" y="165" font-size="14" fill="#121826" font-weight="750">21%</text>
+              </svg>
+            </div>
+          </article>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <div class="mask" id="mask">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header>
+        <h2 id="modal-title">新增商家</h2>
+        <button class="icon-btn" id="close-modal" aria-label="关闭">关闭</button>
+      </header>
+      <form id="merchant-form">
+        <div class="field">
+          <label for="name">商家名称</label>
+          <input id="name" name="name" placeholder="例如：湖畔书店" />
+          <div class="error" id="err-name"></div>
+        </div>
+        <div class="field">
+          <label for="site">官网</label>
+          <input id="site" name="site" placeholder="https://" />
+          <div class="error" id="err-site"></div>
+        </div>
+        <div class="field">
+          <label for="trade">行业</label>
+          <select id="trade" name="trade">
+            <option value="">请选择</option>
+            <option>餐饮</option>
+            <option>医疗</option>
+            <option>零售</option>
+            <option>本地服务</option>
+          </select>
+          <div class="error" id="err-trade"></div>
+        </div>
+      </form>
+      <footer>
+        <span class="hint">预览里只保存在当前页面</span>
+        <span class="actions">
+          <button class="btn secondary" type="button" id="cancel">取消</button>
+          <button class="btn" type="submit" form="merchant-form">保存</button>
+        </span>
+      </footer>
+    </div>
+  </div>
+  <div class="mask" id="task-mask">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="task-title">
+      <header><h2 id="task-title">创建监测任务</h2><button class="icon-btn" id="close-task">关闭</button></header>
+      <form id="task-form">
+        <div class="field">
+          <label for="task-merchant">商家</label>
+          <select id="task-merchant"><option>南山茶事</option><option>江岸烘焙</option><option>澄明口腔</option></select>
+        </div>
+        <div class="field">
+          <label for="prompts">监测问题，每行一条</label>
+          <textarea id="prompts" rows="4" placeholder="这家店适合家庭聚餐吗"></textarea>
+          <div class="error" id="err-prompts"></div>
+        </div>
+      </form>
+      <footer>
+        <span class="hint">未配置模型时，任务会以模拟数据完成</span>
+        <button class="btn" type="submit" form="task-form">创建</button>
+      </footer>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script>
+    const seed = [
+      ["南山茶事", "餐饮", "nanshan.example", 2, "86%", "48%", "36%", "22%", "领先 4", "稳定"],
+      ["江岸烘焙", "餐饮", "jiang-an.example", 3, "71%", "33%", "22%", "11%", "落后 6", "波动"],
+      ["澄明口腔", "医疗", "chengming.example", 2, "64%", "29%", "34%", "9%", "落后 12", "待优化"],
+      ["北窗家居", "零售", "beichuang.example", 4, "78%", "51%", "40%", "27%", "领先 8", "稳定"],
+      ["禾风旅社", "本地服务", "hefeng.example", 2, "58%", "37%", "19%", "8%", "持平", "稳定"],
+      ["拾光花店", "零售", "shiguang.example", 1, "49%", "24%", "15%", "6%", "落后 3", "资料冲突"]
+    ];
+    let merchants = seed.map((row) => ({
+      name: row[0], industry: row[1], site: row[2], rivals: row[3], complete: row[4],
+      visibility: row[5], mention: row[6], citation: row[7], gap: row[8], status: row[9]
+    }));
+    const pageSize = 5;
+    let page = 1;
+    let selected = merchants[0];
+
+    const views = document.querySelectorAll(".view");
+    const navs = document.querySelectorAll(".nav-btn");
+    function show(id) {
+      views.forEach((view) => view.classList.toggle("active", view.id === "view-" + id));
+      navs.forEach((btn) => btn.classList.toggle("active", btn.dataset.view === id));
+      if (id === "merchants") renderMerchants();
+      if (id === "dash") renderDash();
+    }
+    navs.forEach((btn) => btn.addEventListener("click", () => show(btn.dataset.view)));
+    document.body.addEventListener("click", (event) => {
+      const jump = event.target.closest("[data-view-jump]");
+      if (jump) show(jump.dataset.viewJump);
+      const row = event.target.closest("[data-merchant]");
+      if (row) openDetail(row.dataset.merchant);
+    });
+
+    function tone(industry) {
+      return { "餐饮": "food", "医疗": "med", "零售": "shop", "本地服务": "local" }[industry] || "food";
+    }
+    function whoCell(m) {
+      return `<div class="who-cell"><span class="mono ${tone(m.industry)}">${m.name.slice(0, 1)}</span><div><b>${m.name}</b><small>${m.site}</small></div></div>`;
+    }
+    function meter(pct) {
+      const n = parseInt(pct, 10);
+      if (Number.isNaN(n)) return `<span class="num">${pct}</span>`;
+      return `<span class="meter-wrap"><span class="meter"><i style="width:${Math.max(n, 4)}%"></i></span><span class="num">${pct}</span></span>`;
+    }
+    function statusTag(status) {
+      const kind = status === "稳定" ? "ok" : status === "待优化" || status === "资料冲突" ? "bad" : "warn";
+      return `<span class="tag ${kind}">${status}</span>`;
+    }
+    function renderDash() {
+      document.getElementById("dash-merchants").innerHTML = merchants.map((m) => `
+        <tr data-merchant="${m.name}"><td>${whoCell(m)}</td><td>${m.industry}</td><td>${meter(m.visibility)}</td><td class="num">${m.mention}</td><td class="num">${m.citation}</td><td>${m.gap}</td><td>${statusTag(m.status)}</td></tr>
+      `).join("");
+      document.getElementById("kpi-merchants").textContent = merchants.length;
+      document.getElementById("merchant-count").textContent = merchants.length;
+    }
+    function filtered() {
+      const q = document.getElementById("q").value.trim();
+      const industry = document.getElementById("industry").value;
+      return merchants.filter((m) => (!q || m.name.includes(q) || m.site.includes(q)) && (!industry || m.industry === industry));
+    }
+    function renderMerchants() {
+      document.getElementById("merchant-count").textContent = merchants.length;
+      const rows = filtered();
+      const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+      if (page > pages) page = pages;
+      const slice = rows.slice((page - 1) * pageSize, page * pageSize);
+      document.getElementById("merchant-rows").innerHTML = slice.map((m) => `
+        <tr data-merchant="${m.name}"><td>${whoCell(m)}</td><td>${m.industry}</td><td>${m.site}</td><td class="num">${m.rivals}</td><td>${meter(m.complete)}</td></tr>
+      `).join("") || `<tr><td colspan="5">没有匹配的商家</td></tr>`;
+      document.getElementById("page-info").textContent = `第 ${page} / ${pages} 页 · ${rows.length} 家`;
+    }
+    function openDetail(name) {
+      selected = merchants.find((m) => m.name === name);
+      document.getElementById("detail-name").textContent = selected.name;
+      document.getElementById("detail-sub").textContent = `${selected.industry} · 资料完整度 ${selected.complete}`;
+      document.getElementById("detail-site").textContent = "https://" + selected.site;
+      document.getElementById("detail-alias").textContent = selected.name;
+      document.getElementById("detail-rivals").textContent = selected.rivals + " 家";
+      show("detail");
+    }
+    document.getElementById("q").addEventListener("input", () => { page = 1; renderMerchants(); });
+    document.getElementById("industry").addEventListener("change", () => { page = 1; renderMerchants(); });
+    document.getElementById("prev").addEventListener("click", () => { page = Math.max(1, page - 1); renderMerchants(); });
+    document.getElementById("next").addEventListener("click", () => { page += 1; renderMerchants(); });
+
+    const mask = document.getElementById("mask");
+    function openModal() { mask.classList.add("show"); document.getElementById("name").focus(); }
+    function closeModal() { mask.classList.remove("show"); }
+    document.getElementById("open-merchant").onclick = openModal;
+    document.getElementById("open-merchant-2").onclick = openModal;
+    document.getElementById("close-modal").onclick = closeModal;
+    document.getElementById("cancel").onclick = closeModal;
+    document.getElementById("merchant-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = document.getElementById("name").value.trim();
+      const site = document.getElementById("site").value.trim();
+      const trade = document.getElementById("trade").value;
+      document.getElementById("err-name").textContent = name ? "" : "请填写商家名称";
+      document.getElementById("err-site").textContent = /^https?:\/\/.+/.test(site) ? "" : "请填写以 http 开头的官网";
+      document.getElementById("err-trade").textContent = trade ? "" : "请选择行业";
+      if (!name || !/^https?:\/\/.+/.test(site) || !trade) return;
+      merchants = [{
+        name, industry: trade, site: site.replace(/^https?:\/\//, ""), rivals: 0, complete: "20%",
+        visibility: "—", mention: "—", citation: "—", gap: "未监测", status: "待监测"
+      }, ...merchants];
+      event.target.reset();
+      closeModal();
+      toast("已保存 " + name);
+      show("merchants");
+    });
+
+    const taskMask = document.getElementById("task-mask");
+    document.getElementById("open-task").onclick = () => taskMask.classList.add("show");
+    document.getElementById("close-task").onclick = () => taskMask.classList.remove("show");
+    document.getElementById("task-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = document.getElementById("prompts").value.trim();
+      const lines = text.split(/\n/).map((line) => line.trim()).filter(Boolean);
+      document.getElementById("err-prompts").textContent = lines.length ? "" : "至少填写一条监测问题";
+      if (!lines.length) return;
+      const merchant = document.getElementById("task-merchant").value;
+      const row = document.createElement("tr");
+      row.innerHTML = `<td><b>新建任务</b></td><td>${merchant}</td><td class="num">${lines.length}</td><td><span class="tag">排队</span></td><td><span class="tag mock">模拟数据</span></td>`;
+      document.getElementById("task-rows").prepend(row);
+      event.target.reset();
+      taskMask.classList.remove("show");
+      toast("任务已创建，等待执行");
+    });
+
+    const bars = [
+      ["可访问性", 84, ""],
+      ["结构化数据", 46, "low"],
+      ["实体一致", 70, "mid"],
+      ["可引用性", 61, "mid"],
+      ["来源可信", 78, ""]
+    ];
+    document.getElementById("bars").innerHTML = bars.map(([name, score, level]) => `
+      <div class="bar-line"><span>${name}</span><div class="track"><div class="fill ${level}" style="width:${score}%"></div></div><b class="num">${score}</b></div>
+    `).join("");
+    document.getElementById("run-diagnosis").onclick = () => {
+      const state = document.getElementById("diagnosis-state");
+      state.textContent = "诊断进行中…";
+      setTimeout(() => { state.textContent = "刚刚完成 · 规则评分"; toast("诊断完成，可查看报告"); }, 700);
+    };
+    document.getElementById("resolve").onclick = () => toast("已采纳官网地址");
+    document.getElementById("ignore").onclick = () => toast("冲突保持待处理");
+    document.getElementById("approve").onclick = () => toast("已保存优化记录");
+    document.getElementById("reject").onclick = () => toast("已退回，未写入记录");
+    document.getElementById("export").onclick = () => {
+      const blob = new Blob(["商家,提及率\n澄明口腔,34%\n竞品甲,46%\n竞品乙,21%\n"], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "jianyin-preview.csv"; a.click();
+      URL.revokeObjectURL(url);
+    };
+    function toast(text) {
+      const el = document.getElementById("toast");
+      el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+    renderDash();
+  </script>
+</body>
+</html>

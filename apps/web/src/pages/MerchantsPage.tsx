@@ -1,0 +1,250 @@
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { createMerchant, deleteMerchant, getMerchantRelations, listMerchants, splitCompetitors, type Merchant, type MerchantRelations } from "../api/merchants";
+import { clearLibrary } from "../api/knowledge";
+import { Drawer } from "../components/Drawer";
+import { ease } from "../motion";
+
+type Status = "loading" | "ready" | "error";
+
+export function MerchantsPage() {
+  const reduce = useReducedMotion();
+  const [query, setQuery] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [status, setStatus] = useState<Status>("loading");
+  const [selected, setSelected] = useState("");
+  const [version, setVersion] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [relations, setRelations] = useState<MerchantRelations | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const handle = window.setTimeout(() => {
+      setStatus("loading");
+      listMerchants({ q: query.trim(), industry })
+        .then((rows) => {
+          if (!alive) return;
+          setMerchants(rows);
+          setSelected((current) => (rows.some((item) => item.id === current) ? current : rows[0]?.id ?? ""));
+          setStatus("ready");
+        })
+        .catch(() => {
+          if (!alive) return;
+          setMerchants([]);
+          setStatus("error");
+        });
+    }, query.trim() ? 280 : 0);
+    return () => {
+      alive = false;
+      window.clearTimeout(handle);
+    };
+  }, [industry, query, version]);
+
+  useEffect(() => {
+    if (!selected) {
+      setRelations(null);
+      return;
+    }
+    getMerchantRelations(selected)
+      .then(setRelations)
+      .catch(() => setRelations(null));
+  }, [selected, version]);
+
+  const current = merchants.find((item) => item.id === selected) ?? null;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] tracking-[0.22em] text-pine">MERCHANTS</p>
+          <h1 className="mt-2 text-4xl font-semibold text-ink">商家目录</h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setNotice("");
+            setError("");
+            setOpen(true);
+          }}
+          className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine"
+        >
+          新增商家
+        </button>
+      </div>
+      {notice ? (
+        <p className="mt-4 text-sm text-pine" role="status">
+          {notice}
+        </p>
+      ) : null}
+      <div className="mt-8 grid gap-8 lg:grid-cols-[320px_1fr]">
+        <div>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称或网址" className="w-full border-b border-line bg-transparent py-2 text-sm outline-none focus:border-pine" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {["", "餐饮", "医疗", "零售", "本地服务"].map((item) => (
+              <button key={item || "all"} type="button" onClick={() => setIndustry(item)} className={`rounded-full px-3 py-1 text-xs ${industry === item ? "bg-jade text-ink" : "text-muted"}`}>
+                {item || "全部"}
+              </button>
+            ))}
+          </div>
+          {status === "error" ? (
+            <div className="py-6">
+              <p className="text-sm text-[#9a5a4a]">商家目录读取失败。</p>
+              <button type="button" onClick={() => setVersion((value) => value + 1)} className="mt-2 text-sm text-pine">
+                重试
+              </button>
+            </div>
+          ) : (
+            <ul className="mt-4">
+              {status === "loading" ? <li className="py-6 text-sm text-muted">正在读取商家目录</li> : null}
+              <AnimatePresence initial={false}>
+                {status === "ready"
+                  ? merchants.map((item) => (
+                      <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <button type="button" onClick={() => setSelected(item.id)} className={`flex w-full items-baseline justify-between border-t border-line py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
+                          <span>{item.name}</span>
+                          <span className="text-xs">{item.city}</span>
+                        </button>
+                      </motion.li>
+                    ))
+                  : null}
+              </AnimatePresence>
+              {status === "ready" && merchants.length === 0 ? <li className="py-6 text-sm text-muted">没有匹配的商家。</li> : null}
+            </ul>
+          )}
+        </div>
+        <AnimatePresence mode="wait">
+          {current ? (
+            <motion.article key={current.id} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="min-h-[420px] rounded-[28px] bg-jade p-8">
+              <p className="text-[11px] tracking-[0.18em] text-pine">{current.industry}</p>
+              <h2 className="mt-3 text-3xl font-semibold text-ink">{current.name}</h2>
+              <dl className="mt-8 grid gap-6 sm:grid-cols-2">
+                <div className="min-w-0"><dt className="text-xs text-muted">官网</dt><dd className="mt-1 break-all">{current.site}</dd></div>
+                <div><dt className="text-xs text-muted">城市</dt><dd className="mt-1">{current.city}</dd></div>
+                <div className="sm:col-span-2"><dt className="text-xs text-muted">主要竞品</dt><dd className="mt-1">{current.competitors.length ? current.competitors.join("、") : "尚未填写"}</dd></div>
+              </dl>
+              <p className="mt-10 max-w-md text-sm leading-6 text-pine">商家资料保存在数据库中。监测任务只保存配置，尚未执行 AI 监测。网站诊断会真实请求官网，得到的是技术评分，不是 AI 推荐率。知识库只保存官网摘录和手工录入。</p>
+              <Link to={`/knowledge?merchant=${current.id}`} className="mt-6 inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
+              {relations && relations.merchant_id === current.id ? (
+                <div className="mt-8 border-t border-line/70 pt-6">
+                  <h3 className="text-sm font-semibold text-ink">关联数据</h3>
+                  <p className="mt-2 text-sm leading-6 text-pine">知识条目 {relations.knowledge_items} 条，其中已确认 {relations.confirmed_items} 条。网页正文 {relations.passages} 块。采集记录 {relations.crawl_jobs} 次。监测任务 {relations.monitoring_tasks} 个。诊断报告 {relations.diagnosis_reports} 份。</p>
+                  <p className="mt-2 text-sm leading-6 text-ink">{relations.detail}</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!window.confirm(`将清空「${current.name}」的结构化知识（含已确认）、网页正文和采集记录。商家本身、监测任务和诊断报告保留。`)) return;
+                        clearLibrary(current.id, "all")
+                          .then((result) => {
+                            setNotice(result.note);
+                            setVersion((value) => value + 1);
+                          })
+                          .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "知识资料没有清空。"));
+                      }}
+                      className="rounded-full bg-white px-3 py-1 text-xs text-ink"
+                    >
+                      只清空知识资料
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (relations.blockers.length > 0) {
+                          setNotice(relations.detail);
+                          return;
+                        }
+                        if (!window.confirm(`将删除商家「${current.name}」。当前没有监测任务、诊断报告和知识库。竞品会一并删除。对话和检索记录会保留，只是不再指向这个商家。`)) return;
+                        deleteMerchant(current.id)
+                          .then(() => {
+                            setNotice("商家已删除。");
+                            setSelected("");
+                            setVersion((value) => value + 1);
+                          })
+                          .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "商家没有删除。"));
+                      }}
+                      className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]"
+                    >
+                      删除商家
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </motion.article>
+          ) : (
+            <motion.article key={status} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-h-[420px] rounded-[28px] bg-jade p-8">
+              <p className="text-sm text-pine">{status === "error" ? "商家目录读取失败。" : status === "loading" ? "正在读取商家目录" : "没有匹配的商家。"}</p>
+            </motion.article>
+          )}
+        </AnimatePresence>
+      </div>
+      <Drawer open={open} title="新增商家" kicker="目录" onClose={() => setOpen(false)}>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (submitting) return;
+            const form = new FormData(event.currentTarget);
+            const name = String(form.get("name") ?? "").trim();
+            const site = String(form.get("site") ?? "").trim();
+            const trade = String(form.get("industry") ?? "");
+            const city = String(form.get("city") ?? "").trim();
+            const competitors = splitCompetitors(String(form.get("competitors") ?? ""));
+            if (!name || !/^https?:\/\/.+/.test(site) || !trade) {
+              setError("请填写名称、http 开头的官网，并选择行业。");
+              return;
+            }
+            const formElement = event.currentTarget;
+            setSubmitting(true);
+            setError("");
+            createMerchant({ name, site, industry: trade, city: city || "未填写", competitors })
+              .then((created) => {
+                formElement.reset();
+                setOpen(false);
+                setNotice("已写入商家目录。");
+                setQuery("");
+                setIndustry("");
+                setSelected(created.id);
+                setVersion((value) => value + 1);
+              })
+              .catch((reason: unknown) => {
+                setError(reason instanceof Error ? reason.message : "商家保存失败。");
+              })
+              .finally(() => setSubmitting(false));
+          }}
+        >
+          <Field name="name" label="名称" />
+          <Field name="site" label="官网" placeholder="https://" />
+          <Field name="city" label="城市" />
+          <Field name="competitors" label="竞品" placeholder="多个名称用顿号或逗号分开" />
+          <label className="block text-xs text-muted">
+            行业
+            <select name="industry" className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none">
+              <option value="">请选择</option>
+              <option>餐饮</option>
+              <option>医疗</option>
+              <option>零售</option>
+              <option>本地服务</option>
+            </select>
+          </label>
+          {error ? <p className="text-sm text-[#9a5a4a]">{error}</p> : null}
+          <button type="submit" disabled={submitting} className="rounded-full bg-ink px-4 py-2 text-sm text-white disabled:opacity-50">
+            {submitting ? "保存中" : "保存"}
+          </button>
+        </form>
+      </Drawer>
+    </div>
+  );
+}
+
+function Field({ name, label, placeholder }: { name: string; label: string; placeholder?: string }) {
+  return (
+    <label className="block text-xs text-muted">
+      {label}
+      <input name={name} placeholder={placeholder} className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none" />
+    </label>
+  );
+}

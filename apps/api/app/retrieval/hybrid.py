@@ -1,0 +1,235 @@
+"""关键词基线、网页正文和向量结果的融合检索。基线函数保持原样。"""
+
+from __future__ import annotations
+
+import math
+from datetime import UTC, datetime
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.knowledge.domains import hostname, registrable_domain
+from app.models import Merchant, PagePassage, RetrievalQuery
+from app.retrieval.embedder import embed_query
+from app.retrieval.evidence_builder import EvidenceHit, build
+from app.retrieval.query_processor import process_query
+from app.retrieval.ranker import rank
+from app.retrieval.retriever import retrieve
+from app.retrieval.service import RetrievalOutcome
+
+VECTOR_FLOOR = 0.60
+
+
+def search_for_answer(db: Session, question: str, merchant_id: str, kind: str, confirmed_only: bool, limit: int = 6) -> RetrievalOutcome:
+    outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, limit)
+    hits = _focus_hits(outcome.hits, outcome.processed)
+    message = outcome.message if hits else "没有找到相关知识。没有生成答案。"
+    outcome = RetrievalOutcome(outcome.processed, hits, message)
+    db.add(
+        RetrievalQuery(
+            question=question.strip()[:500],
+            merchant_id=merchant_id or None,
+            kind=kind,
+            confirmed_only=confirmed_only,
+            result_count=len(outcome.hits),
+        )
+    )
+    db.commit()
+    return outcome
+
+
+def retrieve_hybrid(
+    db: Session,
+    question: str,
+    merchant_id: str = "",
+    kind: str = "",
+    confirmed_only: bool = False,
+    limit: int = 8,
+) -> RetrievalOutcome:
+    names = list(db.scalars(select(Merchant.name)).all())
+    processed = process_query(question, names)
+    merchants = _merchant_ids(db, merchant_id, processed.merchant_hint)
+    candidates = retrieve(db, processed, "", kind, confirmed_only, merchants)
+    structured = build(rank(processed, candidates, scoped=bool(merchants)), limit)
+    if confirmed_only:
+        message = "没有找到相关知识。没有生成答案。" if not structured else "这些结果来自知识库中的已有条目，不是生成的回答。"
+        return RetrievalOutcome(processed, structured, message)
+    specific = _specific_tokens(processed)
+    structured = [hit for hit in structured if _contains_specific(hit.content, specific)]
+    keyword_hits = [hit for hit in _keyword_passages(db, processed, merchants, limit) if _contains_specific(hit.content, specific)]
+    vector_hits = _vector_passages(db, question, merchants, limit)
+    if specific and not any(_contains_specific(hit.content, specific) for hit in [*structured, *keyword_hits, *vector_hits]):
+        vector_hits = [hit for hit in vector_hits if hit.score >= 0.70]
+    fused = _fuse([structured, keyword_hits, vector_hits], processed, limit)
+    message = "没有找到相关知识。没有生成答案。" if not fused else "结果包含结构化知识和未经审核的网页正文。网页正文不能直接当作已确认事实。"
+    return RetrievalOutcome(processed, fused, message)
+
+
+def retrieve_vectors(db: Session, question: str, merchant_id: str = "", limit: int = 8) -> RetrievalOutcome:
+    names = list(db.scalars(select(Merchant.name)).all())
+    processed = process_query(question, names)
+    hits = _vector_passages(db, question, _merchant_ids(db, merchant_id, processed.merchant_hint), limit)
+    for index, hit in enumerate(hits, start=1):
+        hit.rank = index
+    message = "没有找到语义相近的网页正文。" if not hits else "这些结果来自网页正文的向量相似度，尚未审核。"
+    return RetrievalOutcome(processed, hits, message)
+
+
+def _merchant_ids(db: Session, merchant_id: str, hint: str) -> list[str] | None:
+    seeds: list[Merchant] = []
+    if merchant_id:
+        merchant = db.get(Merchant, merchant_id)
+        if merchant is not None:
+            seeds.append(merchant)
+    elif hint:
+        pattern = hint.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        seeds.extend(db.scalars(select(Merchant).where(or_(Merchant.name == hint, Merchant.name.ilike(pattern + "%", escape="\\")))).all())
+    else:
+        return None
+    domains = {registrable_domain(hostname(item.site or "")) for item in seeds}
+    domains = {item for item in domains if "." in item}
+    ids = [item.id for item in seeds]
+    if domains:
+        for merchant in db.scalars(select(Merchant)).all():
+            if registrable_domain(hostname(merchant.site or "")) in domains:
+                ids.append(merchant.id)
+    return list(dict.fromkeys(ids))
+
+
+def _keyword_passages(db: Session, processed, merchants: list[str] | None, limit: int) -> list[EvidenceHit]:
+    statement = select(PagePassage, Merchant.name).join(Merchant, Merchant.id == PagePassage.merchant_id)
+    if merchants is not None:
+        if not merchants:
+            return []
+        statement = statement.where(PagePassage.merchant_id.in_(merchants))
+    lexical = []
+    for term in processed.content_terms[:8]:
+        lexical.append(PagePassage.content.ilike(f"%{term.replace('%', '')}%"))
+    fuzzy = func.greatest(func.word_similarity(processed.normalized, PagePassage.content), func.similarity(processed.normalized, PagePassage.content))
+    if lexical:
+        statement = statement.where(or_(*lexical, fuzzy > 0.18))
+    else:
+        statement = statement.where(fuzzy > 0.25)
+    statement = statement.order_by(fuzzy.desc()).limit(30)
+    hits: list[EvidenceHit] = []
+    for passage, merchant_name in db.execute(statement).all():
+        matched = [term for term in processed.content_terms if term.casefold() in passage.content.casefold()]
+        if processed.content_terms and not matched:
+            continue
+        coverage = len(matched) / len(processed.content_terms) if processed.content_terms else 1.0
+        hits.append(_passage_hit(passage, merchant_name, matched, round(coverage, 4), "keyword"))
+        if len(hits) >= limit:
+            break
+    return hits
+
+
+def _vector_passages(db: Session, question: str, merchants: list[str] | None, limit: int) -> list[EvidenceHit]:
+    query = embed_query(question)
+    if not query:
+        return []
+    statement = select(PagePassage, Merchant.name).join(Merchant, Merchant.id == PagePassage.merchant_id).where(PagePassage.embedding.is_not(None))
+    if merchants is not None:
+        if not merchants:
+            return []
+        statement = statement.where(PagePassage.merchant_id.in_(merchants))
+    statement = statement.limit(800)
+    scored: list[tuple[float, PagePassage, str]] = []
+    for passage, merchant_name in db.execute(statement).all():
+        vector = passage.embedding if isinstance(passage.embedding, list) else None
+        if not vector or len(vector) != len(query):
+            continue
+        score = _cosine(query, vector)
+        if score >= VECTOR_FLOOR:
+            scored.append((score, passage, merchant_name))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return [_passage_hit(passage, merchant_name, [], round(score, 4), "vector") for score, passage, merchant_name in scored[:limit]]
+
+
+def _focus_hits(hits: list[EvidenceHit], processed) -> list[EvidenceHit]:
+    """问答只把和问题有词面关系的网页正文交给模型。纯语义结果在没有任何词面命中时保留。"""
+    if not hits:
+        return hits
+    useful = [hit for hit in hits if hit.source_kind == "item" or _coverage(hit.content, processed) > 0]
+    return useful or hits
+
+
+def _specific_tokens(processed) -> list[str]:
+    return [term.text for term in processed.terms if term.role == "token" and len(term.text) >= 4]
+
+
+def _contains_specific(content: str, tokens: list[str]) -> bool:
+    if not tokens:
+        return True
+    folded = content.casefold()
+    return any(token.casefold() in folded for token in tokens)
+
+
+def _coverage(content: str, processed) -> float:
+    terms = processed.content_terms
+    if not terms:
+        return 0.0
+    folded = content.casefold()
+    return sum(term.casefold() in folded for term in terms) / len(terms)
+
+
+def _fuse(groups: list[list[EvidenceHit]], processed, limit: int) -> list[EvidenceHit]:
+    scores: dict[tuple[str, str], float] = {}
+    methods: dict[tuple[str, str], set[str]] = {}
+    chosen: dict[tuple[str, str], EvidenceHit] = {}
+    for group in groups:
+        for rank, hit in enumerate(group, start=1):
+            key = (hit.source_kind, hit.item_id)
+            scores[key] = scores.get(key, 0.0) + 1 / (60 + rank)
+            methods.setdefault(key, set()).add(hit.match_method)
+            current = chosen.get(key)
+            if current is None or (hit.review_status == "confirmed" and current.review_status != "confirmed"):
+                chosen[key] = hit
+    totals = {
+        key: scores[key] + 0.35 * _coverage(chosen[key].content, processed) + (0.05 if chosen[key].review_status == "confirmed" and chosen[key].source_kind == "item" else 0.0)
+        for key in chosen
+    }
+    ordered = sorted(chosen, key=lambda key: (totals[key], chosen[key].review_status == "confirmed"), reverse=True)
+    hits: list[EvidenceHit] = []
+    for index, key in enumerate(ordered[:limit], start=1):
+        hit = chosen[key]
+        hit.rank = index
+        hit.score = round(totals[key], 4)
+        hit.match_method = "hybrid" if len(methods[key]) > 1 else next(iter(methods[key]))
+        hits.append(hit)
+    return hits
+
+
+def _passage_hit(passage: PagePassage, merchant_name: str, matched: list[str], score: float, method: str) -> EvidenceHit:
+    moment = passage.crawled_at or datetime.now(UTC)
+    return EvidenceHit(
+        rank=0,
+        item_id=passage.id,
+        merchant_id=passage.merchant_id or "",
+        merchant_name=merchant_name,
+        kind="passage",
+        kind_label="网页正文",
+        content=passage.content,
+        review_status="pending",
+        trust_status="extracted",
+        source_url=passage.source_url,
+        evidence=passage.evidence,
+        extracted_at=moment,
+        updated_at=moment,
+        score=score,
+        matched_terms=matched,
+        source_kind="passage",
+        match_method=method,
+    )
+
+
+def _cosine(left: list[float], right: list[float]) -> float:
+    dot = 0.0
+    left_norm = 0.0
+    right_norm = 0.0
+    for one, other in zip(left, right, strict=True):
+        dot += one * other
+        left_norm += one * one
+        right_norm += other * other
+    if left_norm <= 0 or right_norm <= 0:
+        return 0.0
+    return dot / math.sqrt(left_norm * right_norm)

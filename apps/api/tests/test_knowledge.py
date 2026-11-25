@@ -1,0 +1,366 @@
+import time
+
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.config import settings
+from app.db import SessionLocal
+from app.diagnosis.fetch import FetchResult, SafeFetcher
+from app.diagnosis.render import PlaywrightRenderer
+from app.knowledge.discover import crawl_site
+from app.knowledge.domains import accepted_destination, registrable_domain, same_host
+from app.knowledge.reserved import KnowledgeRetriever
+from app.knowledge.service import execute_job
+from app.main import app
+from app.models import CrawlJob, KnowledgeItem, Merchant
+
+client = TestClient(app)
+ROOT = "https://fixture.test"
+HOME = """<!doctype html><html><head>
+<title>见引诊所</title>
+<meta name="description" content="儿童齿科诊所，提供涂氟。">
+</head><body>
+<a href="/about">关于</a>
+<a href="/contact">联系</a>
+<a href="/login">登录</a>
+<a href="/secret">内部</a>
+<p>见引诊所是一家儿童齿科诊所。</p>
+</body></html>"""
+ABOUT = """<!doctype html><html><head><title>关于见引诊所</title></head><body>
+<h1>见引诊所</h1>
+<p>见引诊所创始于1998年，位于杭州。</p>
+<h2>服务</h2>
+<ul><li>涂氟</li><li>儿童齿科</li></ul>
+<p>营业时间：09:00-18:00</p>
+<p>地址：杭州市西湖区学院路18号</p>
+</body></html>"""
+CONTACT = """<!doctype html><html><head><title>联系见引诊所</title></head><body>
+<p>电话：0571-88881234</p>
+<p>地址：杭州市西湖区学院路18-2号</p>
+<p>问：可以预约吗？ 答：可以提前一天预约。</p>
+</body></html>"""
+ROBOTS = "User-agent: *\nDisallow: /secret\n"
+
+
+def setup_module() -> None:
+    command.upgrade(Config("alembic.ini"), "head")
+
+
+class CountingFetcher:
+    def __init__(self, pages: dict[str, FetchResult]) -> None:
+        self.pages = pages
+        self.calls: list[str] = []
+
+    def get(self, url: str) -> FetchResult:
+        self.calls.append(url)
+        return self.pages.get(url, FetchResult(url=url, status_code=404, body="missing"))
+
+
+def _page(url: str, status: int, body: str, content_type: str = "text/html") -> FetchResult:
+    return FetchResult(url=url, final_url=url if status == 200 else "", status_code=status, headers={"content-type": content_type}, body=body)
+
+
+def _drop(merchant_id: str) -> None:
+    engine = create_engine(settings.database_url)
+    with engine.begin() as connection:
+        connection.execute(text("delete from knowledge_items where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
+        connection.execute(text("delete from crawled_pages where job_id in (select id from crawl_jobs where merchant_id = :id)"), {"id": merchant_id})
+        connection.execute(text("delete from crawl_jobs where merchant_id = :id"), {"id": merchant_id})
+        connection.execute(text("delete from knowledge_libraries where merchant_id = :id"), {"id": merchant_id})
+        connection.execute(text("delete from merchants where id = :id"), {"id": merchant_id})
+
+
+def _fixture_fetcher() -> CountingFetcher:
+    return CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, HOME),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 200, ROBOTS, "text/plain"),
+            f"{ROOT}/about": _page(f"{ROOT}/about", 200, ABOUT),
+            f"{ROOT}/contact": _page(f"{ROOT}/contact", 200, CONTACT),
+            f"{ROOT}/secret": _page(f"{ROOT}/secret", 200, "<p>不应该被取回的内部资料</p>"),
+            f"{ROOT}/login": _page(f"{ROOT}/login", 200, "<p>登录表单</p>"),
+        }
+    )
+
+
+def test_reserved_interfaces_are_not_implemented() -> None:
+    from app.knowledge.reserved import KnowledgeWriter
+
+    try:
+        KnowledgeRetriever().search("library", "品牌")
+    except NotImplementedError as exc:
+        assert "向量检索尚未实现" in str(exc)
+    else:
+        raise AssertionError("vector search returned a result")
+    try:
+        KnowledgeWriter().draft("library", "品牌")
+    except NotImplementedError as exc:
+        assert "尚未实现" in str(exc)
+        return
+    raise AssertionError("generation returned a result")
+
+
+def test_fixture_site_keeps_evidence_conflicts_and_confirmed_items() -> None:
+    db = SessionLocal()
+    merchant = Merchant(name="知识库测试诊所", site=f"{ROOT}/", industry="医疗", city="杭州")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    fetcher = _fixture_fetcher()
+    try:
+        library = client.get("/api/knowledge/library", params={"merchant_id": merchant_id})
+        assert library.status_code == 200
+        assert library.json()["library_id"] is None
+        db = SessionLocal()
+        from app.knowledge.routes import _library_for
+
+        stored = db.get(Merchant, merchant_id)
+        assert stored is not None
+        shelf = _library_for(db, stored)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=stored.site, status="running")
+        db.add(job)
+        db.commit()
+        job_id = job.id
+        db.close()
+
+        execute_job(job_id, fetcher=fetcher, use_browser=False)
+        assert f"{ROOT}/secret" not in fetcher.calls
+        assert f"{ROOT}/login" not in fetcher.calls
+
+        finished = client.get(f"/api/knowledge/jobs/{job_id}")
+        assert finished.status_code == 200
+        body = finished.json()
+        assert body["status"] == "completed"
+        pages = {page["url"]: page for page in body["pages"]}
+        assert pages[f"{ROOT}/"]["status"] == "ok"
+        assert pages[f"{ROOT}/about"]["status"] == "ok"
+        assert pages[f"{ROOT}/secret"]["status"] == "failed"
+        assert "不允许抓取" in pages[f"{ROOT}/secret"]["error_message"]
+        assert f"{ROOT}/login" not in pages
+
+        items = client.get("/api/knowledge/items", params={"merchant_id": merchant_id}).json()
+        by_kind: dict[str, list[dict[str, str]]] = {}
+        for item in items:
+            by_kind.setdefault(item["kind"], []).append(item)
+            assert item["evidence"]
+            assert item["source_url"].startswith(ROOT)
+        assert "industry" not in by_kind
+        assert any("1998" in item["content"] and "1998" in item["evidence"] for item in by_kind["history"])
+        assert {item["content"] for item in by_kind["products"]} >= {"涂氟", "儿童齿科"}
+        assert any("09:00-18:00" in item["content"] for item in by_kind["hours"])
+        assert any(item["content"] == "0571-88881234" for item in by_kind["contact"])
+        addresses = by_kind["address"]
+        assert {item["content"] for item in addresses} == {"杭州市西湖区学院路18号", "杭州市西湖区学院路18-2号"}
+        assert all(item["review_status"] == "needs_review" and item["trust_status"] == "conflict" for item in addresses)
+        assert any("可以预约" in item["content"] for item in by_kind["faq"])
+        assert all("内部资料" not in item["content"] for item in items)
+
+        confirmed = next(item for item in by_kind["history"])
+        saved = client.put(f"/api/knowledge/items/{confirmed['id']}", json={"review_status": "confirmed"})
+        assert saved.status_code == 200
+        assert saved.json()["review_status"] == "confirmed"
+        assert saved.json()["version"] == 2
+
+        again = SessionLocal()
+        first = again.get(CrawlJob, job_id)
+        assert first is not None
+        second = CrawlJob(library_id=first.library_id, merchant_id=merchant_id, requested_url=first.requested_url, status="running")
+        again.add(second)
+        again.commit()
+        second_id = second.id
+        again.close()
+        execute_job(second_id, fetcher=_fixture_fetcher(), use_browser=False)
+        rerun = client.get("/api/knowledge/items", params={"merchant_id": merchant_id}).json()
+        same_history = [item for item in rerun if item["kind"] == "history" and item["source_url"].startswith(f"{ROOT}/about")]
+        assert len(same_history) == 1
+        assert same_history[0]["review_status"] == "confirmed"
+
+        removed = client.delete(f"/api/knowledge/jobs/{job_id}")
+        assert removed.status_code == 204
+        kept = client.get("/api/knowledge/items", params={"merchant_id": merchant_id}).json()
+        survived = next(item for item in kept if item["id"] == confirmed["id"])
+        assert survived["review_status"] == "confirmed"
+        assert survived["job_id"] is None
+
+        fresh = SessionLocal()
+        row = fresh.get(KnowledgeItem, confirmed["id"])
+        assert row is not None
+        assert "1998" in row.evidence
+        fresh.close()
+
+        manual = client.post(
+            "/api/knowledge/items",
+            json={"merchant_id": merchant_id, "kind": "stores", "content": "杭州西湖门店", "evidence": "前台登记"},
+        )
+        assert manual.status_code == 201
+        assert manual.json()["trust_status"] == "manual"
+        assert "前台登记" in manual.json()["evidence"]
+        overview = client.get("/api/knowledge/library", params={"merchant_id": merchant_id}).json()
+        industry = next(item for item in overview["kinds"] if item["key"] == "industry")
+        assert industry["absent"] is True
+    finally:
+        _drop(merchant_id)
+
+
+def test_private_site_is_refused_before_crawl() -> None:
+    created = client.post(
+        "/api/merchants",
+        json={"name": "内网知识库", "site": "http://127.0.0.1/", "industry": "零售", "city": "杭州", "competitors": []},
+    )
+    assert created.status_code == 201
+    merchant_id = created.json()["id"]
+    try:
+        refused = client.post("/api/knowledge/jobs", json={"merchant_id": merchant_id})
+        assert refused.status_code == 422
+    finally:
+        _drop(merchant_id)
+
+
+def test_example_crawl_does_not_invent_missing_fields() -> None:
+    created = client.post(
+        "/api/merchants",
+        json={"name": "示例域名知识库", "site": "https://example.com/", "industry": "本地服务", "city": "未填写", "competitors": []},
+    )
+    assert created.status_code == 201
+    merchant_id = created.json()["id"]
+    try:
+        started = client.post("/api/knowledge/jobs", json={"merchant_id": merchant_id})
+        assert started.status_code == 201
+        job_id = started.json()["id"]
+        body = started.json()
+        for _ in range(120):
+            if body["status"] != "running":
+                break
+            time.sleep(0.5)
+            body = client.get(f"/api/knowledge/jobs/{job_id}").json()
+        assert body["status"] == "completed", body
+        assert body["pages"][0]["status"] == "ok"
+        items = client.get("/api/knowledge/items", params={"merchant_id": merchant_id}).json()
+        assert all(item["source_url"].startswith("https://example.com") for item in items)
+        assert all(item["kind"] != "contact" for item in items)
+        assert all(item["kind"] != "address" for item in items)
+        assert all(item["kind"] != "industry" for item in items)
+        assert any("Example Domain" in item["content"] for item in items)
+    finally:
+        _drop(merchant_id)
+
+
+def test_registered_domain_accepts_only_official_host_redirects() -> None:
+    assert registrable_domain("m.lkcoffee.com") == "lkcoffee.com"
+    assert registrable_domain("www.lkcoffee.com") == "lkcoffee.com"
+    assert registrable_domain("www.example.co.uk") == "example.co.uk"
+    assert registrable_domain("foo.github.io") == "foo.github.io"
+    assert registrable_domain("foo.github.io") != registrable_domain("bar.github.io")
+    assert accepted_destination("https://m.lkcoffee.com/about", "https://www.lkcoffee.com/")
+    assert accepted_destination("https://www.haidilao.com/", "https://haidilao.com/")
+    assert not accepted_destination("https://www.lkcoffee.com/", "https://cdn.lkcoffee.com/app")
+    assert not accepted_destination("https://m.lkcoffee.com/about", "https://evil.example/")
+    assert not accepted_destination("https://foo.github.io/", "https://bar.github.io/")
+    assert same_host("https://www.haidilao.com/about", "https://haidilao.com/menu")
+    assert not same_host("https://www.lkcoffee.com/", "https://m.lkcoffee.com/")
+
+
+def test_mobile_redirect_crawls_the_canonical_host_only() -> None:
+    start = "https://m.example.com/about"
+    landed = "https://www.example.com/"
+    home = """<!doctype html><html><head><title>示例咖啡</title></head><body>
+    <a href="/brand">品牌</a>
+    <a href="https://cdn.example.com/app">资源</a>
+    <a href="https://evil.example/out">离开</a>
+    <p>示例咖啡创始于2017年。</p>
+    </body></html>"""
+    fetcher = CountingFetcher(
+        {
+            start: FetchResult(url=start, final_url=landed, status_code=200, headers={"content-type": "text/html"}, body=home, redirects=[start, "https://www.example.com/about", landed]),
+            "https://www.example.com/robots.txt": _page("https://www.example.com/robots.txt", 404, "missing", "text/plain"),
+            "https://www.example.com/brand": _page("https://www.example.com/brand", 200, "<p>品牌页面</p>"),
+        }
+    )
+    outcome = crawl_site(start, fetcher, None)
+    first = outcome.pages[0]
+    assert first.status == "ok", first.error
+    assert first.url == start
+    assert first.final_url == landed
+    assert first.redirects == [start, "https://www.example.com/about", landed]
+    assert any(page.url == "https://www.example.com/brand" for page in outcome.pages)
+    assert "https://www.example.com/robots.txt" in fetcher.calls
+    assert "https://m.example.com/robots.txt" not in fetcher.calls
+    assert all("cdn.example.com" not in call and "evil.example" not in call for call in fetcher.calls)
+
+
+def test_cross_site_redirect_saves_nothing() -> None:
+    start = "https://m.example.com/about"
+    fetcher = CountingFetcher(
+        {
+            start: FetchResult(
+                url=start,
+                final_url="https://evil.example/",
+                status_code=200,
+                headers={"content-type": "text/html"},
+                body="<p>站外广告</p><a href='https://evil.example/more'>more</a>",
+                redirects=[start, "https://evil.example/"],
+            )
+        }
+    )
+    outcome = crawl_site(start, fetcher, None)
+    assert len(outcome.pages) == 1
+    assert outcome.pages[0].status == "failed"
+    assert "离开了商家网站" in outcome.pages[0].error
+    assert outcome.pages[0].items == []
+    assert fetcher.calls == [start]
+
+
+def test_redirect_chain_is_stored() -> None:
+    start = "https://m.example.com/about"
+    landed = "https://www.example.com/"
+    db = SessionLocal()
+    merchant = Merchant(name="域名跳转测试", site=start, industry="餐饮", city="北京")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    fetcher = CountingFetcher(
+        {
+            start: FetchResult(
+                url=start,
+                final_url=landed,
+                status_code=200,
+                headers={"content-type": "text/html"},
+                body="<p>示例咖啡创始于2017年。</p>",
+                redirects=[start, landed],
+            ),
+            "https://www.example.com/robots.txt": _page("https://www.example.com/robots.txt", 404, "missing", "text/plain"),
+        }
+    )
+    try:
+        stored = SessionLocal()
+        row = stored.get(Merchant, merchant_id)
+        assert row is not None
+        from app.knowledge.routes import _library_for
+
+        shelf = _library_for(stored, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=start, status="running")
+        stored.add(job)
+        stored.commit()
+        job_id = job.id
+        stored.close()
+        execute_job(job_id, fetcher=fetcher, use_browser=False)
+        body = client.get(f"/api/knowledge/jobs/{job_id}").json()
+        assert body["status"] == "completed"
+        assert body["pages"][0]["redirect_chain"] == f"{start} → {landed}"
+        assert body["pages"][0]["final_url"] == landed
+    finally:
+        _drop(merchant_id)
+
+
+def test_haidilao_history_comes_from_the_rendered_page() -> None:
+    pages = crawl_site("https://www.haidilao.com/", SafeFetcher(), PlaywrightRenderer()).pages
+    home = pages[0]
+    assert home.status == "ok", home.error
+    history = [item for item in home.items if item.kind == "history"]
+    assert history
+    assert "1994" in history[0].evidence or "简阳" in history[0].evidence
+    assert all(item.evidence for item in home.items)

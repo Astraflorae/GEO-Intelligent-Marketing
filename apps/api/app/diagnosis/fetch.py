@@ -1,0 +1,170 @@
+"""带超时、体积、重定向和地址限制的网页获取。"""
+
+from __future__ import annotations
+
+import ipaddress
+import socket
+import time
+from dataclasses import dataclass, field
+from typing import Protocol
+from urllib.parse import urlsplit, urlunsplit
+
+import httpx
+
+MAX_BYTES = 1_500_000
+TIMEOUT = httpx.Timeout(8.0, connect=4.0)
+MAX_REDIRECTS = 5
+USER_AGENT = "JianYinGEO/1.0 (technical diagnosis; not a training crawler)"
+
+BLOCKED_HOSTS = {"localhost", "localhost.localdomain", "metadata.google.internal"}
+
+
+class UnsafeTarget(Exception):
+    def __init__(self, message: str) -> None:
+        self.message = message
+        super().__init__(message)
+
+
+class LookupFailed(Exception):
+    def __init__(self, message: str) -> None:
+        self.message = message
+        super().__init__(message)
+
+
+@dataclass
+class FetchResult:
+    url: str
+    final_url: str = ""
+    status_code: int | None = None
+    headers: dict[str, str] = field(default_factory=dict)
+    body: str = ""
+    error: str = ""
+    error_kind: str = ""
+    elapsed_ms: int = 0
+    redirects: list[str] = field(default_factory=list)
+
+
+class Fetcher(Protocol):
+    def get(self, url: str) -> FetchResult:
+        """取回一个公开地址。失败时返回结果，不抛出网络异常。"""
+
+
+def is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return bool(ip.is_global)
+
+
+def ensure_public(url: str) -> str:
+    """拒绝非网页协议、带账号的地址，以及本地、内网和保留地址。"""
+    parts = urlsplit(url.strip())
+    if parts.scheme not in {"http", "https"} or not parts.netloc:
+        raise UnsafeTarget("只接受 http 或 https 网址。")
+    if parts.username or parts.password:
+        raise UnsafeTarget("网址里不能带账号。")
+    host = parts.hostname
+    if host is None:
+        raise UnsafeTarget("网址缺少主机名。")
+    lowered = host.lower().rstrip(".")
+    if lowered in BLOCKED_HOSTS or lowered.endswith((".local", ".internal", ".localhost")):
+        raise UnsafeTarget("这个地址不能用于诊断。")
+    try:
+        addresses = [ipaddress.ip_address(lowered)]
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(lowered, None)
+        except socket.gaierror as exc:
+            raise LookupFailed("域名没有解析结果。") from exc
+        addresses = []
+        for info in infos:
+            addresses.append(ipaddress.ip_address(info[4][0]))
+        if not addresses:
+            raise LookupFailed("域名没有解析结果。")
+    for address in addresses:
+        if not is_public_ip(address):
+            raise UnsafeTarget("这个地址指向本地或内网，已拒绝。")
+    return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", parts.query, ""))
+
+
+class SafeFetcher:
+    def get(self, url: str) -> FetchResult:
+        started = time.perf_counter()
+        try:
+            target = ensure_public(url)
+        except LookupFailed as exc:
+            return FetchResult(url=url, error=exc.message, error_kind="dns")
+        except UnsafeTarget as exc:
+            return FetchResult(url=url, error=exc.message, error_kind="blocked")
+
+        def guard(request: httpx.Request) -> None:
+            ensure_public(str(request.url))
+
+        try:
+            with httpx.Client(
+                timeout=TIMEOUT,
+                follow_redirects=True,
+                max_redirects=MAX_REDIRECTS,
+                trust_env=False,
+                event_hooks={"request": [guard]},
+                headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml,text/plain,application/xml;q=0.9,*/*;q=0.1"},
+            ) as client:
+                with client.stream("GET", target) as response:
+                    chunks: list[bytes] = []
+                    size = 0
+                    for chunk in response.iter_bytes():
+                        size += len(chunk)
+                        if size > MAX_BYTES:
+                            return _finish(
+                                url,
+                                str(response.url),
+                                response.status_code,
+                                _headers(response),
+                                "",
+                                "响应超过 1.5 MB，已停止读取。",
+                                "too_large",
+                                started,
+                                _redirects(response),
+                            )
+                        chunks.append(chunk)
+                    body = b"".join(chunks).decode("utf-8", errors="replace")
+                    return _finish(url, str(response.url), response.status_code, _headers(response), body, "", "", started, _redirects(response))
+        except UnsafeTarget as exc:
+            return _finish(url, "", None, {}, "", exc.message, "blocked", started)
+        except LookupFailed as exc:
+            return _finish(url, "", None, {}, "", exc.message, "dns", started)
+        except httpx.TooManyRedirects:
+            return _finish(url, "", None, {}, "", "重定向次数超过 5 次。", "redirect", started)
+        except httpx.TimeoutException:
+            return _finish(url, "", None, {}, "", "请求超时。", "timeout", started)
+        except httpx.HTTPError as exc:
+            return _finish(url, "", None, {}, "", f"请求没有完成：{exc.__class__.__name__}", "network", started)
+
+
+def _headers(response: httpx.Response) -> dict[str, str]:
+    kept = {}
+    for key in ("content-type", "x-robots-tag"):
+        value = response.headers.get(key)
+        if value:
+            kept[key] = value[:180]
+    return kept
+
+
+def _redirects(response: httpx.Response) -> list[str]:
+    chain = [str(item.url) for item in response.history]
+    final = str(response.url)
+    if not chain or chain[-1] != final:
+        chain.append(final)
+    return chain
+
+
+def _finish(
+    url: str,
+    final_url: str,
+    status_code: int | None,
+    headers: dict[str, str],
+    body: str,
+    error: str,
+    error_kind: str,
+    started: float,
+    redirects: list[str] | None = None,
+) -> FetchResult:
+    elapsed = int((time.perf_counter() - started) * 1000)
+    return FetchResult(url, final_url, status_code, headers, body, error, error_kind, elapsed, list(redirects or []))

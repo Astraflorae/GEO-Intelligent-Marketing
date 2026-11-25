@@ -1,0 +1,218 @@
+"""从已取得的 HTML 里按规则摘出商家信息。没有依据的字段不生成条目。"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from html.parser import HTMLParser
+
+from app.diagnosis.extract import content_units
+
+PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目")
+HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|品牌于\s*\d{4}")
+INDUSTRY_MARK = re.compile(r"(?:所属行业|行业分类|行业)[:：]\s*([^\s，。；]{2,16})")
+HOURS_MARK = re.compile(r"营业时间[:：]\s*([0-9]{1,2}[:：][0-9]{2}\s*[-~～至到]+\s*[0-9]{1,2}[:：][0-9]{2})")
+ADDRESS_MARK = re.compile(r"地址[:：]\s*([^\n。]{6,80})")
+STORE_MARK = re.compile(r"(?:门店|入驻城市).{0,24}\d+")
+PHONE_MARK = re.compile(r"(?<!\d)(?:1[3-9]\d{9}|0\d{2,3}-?\d{7,8})(?!\d)")
+EMAIL_MARK = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+FAQ_MARK = re.compile(r"问[:：]\s*([^\n？?]{2,40})[？?]\s*答[:：]\s*([^\n。]{2,120})")
+DETAIL_CLASS = re.compile(r"detail|intro|about|desc|content", re.I)
+
+
+@dataclass
+class ItemDraft:
+    kind: str
+    content: str
+    evidence: str
+
+
+class _Reader(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.title = ""
+        self.description = ""
+        self.site_name = ""
+        self.h1: list[str] = []
+        self.paragraphs: list[str] = []
+        self.lists: list[tuple[str, str]] = []
+        self.heading = ""
+        self.skip = 0
+        self.capture: str | None = None
+        self.buffer: list[str] = []
+        self.summary = ""
+        self.in_details = False
+        self.faqs: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr = {key.lower(): value or "" for key, value in attrs}
+        if tag in {"script", "style", "noscript"}:
+            self.skip += 1
+            return
+        if self.skip:
+            return
+        if tag == "meta":
+            name = attr.get("name", "").lower()
+            prop = attr.get("property", "").lower()
+            if name == "description" and not self.description:
+                self.description = _clean(attr.get("content", ""))
+            if prop == "og:site_name" and not self.site_name:
+                self.site_name = _clean(attr.get("content", ""))
+        if tag == "details":
+            self.in_details = True
+        if tag in {"title", "h1", "h2", "h3", "p", "li", "summary"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
+            self.capture = tag
+            self.buffer = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"script", "style", "noscript"}:
+            self.skip = max(0, self.skip - 1)
+            return
+        if self.skip or self.capture != tag:
+            if tag == "details":
+                self.in_details = False
+            return
+        text = _clean("".join(self.buffer))
+        self.capture = None
+        if not text:
+            return
+        if tag == "title" and not self.title:
+            self.title = text[:200]
+        elif tag == "h1" and len(self.h1) < 4:
+            self.h1.append(text[:80])
+        elif tag in {"h2", "h3"}:
+            self.heading = text[:80]
+        elif tag == "summary":
+            self.summary = text[:80]
+        elif tag in {"p", "div"}:
+            self.paragraphs.append(text[:500])
+            if self.summary and self.in_details:
+                self.faqs.append((self.summary, text[:240]))
+                self.summary = ""
+        elif tag == "li" and self.heading:
+            self.lists.append((self.heading, text[:80]))
+
+    def handle_data(self, data: str) -> None:
+        if self.skip or self.capture is None:
+            return
+        self.buffer.append(data)
+
+
+def extract_items(html: str) -> list[ItemDraft]:
+    reader = _Reader()
+    reader.feed(html)
+    reader.close()
+    visible = "\n".join([reader.title, reader.description, *reader.h1, *reader.paragraphs, *[text for _heading, text in reader.lists]])
+    found: list[ItemDraft] = []
+    brand = reader.site_name or (reader.h1[0] if len(reader.h1) == 1 else "") or _title_name(reader.title)
+    if any(word in brand for word in ("关于", "联系", "登录", "首页")):
+        brand = reader.site_name
+    if 1 < len(brand) <= 20:
+        evidence = reader.site_name or (reader.h1[0] if reader.h1 else reader.title)
+        found.append(ItemDraft("brand_name", brand, evidence or brand))
+    intro = reader.description if content_units(reader.description) >= 12 else _longest(reader.paragraphs)
+    if intro and content_units(intro) >= 12:
+        found.append(ItemDraft("introduction", intro[:240], intro[:240]))
+    industry = INDUSTRY_MARK.search(visible)
+    if industry:
+        found.append(ItemDraft("industry", industry.group(1), industry.group(0)[:80]))
+    history = _history(reader.paragraphs)
+    if history:
+        found.append(ItemDraft("history", history[:240], history[:240]))
+    products = []
+    for heading, text in reader.lists:
+        if PRODUCT_HEADING.search(heading) and 1 < len(text) <= 30 and text not in products:
+            products.append(text)
+            found.append(ItemDraft("products", text, f"{heading}：{text}"))
+        if len(products) >= 6:
+            break
+    stores = []
+    for paragraph in reader.paragraphs:
+        for sentence in re.split(r"[。！]", paragraph):
+            sentence = _clean(sentence)
+            if STORE_MARK.search(sentence) and sentence not in stores:
+                stores.append(sentence[:180])
+                found.append(ItemDraft("stores", sentence[:180], sentence[:180]))
+            if len(stores) >= 3:
+                break
+        if len(stores) >= 3:
+            break
+    for match in HOURS_MARK.finditer(visible):
+        found.append(ItemDraft("hours", _clean(match.group(1)), match.group(0)[:80]))
+        break
+    contacts: list[str] = []
+    for match in list(PHONE_MARK.finditer(visible)) + list(EMAIL_MARK.finditer(visible)):
+        value = match.group(0)
+        if value not in contacts:
+            contacts.append(value)
+            found.append(ItemDraft("contact", value, _window(visible, value)))
+        if len(contacts) >= 4:
+            break
+    addresses: list[str] = []
+    for match in ADDRESS_MARK.finditer(visible):
+        value = _clean(match.group(1))
+        if value and value not in addresses:
+            addresses.append(value)
+            found.append(ItemDraft("address", value, match.group(0)[:120]))
+        if len(addresses) >= 3:
+            break
+    faqs = list(reader.faqs)
+    for match in FAQ_MARK.finditer(visible):
+        faqs.append((match.group(1), match.group(2)))
+    seen_faq: set[str] = set()
+    for question, answer in faqs:
+        content = f"{question} {answer}".strip()
+        if content in seen_faq:
+            continue
+        seen_faq.add(content)
+        found.append(ItemDraft("faq", content[:300], content[:300]))
+        if len(seen_faq) >= 4:
+            break
+    return _unique(found)
+
+
+def _title_name(title: str) -> str:
+    if not title:
+        return ""
+    part = re.split(r"\s[-_|丨]\s", title)[0].strip()
+    return part[:40]
+
+
+def _longest(paragraphs: list[str]) -> str:
+    ranked = [item for item in paragraphs if content_units(item) >= 20 and not item.startswith(("地址", "电话", "邮箱", "营业时间"))]
+    if not ranked:
+        return ""
+    return max(ranked, key=content_units)[:240]
+
+
+def _history(paragraphs: list[str]) -> str:
+    for paragraph in paragraphs:
+        if not HISTORY_MARK.search(paragraph):
+            continue
+        for sentence in re.split(r"[。！]", paragraph):
+            if HISTORY_MARK.search(sentence):
+                return _clean(sentence)
+    return ""
+
+
+def _window(text: str, needle: str) -> str:
+    index = text.find(needle)
+    if index < 0:
+        return needle
+    return _clean(text[max(0, index - 12) : index + len(needle) + 12])
+
+
+def _clean(value: str) -> str:
+    return " ".join(value.split())
+
+
+def _unique(items: list[ItemDraft]) -> list[ItemDraft]:
+    seen: set[tuple[str, str]] = set()
+    kept: list[ItemDraft] = []
+    for item in items:
+        key = (item.kind, _clean(item.content))
+        if not item.content or key in seen:
+            continue
+        seen.add(key)
+        kept.append(item)
+    return kept

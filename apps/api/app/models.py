@@ -1,0 +1,318 @@
+from datetime import datetime
+from uuid import uuid4
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid, func, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+INDUSTRIES = ("餐饮", "医疗", "零售", "本地服务")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Merchant(Base):
+    __tablename__ = "merchants"
+    __table_args__ = (
+        CheckConstraint(
+            "industry in ('餐饮', '医疗', '零售', '本地服务')",
+            name="ck_merchants_industry",
+        ),
+        CheckConstraint("site ~ '^https?://.+'", name="ck_merchants_site"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    site: Mapped[str] = mapped_column(String(300), nullable=False)
+    industry: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    city: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    competitors: Mapped[list["Competitor"]] = relationship(
+        back_populates="merchant",
+        cascade="all, delete-orphan",
+        order_by="Competitor.sort_order",
+    )
+    tasks: Mapped[list["MonitoringTask"]] = relationship(back_populates="merchant")
+    reports: Mapped[list["DiagnosisReport"]] = relationship(back_populates="merchant")
+    library: Mapped["KnowledgeLibrary | None"] = relationship(back_populates="merchant")
+
+
+class Competitor(Base):
+    __tablename__ = "competitors"
+    __table_args__ = (
+        UniqueConstraint("merchant_id", "name", name="uq_competitors_merchant_name"),
+        UniqueConstraint("merchant_id", "sort_order", name="uq_competitors_merchant_order"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    merchant: Mapped[Merchant] = relationship(back_populates="competitors")
+
+
+class MonitoringTask(Base):
+    __tablename__ = "monitoring_tasks"
+    __table_args__ = (CheckConstraint("status in ('configured')", name="ck_monitoring_tasks_status"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    task_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="configured", index=True)
+    description: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    merchant: Mapped[Merchant] = relationship(back_populates="tasks")
+    prompts: Mapped[list["MonitoringPrompt"]] = relationship(
+        back_populates="task",
+        cascade="all, delete-orphan",
+        order_by="MonitoringPrompt.sort_order",
+    )
+    platforms: Mapped[list["MonitoringPlatform"]] = relationship(
+        back_populates="task",
+        cascade="all, delete-orphan",
+        order_by="MonitoringPlatform.sort_order",
+    )
+
+
+class MonitoringPrompt(Base):
+    __tablename__ = "monitoring_prompts"
+    __table_args__ = (UniqueConstraint("task_id", "sort_order", name="uq_monitoring_prompts_order"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    task_id: Mapped[str] = mapped_column(ForeignKey("monitoring_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    prompt_text: Mapped[str] = mapped_column(String(300), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    task: Mapped[MonitoringTask] = relationship(back_populates="prompts")
+
+
+class MonitoringPlatform(Base):
+    __tablename__ = "monitoring_platforms"
+    __table_args__ = (
+        UniqueConstraint("task_id", "platform_name", name="uq_monitoring_platforms_name"),
+        UniqueConstraint("task_id", "sort_order", name="uq_monitoring_platforms_order"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    task_id: Mapped[str] = mapped_column(ForeignKey("monitoring_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    platform_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    task: Mapped[MonitoringTask] = relationship(back_populates="platforms")
+
+
+class DiagnosisReport(Base):
+    __tablename__ = "diagnosis_reports"
+    __table_args__ = (
+        CheckConstraint("status in ('running', 'completed', 'failed')", name="ck_diagnosis_reports_status"),
+        CheckConstraint("extract_mode in ('', 'static', 'rendered', 'render_failed')", name="ck_diagnosis_reports_extract_mode"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=True, index=True)
+    requested_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    final_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="running", index=True)
+    current_step: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    band: Mapped[str] = mapped_column(String(20), nullable=False, server_default="")
+    band_label: Mapped[str] = mapped_column(String(20), nullable=False, server_default="")
+    rule_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    extract_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    extract_evidence: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    summary: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    merchant: Mapped[Merchant | None] = relationship(back_populates="reports")
+    checks: Mapped[list["DiagnosisCheck"]] = relationship(
+        back_populates="report",
+        cascade="all, delete-orphan",
+        order_by="DiagnosisCheck.sort_order",
+    )
+
+
+class DiagnosisCheck(Base):
+    __tablename__ = "diagnosis_checks"
+    __table_args__ = (
+        UniqueConstraint("report_id", "check_key", name="uq_diagnosis_checks_key"),
+        UniqueConstraint("report_id", "sort_order", name="uq_diagnosis_checks_order"),
+        CheckConstraint("status in ('pass', 'warn', 'fail', 'unable')", name="ck_diagnosis_checks_status"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    report_id: Mapped[str] = mapped_column(ForeignKey("diagnosis_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    check_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    title: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    detail: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    suggestion: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    evidence: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    report: Mapped[DiagnosisReport] = relationship(back_populates="checks")
+
+
+class KnowledgeLibrary(Base):
+    __tablename__ = "knowledge_libraries"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    merchant: Mapped[Merchant] = relationship(back_populates="library")
+    jobs: Mapped[list["CrawlJob"]] = relationship(back_populates="library")
+    items: Mapped[list["KnowledgeItem"]] = relationship(back_populates="library")
+
+
+class CrawlJob(Base):
+    __tablename__ = "crawl_jobs"
+    __table_args__ = (CheckConstraint("status in ('running', 'completed', 'failed')", name="ck_crawl_jobs_status"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    library_id: Mapped[str] = mapped_column(ForeignKey("knowledge_libraries.id", ondelete="CASCADE"), nullable=False, index=True)
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    requested_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="running", index=True)
+    current_step: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    pages_found: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    pages_done: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    library: Mapped[KnowledgeLibrary] = relationship(back_populates="jobs")
+    pages: Mapped[list["CrawledPage"]] = relationship(back_populates="job", cascade="all, delete-orphan", order_by="CrawledPage.created_at")
+
+
+class CrawledPage(Base):
+    __tablename__ = "crawled_pages"
+    __table_args__ = (
+        UniqueConstraint("job_id", "url", name="uq_crawled_pages_job_url"),
+        CheckConstraint("status in ('ok', 'failed')", name="ck_crawled_pages_status"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    job_id: Mapped[str] = mapped_column(ForeignKey("crawl_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    url: Mapped[str] = mapped_column(String(500), nullable=False)
+    final_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    redirect_chain: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    title: Mapped[str] = mapped_column(String(200), nullable=False, server_default="")
+    summary: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    extract_mode: Mapped[str] = mapped_column(String(20), nullable=False, server_default="")
+    depth: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    job: Mapped[CrawlJob] = relationship(back_populates="pages")
+
+
+class KnowledgeItem(Base):
+    __tablename__ = "knowledge_items"
+    __table_args__ = (
+        CheckConstraint(
+            "kind in ('brand_name', 'introduction', 'industry', 'history', 'products', 'stores', 'hours', 'contact', 'address', 'faq')",
+            name="ck_knowledge_items_kind",
+        ),
+        CheckConstraint("review_status in ('pending', 'confirmed', 'rejected', 'needs_review')", name="ck_knowledge_items_review"),
+        CheckConstraint("trust_status in ('extracted', 'conflict', 'manual')", name="ck_knowledge_items_trust"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    library_id: Mapped[str] = mapped_column(ForeignKey("knowledge_libraries.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("crawl_jobs.id", ondelete="SET NULL"), nullable=True, index=True)
+    page_id: Mapped[str | None] = mapped_column(ForeignKey("crawled_pages.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    source_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    evidence: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    review_status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending", index=True)
+    trust_status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="extracted")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    library: Mapped[KnowledgeLibrary] = relationship(back_populates="items")
+
+
+class RetrievalQuery(Base):
+    __tablename__ = "retrieval_queries"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    question: Mapped[str] = mapped_column(String(500), nullable=False)
+    merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id", ondelete="SET NULL"), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
+    confirmed_only: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    result_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id", ondelete="SET NULL"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(120), nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    messages: Mapped[list["ChatMessage"]] = relationship(back_populates="conversation", cascade="all, delete-orphan", order_by="ChatMessage.created_at")
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        CheckConstraint("role in ('user', 'assistant')", name="ck_chat_messages_role"),
+        CheckConstraint("status in ('completed', 'failed', 'unconfigured', 'no_knowledge')", name="ck_chat_messages_status"),
+        CheckConstraint("trust in ('grounded', 'unverified', 'not_applicable')", name="ck_chat_messages_trust"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="completed")
+    trust: Mapped[str] = mapped_column(String(20), nullable=False, server_default="not_applicable")
+    model_name: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    conversation: Mapped[Conversation] = relationship(back_populates="messages")
+    sources: Mapped[list["MessageSource"]] = relationship(back_populates="message", cascade="all, delete-orphan")
+
+
+class MessageSource(Base):
+    __tablename__ = "message_sources"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    message_id: Mapped[str] = mapped_column(ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id: Mapped[str | None] = mapped_column(ForeignKey("knowledge_items.id", ondelete="SET NULL"), nullable=True, index=True)
+    merchant_name: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
+    kind_label: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
+    review_status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="")
+    content: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    evidence: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    source_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    score: Mapped[float] = mapped_column(Float, nullable=False, server_default="0")
+    cited: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    passage_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("page_passages.id", ondelete="SET NULL"), nullable=True, index=True)
+    message: Mapped[ChatMessage] = relationship(back_populates="sources")
+
+
+class PagePassage(Base):
+    __tablename__ = "page_passages"
+    __table_args__ = (UniqueConstraint("library_id", "content_hash", name="uq_page_passages_library_hash"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    library_id: Mapped[str] = mapped_column(ForeignKey("knowledge_libraries.id", ondelete="CASCADE"), nullable=False, index=True)
+    merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id", ondelete="SET NULL"), nullable=True, index=True)
+    page_id: Mapped[str | None] = mapped_column(ForeignKey("crawled_pages.id", ondelete="SET NULL"), nullable=True, index=True)
+    source_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    embedding: Mapped[list[float] | None] = mapped_column(JSONB, nullable=True)
+    crawled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
