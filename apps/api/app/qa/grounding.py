@@ -31,6 +31,7 @@ def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str
                     f"条目 {hit.item_id}",
                     f"商家：{hit.merchant_name}",
                     f"类型：{hit.kind_label}",
+                    f"栏目：{hit.section_title or '未标注'}",
                     f"资料性质：{nature}",
                     f"来源判定：{hit.source_class or 'unknown'}",
                     f"机器可信度：{hit.credibility_score}",
@@ -56,8 +57,11 @@ def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str
         "网页若把相关表述写成使命、愿景、理念或价值观，而问题问的是品牌理念，就依据原文回答，并保留原文用词。"
         "资料里已经有能回答问题的语句时，不要因为缺少人工确认或用词不完全相同就拒绝。"
         "资料只覆盖问题的一部分时，回答已有证据的部分，并写明其余没有资料。"
+        "answer 使用 Markdown：可用段落、列表、表格，不要输出未闭合的 JSON，不要把 JSON 键名展示给用户。"
+        "问流程或步骤时，按资料中的先后顺序列出，不要打乱。"
+        "问列出若干商品时，只写资料里出现的具体名称；栏目名（如畅销产品）不是商品。数量不足时写明资料里只有这些，不要编造。"
         f"只有没有任何资料涉及这个问题时，才只回答：{NO_KNOWLEDGE}"
-        "输出 JSON，对象包含 answer、cited_item_ids、conflict_note。"
+        "输出一个 JSON 对象，字段为 answer、cited_item_ids、conflict_note。answer 是给用户看的 Markdown 字符串。"
         "cited_item_ids 只能填写这次回答实际用到的条目编号。"
     )
     user = f"{conflict_line}{stale_line}{low_line}问题：{question}\n\n资料：\n\n" + "\n\n".join(blocks)
@@ -74,27 +78,98 @@ def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:
 
 
 def visible_answer(raw: str) -> str:
-    match = re.search(r'"answer"\s*:\s*"((?:\\.|[^"\\])*)', raw)
-    if not match:
+    text = _strip_fence(raw)
+    match = re.search(r'"answer"\s*:\s*"((?:\\.|[^"\\])*)', text)
+    if match:
+        return _looks_clean(_decode_partial(match.group(1)), nested=True)
+    if _looks_like_json(text):
         return ""
-    return _decode_partial(match.group(1))
+    return _looks_clean(text.strip(), nested=True)
 
 
 def parse_output(raw: str) -> dict[str, object]:
-    text = raw.strip()
+    text = _strip_fence(raw)
+    parsed = _load_json_object(text)
+    if isinstance(parsed, dict):
+        answer = parsed.get("answer")
+        if isinstance(answer, list):
+            answer = "\n".join(str(item) for item in answer)
+        return {
+            "answer": _looks_clean(str(answer or "").strip()),
+            "cited_item_ids": parsed.get("cited_item_ids") or [],
+            "conflict_note": parsed.get("conflict_note") or "",
+        }
+    extracted = visible_answer(text)
+    if extracted:
+        return {"answer": extracted, "cited_item_ids": _ids_from_text(text), "conflict_note": ""}
+    if _looks_like_json(text):
+        return {"answer": "", "cited_item_ids": [], "conflict_note": ""}
+    return {"answer": _looks_clean(text), "cited_item_ids": [], "conflict_note": ""}
+
+
+def _strip_fence(raw: str) -> str:
+    text = (raw or "").strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?", "", text).strip()
         text = re.sub(r"```$", "", text).strip()
+    return text
+
+
+def _looks_like_json(text: str) -> bool:
+    compact = text.lstrip()
+    return compact.startswith("{") and '"answer"' in compact[:80]
+
+
+def _looks_clean(text: str, nested: bool = False) -> str:
+    value = (text or "").strip()
+    if _looks_like_json(value):
+        if nested:
+            return ""
+        inner = visible_answer(value)
+        return inner if inner and not _looks_like_json(inner) else ""
+    if value.startswith('"answer"') or value.startswith("'answer'"):
+        return ""
+    return value
+
+
+def _load_json_object(text: str) -> dict | None:
     start = text.find("{")
-    end = text.rfind("}")
-    if start >= 0 and end > start:
+    if start < 0:
+        return None
+    snippet = text[start:]
+    try:
+        parsed, _index = json.JSONDecoder().raw_decode(snippet)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        pass
+    repaired = _repair_json(snippet)
+    if repaired:
         try:
-            parsed = json.loads(text[start : end + 1])
+            parsed = json.loads(repaired)
+            return parsed if isinstance(parsed, dict) else None
         except json.JSONDecodeError:
-            parsed = None
-        if isinstance(parsed, dict):
-            return parsed
-    return {"answer": text, "cited_item_ids": [], "conflict_note": ""}
+            return None
+    return None
+
+
+def _repair_json(text: str) -> str:
+    if not text.lstrip().startswith("{"):
+        return ""
+    body = text.rstrip()
+    if body.count('"') % 2 == 1:
+        body += '"'
+    opens = body.count("{") - body.count("}")
+    opens = max(opens, 0)
+    brackets = body.count("[") - body.count("]")
+    brackets = max(brackets, 0)
+    return body + ("]" * brackets) + ("}" * max(opens, 1))
+
+
+def _ids_from_text(text: str) -> list[str]:
+    match = re.search(r'"cited_item_ids"\s*:\s*\[([^\]]*)', text)
+    if not match:
+        return []
+    return [item.strip(' "') for item in match.group(1).split(",") if item.strip(' "')]
 
 
 def _overlap_chars(answer: str, content: str) -> int:
@@ -124,6 +199,7 @@ def _should_backfill(answer: str, hit: EvidenceHit) -> bool:
 def finalize(raw: str, hits: list[EvidenceHit]) -> tuple[str, str, list[str], str, str]:
     parsed = parse_output(raw)
     answer = str(parsed.get("answer") or "").strip()
+    answer = _looks_clean(answer)
     cited = [str(item) for item in parsed.get("cited_item_ids") or [] if str(item)]
     note = str(parsed.get("conflict_note") or "").strip()
     allowed = {hit.item_id for hit in hits}

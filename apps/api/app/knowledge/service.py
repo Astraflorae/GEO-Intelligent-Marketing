@@ -116,6 +116,9 @@ def _store_page(db: Session, job: CrawlJob, page: PageDraft) -> None:
                 evidence=draft.evidence[:4000] or content,
                 review_status="pending",
                 trust_status="extracted",
+                section_title=(getattr(draft, "section_title", "") or "")[:120],
+                section_path=(getattr(draft, "section_path", "") or row.title or "")[:240],
+                entity_key=(getattr(draft, "entity_key", "") or "")[:120],
             )
         )
 

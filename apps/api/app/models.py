@@ -254,6 +254,9 @@ class KnowledgeItem(Base):
         ForeignKey("knowledge_conflicts.id", ondelete="SET NULL"), nullable=True, index=True
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    section_title: Mapped[str] = mapped_column(String(120), nullable=False, server_default="", deferred=True)
+    section_path: Mapped[str] = mapped_column(String(240), nullable=False, server_default="", deferred=True)
+    entity_key: Mapped[str] = mapped_column(String(120), nullable=False, server_default="", deferred=True)
     library: Mapped[KnowledgeLibrary] = relationship(back_populates="items")
     conflict_group: Mapped["KnowledgeConflict | None"] = relationship(foreign_keys=[conflict_group_id])
 
@@ -350,6 +353,7 @@ class PagePassage(Base):
     snippet: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     image_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="", deferred=True)
     ocr_confidence: Mapped[float | None] = mapped_column(Float, nullable=True, deferred=True)
+    section_title: Mapped[str] = mapped_column(String(120), nullable=False, server_default="", deferred=True)
 
 
 class KnowledgeConflict(Base):

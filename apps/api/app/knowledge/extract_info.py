@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 from app.diagnosis.extract import content_units
+from app.knowledge.limits import PRODUCT_ITEM_CAP
 
 PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目|茶饮")
 HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|创办于|品牌于\s*\d{4}|\d{4}\s*年(?:正式)?成立")
@@ -49,11 +50,21 @@ PRODUCT_BOX = re.compile(r"best-selling|product-name|goods-name|sku-name|menu-na
 JSON_LD = re.compile(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
 
 
+PRODUCT_SECTION = re.compile(r"畅销|热销|爆款|产品|饮品|商品|menu|selling", re.I)
+GENERIC_PRODUCT = re.compile(
+    r"^(?:畅销|热销|爆款)?(?:产品|商品|饮品|服务)(?:一览|列表|中心)?$|^best[- ]selling(?: products)?$|核心品类|季节限定新品|品牌联名",
+    re.I,
+)
+
+
 @dataclass
 class ItemDraft:
     kind: str
     content: str
     evidence: str
+    section_title: str = ""
+    section_path: str = ""
+    entity_key: str = ""
 
 
 class _Reader(HTMLParser):
@@ -73,8 +84,9 @@ class _Reader(HTMLParser):
         self.in_details = False
         self.faqs: list[tuple[str, str]] = []
         self.process: list[tuple[str, str]] = []
-        self.products: list[str] = []
+        self.products: list[tuple[str, str]] = []
         self.box = False
+        self.box_class = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr = {key.lower(): value or "" for key, value in attrs}
@@ -98,10 +110,11 @@ class _Reader(HTMLParser):
             self.capture = tag
             self.buffer = []
             self.box = bool(tag == "div" and PRODUCT_BOX.search(attr.get("class", "")))
+            self.box_class = attr.get("class", "") if self.box else self.box_class
         if tag == "img":
             alt = _clean(attr.get("alt", "") or attr.get("title", ""))
             if _product_label(alt):
-                self.products.append(alt)
+                self.products.append((alt, self.heading))
 
     def handle_endtag(self, tag: str) -> None:
         if tag in {"script", "style", "noscript"}:
@@ -126,9 +139,9 @@ class _Reader(HTMLParser):
         elif tag in {"p", "div", "td", "article", "figcaption"}:
             self.paragraphs.append(text[:500])
             if self.box and _product_label(text):
-                self.products.append(text[:40])
+                self.products.append((text[:40], self.heading or _section_from_class(self.box_class)))
             if tag == "figcaption" and _product_label(text):
-                self.products.append(text[:40])
+                self.products.append((text[:40], self.heading))
             if self.summary and self.in_details:
                 self.faqs.append((self.summary, text[:240]))
                 self.summary = ""
@@ -174,18 +187,20 @@ def extract_items(html: str) -> list[ItemDraft]:
     history = _history([reader.description, *reader.h1, *reader.paragraphs])
     if history:
         found.append(ItemDraft("history", history[:240], history[:240]))
-    products = []
+    products: list[str] = []
     for heading, text in reader.lists:
         if PRODUCT_HEADING.search(heading) and _product_label(text) and text not in products:
             products.append(text)
-            found.append(ItemDraft("products", text, f"{heading}：{text}"))
-        if len(products) >= 8:
+            found.append(_product_draft(text, heading, f"{heading}：{text}"))
+        if len(products) >= PRODUCT_ITEM_CAP:
             break
-    for name in [*reader.products, *_json_ld_products(html)]:
+    named = [(name, heading) for name, heading in reader.products] + [(name, "结构化产品") for name in _json_ld_products(html)]
+    for name, heading in named:
         if name not in products and _product_label(name):
             products.append(name)
-            found.append(ItemDraft("products", name[:40], name[:80]))
-        if len(products) >= 12:
+            section = heading if heading and PRODUCT_SECTION.search(heading) else heading
+            found.append(_product_draft(name[:40], section, f"{section}：{name}"[:80] if section else name[:80]))
+        if len(products) >= PRODUCT_ITEM_CAP:
             break
     stores = []
     for paragraph in reader.paragraphs:
@@ -274,11 +289,32 @@ def _clean(value: str) -> str:
     return " ".join(value.split())
 
 
+def _section_from_class(css: str) -> str:
+    blob = (css or "").lower()
+    if "best-selling" in blob or "hot-sale" in blob:
+        return "热销商品"
+    if "product" in blob or "goods" in blob:
+        return "产品"
+    return ""
+
+
+def _product_draft(name: str, section: str, evidence: str) -> ItemDraft:
+    title = _clean(section)[:80]
+    path = " / ".join(part for part in (title,) if part)
+    return ItemDraft("products", name, evidence, title, path, _entity_key(name))
+
+
+def _entity_key(text: str) -> str:
+    return re.sub(r"[\s\-_/]+", "", _clean(text)).casefold()[:80]
+
+
 def _product_label(text: str) -> bool:
     value = _clean(text)
     if not (1 < len(value) <= 30) or value.casefold() in SOCIAL_PRODUCTS:
         return False
     lowered = value.casefold()
+    if GENERIC_PRODUCT.search(value) or GENERIC_PRODUCT.search(lowered):
+        return False
     if any(word in value or word in lowered for word in ("关于", "登录", "首页", "配料", "成分", "售价", "销量", "￥", "¥", "logo", "icon")):
         return False
     return bool(re.search(r"[\u4e00-\u9fffA-Za-z]", value))

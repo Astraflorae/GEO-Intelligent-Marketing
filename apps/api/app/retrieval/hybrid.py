@@ -18,6 +18,7 @@ from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import process_query
 from app.retrieval.ranker import rank
 from app.retrieval.retriever import retrieve
+from app.retrieval.adapt import classify_intent, fetch_limit, shape_hits
 from app.retrieval.service import RetrievalOutcome
 
 VECTOR_FLOOR = 0.60
@@ -41,9 +42,20 @@ def _corpus_present(db: Session, merchants: list[str] | None) -> bool:
     return db.scalar(item_q) is not None or db.scalar(passage_q) is not None
 
 
-def search_for_answer(db: Session, question: str, merchant_id: str, kind: str, confirmed_only: bool, limit: int = 6) -> RetrievalOutcome:
-    outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, limit)
+def search_for_answer(
+    db: Session,
+    question: str,
+    merchant_id: str,
+    kind: str,
+    confirmed_only: bool,
+    limit: int | None = None,
+    baseline: bool = False,
+) -> RetrievalOutcome:
+    intent, requested = classify_intent(question)
+    fetch = fetch_limit(intent, requested, baseline=baseline) if limit is None else limit
+    outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, fetch)
     hits = _focus_hits(outcome.hits, outcome.processed)
+    hits = shape_hits(hits, intent, requested, baseline=baseline)
     message = outcome.message if hits else _empty_message(_corpus_present(db, _merchant_ids(db, merchant_id, outcome.processed.merchant_hint)))
     outcome = RetrievalOutcome(outcome.processed, hits, message, outcome.diagnostics)
     db.add(
@@ -300,6 +312,8 @@ def _passage_hit(passage: PagePassage, merchant_name: str, merchant_site: str, m
         source_class=source,
         credibility_score=cred,
         freshness_status=fresh,
+        section_title=getattr(passage, "section_title", "") or "",
+        entity_key="",
     )
 
 

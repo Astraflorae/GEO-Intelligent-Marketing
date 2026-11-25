@@ -55,7 +55,7 @@ def answer_events(
     db.add(user)
     db.commit()
     merchant_id = conversation.merchant_id or ""
-    outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only, limit=6)
+    outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only)
     hits, low_cred = select_qa_hits(outcome.hits, min_credibility)
     yield "sources", {"sources": [_source_payload(hit, False) for hit in hits]}
     provider = getattr(model, "provider", "") or provider_name()
@@ -75,16 +75,25 @@ def answer_events(
         for delta in model.stream(messages):
             raw += delta
             current = visible_answer(raw)
+            if current.startswith("{") or '"answer"' in current[:24]:
+                continue
             if len(current) > len(shown) and current.startswith(shown):
                 fresh = current[len(shown) :]
                 shown = current
-                yield "token", {"text": fresh}
+                if fresh and not fresh.startswith("{"):
+                    yield "token", {"text": fresh}
     except ModelCallError as exc:
         message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider)
         yield "error", {"message": exc.message}
         yield "done", message
         return
+    if not visible_answer(raw) and getattr(model, "last_finish_reason", "") == "length":
+        raw = model.complete(messages)
     answer, trust, cited, _note, refuse_reason = finalize(raw, hits)
+    if getattr(model, "last_finish_reason", "") == "length" and answer and not answer.endswith("。"):
+        notice = "（回答因长度限制被截断，以上为已生成部分。）"
+        if notice not in answer:
+            answer = f"{answer}\n{notice}"
     if low_cred and LOW_CRED_HINT[:4] not in answer and "可信度不足" not in answer and "不能当作已核实事实" not in answer:
         answer = f"{answer}\n{LOW_CRED_HINT}".strip()
     operating = any(hit.kind in OPERATING_KINDS for hit in hits)

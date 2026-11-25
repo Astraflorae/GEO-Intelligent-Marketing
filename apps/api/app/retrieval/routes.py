@@ -55,6 +55,9 @@ class HitOut(BaseModel):
     source_class: str = ""
     credibility_score: int = 0
     freshness_status: str = ""
+    section_title: str = ""
+    section_path: str = ""
+    entity_key: str = ""
 
 
 class SearchOut(BaseModel):
@@ -128,6 +131,9 @@ def _hit(item: EvidenceHit, debug: bool) -> HitOut:
         source_class=item.source_class,
         credibility_score=item.credibility_score,
         freshness_status=item.freshness_status,
+        section_title=item.section_title,
+        section_path=item.section_path,
+        entity_key=item.entity_key,
     )
 
 

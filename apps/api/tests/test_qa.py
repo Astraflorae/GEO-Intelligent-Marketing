@@ -255,3 +255,19 @@ def test_refusal_is_not_rewritten_as_pending_evidence() -> None:
     assert "品牌理念" not in [term.text for term in processed.terms if term.role == "token"]
 
 
+def test_truncated_json_is_not_shown_to_users() -> None:
+    from app.qa.grounding import finalize, parse_output, visible_answer
+
+    raw = '{"answer": "加盟流程：\\n1. 提交申请\\n2. 面试评估'
+    parsed = parse_output(raw)
+    assert "提交申请" in str(parsed["answer"])
+    assert '"answer"' not in str(parsed["answer"])
+    visible = visible_answer(raw)
+    assert visible.startswith("加盟流程")
+    assert "{" not in visible
+    answer, _trust, _cited, _note, _reason = finalize(raw, [])
+    assert "提交申请" in answer
+    assert "cited_item_ids" not in answer
+    assert not answer.strip().startswith("{")
+
+

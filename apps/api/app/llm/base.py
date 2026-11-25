@@ -14,6 +14,7 @@ class ModelCallError(Exception):
 class LanguageModel:
     name = ""
     provider = ""
+    last_finish_reason = ""
 
     def complete(self, messages: list[dict[str, str]]) -> str:
         raise NotImplementedError

@@ -37,6 +37,7 @@ class OpenAICompatibleModel(LanguageModel):
     def stream(self, messages: list[dict[str, str]]) -> Iterator[str]:
         payload = self._payload(messages, stream=True)
         payload.pop("response_format", None)
+        self.last_finish_reason = ""
         try:
             with httpx.stream("POST", self._url(), headers=self._headers(), json=payload, timeout=self.timeout, trust_env=False) as response:
                 if response.status_code >= 400:
@@ -55,7 +56,11 @@ class OpenAICompatibleModel(LanguageModel):
                     choices = chunk.get("choices") or []
                     if not choices:
                         continue
-                    delta = choices[0].get("delta") or {}
+                    choice = choices[0]
+                    reason = choice.get("finish_reason") or choice.get("finishReason")
+                    if reason:
+                        self.last_finish_reason = str(reason)
+                    delta = choice.get("delta") or {}
                     text = delta.get("content") or ""
                     if text:
                         yield text
@@ -95,6 +100,7 @@ class OpenAICompatibleModel(LanguageModel):
         if not choices:
             raise ModelCallError("模型没有返回内容。")
         message = choices[0].get("message") or {}
+        self.last_finish_reason = str(choices[0].get("finish_reason") or "")
         content = message.get("content") or ""
         if not content.strip():
             raise ModelCallError("模型返回了空内容。")

@@ -277,6 +277,50 @@ export function QaPage() {
   );
 }
 
+function unwrapJsonAnswer(text: string) {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") || !trimmed.includes('"answer"')) return trimmed;
+  const match = trimmed.match(/"answer"\s*:\s*"((?:\\.|[^"\\])*)/);
+  if (!match) return "回答不完整，没有展示原始 JSON。";
+  return match[1].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+}
+
+function MarkdownBody({ text }: { text: string }) {
+  const blocks = text.split(/\n{2,}/);
+  return (
+    <div className="space-y-3">
+      {blocks.map((block, index) => {
+        const rows = block.split("\n").map((line) => line.trimEnd());
+        if (rows.every((line) => line.includes("|") && line.split("|").length >= 3)) {
+          return (
+            <table key={index} className="w-full border-collapse text-sm">
+              <tbody>
+                {rows.filter((line) => !/^\|?\s*-{2,}/.test(line)).map((line) => (
+                  <tr key={line}>
+                    {line.split("|").filter((cell, cellIndex, all) => !(cellIndex === 0 && cell.trim() === "") && !(cellIndex === all.length - 1 && cell.trim() === "")).map((cell) => (
+                      <td key={cell} className="border-b border-line py-1 pr-3">{cell.trim()}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+        }
+        if (rows.every((line) => /^[-*•]\s+/.test(line) || /^\d+[.)、]\s+/.test(line))) {
+          return (
+            <ul key={index} className="list-disc space-y-1 pl-5">
+              {rows.map((line) => (
+                <li key={line}>{line.replace(/^[-*•]\s+/, "").replace(/^\d+[.)、]\s+/, "")}</li>
+              ))}
+            </ul>
+          );
+        }
+        return <p key={index} className="whitespace-pre-wrap">{block}</p>;
+      })}
+    </div>
+  );
+}
+
 function excerpt(text: string, limit = 160) {
   const flat = text.replace(/\s+/g, " ").trim();
   if (flat.length <= limit) return flat;
@@ -330,7 +374,9 @@ function AssistantBody({
   const canDelete = !item.streaming && !item.id.startsWith("live-");
   return (
     <div>
-      <p className="whitespace-pre-wrap text-base leading-8 text-ink">{item.content || (item.streaming ? "" : "还没有生成文字。")}</p>
+      <div className="text-base leading-8 text-ink">
+        {item.content ? <MarkdownBody text={unwrapJsonAnswer(item.content)} /> : item.streaming ? null : <p>还没有生成文字。</p>}
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-jade px-3 py-1 text-ink">{answerState(item)}</span>
         {!item.streaming && item.sources.length > 0 ? <span className="text-muted">已检索 {item.sources.length} 条，引用 {cited} 条</span> : null}

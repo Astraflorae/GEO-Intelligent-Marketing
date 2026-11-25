@@ -42,7 +42,9 @@ class _Visible(HTMLParser):
         if tag in SKIP_TAGS or any(word in marker for word in ("footer", "navbar", "nav-menu", "breadcrumb", "copyright", "site-nav")):
             self.skip = 1
             return
-        if tag in {"p", "li", "h1", "h2", "h3", "h4", "br", "div", "section", "article", "tr", "a"}:
+        if tag in {"h1", "h2", "h3", "h4"}:
+            self.parts.append("\n## ")
+        elif tag in {"p", "li", "br", "div", "section", "article", "tr", "a"}:
             self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
@@ -87,35 +89,51 @@ def _separate_chrome(line: str) -> str:
 
 
 def chunk_text(text: str) -> list[str]:
+    return [content for _section, content in chunk_sections(text)]
+
+
+def chunk_sections(text: str) -> list[tuple[str, str]]:
     pieces = [part.strip() for part in re.split(r"(?<=[。！？\n])", text) if part.strip()]
-    chunks: list[str] = []
+    chunks: list[tuple[str, str]] = []
     current = ""
+    section = ""
     for piece in pieces:
+        heading = piece.lstrip("#").strip() if piece.startswith("##") else ""
+        if heading and len(heading) <= 40:
+            if current.strip():
+                chunks.append((section, current.strip()))
+                current = ""
+            section = heading
+            continue
         if len(current) + len(piece) > CHUNK_SIZE and current:
-            chunks.append(current.strip())
+            chunks.append((section, current.strip()))
             current = current[-CHUNK_OVERLAP:] + piece
         else:
             current += piece
     if current.strip():
-        chunks.append(current.strip())
-    kept: list[str] = []
-    for chunk in chunks:
+        chunks.append((section, current.strip()))
+    kept: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for heading, chunk in chunks:
         compact = " ".join(chunk.split())
         if len(compact) < 24 or NOISE.search(compact):
             continue
-        if compact not in kept:
-            kept.append(compact)
+        if compact in seen:
+            continue
+        seen.add(compact)
+        kept.append((heading[:120], compact))
     return kept
 
 
 def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> None:
-    chunks = chunk_text(text)
-    if not chunks:
+    sections = chunk_sections(text)
+    if not sections:
         return
+    chunks = [content for _heading, content in sections]
     vectors = embed_passages(chunks)
     now = datetime.now(UTC)
     fresh: set[str] = set()
-    for content, vector in zip(chunks, vectors, strict=True):
+    for (heading, content), vector in zip(sections, vectors, strict=True):
         digest = hashlib.sha256(" ".join(content.split()).encode("utf-8")).hexdigest()
         fresh.add(digest)
         existing = db.scalar(select(PagePassage).where(PagePassage.library_id == job.library_id, PagePassage.content_hash == digest))
@@ -123,6 +141,7 @@ def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> N
             existing.crawled_at = now
             existing.page_id = page.id
             existing.merchant_id = job.merchant_id
+            existing.section_title = heading[:120]
             if vector:
                 existing.embedding = vector
             if _prefer(page.final_url or page.url, existing.source_url):
@@ -142,6 +161,7 @@ def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> N
                 embedding=vector,
                 crawled_at=now,
                 snippet=make_snippet(content),
+                section_title=heading[:120],
             )
         )
     source = (page.final_url or page.url)[:500].rstrip("/")
