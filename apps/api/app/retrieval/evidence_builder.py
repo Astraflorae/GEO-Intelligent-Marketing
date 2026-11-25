@@ -36,6 +36,9 @@ class EvidenceHit:
     credibility_score: int = 0
     freshness_status: str = ""
     conflict_group_id: str | None = None
+    section_title: str = ""
+    section_path: str = ""
+    entity_key: str = ""
 
 
 def build(ranked: list[Ranked], limit: int) -> list[EvidenceHit]:
@@ -65,6 +68,9 @@ def build(ranked: list[Ranked], limit: int) -> list[EvidenceHit]:
                 credibility_score=item.credibility_score or int(source.credibility_score or 0),
                 freshness_status=source.freshness_status or "",
                 conflict_group_id=source.conflict_group_id,
+                section_title=getattr(source, "section_title", "") or "",
+                section_path=getattr(source, "section_path", "") or "",
+                entity_key=getattr(source, "entity_key", "") or "",
             )
         )
     return hits

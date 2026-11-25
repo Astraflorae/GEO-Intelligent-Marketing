@@ -71,9 +71,9 @@ class CitingModel(LanguageModel):
             answer = "资料中的营业时间是 09:00-18:00。"
         else:
             answer = "已根据资料回答。"
-        payload = json.dumps({"answer": answer, "cited_item_ids": ids, "conflict_note": ""}, ensure_ascii=False)
-        yield payload[:24]
-        yield payload[24:]
+        yield answer
+        if ids:
+            yield "\nCITED: " + ",".join(ids)
 
 
 class WildModel(LanguageModel):
@@ -253,5 +253,139 @@ def test_refusal_is_not_rewritten_as_pending_evidence() -> None:
     assert processed.merchant_hint == "蜜雪冰城"
     assert "使命" in processed.content_terms
     assert "品牌理念" not in [term.text for term in processed.terms if term.role == "token"]
+
+
+def test_plain_stream_emits_tokens_without_json() -> None:
+    from app.qa.grounding import visible_answer
+
+    shown = ""
+    tokens = []
+    raw = ""
+    for piece in ["加盟", "流程：", "\n1. 申请", "\nCITED: abc"]:
+        raw += piece
+        current = visible_answer(raw)
+        if len(current) > len(shown) and current.startswith(shown):
+            tokens.append(current[len(shown) :])
+            shown = current
+    assert "".join(tokens) == "加盟流程：\n1. 申请"
+    assert "{" not in "".join(tokens)
+
+
+def test_truncated_json_is_not_shown_to_users() -> None:
+    from app.qa.grounding import finalize, parse_output, visible_answer
+
+    raw = '{"answer": "加盟流程：\\n1. 提交申请\\n2. 面试评估'
+    parsed = parse_output(raw)
+    assert "提交申请" in str(parsed["answer"])
+    assert '"answer"' not in str(parsed["answer"])
+    visible = visible_answer(raw)
+    assert visible.startswith("加盟流程")
+    assert "{" not in visible
+    answer, _trust, _cited, _note, _reason = finalize(raw, [])
+    assert "提交申请" in answer
+    assert "cited_item_ids" not in answer
+    assert not answer.strip().startswith("{")
+
+
+def test_context_is_capped_and_compact() -> None:
+    from datetime import UTC, datetime
+
+    from app.qa.grounding import context_messages
+    from app.knowledge.limits import QA_CONTEXT_CHARS
+    from app.retrieval.evidence_builder import EvidenceHit
+
+    now = datetime.now(UTC)
+    hits = []
+    for i in range(19):
+        hits.append(
+            EvidenceHit(
+                rank=i + 1,
+                item_id=f"hit-{i}",
+                merchant_id="m",
+                merchant_name="甲",
+                kind="products",
+                kind_label="产品",
+                content=("畅销商品" + str(i)) * 40,
+                review_status="pending",
+                trust_status="extracted",
+                source_url="https://example.test/",
+                evidence="摘录" * 80,
+                extracted_at=now,
+                updated_at=now,
+                score=0.5,
+                matched_terms=[],
+                snippet=("畅销商品" + str(i)) * 40,
+                credibility_score=80,
+            )
+        )
+    messages = context_messages("畅销产品有哪些", hits, [], False, [("user", "上一问" * 80), ("assistant", "上一答" * 80)])
+    user = messages[1]["content"]
+    assert len(user) <= QA_CONTEXT_CHARS + 800
+    assert "近期对话" in messages[0]["content"]
+    assert "上一问" not in user
+    assert user.count("条目 hit-") <= 19
+
+
+def test_length_truncation_is_continued(monkeypatch) -> None:
+    class TruncationModel(LanguageModel):
+        name = "truncation-model"
+        calls = 0
+
+        def stream(self, messages):
+            TruncationModel.calls += 1
+            if TruncationModel.calls == 1:
+                self.last_finish_reason = "length"
+                yield "加盟第一步是在线申请"
+                return
+            self.last_finish_reason = "stop"
+            yield "，随后签约培训。\nCITED: "
+
+    TruncationModel.calls = 0
+    monkeypatch.setattr("app.qa.routes.current_model", lambda: TruncationModel())
+    db = SessionLocal()
+    merchant = Merchant(name="截断加盟店", site="https://join-trunc.example/", industry="餐饮", city="深圳")
+    db.add(merchant)
+    db.flush()
+    library = KnowledgeLibrary(merchant_id=merchant.id)
+    db.add(library)
+    db.flush()
+    db.add(
+        KnowledgeItem(
+            library_id=library.id,
+            kind="faq",
+            content="加盟第一步是在线申请，随后签约培训。",
+            evidence="加盟流程：在线申请，签约培训。",
+            review_status="pending",
+            trust_status="extracted",
+            source_url="https://join-trunc.example/join",
+            section_title="加盟流程",
+        )
+    )
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        created = client.post("/api/qa/conversations", json={"merchant_id": merchant_id})
+        conversation_id = created.json()["id"]
+        events = _ask(conversation_id, "如何加盟")
+        done = next(data for name, data in events if name == "done")
+        tokens = "".join(data["text"] for name, data in events if name == "token")
+        assert TruncationModel.calls == 2
+        assert "在线申请" in done["content"]
+        assert "签约培训" in done["content"]
+        assert "因长度限制被截断" not in done["content"]
+        assert "签约培训" in tokens
+        assert done.get("timings", {}).get("llm_continues") == 1
+    finally:
+        _drop(merchant_id)
+
+
+def test_reasoner_budget_beats_chat_default() -> None:
+    from app.llm.openai_compat import OpenAICompatibleModel
+
+    reasoner = OpenAICompatibleModel("https://api.deepseek.com", "k", "deepseek-reasoner", 10, 4096)
+    chat = OpenAICompatibleModel("https://api.deepseek.com", "k", "deepseek-chat", 10, 4096)
+    assert reasoner._payload([], False)["max_tokens"] == 8192
+    assert chat._payload([], False)["max_tokens"] == 4096
 
 

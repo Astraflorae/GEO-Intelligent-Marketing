@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
+
+from app.config import settings
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.knowledge.credibility import make_snippet
-from app.knowledge.limits import CONTEXT_SNIPPET_CHARS, OPERATING_KINDS, QA_MIN_CREDIBILITY, RETRIEVAL_SNIPPET_CHARS
+from app.knowledge.limits import (
+    CONTEXT_SNIPPET_CHARS,
+    OPERATING_KINDS,
+    QA_CONTINUE_LIMIT,
+    QA_HISTORY_TURNS,
+    QA_MIN_CREDIBILITY,
+    RETRIEVAL_SNIPPET_CHARS,
+)
 from app.llm import provider_name
 from app.models import ChatMessage, Conversation, MessageSource
 from app.qa.adapter import LanguageModel, ModelCallError
@@ -18,10 +28,12 @@ from app.qa.grounding import (
     NO_KNOWLEDGE,
     UNCONFIGURED,
     conflict_kinds,
+    continue_messages,
     context_messages,
     finalize,
     visible_answer,
 )
+from app.retrieval.adapt import classify_intent, llm_hits
 from app.retrieval.evidence_builder import EvidenceHit
 from app.retrieval.hybrid import search_for_answer
 
@@ -55,36 +67,62 @@ def answer_events(
     db.add(user)
     db.commit()
     merchant_id = conversation.merchant_id or ""
-    outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only, limit=6)
+    timings: dict[str, int] = {}
+    yield "status", {"status": "retrieving", "model_name": "", "stage": "intent"}
+    search_at = time.perf_counter()
+    outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only)
+    timings.update((outcome.diagnostics or {}).get("stages") or {})
+    timings["search_ms"] = int((time.perf_counter() - search_at) * 1000)
+    yield "status", {"status": "retrieving", "model_name": "", "stage": "adaptive", "timings": timings}
     hits, low_cred = select_qa_hits(outcome.hits, min_credibility)
     yield "sources", {"sources": [_source_payload(hit, False) for hit in hits]}
     provider = getattr(model, "provider", "") or provider_name()
     if not hits:
-        message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider)
+        message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider, timings)
         yield "done", message
         return
     if model is None:
-        message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider)
+        message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider, timings)
         yield "done", message
         return
-    yield "status", {"status": "generating", "model_name": model.name}
-    messages = context_messages(question, hits, conflict_kinds(hits), low_cred)
-    raw = ""
-    shown = ""
+    yield "status", {"status": "generating", "model_name": model.name, "stage": "llm", "timings": timings}
+    intent, requested = classify_intent(question)
+    packed = llm_hits(hits, intent, requested)
+    history = _recent_history(db, conversation.id, user.id)
+    messages = context_messages(question, packed, conflict_kinds(hits), low_cred, history)
+    buf = _StreamBuf()
+    gen_at = time.perf_counter()
+    deadline = gen_at + max(8.0, float(settings.llm_timeout_seconds))
     try:
-        for delta in model.stream(messages):
-            raw += delta
-            current = visible_answer(raw)
-            if len(current) > len(shown) and current.startswith(shown):
-                fresh = current[len(shown) :]
-                shown = current
-                yield "token", {"text": fresh}
+        yield from _stream_visible(model, messages, buf, gen_at, deadline, timings)
+        continues = 0
+        while getattr(model, "last_finish_reason", "") == "length" and continues < QA_CONTINUE_LIMIT:
+            continues += 1
+            timings["llm_continues"] = continues
+            partial = visible_answer(buf.raw) or buf.raw
+            if not partial.strip():
+                packed = packed[: max(3, len(packed) // 2)]
+                messages = context_messages(question, packed, conflict_kinds(hits), low_cred, history)
+                buf = _StreamBuf()
+                yield from _stream_visible(model, messages, buf, gen_at, deadline, timings)
+                continue
+            yield from _stream_visible(model, continue_messages(messages, partial), buf, gen_at, deadline, timings)
     except ModelCallError as exc:
-        message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider)
+        timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
+        message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider, timings)
         yield "error", {"message": exc.message}
         yield "done", message
         return
-    answer, trust, cited, _note, refuse_reason = finalize(raw, hits)
+    timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
+    timings["llm_reasoning_chars"] = int(getattr(model, "last_reasoning_chars", 0) or 0)
+    parse_at = time.perf_counter()
+    answer, trust, cited, _note, refuse_reason = finalize(buf.raw, hits)
+    timings["parse_ms"] = int((time.perf_counter() - parse_at) * 1000)
+    timings["citation_ms"] = timings["parse_ms"]
+    if getattr(model, "last_finish_reason", "") == "length" and answer:
+        notice = "（回答因长度限制被截断，以上为已生成部分。）"
+        if notice not in answer:
+            answer = f"{answer}\n{notice}"
     if low_cred and LOW_CRED_HINT[:4] not in answer and "可信度不足" not in answer and "不能当作已核实事实" not in answer:
         answer = f"{answer}\n{LOW_CRED_HINT}".strip()
     operating = any(hit.kind in OPERATING_KINDS for hit in hits)
@@ -94,8 +132,53 @@ def answer_events(
     if only_stale and not any(hit.kind in OPERATING_KINDS and hit.freshness_status != "stale" for hit in hits):
         if refuse_reason == "":
             refuse_reason = "stale_only"
-    message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider)
+    yield "status", {"status": "checking", "model_name": model.name, "stage": "citation", "timings": timings}
+    message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider, timings)
     yield "done", message
+
+
+class _StreamBuf:
+    def __init__(self) -> None:
+        self.raw = ""
+        self.shown = ""
+
+
+def _stream_visible(
+    model: LanguageModel,
+    messages: list[dict[str, str]],
+    buf: _StreamBuf,
+    gen_at: float,
+    deadline: float,
+    timings: dict[str, int],
+) -> Iterator[tuple[str, dict[str, object]]]:
+    for delta in model.stream(messages):
+        if time.perf_counter() > deadline:
+            raise ModelCallError("模型请求超时。没有生成已证实回答。")
+        buf.raw += delta
+        current = visible_answer(buf.raw)
+        if not current or current.lstrip().startswith("{") or current.lstrip().startswith('"answer"'):
+            continue
+        if not buf.shown:
+            timings["llm_ttfb_ms"] = int((time.perf_counter() - gen_at) * 1000)
+        if len(current) > len(buf.shown) and current.startswith(buf.shown):
+            fresh = current[len(buf.shown) :]
+            buf.shown = current
+            if fresh and "{" not in fresh[:8] and '"answer"' not in fresh:
+                yield "token", {"text": fresh}
+
+
+def _recent_history(db: Session, conversation_id: str, exclude_id: str) -> list[tuple[str, str]]:
+    rows = db.scalars(
+        select(ChatMessage)
+        .where(ChatMessage.conversation_id == conversation_id, ChatMessage.id != exclude_id)
+        .order_by(ChatMessage.created_at.desc())
+        .limit(QA_HISTORY_TURNS * 2)
+    ).all()
+    history: list[tuple[str, str]] = []
+    for row in reversed(rows):
+        if row.role in {"user", "assistant"} and (row.content or "").strip():
+            history.append((row.role, row.content))
+    return history
 
 
 def _save_assistant(
@@ -110,6 +193,7 @@ def _save_assistant(
     cited: list[str],
     refuse_reason: str = "",
     provider: str = "",
+    timings: dict[str, int] | None = None,
 ) -> dict[str, object]:
     message = ChatMessage(
         conversation_id=conversation.id,
@@ -150,7 +234,10 @@ def _save_assistant(
     conversation.updated_at = datetime.now(UTC)
     db.commit()
     stored = db.scalars(select(ChatMessage).options(selectinload(ChatMessage.sources)).where(ChatMessage.id == message.id)).one()
-    return message_payload(stored)
+    payload = message_payload(stored)
+    payload["timings"] = timings or {}
+    payload["trust"] = stored.trust
+    return payload
 
 
 def message_payload(message: ChatMessage) -> dict[str, object]:

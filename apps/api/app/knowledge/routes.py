@@ -101,6 +101,9 @@ class ItemOut(BaseModel):
     freshness_days: int
     conflict_group_id: str | None
     display_label: str
+    section_title: str = ""
+    section_path: str = ""
+    entity_key: str = ""
 
 
 class ConflictOut(BaseModel):
@@ -220,6 +223,9 @@ def _item_out(item: KnowledgeItem) -> ItemOut:
         freshness_days=int(item.freshness_days or 0),
         conflict_group_id=item.conflict_group_id,
         display_label=item_display_label(item),
+        section_title=getattr(item, "section_title", "") or "",
+        section_path=getattr(item, "section_path", "") or "",
+        entity_key=getattr(item, "entity_key", "") or "",
     )
 
 
@@ -351,6 +357,7 @@ def list_items(
     freshness: str = "",
     source_class: str = "",
     attention: bool = False,
+    section: str = "",
     db: Session = Depends(get_db),
 ) -> list[ItemOut]:
     merchant = _merchant(db, merchant_id)
@@ -378,6 +385,8 @@ def list_items(
         if source_class not in SOURCE_CLASSES:
             raise HTTPException(status_code=422, detail="来源类型不正确。")
         statement = statement.where(KnowledgeItem.source_class == source_class)
+    if section.strip():
+        statement = statement.where(KnowledgeItem.section_title.contains(section.strip()))
     if attention:
         statement = statement.where(
             (KnowledgeItem.trust_status == "conflict")

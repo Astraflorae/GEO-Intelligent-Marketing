@@ -9,6 +9,7 @@ MODEL_NAME = "BAAI/bge-small-zh-v1.5"
 CACHE = Path(__file__).resolve().parents[2] / ".cache" / "fastembed"
 _model = None
 _last_status = "skip"
+_query_cache: tuple[str, list[float]] | None = None
 
 
 def embedding_status() -> str:
@@ -33,22 +34,28 @@ def embed_passages(texts: list[str]) -> list[list[float] | None]:
 
 
 def embed_query(text: str) -> list[float] | None:
-    global _last_status
+    global _last_status, _query_cache
     if os.environ.get("GEO_SKIP_EMBED") == "1":
         _last_status = "skip"
         return None
+    key = text.strip()
+    if not key:
+        return None
+    if _query_cache and _query_cache[0] == key:
+        _last_status = "ok"
+        return _query_cache[1]
     model = _load()
     if model is None:
         return None
-    if not text.strip():
-        return None
     try:
         if hasattr(model, "query_embed"):
-            vector = next(iter(model.query_embed([text])))
+            vector = next(iter(model.query_embed([key])))
         else:
-            vector = next(iter(model.embed(["为这个句子生成表示以用于检索相关文章：" + text])))
+            vector = next(iter(model.embed(["为这个句子生成表示以用于检索相关文章：" + key])))
+        values = vector.tolist()
+        _query_cache = (key, values)
         _last_status = "ok"
-        return vector.tolist()
+        return values
     except Exception:
         _last_status = "fail"
         return None

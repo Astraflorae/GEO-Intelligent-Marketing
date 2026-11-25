@@ -50,6 +50,9 @@ export type KnowledgeItem = {
   freshness_days: number;
   conflict_group_id: string | null;
   display_label: string;
+  section_title?: string;
+  section_path?: string;
+  entity_key?: string;
 };
 
 export type KnowledgeConflict = {
@@ -104,12 +107,13 @@ export function deleteJob(id: string) {
 
 export function listItems(
   merchantId: string,
-  filters: { kind?: string; status?: string; q?: string; attention?: boolean; freshness?: string; source_class?: string; min_credibility?: number },
+  filters: { kind?: string; status?: string; q?: string; attention?: boolean; freshness?: string; source_class?: string; min_credibility?: number; section?: string },
 ) {
   const search = new URLSearchParams({ merchant_id: merchantId });
   if (filters.kind) search.set("kind", filters.kind);
   if (filters.status) search.set("status", filters.status);
   if (filters.q) search.set("q", filters.q);
+  if (filters.section) search.set("section", filters.section);
   if (filters.attention) search.set("attention", "true");
   if (filters.freshness) search.set("freshness", filters.freshness);
   if (filters.source_class) search.set("source_class", filters.source_class);

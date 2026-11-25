@@ -19,6 +19,7 @@ const groups = [
       { to: "/diagnosis", label: "诊断", end: false },
       { to: "/knowledge", label: "知识", end: false },
       { to: "/retrieval", label: "检索", end: false },
+      { to: "/qa", label: "问答", end: false },
       { to: "/optimize", label: "优化", end: false },
     ],
   },

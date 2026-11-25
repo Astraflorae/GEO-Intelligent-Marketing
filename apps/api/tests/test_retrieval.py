@@ -102,7 +102,9 @@ def test_fixed_questions_rank_real_rows_and_skip_rejected() -> None:
             assert all(item["evidence"] and item["source_url"] and item["merchant_name"] for item in body["hits"])
             if not relevant:
                 assert body["hits"] == []
-                assert "没有找到相关知识" in body["message"]
+                assert "没有与这个问题匹配的知识" in body["message"]
+                assert body["message"].count("没有") < 4
+                assert "没有生成答案" not in body["message"]
             else:
                 assert set(found) >= relevant, (question, found, body["keywords"], body["hits"])
                 assert found[0] in top, (question, found)

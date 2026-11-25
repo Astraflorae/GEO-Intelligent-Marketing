@@ -66,6 +66,7 @@ def _drop(merchant_id: str) -> None:
     engine = create_engine(settings.database_url)
     with engine.begin() as connection:
         connection.execute(text("delete from knowledge_items where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
+        connection.execute(text("delete from page_passages where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from crawled_pages where job_id in (select id from crawl_jobs where merchant_id = :id)"), {"id": merchant_id})
         connection.execute(text("delete from crawl_jobs where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from knowledge_libraries where merchant_id = :id"), {"id": merchant_id})
@@ -357,6 +358,199 @@ def test_redirect_chain_is_stored() -> None:
         assert body["pages"][0]["final_url"] == landed
     finally:
         _drop(merchant_id)
+
+
+def test_header_images_do_not_drop_page_body() -> None:
+    from app.knowledge.passages import clean_text
+
+    html = """<html><body><header class="header"><img src="/logo.png" alt="logo"><nav>关于</nav></header>
+    <section><p>奈雪的茶首店于2015年11月在深圳卓越世纪开业，这是品牌公开的发展历程。</p></section></body></html>"""
+    text = clean_text(html)
+    assert "2015" in text
+    assert "深圳卓越世纪" in text
+
+
+def test_extracts_year_founded_and_ignores_section_titles_as_brand() -> None:
+    from app.knowledge.extract_info import extract_items
+
+    html = """<html><head><meta property="og:site_name" content="百果园">
+    <meta name="description" content="水果零售企业"></head>
+    <body><h1>创始人介绍</h1><p>百果园2001年成立于深圳，是一家水果零售企业。</p>
+    <h2>产品</h2><ul><li>进口鲜果</li></ul></body></html>"""
+    items = extract_items(html)
+    brands = [item.content for item in items if item.kind == "brand_name"]
+    assert brands == ["百果园"]
+    histories = [item.content for item in items if item.kind == "history"]
+    assert histories and "2001" in histories[0]
+    assert any(item.content == "进口鲜果" for item in items if item.kind == "products")
+
+
+def test_store_query_links_are_skipped_for_about_pages() -> None:
+    home = """<!doctype html><html><body>
+    <a href="/about">关于</a>
+    <a href="/history">历程</a>
+    <a href="/stores?categoryId=1&storeId=2">门店</a>
+    <a href="/stores">门店列表</a>
+    <p>示例茶饮创始于2015年。</p>
+    </body></html>"""
+    fetcher = CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, home),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain"),
+            f"{ROOT}/about": _page(f"{ROOT}/about", 200, "<p>关于品牌</p>"),
+            f"{ROOT}/history": _page(f"{ROOT}/history", 200, "<p>发展历程</p>"),
+            f"{ROOT}/stores": _page(f"{ROOT}/stores", 200, "<p>门店列表页</p>"),
+        }
+    )
+    outcome = crawl_site(f"{ROOT}/", fetcher, None)
+    urls = [page.url for page in outcome.pages]
+    assert f"{ROOT}/history" in urls
+    assert f"{ROOT}/about" in urls
+    assert all("storeId" not in page.url for page in outcome.pages)
+
+
+def test_product_cards_are_extracted_and_bestsellers_are_recalled() -> None:
+    from app.knowledge.extract_info import extract_items
+    from app.knowledge.ocr import decorative_image
+    from app.retrieval.query_processor import process_query
+
+    html = """<!doctype html><html><head>
+    <script type="application/ld+json">{"@type":"Product","name":"示例季节限定"}</script>
+    </head><body>
+    <div class="best-selling-name">示例畅销绿瓶</div>
+    <img src="/logo.png" alt="brand logo" class="logo">
+    <img src="/best-pic.png" alt="示例软欧包">
+    </body></html>"""
+    names = [item.content for item in extract_items(html) if item.kind == "products"]
+    assert "示例畅销绿瓶" in names
+    assert "示例季节限定" in names
+    assert "示例软欧包" in names
+    assert decorative_image("/logo.png", "brand logo", "logo")
+    processed = process_query("示例茶饮的畅销商品", ["示例茶饮"])
+    assert processed.merchant_hint == "示例茶饮"
+    assert "products" in processed.kind_hints
+    assert "畅销商品" not in processed.content_terms
+    home = """<!doctype html><html><body><a href="/">首页</a>""" + html + "</body></html>"
+    fetcher = CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, home),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain"),
+        }
+    )
+    db = SessionLocal()
+    merchant = Merchant(name="示例茶饮", site=f"{ROOT}/", industry="餐饮", city="深圳")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        stored = SessionLocal()
+        row = stored.get(Merchant, merchant_id)
+        assert row is not None
+        from app.knowledge.routes import _library_for
+
+        shelf = _library_for(stored, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=row.site, status="running")
+        stored.add(job)
+        stored.commit()
+        job_id = job.id
+        stored.close()
+        execute_job(job_id, fetcher=fetcher, use_browser=False)
+        found = client.post("/api/retrieval/search", json={"question": "示例茶饮的畅销商品", "merchant_id": merchant_id, "mode": "hybrid"}).json()
+        blob = " ".join(item["content"] + item["evidence"] for item in found["hits"])
+        assert "绿瓶" in blob or "软欧包" in blob or "季节限定" in blob, found
+        assert "没有生成答案" not in found["message"]
+        assert found["message"].count("没有与这个问题匹配的知识") <= 1
+        again = client.post("/api/retrieval/search", json={"question": "都卖什么", "merchant_id": merchant_id, "mode": "keyword"}).json()
+        again_blob = " ".join(item["content"] for item in again["hits"])
+        assert "绿瓶" in again_blob or "软欧包" in again_blob or "季节限定" in again_blob, again
+    finally:
+        _drop(merchant_id)
+
+
+def test_join_process_is_extracted_chunked_and_recalled() -> None:
+    from app.knowledge.extract_info import extract_items
+    from app.knowledge.passages import chunk_text, clean_text
+    from app.retrieval.query_processor import process_query
+
+    html = """<!doctype html><html><body>
+    <header><img src="/logo.png" alt="logo"><nav>招商加盟</nav></header>
+    <h2>2026年加盟流程</h2>
+    <ul>
+      <li>通过小程序提交合作申请，申请人为门店签约法人。</li>
+      <li>资料审核通过后邀约面试。</li>
+      <li>根据规划完成门店选址并由公司审核。</li>
+      <li>选址通过后签署店铺合同并缴纳相关费用。</li>
+    </ul>
+    <h3>选址要求</h3>
+    <p>最低面积三十平米起，门头宽度不低于六米。</p>
+    </body></html>"""
+    items = extract_items(html)
+    faqs = [item.content for item in items if item.kind == "faq"]
+    assert any("合作申请" in text and "选址" in text and "合同" in text for text in faqs)
+    text = clean_text(html)
+    assert "合作申请" in text
+    assert any("加盟合同" in part or "选址" in part for part in chunk_text(text))
+    processed = process_query("示例茶饮如何加盟", ["示例茶饮"])
+    assert "faq" in processed.kind_hints
+    assert "加盟" in processed.keywords
+
+    join_page = html
+    home = """<!doctype html><html><body><a href="/join">加盟合作</a><p>示例茶饮创始于2015年。</p></body></html>"""
+    fetcher = CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, home),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain"),
+            f"{ROOT}/join": _page(f"{ROOT}/join", 200, join_page),
+        }
+    )
+    db = SessionLocal()
+    merchant = Merchant(name="示例茶饮", site=f"{ROOT}/", industry="餐饮", city="深圳")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        stored = SessionLocal()
+        row = stored.get(Merchant, merchant_id)
+        assert row is not None
+        from app.knowledge.routes import _library_for
+
+        shelf = _library_for(stored, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=row.site, status="running")
+        stored.add(job)
+        stored.commit()
+        job_id = job.id
+        stored.close()
+        execute_job(job_id, fetcher=fetcher, use_browser=False)
+        found = client.post("/api/retrieval/search", json={"question": "示例茶饮如何加盟", "merchant_id": merchant_id, "mode": "keyword"}).json()
+        blob = " ".join(item["content"] + item["evidence"] for item in found["hits"])
+        assert "申请" in blob or "选址" in blob or "合同" in blob, found
+        assert any("join" in (item.get("source_url") or "") for item in found["hits"])
+    finally:
+        _drop(merchant_id)
+
+
+def test_image_only_page_is_not_a_text_success() -> None:
+    html = """<!doctype html><html><head><title>流程图</title></head><body>
+    <img src="/a.png" alt=""><img src="/b.png" alt=""><img src="/c.png" alt=""><img src="/d.png" alt="">
+    </body></html>"""
+    outcome = crawl_site(
+        f"{ROOT}/poster",
+        CountingFetcher({f"{ROOT}/poster": _page(f"{ROOT}/poster", 200, html), f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain")}),
+        None,
+    )
+    assert outcome.pages[0].status == "failed"
+    assert "OCR" in outcome.pages[0].error
+    assert outcome.pages[0].text == ""
+
+
+def test_looks_like_document_rejects_brotli_garbage() -> None:
+    from app.diagnosis.fetch import _looks_like_document
+
+    assert _looks_like_document("<!DOCTYPE html><html></html>")
+    assert _looks_like_document("User-agent: *\nDisallow: /secret\n")
+    assert not _looks_like_document("\x1b\x01PUUU compressed-bytes")
 
 
 def test_haidilao_history_comes_from_the_rendered_page() -> None:

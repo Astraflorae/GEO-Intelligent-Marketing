@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     llm_api_base_url: str = Field(default="", validation_alias=AliasChoices("API_BASE_URL", "LLM_API_BASE_URL"))
     llm_api_key: str = Field(default="", validation_alias=AliasChoices("API_KEY", "LLM_API_KEY"))
     llm_model_name: str = Field(default="", validation_alias=AliasChoices("MODEL_NAME", "LLM_MODEL_NAME"))
-    llm_timeout_seconds: float = Field(default=45, validation_alias=AliasChoices("LLM_TIMEOUT_SECONDS"))
-    llm_max_output_tokens: int = Field(default=800, validation_alias=AliasChoices("LLM_MAX_OUTPUT_TOKENS"))
+    llm_timeout_seconds: float = Field(default=90, validation_alias=AliasChoices("LLM_TIMEOUT_SECONDS"))
+    llm_max_output_tokens: int = Field(default=4096, validation_alias=AliasChoices("LLM_MAX_OUTPUT_TOKENS"))
     llm_provider: str = Field(default="", validation_alias=AliasChoices("LLM_PROVIDER"))
 
     model_config = SettingsConfigDict(env_file=str(API_ROOT / ".env"), extra="ignore")

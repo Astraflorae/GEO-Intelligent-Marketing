@@ -183,4 +183,8 @@ def ask(conversation_id: UUID, payload: AskIn) -> StreamingResponse:
         finally:
             db.close()
 
-    return StreamingResponse(encode(), media_type="text/event-stream")
+    return StreamingResponse(
+        encode(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
+    )

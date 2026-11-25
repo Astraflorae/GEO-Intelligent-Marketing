@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from datetime import UTC, datetime
 
 from sqlalchemy import func, or_, select
@@ -11,23 +12,63 @@ from sqlalchemy.orm import Session
 from app.knowledge.credibility import make_snippet, score_passage
 from app.knowledge.domains import hostname, registrable_domain
 from app.knowledge.limits import RETRIEVAL_SNIPPET_CHARS
-from app.models import Merchant, PagePassage, RetrievalQuery
+from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, RetrievalQuery
 from app.retrieval.diagnostics import ChannelStats
 from app.retrieval.embedder import embed_query, embedding_status
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import process_query
 from app.retrieval.ranker import rank
 from app.retrieval.retriever import retrieve
+from app.retrieval.adapt import classify_intent, fetch_limit, shape_hits
 from app.retrieval.service import RetrievalOutcome
 
 VECTOR_FLOOR = 0.60
+INTENT_TOKENS = {"畅销商品", "热销商品", "爆款商品", "都卖"}
 
 
-def search_for_answer(db: Session, question: str, merchant_id: str, kind: str, confirmed_only: bool, limit: int = 6) -> RetrievalOutcome:
-    outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, limit)
+def _empty_message(has_corpus: bool) -> str:
+    if not has_corpus:
+        return "当前知识库还没有收录可用知识。"
+    return "没有与这个问题匹配的知识。"
+
+
+def _corpus_present(db: Session, merchants: list[str] | None) -> bool:
+    item_q = select(KnowledgeItem.id).join(KnowledgeLibrary, KnowledgeItem.library_id == KnowledgeLibrary.id).limit(1)
+    passage_q = select(PagePassage.id).limit(1)
+    if merchants is not None:
+        if not merchants:
+            return False
+        item_q = item_q.where(KnowledgeLibrary.merchant_id.in_(merchants))
+        passage_q = passage_q.where(PagePassage.merchant_id.in_(merchants))
+    return db.scalar(item_q) is not None or db.scalar(passage_q) is not None
+
+
+def search_for_answer(
+    db: Session,
+    question: str,
+    merchant_id: str,
+    kind: str,
+    confirmed_only: bool,
+    limit: int | None = None,
+    baseline: bool = False,
+) -> RetrievalOutcome:
+    started = time.perf_counter()
+    intent, requested = classify_intent(question)
+    fetch = fetch_limit(intent, requested, baseline=baseline) if limit is None else limit
+    outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, fetch)
     hits = _focus_hits(outcome.hits, outcome.processed)
-    message = outcome.message if hits else "没有找到相关知识。没有生成答案。"
-    outcome = RetrievalOutcome(outcome.processed, hits, message, outcome.diagnostics)
+    shaped_at = time.perf_counter()
+    hits = shape_hits(hits, intent, requested, baseline=baseline)
+    message = outcome.message if hits else _empty_message(_corpus_present(db, _merchant_ids(db, merchant_id, outcome.processed.merchant_hint)))
+    diagnostics = dict(outcome.diagnostics or {})
+    stages = dict(diagnostics.get("stages") or {})
+    stages["intent_ms"] = stages.get("intent_ms") or 0
+    stages["adaptive_ms"] = int((time.perf_counter() - shaped_at) * 1000)
+    stages["search_ms"] = int((time.perf_counter() - started) * 1000)
+    diagnostics["stages"] = stages
+    diagnostics["intent"] = intent
+    diagnostics["baseline"] = baseline
+    outcome = RetrievalOutcome(outcome.processed, hits, message, diagnostics)
     db.add(
         RetrievalQuery(
             question=question.strip()[:500],
@@ -51,31 +92,42 @@ def retrieve_hybrid(
     confirmed_only: bool = False,
     limit: int = 8,
 ) -> RetrievalOutcome:
+    clock = time.perf_counter()
     names = list(db.scalars(select(Merchant.name)).all())
     processed = process_query(question, names)
+    intent_ms = int((time.perf_counter() - clock) * 1000)
     merchants = _merchant_ids(db, merchant_id, processed.merchant_hint)
+    has_corpus = _corpus_present(db, merchants)
+    db_at = time.perf_counter()
     candidates = retrieve(db, processed, "", kind, confirmed_only, merchants)
     structured_all = build(rank(processed, candidates, scoped=bool(merchants)), limit)
-    stats = ChannelStats(structured_candidates=len(candidates), embed_status=embedding_status())
+    db_ms = int((time.perf_counter() - db_at) * 1000)
+    stats = ChannelStats(structured_candidates=len(candidates), embed_status=embedding_status(), stages={"intent_ms": intent_ms, "db_ms": db_ms})
     if confirmed_only:
         stats.structured_after_filter = len(structured_all)
-        message = "没有找到相关知识。没有生成答案。" if not structured_all else "这些结果来自知识库中的已有条目，不是生成的回答。"
+        message = _empty_message(has_corpus) if not structured_all else "这些结果来自知识库中的已有条目，不是生成的回答。"
         return RetrievalOutcome(processed, structured_all, message, stats.as_dict())
     specific = _specific_tokens(processed)
     structured = structured_all
     stats.structured_after_filter = len(structured)
+    keyword_at = time.perf_counter()
     keyword_hits = [hit for hit in _keyword_passages(db, processed, merchants, limit) if _contains_specific(hit.content, specific)]
     stats.keyword_passages = len(keyword_hits)
-    vector_hits = _vector_passages(db, question, merchants, limit)
+    stats.stages["keyword_ms"] = int((time.perf_counter() - keyword_at) * 1000)
+    vector_hits, bge_ms, scan_ms = _vector_passages(db, question, merchants, limit, timed=True)
+    stats.stages["bge_ms"] = bge_ms
+    stats.stages["vector_scan_ms"] = scan_ms
     stats.embed_status = embedding_status()
     stats.vector_passages = len(vector_hits)
     if specific and not any(_contains_specific(hit.content, specific) for hit in [*structured, *keyword_hits, *vector_hits]):
-        vector_hits = [hit for hit in vector_hits if hit.score >= 0.70]
+        vector_hits = [hit for hit in vector_hits if hit.score >= VECTOR_FLOOR]
+    fuse_at = time.perf_counter()
     fused = _fuse([structured, keyword_hits, vector_hits], processed, limit)
-    message = "没有找到相关知识。没有生成答案。" if not fused else "结果包含结构化知识和未经审核的网页正文。"
-    if stats.embed_status == "skip":
-        message += " 本库暂无向量（已跳过嵌入），混合结果不含语义通道。" if fused else message
-    elif stats.embed_status == "fail":
+    stats.stages["hybrid_ms"] = int((time.perf_counter() - fuse_at) * 1000)
+    message = _empty_message(has_corpus) if not fused else "结果包含结构化知识和未经审核的网页正文。"
+    if fused and stats.embed_status == "skip":
+        message += " 本库暂无向量（已跳过嵌入），混合结果不含语义通道。"
+    elif fused and stats.embed_status == "fail":
         extra = " 向量通道失败，混合结果不含语义通道。"
         if extra.strip() not in message:
             message = (message + extra).strip()
@@ -150,16 +202,23 @@ def _keyword_passages(db: Session, processed, merchants: list[str] | None, limit
     return hits
 
 
-def _vector_passages(db: Session, question: str, merchants: list[str] | None, limit: int) -> list[EvidenceHit]:
+def _vector_passages(
+    db: Session, question: str, merchants: list[str] | None, limit: int, timed: bool = False
+) -> list[EvidenceHit] | tuple[list[EvidenceHit], int, int]:
+    embed_at = time.perf_counter()
     query = embed_query(question)
+    bge_ms = int((time.perf_counter() - embed_at) * 1000)
     if not query:
-        return []
+        empty: list[EvidenceHit] = []
+        return (empty, bge_ms, 0) if timed else empty
     statement = select(PagePassage, Merchant.name, Merchant.site).join(Merchant, Merchant.id == PagePassage.merchant_id).where(PagePassage.embedding.is_not(None))
     if merchants is not None:
         if not merchants:
-            return []
+            empty = []
+            return (empty, bge_ms, 0) if timed else empty
         statement = statement.where(PagePassage.merchant_id.in_(merchants))
     statement = statement.limit(800)
+    scan_at = time.perf_counter()
     scored: list[tuple[float, PagePassage, str, str]] = []
     for passage, merchant_name, merchant_site in db.execute(statement).all():
         vector = passage.embedding if isinstance(passage.embedding, list) else None
@@ -169,7 +228,11 @@ def _vector_passages(db: Session, question: str, merchants: list[str] | None, li
         if score >= VECTOR_FLOOR:
             scored.append((score, passage, merchant_name, merchant_site))
     scored.sort(key=lambda item: item[0], reverse=True)
-    return [_passage_hit(passage, merchant_name, merchant_site, [], round(score, 4), "vector") for score, passage, merchant_name, merchant_site in scored[:limit]]
+    hits = [_passage_hit(passage, merchant_name, merchant_site, [], round(score, 4), "vector") for score, passage, merchant_name, merchant_site in scored[:limit]]
+    scan_ms = int((time.perf_counter() - scan_at) * 1000)
+    if timed:
+        return hits, bge_ms, scan_ms
+    return hits
 
 
 def _focus_hits(hits: list[EvidenceHit], processed) -> list[EvidenceHit]:
@@ -190,7 +253,11 @@ def _focus_hits(hits: list[EvidenceHit], processed) -> list[EvidenceHit]:
 
 
 def _specific_tokens(processed) -> list[str]:
-    return [term.text for term in processed.terms if term.role == "token" and len(term.text) >= 4]
+    return [
+        term.text
+        for term in processed.terms
+        if term.role == "token" and len(term.text) >= 4 and term.text not in INTENT_TOKENS and "products" not in processed.kind_hints
+    ]
 
 
 def _contains_specific(content: str, tokens: list[str]) -> bool:
@@ -277,6 +344,8 @@ def _passage_hit(passage: PagePassage, merchant_name: str, merchant_site: str, m
         source_class=source,
         credibility_score=cred,
         freshness_status=fresh,
+        section_title=getattr(passage, "section_title", "") or "",
+        entity_key="",
     )
 
 

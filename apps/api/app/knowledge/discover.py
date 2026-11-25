@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
-from app.diagnosis.extract import extract_page, readable_excerpt
+from app.diagnosis.extract import content_units, extract_page, readable_excerpt
 from app.diagnosis.fetch import USER_AGENT, Fetcher, FetchResult
 from app.diagnosis.render import Renderer, needs_dynamic_render, render_added_content
 from app.knowledge.domains import accepted_destination, same_host
@@ -17,9 +17,59 @@ from app.knowledge.passages import clean_text
 from app.knowledge.extract_info import ItemDraft, extract_items
 from app.knowledge.limits import MAX_DEPTH, MAX_PAGES, MAX_RENDERS
 
-INTEREST = ("关于", "品牌", "联系", "门店", "问题", "about", "contact", "store", "faq", "service")
+INTEREST = (
+    "关于",
+    "品牌",
+    "联系",
+    "门店",
+    "问题",
+    "简介",
+    "介绍",
+    "历程",
+    "历史",
+    "创始",
+    "理念",
+    "about",
+    "contact",
+    "store",
+    "faq",
+    "service",
+    "history",
+    "brand",
+    "story",
+    "founder",
+    "intro",
+    "company",
+    "csr",
+    "加盟",
+    "招商",
+    "合作",
+    "join",
+    "franchise",
+    "partner",
+)
+STRONG_INTEREST = (
+    "history",
+    "about",
+    "brand",
+    "founder",
+    "story",
+    "intro",
+    "历程",
+    "简介",
+    "关于",
+    "创始",
+    "品牌",
+    "introduction",
+    "加盟",
+    "招商",
+    "join",
+    "franchise",
+    "partner",
+)
 SKIP_PARTS = ("/login", "/signin", "/signup", "/register", "/account", "/cart", "/checkout", "/wp-admin", "/wp-login", "/search")
 SKIP_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".pdf", ".zip", ".css", ".js", ".mp4")
+SKIP_QUERY = ("storeid=", "categoryid=", "productid=", "skuid=", "utm_", "from=")
 
 
 @dataclass
@@ -40,6 +90,7 @@ class PageDraft:
     depth: int = 0
     redirects: list[str] = field(default_factory=list)
     text: str = ""
+    html: str = ""
     items: list[ItemDraft] = field(default_factory=list)
 
 
@@ -82,7 +133,7 @@ def crawl_site(start_url: str, fetcher: Fetcher, renderer: Renderer | None = Non
     planned = len(chosen) + len(blocked[:3])
     progress(robots_note or "正在采集页面", planned, 0, None)
     pages: list[PageDraft] = []
-    for index, (url, depth) in enumerate(chosen, start=1):
+    for index, (url, depth) in enumerate(_render_first(chosen), start=1):
         progress(f"正在采集第 {index} 页", planned, index - 1, None)
         if index == 1 or url == landed or url.rstrip("/") == start_url.rstrip("/"):
             page = _page_from(start_url if index == 1 else url, depth, home, home_html, home_mode)
@@ -138,9 +189,22 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
     facts = extract_page(FetchResult(url=url, final_url=fetched.final_url, status_code=200, headers={"content-type": "text/html"}, body=html))
     title = (facts.title if facts else "")[:200]
     summary = readable_excerpt(facts.text, 180) if facts else ""
+    items = extract_items(html)
     note = ""
     if mode == "render_failed":
         note = "动态渲染没有增加可见正文。以下内容只来自已取回的 HTML，不能说明页面没有其他信息。"
+    if _image_only(html, text, items):
+        return PageDraft(
+            url=url,
+            final_url=fetched.final_url or url,
+            title=title,
+            summary=summary,
+            status="failed",
+            error="页面主要是图片，没有抽出可读正文。未做 OCR，不能当作已采集到文字。",
+            extract_mode=mode or "static",
+            depth=depth,
+            redirects=redirects,
+        )
     return PageDraft(
         url=url,
         final_url=fetched.final_url or url,
@@ -152,8 +216,18 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
         depth=depth,
         redirects=redirects,
         text=text,
-        items=extract_items(html),
+        html=html,
+        items=items,
     )
+
+
+def _image_only(html: str, text: str, items: list[ItemDraft]) -> bool:
+    if content_units(text) >= 24:
+        return False
+    images = len(re.findall(r"<img\b", html, flags=re.I))
+    if images < 3:
+        return False
+    return not any(item.kind != "brand_name" for item in items)
 
 
 def _choose(start: str, links: list[str], sitemap: list[str], robots_text: str | None, expand: bool) -> tuple[list[tuple[str, int]], list[str]]:
@@ -161,7 +235,7 @@ def _choose(start: str, links: list[str], sitemap: list[str], robots_text: str |
     blocked: list[str] = []
     if expand:
         pool = sitemap + links
-        pool.sort(key=lambda item: (0 if any(word in item.lower() for word in INTEREST) else 1, len(item)))
+        pool.sort(key=lambda item: (_link_rank(item), len(item)))
         for raw in pool:
             url = _normalize(raw)
             if not url or not same_host(start, url) or url in ordered or url in blocked:
@@ -176,6 +250,25 @@ def _choose(start: str, links: list[str], sitemap: list[str], robots_text: str |
                 break
     paired = [(url, 0 if index == 0 else min(1, MAX_DEPTH)) for index, url in enumerate(ordered[:MAX_PAGES])]
     return paired, blocked
+
+
+def _link_rank(url: str) -> int:
+    lowered = url.lower()
+    if any(word in lowered for word in STRONG_INTEREST):
+        return 0
+    if any(word in lowered for word in INTEREST):
+        return 1
+    if urlsplit(url).query:
+        return 3
+    return 2
+
+
+def _render_first(chosen: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    if len(chosen) <= 1:
+        return chosen
+    home, rest = chosen[0], chosen[1:]
+    rest.sort(key=lambda item: (_link_rank(item[0]), len(item[0])))
+    return [home, *rest]
 
 
 def _robots_document(page: FetchResult) -> str:
@@ -194,8 +287,12 @@ def _allowed(robots_text: str, url: str) -> bool:
 
 
 def _skip(url: str) -> bool:
-    path = urlsplit(url).path.lower()
+    parts = urlsplit(url)
+    path = parts.path.lower()
+    query = parts.query.lower()
     if any(part in path for part in SKIP_PARTS):
+        return True
+    if any(token in query for token in SKIP_QUERY):
         return True
     return path.endswith(SKIP_EXT)
 

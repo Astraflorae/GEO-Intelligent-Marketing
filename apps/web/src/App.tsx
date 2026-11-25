@@ -10,6 +10,7 @@ import { KnowledgePage } from "./pages/KnowledgePage";
 import { MerchantsPage } from "./pages/MerchantsPage";
 import { MonitorsPage } from "./pages/MonitorsPage";
 import { OptimizePage } from "./pages/OptimizePage";
+import { QaPage } from "./pages/QaPage";
 import { RetrievalPage } from "./pages/RetrievalPage";
 import { StoreProvider } from "./store";
 
@@ -20,6 +21,7 @@ const pages: Record<string, ReactNode> = {
   "/diagnosis": <DiagnosisPage />,
   "/knowledge": <KnowledgePage />,
   "/retrieval": <RetrievalPage />,
+  "/qa": <QaPage />,
   "/optimize": <OptimizePage />,
   "/analytics": <AnalyticsPage />,
 };

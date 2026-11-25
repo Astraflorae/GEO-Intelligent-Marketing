@@ -1,8 +1,8 @@
 """采集边界。只覆盖商家官网的少量页面，不是通用搜索。"""
 
-MAX_PAGES = 6
+MAX_PAGES = 10
 MAX_DEPTH = 1
-MAX_RENDERS = 2
+MAX_RENDERS = 6
 
 KINDS: tuple[tuple[str, str], ...] = (
     ("brand_name", "品牌名称"),
@@ -24,11 +24,18 @@ SOURCE_CLASSES = {"official_site", "same_brand_host", "manual", "off_site", "unk
 FRESHNESS_STATES = {"fresh", "aging", "stale", "unknown"}
 OPERATING_KINDS = {"hours", "address", "contact", "stores"}
 QA_MIN_CREDIBILITY = 40
+BASELINE_TOP_K = 6
+PRODUCT_ITEM_CAP = 40
 QA_STALE_KIND_BLOCK = True
 QA_CONFLICT_MUST_DISCLOSE = True
 QA_REFUSE_IF_NO_HIT = True
-CONTEXT_SNIPPET_CHARS = 400
+CONTEXT_SNIPPET_CHARS = 180
 RETRIEVAL_SNIPPET_CHARS = 160
+QA_LLM_HIT_CAP = 8
+QA_CONTEXT_CHARS = 5000
+QA_HISTORY_TURNS = 2
+QA_HISTORY_CHARS = 240
+QA_CONTINUE_LIMIT = 2
 CONFLICT_SCORE_CAP = 55
 STALE_OPERATING_CAP = 50
 DISPLAY_UNKNOWN_BELOW = 40

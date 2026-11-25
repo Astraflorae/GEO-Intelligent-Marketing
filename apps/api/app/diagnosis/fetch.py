@@ -12,9 +12,10 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 
 MAX_BYTES = 1_500_000
-TIMEOUT = httpx.Timeout(8.0, connect=4.0)
+TIMEOUT = httpx.Timeout(15.0, connect=8.0)
 MAX_REDIRECTS = 5
 USER_AGENT = "JianYinGEO/1.0 (technical diagnosis; not a training crawler)"
+ACCEPT_HTML = "text/html,application/xhtml+xml,text/plain,application/xml;q=0.9,*/*;q=0.1"
 
 BLOCKED_HOSTS = {"localhost", "localhost.localdomain", "metadata.google.internal"}
 
@@ -97,45 +98,98 @@ class SafeFetcher:
         def guard(request: httpx.Request) -> None:
             ensure_public(str(request.url))
 
+        last_timeout: FetchResult | None = None
+        for encoding in ("gzip, deflate", "identity"):
+            try:
+                result = self._download(url, target, guard, started, encoding)
+            except UnsafeTarget as exc:
+                return _finish(url, "", None, {}, "", exc.message, "blocked", started)
+            except LookupFailed as exc:
+                return _finish(url, "", None, {}, "", exc.message, "dns", started)
+            except httpx.TooManyRedirects:
+                return _finish(url, "", None, {}, "", "重定向次数超过 5 次。", "redirect", started)
+            except httpx.TimeoutException:
+                last_timeout = _finish(url, "", None, {}, "", "请求超时。", "timeout", started)
+                continue
+            except httpx.HTTPError as exc:
+                return _finish(url, "", None, {}, "", f"请求没有完成：{exc.__class__.__name__}", "network", started)
+            if result.error_kind == "too_large":
+                return result
+            if result.error_kind or result.status_code != 200:
+                return result
+            if _looks_like_document(result.body) or encoding == "identity":
+                return result
+        return last_timeout or _finish(url, "", None, {}, "", "请求超时。", "timeout", started)
+
+    def get_bytes(self, url: str, limit: int = 800_000) -> bytes:
         try:
-            with httpx.Client(
-                timeout=TIMEOUT,
-                follow_redirects=True,
-                max_redirects=MAX_REDIRECTS,
-                trust_env=False,
-                event_hooks={"request": [guard]},
-                headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml,text/plain,application/xml;q=0.9,*/*;q=0.1"},
-            ) as client:
+            target = ensure_public(url)
+        except (LookupFailed, UnsafeTarget):
+            return b""
+
+        def guard(request: httpx.Request) -> None:
+            ensure_public(str(request.url))
+
+        try:
+            with httpx.Client(timeout=TIMEOUT, follow_redirects=True, max_redirects=MAX_REDIRECTS, trust_env=False, event_hooks={"request": [guard]}, headers={"User-Agent": USER_AGENT}) as client:
                 with client.stream("GET", target) as response:
+                    if response.status_code != 200:
+                        return b""
                     chunks: list[bytes] = []
                     size = 0
                     for chunk in response.iter_bytes():
                         size += len(chunk)
-                        if size > MAX_BYTES:
-                            return _finish(
-                                url,
-                                str(response.url),
-                                response.status_code,
-                                _headers(response),
-                                "",
-                                "响应超过 1.5 MB，已停止读取。",
-                                "too_large",
-                                started,
-                                _redirects(response),
-                            )
+                        if size > limit:
+                            return b""
                         chunks.append(chunk)
-                    body = b"".join(chunks).decode("utf-8", errors="replace")
-                    return _finish(url, str(response.url), response.status_code, _headers(response), body, "", "", started, _redirects(response))
-        except UnsafeTarget as exc:
-            return _finish(url, "", None, {}, "", exc.message, "blocked", started)
-        except LookupFailed as exc:
-            return _finish(url, "", None, {}, "", exc.message, "dns", started)
-        except httpx.TooManyRedirects:
-            return _finish(url, "", None, {}, "", "重定向次数超过 5 次。", "redirect", started)
-        except httpx.TimeoutException:
-            return _finish(url, "", None, {}, "", "请求超时。", "timeout", started)
-        except httpx.HTTPError as exc:
-            return _finish(url, "", None, {}, "", f"请求没有完成：{exc.__class__.__name__}", "network", started)
+                    return b"".join(chunks)
+        except Exception:
+            return b""
+
+    def _download(self, url: str, target: str, guard, started: float, encoding: str) -> FetchResult:
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": ACCEPT_HTML,
+            "Accept-Encoding": encoding,
+        }
+        with httpx.Client(
+            timeout=TIMEOUT,
+            follow_redirects=True,
+            max_redirects=MAX_REDIRECTS,
+            trust_env=False,
+            event_hooks={"request": [guard]},
+            headers=headers,
+        ) as client:
+            with client.stream("GET", target) as response:
+                chunks: list[bytes] = []
+                size = 0
+                for chunk in response.iter_bytes():
+                    size += len(chunk)
+                    if size > MAX_BYTES:
+                        return _finish(
+                            url,
+                            str(response.url),
+                            response.status_code,
+                            _headers(response),
+                            "",
+                            "响应超过 1.5 MB，已停止读取。",
+                            "too_large",
+                            started,
+                            _redirects(response),
+                        )
+                    chunks.append(chunk)
+                body = b"".join(chunks).decode("utf-8", errors="replace")
+                return _finish(url, str(response.url), response.status_code, _headers(response), body, "", "", started, _redirects(response))
+
+
+def _looks_like_document(body: str) -> bool:
+    sample = body.lstrip()[:160]
+    if not sample:
+        return False
+    lowered = sample.lower()
+    if lowered.startswith(("<!", "<html", "<head", "<?xml", "<urlset", "<sitemapindex", "<rss", "{", "[")):
+        return True
+    return lowered.startswith("user-agent") or "user-agent:" in lowered[:80]
 
 
 def _headers(response: httpx.Response) -> dict[str, str]:

@@ -6,8 +6,9 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from app.knowledge.display import display_label as compute_display_label
 from app.knowledge.freshness import freshness_of
@@ -120,7 +121,13 @@ def score_passage(
     _add(reasons, seen, "stale", -20, status == "stale")
     _add(reasons, seen, "unstructured", -10, True)
     _add(reasons, seen, "evidence_mismatch", -10, _evidence_mismatch(passage.content or "", evidence))
+    state = passage.__dict__
+    confidence = state.get("ocr_confidence") if "ocr_confidence" in state else None
+    _add(reasons, seen, "ocr_text", -15, confidence is not None)
+    _add(reasons, seen, "ocr_low_confidence", -20, confidence is not None and float(confidence) < 0.75)
     score = max(0, min(100, sum(int(row["delta"]) for row in reasons)))
+    if confidence is not None:
+        score = min(score, 40)
     return score, reasons, source, status
 
 
@@ -161,7 +168,14 @@ def score_library(db: Session, library_id: str, now: datetime | None = None) -> 
     clock = now or datetime.now(UTC)
     site = _merchant_site(db, library_id)
     items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library_id)).all())
-    passages = list(db.scalars(select(PagePassage).where(PagePassage.library_id == library_id)).all())
+    passage_query = select(PagePassage).where(PagePassage.library_id == library_id)
+    try:
+        names = {c["name"] for c in sa_inspect(db.get_bind()).get_columns("page_passages")}
+    except Exception:
+        names = set()
+    if "ocr_confidence" in names:
+        passage_query = passage_query.options(undefer(PagePassage.image_url), undefer(PagePassage.ocr_confidence))
+    passages = list(db.scalars(passage_query).all())
     modes = _extract_modes(db, {item.page_id for item in items if item.page_id} | {row.page_id for row in passages if row.page_id})
     for item in items:
         apply_item_score(item, site, clock, bool(item.conflict_group_id) or item.trust_status == "conflict", modes.get(item.page_id or "", ""))

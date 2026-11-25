@@ -2,14 +2,42 @@
 
 from __future__ import annotations
 
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 from app.diagnosis.extract import content_units
+from app.knowledge.limits import PRODUCT_ITEM_CAP
 
-PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目")
-HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|品牌于\s*\d{4}")
+PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目|茶饮")
+HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|创办于|品牌于\s*\d{4}|\d{4}\s*年(?:正式)?成立")
+FOUNDER_HEADING = re.compile(r"创始人|创办人")
+PHILOSOPHY_HEADING = re.compile(r"理念|使命|愿景|价值观")
+JOIN_HEADING = re.compile(r"加盟|招商|合作流程|申请流程|合伙人|选址要求|加盟费用")
+SOCIAL_PRODUCTS = {"微博", "抖音", "微信", "facebook", "instagram", "twitter", "youtube", "小红书"}
+BRAND_NOISE = (
+    "关于",
+    "联系",
+    "登录",
+    "首页",
+    "简介",
+    "介绍",
+    "创始",
+    "公益",
+    "投关",
+    "历程",
+    "吉祥",
+    "招聘",
+    "contact",
+    "brand",
+    "profile",
+    "super",
+    "news",
+    "index",
+    "privacy",
+    "market",
+)
 INDUSTRY_MARK = re.compile(r"(?:所属行业|行业分类|行业)[:：]\s*([^\s，。；]{2,16})")
 HOURS_MARK = re.compile(r"营业时间[:：]\s*([0-9]{1,2}[:：][0-9]{2}\s*[-~～至到]+\s*[0-9]{1,2}[:：][0-9]{2})")
 ADDRESS_MARK = re.compile(r"地址[:：]\s*([^\n。]{6,80})")
@@ -18,6 +46,15 @@ PHONE_MARK = re.compile(r"(?<!\d)(?:1[3-9]\d{9}|0\d{2,3}-?\d{7,8})(?!\d)")
 EMAIL_MARK = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 FAQ_MARK = re.compile(r"问[:：]\s*([^\n？?]{2,40})[？?]\s*答[:：]\s*([^\n。]{2,120})")
 DETAIL_CLASS = re.compile(r"detail|intro|about|desc|content", re.I)
+PRODUCT_BOX = re.compile(r"best-selling|product-name|goods-name|sku-name|menu-name|spu-name|item-title|card-title|goods-title|product-title|selling-name", re.I)
+JSON_LD = re.compile(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
+
+
+PRODUCT_SECTION = re.compile(r"畅销|热销|爆款|产品|饮品|商品|menu|selling", re.I)
+GENERIC_PRODUCT = re.compile(
+    r"^(?:畅销|热销|爆款)?(?:产品|商品|饮品|服务)(?:一览|列表|中心)?$|^best[- ]selling(?: products)?$|核心品类|季节限定新品|品牌联名",
+    re.I,
+)
 
 
 @dataclass
@@ -25,6 +62,9 @@ class ItemDraft:
     kind: str
     content: str
     evidence: str
+    section_title: str = ""
+    section_path: str = ""
+    entity_key: str = ""
 
 
 class _Reader(HTMLParser):
@@ -43,6 +83,10 @@ class _Reader(HTMLParser):
         self.summary = ""
         self.in_details = False
         self.faqs: list[tuple[str, str]] = []
+        self.process: list[tuple[str, str]] = []
+        self.products: list[tuple[str, str]] = []
+        self.box = False
+        self.box_class = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr = {key.lower(): value or "" for key, value in attrs}
@@ -60,9 +104,17 @@ class _Reader(HTMLParser):
                 self.site_name = _clean(attr.get("content", ""))
         if tag == "details":
             self.in_details = True
-        if tag in {"title", "h1", "h2", "h3", "p", "li", "summary"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
+        if tag in {"title", "h1", "h2", "h3", "h4", "p", "li", "summary", "td", "article", "figcaption"} or (
+            tag == "div" and (DETAIL_CLASS.search(attr.get("class", "")) or PRODUCT_BOX.search(attr.get("class", "")))
+        ):
             self.capture = tag
             self.buffer = []
+            self.box = bool(tag == "div" and PRODUCT_BOX.search(attr.get("class", "")))
+            self.box_class = attr.get("class", "") if self.box else self.box_class
+        if tag == "img":
+            alt = _clean(attr.get("alt", "") or attr.get("title", ""))
+            if _product_label(alt):
+                self.products.append((alt, self.heading))
 
     def handle_endtag(self, tag: str) -> None:
         if tag in {"script", "style", "noscript"}:
@@ -80,17 +132,28 @@ class _Reader(HTMLParser):
             self.title = text[:200]
         elif tag == "h1" and len(self.h1) < 4:
             self.h1.append(text[:80])
-        elif tag in {"h2", "h3"}:
+        elif tag in {"h2", "h3", "h4"}:
             self.heading = text[:80]
         elif tag == "summary":
             self.summary = text[:80]
-        elif tag in {"p", "div"}:
+        elif tag in {"p", "div", "td", "article", "figcaption"}:
             self.paragraphs.append(text[:500])
+            if self.box and _product_label(text):
+                self.products.append((text[:40], self.heading or _section_from_class(self.box_class)))
+            if tag == "figcaption" and _product_label(text):
+                self.products.append((text[:40], self.heading))
             if self.summary and self.in_details:
                 self.faqs.append((self.summary, text[:240]))
                 self.summary = ""
+            if self.heading and JOIN_HEADING.search(self.heading):
+                self.process.append((self.heading, text[:240]))
+            self.box = False
         elif tag == "li" and self.heading:
             self.lists.append((self.heading, text[:80]))
+            if FOUNDER_HEADING.search(self.heading) or PHILOSOPHY_HEADING.search(self.heading) or JOIN_HEADING.search(self.heading):
+                self.paragraphs.append(text[:500])
+            if JOIN_HEADING.search(self.heading):
+                self.process.append((self.heading, text[:240]))
 
     def handle_data(self, data: str) -> None:
         if self.skip or self.capture is None:
@@ -105,26 +168,39 @@ def extract_items(html: str) -> list[ItemDraft]:
     visible = "\n".join([reader.title, reader.description, *reader.h1, *reader.paragraphs, *[text for _heading, text in reader.lists]])
     found: list[ItemDraft] = []
     brand = reader.site_name or (reader.h1[0] if len(reader.h1) == 1 else "") or _title_name(reader.title)
-    if any(word in brand for word in ("关于", "联系", "登录", "首页")):
+    if any(word in brand.lower() for word in BRAND_NOISE):
         brand = reader.site_name
     if 1 < len(brand) <= 20:
         evidence = reader.site_name or (reader.h1[0] if reader.h1 else reader.title)
         found.append(ItemDraft("brand_name", brand, evidence or brand))
-    intro = reader.description if content_units(reader.description) >= 12 else _longest(reader.paragraphs)
+    intro = _longest(reader.paragraphs)
+    if not intro and content_units(reader.description) >= 12:
+        intro = reader.description
     if intro and content_units(intro) >= 12:
         found.append(ItemDraft("introduction", intro[:240], intro[:240]))
+    for heading, text in reader.lists:
+        if PHILOSOPHY_HEADING.search(heading) and content_units(text) >= 8:
+            found.append(ItemDraft("introduction", text[:240], f"{heading}：{text}"[:240]))
     industry = INDUSTRY_MARK.search(visible)
     if industry:
         found.append(ItemDraft("industry", industry.group(1), industry.group(0)[:80]))
-    history = _history(reader.paragraphs)
+    history = _history([reader.description, *reader.h1, *reader.paragraphs])
     if history:
         found.append(ItemDraft("history", history[:240], history[:240]))
-    products = []
+    products: list[str] = []
     for heading, text in reader.lists:
-        if PRODUCT_HEADING.search(heading) and 1 < len(text) <= 30 and text not in products:
+        if PRODUCT_HEADING.search(heading) and _product_label(text) and text not in products:
             products.append(text)
-            found.append(ItemDraft("products", text, f"{heading}：{text}"))
-        if len(products) >= 6:
+            found.append(_product_draft(text, heading, f"{heading}：{text}"))
+        if len(products) >= PRODUCT_ITEM_CAP:
+            break
+    named = [(name, heading) for name, heading in reader.products] + [(name, "结构化产品") for name in _json_ld_products(html)]
+    for name, heading in named:
+        if name not in products and _product_label(name):
+            products.append(name)
+            section = heading if heading and PRODUCT_SECTION.search(heading) else heading
+            found.append(_product_draft(name[:40], section, f"{section}：{name}"[:80] if section else name[:80]))
+        if len(products) >= PRODUCT_ITEM_CAP:
             break
     stores = []
     for paragraph in reader.paragraphs:
@@ -157,6 +233,13 @@ def extract_items(html: str) -> list[ItemDraft]:
         if len(addresses) >= 3:
             break
     faqs = list(reader.faqs)
+    grouped: dict[str, list[str]] = {}
+    for heading, step in reader.process:
+        grouped.setdefault(heading, [])
+        if step not in grouped[heading]:
+            grouped[heading].append(step)
+    for heading, steps in grouped.items():
+        faqs.append((heading, " ".join(steps)))
     for match in FAQ_MARK.finditer(visible):
         faqs.append((match.group(1), match.group(2)))
     seen_faq: set[str] = set()
@@ -165,8 +248,8 @@ def extract_items(html: str) -> list[ItemDraft]:
         if content in seen_faq:
             continue
         seen_faq.add(content)
-        found.append(ItemDraft("faq", content[:300], content[:300]))
-        if len(seen_faq) >= 4:
+        found.append(ItemDraft("faq", content[:400], content[:400]))
+        if len(seen_faq) >= 8:
             break
     return _unique(found)
 
@@ -204,6 +287,66 @@ def _window(text: str, needle: str) -> str:
 
 def _clean(value: str) -> str:
     return " ".join(value.split())
+
+
+def _section_from_class(css: str) -> str:
+    blob = (css or "").lower()
+    if "best-selling" in blob or "hot-sale" in blob:
+        return "热销商品"
+    if "product" in blob or "goods" in blob:
+        return "产品"
+    return ""
+
+
+def _product_draft(name: str, section: str, evidence: str) -> ItemDraft:
+    title = _clean(section)[:80]
+    path = " / ".join(part for part in (title,) if part)
+    return ItemDraft("products", name, evidence, title, path, _entity_key(name))
+
+
+def _entity_key(text: str) -> str:
+    return re.sub(r"[\s\-_/]+", "", _clean(text)).casefold()[:80]
+
+
+def _product_label(text: str) -> bool:
+    value = _clean(text)
+    if not (1 < len(value) <= 30) or value.casefold() in SOCIAL_PRODUCTS:
+        return False
+    lowered = value.casefold()
+    if GENERIC_PRODUCT.search(value) or GENERIC_PRODUCT.search(lowered):
+        return False
+    if any(word in value or word in lowered for word in ("关于", "登录", "首页", "配料", "成分", "售价", "销量", "￥", "¥", "logo", "icon")):
+        return False
+    return bool(re.search(r"[\u4e00-\u9fffA-Za-z]", value))
+
+
+def _json_ld_products(html: str) -> list[str]:
+    names: list[str] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+            return
+        if not isinstance(node, dict):
+            return
+        types = node.get("@type") or node.get("type") or ""
+        label = types if isinstance(types, str) else " ".join(str(item) for item in types)
+        if re.search(r"Product|MenuItem|Offer", str(label), re.I):
+            name = _clean(str(node.get("name") or ""))
+            if _product_label(name):
+                names.append(name[:40])
+        for value in node.values():
+            if isinstance(value, (dict, list)):
+                walk(value)
+
+    for match in JSON_LD.finditer(html):
+        raw = match.group(1).strip()
+        try:
+            walk(json.loads(raw))
+        except json.JSONDecodeError:
+            continue
+    return names
 
 
 def _unique(items: list[ItemDraft]) -> list[ItemDraft]:

@@ -64,6 +64,7 @@ export function KnowledgePage() {
   const [status, setStatus] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(true);
   const [query, setQuery] = useState("");
+  const [section, setSection] = useState("");
   const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
   const [humanOpen, setHumanOpen] = useState("");
   const [openId, setOpenId] = useState("");
@@ -109,13 +110,13 @@ export function KnowledgePage() {
 
   useEffect(() => {
     if (!merchantId) return;
-    listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status })
+    listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status })
       .then(setItems)
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识条目没有读到。"));
     listConflicts(merchantId)
       .then(setConflicts)
       .catch(() => setConflicts([]));
-  }, [merchantId, kind, status, query, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
+  }, [merchantId, kind, status, query, section, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
 
   const runningId = job?.status === "running" ? job.id : "";
   useEffect(() => {
@@ -305,6 +306,7 @@ export function KnowledgePage() {
       </div>
 
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索知识内容" className="mt-4 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
+      <input value={section} onChange={(event) => setSection(event.target.value)} placeholder="按栏目标题筛选" className="mt-2 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold text-ink">已采集网页</h2>
@@ -369,7 +371,7 @@ export function KnowledgePage() {
                     />
                     <button type="button" onClick={() => { setOpenId(open ? "" : item.id); setDraft(item.content); }} className="flex w-full items-start justify-between gap-4 text-left">
                     <span>
-                      <span className="text-xs text-pine">{item.kind_label} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天</span>
+                      <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天</span>
                       <span className="mt-1 block text-sm leading-6 text-ink">{item.content}</span>
                     </span>
                     <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>

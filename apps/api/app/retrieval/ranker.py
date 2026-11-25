@@ -35,6 +35,8 @@ def rank(processed: ProcessedQuery, candidates: list[Candidate], scoped: bool = 
         review = REVIEW_WEIGHT.get(candidate.item.review_status, 0.2)
         cred = _credibility(candidate, now)
         score = 0.46 * lexical + 0.24 * min(candidate.fuzzy, 1.0) + 0.18 * (1.0 if kind_hit else 0.0) + 0.06 * review + 0.06 * (cred / 100)
+        if scoped and kind_hit:
+            score = max(score, 0.22)
         if score < 0.2:
             continue
         ranked.append(Ranked(candidate, round(score, 4), matched, cred))

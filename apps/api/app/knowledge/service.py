@@ -9,7 +9,7 @@ from app.db import SessionLocal
 from app.diagnosis.fetch import Fetcher, SafeFetcher
 from app.diagnosis.render import PlaywrightRenderer, Renderer
 from app.knowledge.discover import PageDraft, crawl_site
-from app.knowledge.passages import sync_passages
+from app.knowledge.passages import sync_ocr_passages, sync_passages
 from app.knowledge.credibility import score_library
 from app.knowledge.limits import CONFLICT_KINDS
 from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary
@@ -92,6 +92,8 @@ def _store_page(db: Session, job: CrawlJob, page: PageDraft) -> None:
     db.flush()
     if page.status == "ok" and page.text:
         sync_passages(db, job, row, page.text)
+    if page.status == "ok" and page.html:
+        sync_ocr_passages(db, job, row, page.html, page.final_url or page.url)
     if page.status != "ok":
         return
     known = db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == job.library_id)).all()
@@ -114,6 +116,9 @@ def _store_page(db: Session, job: CrawlJob, page: PageDraft) -> None:
                 evidence=draft.evidence[:4000] or content,
                 review_status="pending",
                 trust_status="extracted",
+                section_title=(getattr(draft, "section_title", "") or "")[:120],
+                section_path=(getattr(draft, "section_path", "") or row.title or "")[:240],
+                entity_key=(getattr(draft, "entity_key", "") or "")[:120],
             )
         )
 
