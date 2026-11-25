@@ -140,6 +140,7 @@ class OpenAICompatAdapter:
                 model=self.model,
                 error=f"请求失败：{exc}",
                 latency_ms=int((time.perf_counter() - started) * 1000),
+                error_code="Timeout" if "timeout" in str(exc).lower() else "HTTPError",
             )
         latency = int((time.perf_counter() - started) * 1000)
         try:
@@ -153,9 +154,12 @@ class OpenAICompatAdapter:
                 kind=self.spec.kind,
                 web_search=self.spec.web_search,
                 model=self.model,
-                error=f"HTTP {response.status_code}",
+                error=user_message(code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}), http_status=response.status_code, vendor_message=str((body or {}).get("error") or f"HTTP {response.status_code}"), web_search=self.spec.web_search),
                 latency_ms=latency,
                 raw=body if isinstance(body, dict) else {},
+                http_status=response.status_code,
+                error_code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
+                request_id=request_id_of(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
             )
         choices = body.get("choices") or []
         message = (choices[0].get("message") or {}) if choices else {}
@@ -219,9 +223,12 @@ class OfficialJsonAdapter:
                 platform=self.spec.id,
                 kind=self.spec.kind,
                 web_search=self.spec.web_search,
-                error=f"HTTP {response.status_code}",
+                error=user_message(code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}), http_status=response.status_code, vendor_message=str((body or {}).get("error") or f"HTTP {response.status_code}"), web_search=self.spec.web_search),
                 latency_ms=latency,
                 raw=body if isinstance(body, dict) else {},
+                http_status=response.status_code,
+                error_code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
+                request_id=request_id_of(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
             )
         answer, citations, model, prompt_tokens, completion_tokens = _parse_vendor(self.spec.id, body)
         return AdapterResult(

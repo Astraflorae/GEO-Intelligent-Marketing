@@ -65,6 +65,17 @@ export type MonitorBatch = {
   total: number;
   done: number;
   progress: number;
+  waiting?: number | null;
+  running?: number | null;
+  success?: number | null;
+  fail?: number | null;
+  actual_concurrency?: number | null;
+  concurrency_limit?: number | null;
+  concurrency_mode?: string;
+  concurrency_target?: number;
+  elapsed_s?: number | null;
+  eta_s?: number | null;
+  cancel_warning?: string;
   error_message: string;
   cost?: { estimated_cny?: number; saved?: boolean; runs?: number; question_count?: number; over_budget?: boolean; over_runs?: boolean };
   created_at: string;
@@ -109,6 +120,8 @@ export type MonitorRun = {
   positive?: boolean;
   cited?: boolean;
   rank?: number | null;
+  family?: string;
+  timing?: { api_ms?: number; extract_ms?: number };
 };
 
 export type MonitorMetricSlice = {
@@ -125,6 +138,8 @@ export type MonitorMetricSlice = {
   competitor_mention_rate: number | null;
   competitor_recommend_rate: number | null;
   visibility_score: number | null;
+  visibility_explain?: string | null;
+  incomplete_n?: number;
   note?: string;
 };
 
@@ -242,6 +257,8 @@ export function startBatch(body: {
   experiment_id?: string;
   include_offline_control?: boolean;
   start?: boolean;
+  concurrency_mode?: string;
+  concurrency_target?: number;
 }) {
   return request<MonitorBatch>("/api/monitoring/batches", jsonInit("POST", body));
 }

@@ -1,22 +1,40 @@
-"""Batch execution, retry, cancel. Never writes mock answers as succeeded."""
+"""Batch execution with adaptive concurrency. Never writes mock answers as succeeded."""
 
 from __future__ import annotations
 
 import threading
+import time
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import settings
 from app.db import SessionLocal
 from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
 from app.monitor.cost import actual_cost
 from app.monitor.errors import CODE_COPY, is_account_permission
 from app.monitor.extract import evidence_dict, extract_answer
+from app.monitor.limits import (
+    DEFAULT_TARGET,
+    MAX_ATTEMPTS,
+    AdaptiveGate,
+    BudgetGuard,
+    clamp_target,
+    is_pause,
+    is_rate_limited,
+    is_retryable,
+    is_timeout,
+)
+from app.monitor.scheduler import fair_pick, leave, note_call, try_enter
 
 _cancel = set()
 _lock = threading.Lock()
+_pause: dict[str, set[str]] = defaultdict(set)
+_runtime: dict[str, dict] = {}
 
 
 def request_cancel(batch_id: str) -> None:
@@ -32,6 +50,8 @@ def _cancelled(batch_id: str) -> bool:
 def _clear_cancel(batch_id: str) -> None:
     with _lock:
         _cancel.discard(batch_id)
+        _pause.pop(batch_id, None)
+        _runtime.pop(batch_id, None)
 
 
 def catalog_for_merchant(db: Session, merchant: Merchant) -> tuple[list[str], list[str]]:
@@ -45,7 +65,16 @@ def catalog_for_merchant(db: Session, merchant: Merchant) -> tuple[list[str], li
     return seen, competitors
 
 
-def apply_extraction(run: MonitorRun, result: AdapterResult, brand_aliases: list[str], competitors: list[str], merchant_site: str = "") -> None:
+def apply_extraction(
+    run: MonitorRun,
+    result: AdapterResult,
+    brand_aliases: list[str],
+    competitors: list[str],
+    merchant_site: str = "",
+    *,
+    family: str = "",
+    timing: dict | None = None,
+) -> None:
     run.status = result.status
     run.answer = result.answer
     run.model = result.model
@@ -88,12 +117,85 @@ def apply_extraction(run: MonitorRun, result: AdapterResult, brand_aliases: list
     }
     evidence["search_sources"] = result.search_sources
     evidence["cited_urls"] = result.cited_urls
+    if family:
+        evidence["family"] = family
+    if timing:
+        evidence["timing"] = timing
     run.evidence = evidence
 
 
 def spawn_batch(batch_id: str) -> None:
     thread = threading.Thread(target=execute_batch, args=(batch_id,), daemon=True)
     thread.start()
+
+
+def _counts(runs: list[MonitorRun]) -> dict[str, int]:
+    waiting = sum(1 for item in runs if item.status == "queued")
+    running = sum(1 for item in runs if item.status == "running")
+    success = sum(1 for item in runs if item.status == "succeeded")
+    fail = sum(1 for item in runs if item.status in {"failed", "unconfigured"})
+    cancelled = sum(1 for item in runs if item.status == "cancelled")
+    done = sum(1 for item in runs if item.status not in {"queued", "running"})
+    return {
+        "waiting": waiting,
+        "running": running,
+        "success": success,
+        "fail": fail,
+        "cancelled": cancelled,
+        "done": done,
+        "total": len(runs),
+    }
+
+
+def _refresh_runtime(batch: MonitorBatch, runs: list[MonitorRun], gate: AdaptiveGate, extra: dict | None = None) -> None:
+    counts = _counts(runs)
+    started = batch.started_at or datetime.now(timezone.utc)
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    elapsed = max(0.0, (datetime.now(timezone.utc) - started).total_seconds())
+    finished_lat = [item.latency_ms for item in runs if item.latency_ms and item.status not in {"queued", "running"}]
+    avg_ms = sum(finished_lat) / len(finished_lat) if finished_lat else 0
+    inflight = max(1, gate.inflight or 1)
+    remaining = counts["waiting"]
+    eta = int((remaining * (avg_ms / 1000) / inflight)) if avg_ms and remaining else None
+    snapshot = {
+        **counts,
+        "actual_concurrency": gate.inflight,
+        "limit": gate.limit(),
+        "mode": gate.mode,
+        "target": gate.target,
+        "elapsed_s": round(elapsed, 2),
+        "eta_s": eta,
+        "cancel_billing_warning": "已发出的请求可能仍计费。" if _cancelled(batch.id) else "",
+    }
+    if extra:
+        snapshot.update(extra)
+    cost = dict(batch.cost or {})
+    cost["runtime"] = snapshot
+    batch.cost = cost
+    batch.done = counts["done"]
+    batch.current_step = f"运行中 · 并发 {gate.inflight}/{gate.limit()} · 成功 {counts['success']} · 失败 {counts['fail']}"
+    with _lock:
+        _runtime[batch.id] = snapshot
+
+
+def _claim(db: Session, run_id: str) -> MonitorRun | None:
+    run = db.get(MonitorRun, run_id)
+    if run is None:
+        return None
+    if run.status == "succeeded":
+        return None
+    if run.status not in {"queued", "failed", "unconfigured", "cancelled", "running"}:
+        return None
+    run.status = "running"
+    db.commit()
+    return run
+
+
+def _per_run_reserve(batch: MonitorBatch, remaining: int) -> float:
+    estimated = float((batch.cost or {}).get("estimated_cny") or 0)
+    total = max(1, batch.total or remaining or 1)
+    return max(0.0001, estimated / total) if estimated else 0.0001
 
 
 def execute_batch(batch_id: str) -> None:
@@ -111,59 +213,215 @@ def execute_batch(batch_id: str) -> None:
             db.commit()
             return
         brand_aliases, competitors = catalog_for_merchant(db, merchant)
+        mode = batch.concurrency_mode or "adaptive"
+        target = clamp_target(batch.concurrency_target or settings.monitor_concurrency_default or DEFAULT_TARGET)
+        gate = AdaptiveGate(mode, target)
+        budget = BudgetGuard(settings.monitor_budget_cny)
         batch.status = "running"
         batch.started_at = datetime.now(timezone.utc)
         batch.current_step = "运行中"
         db.commit()
         runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at, MonitorRun.id)))
-        paused_platforms: set[str] = set()
-        for run in runs:
-            if _cancelled(batch_id):
-                if run.status in {"queued", "running"}:
-                    run.status = "cancelled"
-                    run.error_message = "用户取消。"
+        pending_ids = [run.id for run in runs if run.status != "succeeded"]
+        pending_lock = threading.Lock()
+        attempts: dict[str, int] = {run_id: 0 for run_id in pending_ids}
+        paused: set[str] = set()
+        with _lock:
+            _pause[batch_id] = paused
+        workers = min(16, max(1, target if mode == "fixed" else 16))
+        executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="mon")
+        futures = set()
+        stats = {"timeouts": 0, "rate_limits": 0, "retries": 0, "api_calls": 0}
+        per_run_cost = _per_run_reserve(batch, max(1, len(pending_ids)))
+        merchant_site = merchant.site
+
+        def worker(run_id: str) -> None:
+            local = SessionLocal()
+            reserved = 0.0
+            platform = ""
+            try:
+                run = _claim(local, run_id)
+                if run is None:
+                    return
+                platform = run.platform
+                family = str((run.evidence or {}).get("family") or "")
+                if _cancelled(batch_id):
+                    if run.status != "succeeded":
+                        run.status = "cancelled"
+                        run.error_message = "用户取消。已发出的请求可能仍计费。"
+                        run.finished_at = datetime.now(timezone.utc)
+                        local.commit()
+                    return
+                if platform in paused:
+                    run.status = "failed"
+                    run.answer = ""
+                    run.error_code = "PAUSED_ACCOUNT_PERMISSION"
+                    run.error_message = CODE_COPY["PAUSED_ACCOUNT_PERMISSION"]
                     run.finished_at = datetime.now(timezone.utc)
-                batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
+                    local.commit()
+                    return
+                spec = platform_by_id(run.platform)
+                if spec is None or availability_of(spec) != "connected":
+                    run.status = "failed"
+                    run.error_message = "该平台尚未就绪，不能进入监测队列。"
+                    run.finished_at = datetime.now(timezone.utc)
+                    local.commit()
+                    return
+                reserved = per_run_cost
+                if not budget.try_reserve(reserved):
+                    run.status = "failed"
+                    run.error_code = "BUDGET"
+                    run.error_message = "并发预留超出批次预算，未发起调用。"
+                    run.finished_at = datetime.now(timezone.utc)
+                    local.commit()
+                    reserved = 0.0
+                    return
+                adapter = build_adapter(run.platform)
+                retrying = attempts[run_id] > 0
+                note_call(run_id, retry=retrying)
+                stats["api_calls"] += 1
+                t0 = time.perf_counter()
+                result = adapter.search(run.prompt_text)
+                api_ms = int((time.perf_counter() - t0) * 1000)
+                if result.raw.get("stub"):
+                    run.status = "failed"
+                    run.answer = ""
+                    run.error_message = "该平台尚未就绪，未写入监测结果。"
+                    run.finished_at = datetime.now(timezone.utc)
+                    budget.settle(reserved, 0)
+                    reserved = 0
+                    local.commit()
+                    return
+                pause_hit = is_account_permission(result.error_code, result.http_status, result.error) or is_pause(
+                    result.http_status, result.error_code, result.error
+                )
+                if pause_hit:
+                    paused.add(platform)
+                retryable = is_retryable(result.http_status, result.error_code, result.error) and not pause_hit
+                attempts[run_id] = attempts.get(run_id, 0) + 1
+                if retryable and attempts[run_id] < MAX_ATTEMPTS and not _cancelled(batch_id):
+                    stats["retries"] += 1
+                    if is_rate_limited(result.http_status, result.error_code, result.error):
+                        stats["rate_limits"] += 1
+                        gate.on_rate_limit()
+                    elif is_timeout(result.http_status, result.error_code, result.error):
+                        stats["timeouts"] += 1
+                        gate.on_timeout()
+                    else:
+                        gate.on_platform_error()
+                    run.status = "queued"
+                    run.http_status = result.http_status
+                    run.error_code = result.error_code
+                    run.request_id = result.request_id
+                    run.error_message = result.error
+                    local.commit()
+                    budget.settle(reserved, 0)
+                    reserved = 0
+                    with pending_lock:
+                        pending_ids.append(run_id)
+                    return
+                t1 = time.perf_counter()
+                apply_extraction(
+                    run,
+                    result,
+                    brand_aliases,
+                    competitors,
+                    merchant_site,
+                    family=family,
+                    timing={"api_ms": api_ms, "extract_ms": int((time.perf_counter() - t1) * 1000)},
+                )
+                if result.status == "succeeded":
+                    gate.on_success()
+                elif is_rate_limited(result.http_status, result.error_code, result.error):
+                    stats["rate_limits"] += 1
+                    gate.on_rate_limit()
+                elif is_timeout(result.http_status, result.error_code, result.error):
+                    stats["timeouts"] += 1
+                    gate.on_timeout()
+                elif result.status == "failed":
+                    gate.on_platform_error()
+                actual = float(result.cost_cny or 0)
+                budget.settle(reserved, actual)
+                reserved = 0
+                local.commit()
+            except Exception:
+                local.rollback()
+                stuck = local.get(MonitorRun, run_id)
+                if stuck is not None and stuck.status != "succeeded":
+                    stuck.status = "failed"
+                    stuck.error_message = "监测中断，未写入假结果。"
+                    stuck.finished_at = datetime.now(timezone.utc)
+                    local.commit()
+            finally:
+                if reserved:
+                    budget.settle(reserved, 0)
+                if platform:
+                    leave(run_id, platform)
+                    gate.release_slot()
+                local.close()
+
+        while True:
+            db.expire_all()
+            if _cancelled(batch_id):
+                fresh = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
+                for run in fresh:
+                    if run.status in {"queued", "running"}:
+                        run.status = "cancelled"
+                        run.error_message = "用户取消。已发出的请求可能仍计费。"
+                        run.finished_at = datetime.now(timezone.utc)
                 db.commit()
-                continue
-            if run.status == "succeeded":
-                continue
-            if run.status not in {"queued", "failed", "unconfigured", "cancelled", "running"}:
-                continue
-            if run.platform in paused_platforms:
-                run.status = "failed"
-                run.answer = ""
-                run.error_code = "PAUSED_ACCOUNT_PERMISSION"
-                run.error_message = CODE_COPY["PAUSED_ACCOUNT_PERMISSION"]
-                run.finished_at = datetime.now(timezone.utc)
-                batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
-                db.commit()
-                continue
-            spec = platform_by_id(run.platform)
-            if spec is None or availability_of(spec) != "connected":
-                run.status = "failed"
-                run.error_message = "该平台尚未就绪，不能进入监测队列。"
-                run.finished_at = datetime.now(timezone.utc)
-                batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
-                db.commit()
-                continue
-            run.status = "running"
-            batch.current_step = f"运行中 · {run.prompt_text[:24]}"
+                break
+            fresh = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at, MonitorRun.id)))
+            _refresh_runtime(batch, fresh, gate, stats)
             db.commit()
-            adapter = build_adapter(run.platform)
-            result = adapter.search(run.prompt_text)
-            if result.raw.get("stub"):
-                run.status = "failed"
-                run.answer = ""
-                run.error_message = "该平台尚未就绪，未写入监测结果。"
-                run.finished_at = datetime.now(timezone.utc)
+            groups: dict[str, deque[str]] = defaultdict(deque)
+            seen_pending = set()
+            for run in fresh:
+                if run.status != "queued" or run.id in seen_pending:
+                    continue
+                if run.platform in paused:
+                    run.status = "failed"
+                    run.error_code = "PAUSED_ACCOUNT_PERMISSION"
+                    run.error_message = CODE_COPY["PAUSED_ACCOUNT_PERMISSION"]
+                    run.finished_at = datetime.now(timezone.utc)
+                    continue
+                groups[run.platform].append(run.id)
+                seen_pending.add(run.id)
+            db.commit()
+            dispatched = 0
+            while gate.can_dispatch():
+                picked = fair_pick(groups)
+                if picked is None:
+                    break
+                platform, run_id = picked
+                if not gate.acquire_slot():
+                    groups[platform].appendleft(run_id)
+                    break
+                if not try_enter(run_id, platform):
+                    gate.release_slot()
+                    groups[platform].appendleft(run_id)
+                    break
+                with pending_lock:
+                    if run_id in pending_ids:
+                        pending_ids.remove(run_id)
+                futures.add(executor.submit(worker, run_id))
+                dispatched += 1
+            db.expire_all()
+            leftover = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
+            remaining_queued = any(run.status in {"queued", "running"} for run in leftover)
+            if not remaining_queued and not groups:
+                break
+            if dispatched == 0:
+                time.sleep(0.05)
+                done, _ = wait(set(futures), timeout=0.05)
+                futures.difference_update(done)
             else:
-                apply_extraction(run, result, brand_aliases, competitors, merchant.site)
-            if is_account_permission(result.error_code, result.http_status, result.error):
-                paused_platforms.add(run.platform)
-                batch.current_step = f"已暂停 · {run.platform}"
-            batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
-            db.commit()
+                done, _ = wait(set(futures), timeout=0.2)
+                futures.difference_update(done)
+
+        wait(futures, timeout=120)
+        executor.shutdown(wait=True, cancel_futures=True)
+        runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
         batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
         batch.finished_at = datetime.now(timezone.utc)
         cost_rows = [
@@ -176,7 +434,10 @@ def execute_batch(batch_id: str) -> None:
             }
             for item in runs
         ]
-        batch.cost = {**(batch.cost or {}), **actual_cost(cost_rows), "saved": True}
+        runtime = (batch.cost or {}).get("runtime") or {}
+        runtime.update(stats)
+        runtime.update(budget.snapshot())
+        batch.cost = {**(batch.cost or {}), **actual_cost(cost_rows), "saved": True, "runtime": runtime}
         if _cancelled(batch_id):
             batch.status = "cancelled"
             batch.current_step = "已取消"
@@ -207,7 +468,11 @@ def create_runs(
     questions: list[MonitorQuestion],
     platforms: list[str],
     experiment_id: str | None,
+    concurrency_mode: str = "adaptive",
+    concurrency_target: int = DEFAULT_TARGET,
 ) -> MonitorBatch:
+    mode = "fixed" if concurrency_mode == "fixed" else "adaptive"
+    target = clamp_target(concurrency_target)
     batch = MonitorBatch(
         merchant_id=merchant_id,
         task_id=task.id if task else None,
@@ -215,10 +480,13 @@ def create_runs(
         status="queued",
         current_step="排队中",
         total=len(questions) * len(platforms),
+        concurrency_mode=mode,
+        concurrency_target=target,
     )
     db.add(batch)
     db.flush()
     for question in questions:
+        family = "brand_direct" if question.include_brand_name else "organic"
         for platform in platforms:
             spec = platform_by_id(platform)
             web = bool(spec.web_search) if spec else False
@@ -233,6 +501,7 @@ def create_runs(
                     web_search=web,
                     search_requested=web,
                     status="queued",
+                    evidence={"family": family},
                 )
             )
     db.commit()

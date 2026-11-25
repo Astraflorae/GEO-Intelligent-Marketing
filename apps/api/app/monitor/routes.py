@@ -28,6 +28,7 @@ from app.monitor.adapters import admit_platforms, describe_platforms, key_presen
 from app.monitor.cost import estimate_runs
 from app.monitor.dashscope import dashscope_settings, mask_key
 from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
+from app.monitor.limits import DEFAULT_TARGET, clamp_target
 from app.monitor.metrics import summarize
 from app.monitor.questions import (
     contains_placeholder,
@@ -454,6 +455,8 @@ class BatchIn(BaseModel):
     experiment_id: UUID | None = None
     include_offline_control: bool = False
     start: bool = True
+    concurrency_mode: str = "adaptive"
+    concurrency_target: int = DEFAULT_TARGET
 
 
 def _run_out(run: MonitorRun) -> dict:
@@ -513,11 +516,15 @@ def _run_out(run: MonitorRun) -> dict:
         "competitor_mention": evidence.get("competitor_mention"),
         "competitor_recommend": evidence.get("competitor_recommend"),
         "official_cite": evidence.get("official_cite"),
+        "family": evidence.get("family"),
+        "timing": evidence.get("timing") or {},
     }
 
 
 def _batch_out(batch: MonitorBatch) -> dict:
     progress = 0 if batch.total == 0 else int(round(100 * batch.done / batch.total))
+    runtime = (batch.cost or {}).get("runtime") or {}
+    elapsed = runtime.get("elapsed_s")
     return {
         "id": batch.id,
         "merchant_id": batch.merchant_id,
@@ -527,8 +534,19 @@ def _batch_out(batch: MonitorBatch) -> dict:
         "current_step": batch.current_step,
         "total": batch.total,
         "done": batch.done,
+        "waiting": runtime.get("waiting"),
+        "running": runtime.get("running"),
+        "success": runtime.get("success"),
+        "fail": runtime.get("fail"),
+        "actual_concurrency": runtime.get("actual_concurrency") or 0,
+        "concurrency_limit": runtime.get("limit"),
+        "concurrency_mode": getattr(batch, "concurrency_mode", None) or runtime.get("mode") or "adaptive",
+        "concurrency_target": getattr(batch, "concurrency_target", None) or runtime.get("target") or DEFAULT_TARGET,
+        "elapsed_s": elapsed,
+        "eta_s": runtime.get("eta_s"),
         "progress": progress,
         "error_message": batch.error_message,
+        "cancel_warning": runtime.get("cancel_billing_warning") or "",
         "cost": batch.cost or {},
         "status_label": {"queued": "排队中", "running": "运行中", "completed": "已完成", "cancelled": "已取消", "failed": "失败"}.get(
             batch.status, batch.status
@@ -579,7 +597,18 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
             detail=f"预估 {cost['estimated_cny']} 元超过预算上限（{settings.monitor_budget_cny} 元）。未发起调用。",
         )
     experiment_id = str(body.experiment_id) if body.experiment_id else None
-    batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=admitted, experiment_id=experiment_id)
+    mode = "fixed" if body.concurrency_mode == "fixed" else "adaptive"
+    target = clamp_target(body.concurrency_target)
+    batch = create_runs(
+        db,
+        merchant_id=merchant.id,
+        task=task,
+        questions=questions,
+        platforms=admitted,
+        experiment_id=experiment_id,
+        concurrency_mode=mode,
+        concurrency_target=target,
+    )
     cost["saved"] = True
     cost["offline_control"] = control
     cost["live"] = live
@@ -655,8 +684,15 @@ def cancel_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     request_cancel(batch_id)
     if batch.status in {"queued", "running"}:
         batch.current_step = "正在取消"
+        cost = dict(batch.cost or {})
+        runtime = dict(cost.get("runtime") or {})
+        runtime["cancel_billing_warning"] = "已停止派发。进行中的请求会尽量中止；已经发出的调用可能仍计费。"
+        cost["runtime"] = runtime
+        batch.cost = cost
         db.commit()
-    return _batch_out(batch)
+    payload = _batch_out(batch)
+    payload["cancel_warning"] = "已停止派发。进行中的请求会尽量中止；已经发出的调用可能仍计费。"
+    return payload
 
 
 @router.post("/batches/{batch_id}/retry")

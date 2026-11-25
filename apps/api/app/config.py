@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     dashscope_workspace: str = Field(default="", validation_alias=AliasChoices("DASHSCOPE_WORKSPACE"))
     monitor_max_runs_per_batch: int = Field(default=40, validation_alias=AliasChoices("MONITOR_MAX_RUNS_PER_BATCH"))
     monitor_budget_cny: float = Field(default=5.0, validation_alias=AliasChoices("MONITOR_BUDGET_CNY"))
+    monitor_concurrency_default: int = Field(default=8, validation_alias=AliasChoices("MONITOR_CONCURRENCY_DEFAULT"))
+    monitor_concurrency_max: int = Field(default=16, validation_alias=AliasChoices("MONITOR_CONCURRENCY_MAX"))
 
     model_config = SettingsConfigDict(env_file=str(API_ROOT / ".env"), extra="ignore")
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { listMerchants, type Merchant } from "../api/merchants";
 import { getBatch, getOverview, type MonitorBatch, type MonitorMetrics } from "../api/monitoring";
-import { BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
+import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 
 export function MonitorsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -114,8 +114,9 @@ export function MonitorsPage() {
           <>
             <p className="mt-3 text-3xl font-semibold text-gold">{active.progress}%</p>
             <p className="mt-1 text-xs text-[#b7c9be]">
-              {active.status_label} · {active.current_step} · {active.done}/{active.total}
+              {active.status_label} · {active.current_step}
             </p>
+            <BatchLiveBar batch={active} />
             <BatchMetrics batch={active} />
             <ul className="mt-4 max-h-[28rem] space-y-3 overflow-auto text-xs">
               {(active.runs ?? []).map((run) => (

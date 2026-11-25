@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { listMerchants, type Merchant } from "../api/merchants";
 import { cancelBatch, getBatch, listBatches, retryBatch, type MonitorBatch } from "../api/monitoring";
-import { BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
+import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 
 export function MonitorHistoryPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -71,6 +71,7 @@ export function MonitorHistoryPage() {
               <p className="mt-1 text-xs text-[#b7c9be]">
                 {active.status_label} · {active.current_step}
               </p>
+              <BatchLiveBar batch={active} />
               <div className="mt-4 flex gap-3">
                 <button type="button" onClick={() => cancelBatch(active.id).then(setActive)} className="text-xs text-gold">
                   取消

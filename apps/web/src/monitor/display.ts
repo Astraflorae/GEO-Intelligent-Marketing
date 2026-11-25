@@ -15,3 +15,8 @@ export function sourceUrl(item: SearchSource) {
 }
 
 export const WIZARD_STEPS = ["选择商家", "设置监测问题", "选择平台", "确认费用", "开始监测", "查看报告"] as const;
+
+export function metricLabel(on: boolean | null | undefined, pending: boolean) {
+  if (pending || on == null) return "待检测";
+  return on ? "是" : "否";
+}

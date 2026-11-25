@@ -18,7 +18,7 @@ import {
   type MonitorQuestion,
   type MonitoringPlatform,
 } from "../api/monitoring";
-import { BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
+import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 import { WIZARD_STEPS } from "../monitor/display";
 
 const TYPE_LABEL: Record<string, string> = {
@@ -47,6 +47,7 @@ export function MonitorWizardPage() {
   const [busy, setBusy] = useState(false);
   const [estimate, setEstimate] = useState<{ estimated_cny: number; runs: number; note: string; over_budget?: boolean; over_runs?: boolean } | null>(null);
   const [active, setActive] = useState<MonitorBatch | null>(null);
+  const [concurrency, setConcurrency] = useState("auto");
 
   const merchant = merchants.find((item) => item.id === merchantId);
 
@@ -119,6 +120,8 @@ export function MonitorWizardPage() {
       platforms: chosen,
       include_offline_control: offline,
       start,
+      concurrency_mode: concurrency === "auto" ? "adaptive" : "fixed",
+      concurrency_target: concurrency === "auto" ? 8 : Number(concurrency),
     })
       .then((row) => {
         if (start) {
@@ -315,6 +318,17 @@ export function MonitorWizardPage() {
             约 {estimate?.runs ?? 0} 次调用 · {questions.length} 条问题。预估不是账单。
           </p>
           {estimate?.over_budget || estimate?.over_runs ? <p className="mt-3 text-sm text-[#9a5a4a]">超出上限，请减少问题或平台后再开始。</p> : null}
+          <details className="mt-5 text-sm text-muted">
+            <summary className="cursor-pointer text-pine">高级：并发（普通使用保持自动）</summary>
+            <p className="mt-2 text-xs">自动模式从低并发爬升，稳定后最高 16。固定 1 为串行对照。不会提高调用次数或预算上限。</p>
+            <select value={concurrency} onChange={(event) => setConcurrency(event.target.value)} className="mt-2 border-b border-line bg-transparent py-1 text-sm text-ink outline-none">
+              <option value="auto">自动（目标 8，可升至 16）</option>
+              <option value="1">固定 1（串行）</option>
+              <option value="4">固定 4</option>
+              <option value="8">固定 8</option>
+              <option value="16">固定 16</option>
+            </select>
+          </details>
           <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" onClick={() => setStep(2)} className="text-sm text-muted">
               上一步
@@ -344,8 +358,9 @@ export function MonitorWizardPage() {
           <p className="text-[11px] tracking-[0.18em] text-gold">报告</p>
           <p className="mt-3 text-3xl font-semibold text-gold">{active.progress}%</p>
           <p className="mt-1 text-xs text-[#b7c9be]">
-            {active.status_label} · {active.current_step} · {active.done}/{active.total}
+            {active.status_label} · {active.current_step}
           </p>
+          <BatchLiveBar batch={active} />
           <div className="mt-4 flex flex-wrap gap-3">
             {active.status === "queued" ? (
               <button type="button" onClick={() => runBatch(active.id).then(setActive)} className="text-xs text-gold">

@@ -59,6 +59,14 @@ textarea {
   }
 }
 
+.monitor-run-in {
+  animation: node-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.monitor-progress-fill {
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lift,
   .lift:hover,
