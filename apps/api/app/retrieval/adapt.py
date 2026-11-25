@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.knowledge.limits import BASELINE_TOP_K
+from app.knowledge.limits import BASELINE_TOP_K, QA_LLM_HIT_CAP
 from app.retrieval.evidence_builder import EvidenceHit
 
 COUNT_CUE = re.compile(r"列出|列举|哪[些几]|都卖|畅销|热销|爆款|卖什么|商品|产品|饮品")
@@ -48,10 +48,23 @@ def context_cap(intent: str) -> int:
     if intent == "summary":
         return 8
     if intent == "count_list":
-        return 24
-    if intent == "process":
         return 12
+    if intent == "process":
+        return 8
     return BASELINE_TOP_K
+
+
+def llm_hits(hits: list[EvidenceHit], intent: str, requested: int | None = None) -> list[EvidenceHit]:
+    """Fewer, denser blocks for the model. Retrieval sources may still be wider."""
+    cap = QA_LLM_HIT_CAP
+    if intent == "count_list":
+        need = min(requested or 8, cap)
+        return _count_list(hits, need)[:cap]
+    if intent == "process":
+        return _process(hits)[: min(cap, context_cap("process"))]
+    if intent == "summary":
+        return _summary(hits)[: min(cap, context_cap("summary"))]
+    return hits[: min(BASELINE_TOP_K, cap)]
 
 
 def shape_hits(hits: list[EvidenceHit], intent: str, requested: int | None, baseline: bool = False) -> list[EvidenceHit]:

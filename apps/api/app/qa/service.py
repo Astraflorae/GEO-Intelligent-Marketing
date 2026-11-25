@@ -12,7 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.knowledge.credibility import make_snippet
-from app.knowledge.limits import CONTEXT_SNIPPET_CHARS, OPERATING_KINDS, QA_MIN_CREDIBILITY, RETRIEVAL_SNIPPET_CHARS
+from app.knowledge.limits import (
+    CONTEXT_SNIPPET_CHARS,
+    OPERATING_KINDS,
+    QA_CONTINUE_LIMIT,
+    QA_HISTORY_TURNS,
+    QA_MIN_CREDIBILITY,
+    RETRIEVAL_SNIPPET_CHARS,
+)
 from app.llm import provider_name
 from app.models import ChatMessage, Conversation, MessageSource
 from app.qa.adapter import LanguageModel, ModelCallError
@@ -21,10 +28,12 @@ from app.qa.grounding import (
     NO_KNOWLEDGE,
     UNCONFIGURED,
     conflict_kinds,
+    continue_messages,
     context_messages,
     finalize,
     visible_answer,
 )
+from app.retrieval.adapt import classify_intent, llm_hits
 from app.retrieval.evidence_builder import EvidenceHit
 from app.retrieval.hybrid import search_for_answer
 
@@ -77,28 +86,27 @@ def answer_events(
         yield "done", message
         return
     yield "status", {"status": "generating", "model_name": model.name, "stage": "llm", "timings": timings}
-    messages = context_messages(question, hits, conflict_kinds(hits), low_cred)
-    raw = ""
-    shown = ""
-    ttfb_ms = 0
+    intent, requested = classify_intent(question)
+    packed = llm_hits(hits, intent, requested)
+    history = _recent_history(db, conversation.id, user.id)
+    messages = context_messages(question, packed, conflict_kinds(hits), low_cred, history)
+    buf = _StreamBuf()
     gen_at = time.perf_counter()
     deadline = gen_at + max(8.0, float(settings.llm_timeout_seconds))
     try:
-        for delta in model.stream(messages):
-            if time.perf_counter() > deadline:
-                raise ModelCallError("模型请求超时。没有生成已证实回答。")
-            raw += delta
-            current = visible_answer(raw)
-            if not current or current.lstrip().startswith("{") or current.lstrip().startswith('"answer"'):
+        yield from _stream_visible(model, messages, buf, gen_at, deadline, timings)
+        continues = 0
+        while getattr(model, "last_finish_reason", "") == "length" and continues < QA_CONTINUE_LIMIT:
+            continues += 1
+            timings["llm_continues"] = continues
+            partial = visible_answer(buf.raw) or buf.raw
+            if not partial.strip():
+                packed = packed[: max(3, len(packed) // 2)]
+                messages = context_messages(question, packed, conflict_kinds(hits), low_cred, history)
+                buf = _StreamBuf()
+                yield from _stream_visible(model, messages, buf, gen_at, deadline, timings)
                 continue
-            if not shown:
-                ttfb_ms = int((time.perf_counter() - gen_at) * 1000)
-                timings["llm_ttfb_ms"] = ttfb_ms
-            if len(current) > len(shown) and current.startswith(shown):
-                fresh = current[len(shown) :]
-                shown = current
-                if fresh and "{" not in fresh[:8] and '"answer"' not in fresh:
-                    yield "token", {"text": fresh}
+            yield from _stream_visible(model, continue_messages(messages, partial), buf, gen_at, deadline, timings)
     except ModelCallError as exc:
         timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
         message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider, timings)
@@ -106,8 +114,9 @@ def answer_events(
         yield "done", message
         return
     timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
+    timings["llm_reasoning_chars"] = int(getattr(model, "last_reasoning_chars", 0) or 0)
     parse_at = time.perf_counter()
-    answer, trust, cited, _note, refuse_reason = finalize(raw, hits)
+    answer, trust, cited, _note, refuse_reason = finalize(buf.raw, hits)
     timings["parse_ms"] = int((time.perf_counter() - parse_at) * 1000)
     timings["citation_ms"] = timings["parse_ms"]
     if getattr(model, "last_finish_reason", "") == "length" and answer:
@@ -126,6 +135,50 @@ def answer_events(
     yield "status", {"status": "checking", "model_name": model.name, "stage": "citation", "timings": timings}
     message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider, timings)
     yield "done", message
+
+
+class _StreamBuf:
+    def __init__(self) -> None:
+        self.raw = ""
+        self.shown = ""
+
+
+def _stream_visible(
+    model: LanguageModel,
+    messages: list[dict[str, str]],
+    buf: _StreamBuf,
+    gen_at: float,
+    deadline: float,
+    timings: dict[str, int],
+) -> Iterator[tuple[str, dict[str, object]]]:
+    for delta in model.stream(messages):
+        if time.perf_counter() > deadline:
+            raise ModelCallError("模型请求超时。没有生成已证实回答。")
+        buf.raw += delta
+        current = visible_answer(buf.raw)
+        if not current or current.lstrip().startswith("{") or current.lstrip().startswith('"answer"'):
+            continue
+        if not buf.shown:
+            timings["llm_ttfb_ms"] = int((time.perf_counter() - gen_at) * 1000)
+        if len(current) > len(buf.shown) and current.startswith(buf.shown):
+            fresh = current[len(buf.shown) :]
+            buf.shown = current
+            if fresh and "{" not in fresh[:8] and '"answer"' not in fresh:
+                yield "token", {"text": fresh}
+
+
+def _recent_history(db: Session, conversation_id: str, exclude_id: str) -> list[tuple[str, str]]:
+    rows = db.scalars(
+        select(ChatMessage)
+        .where(ChatMessage.conversation_id == conversation_id, ChatMessage.id != exclude_id)
+        .order_by(ChatMessage.created_at.desc())
+        .limit(QA_HISTORY_TURNS * 2)
+    ).all()
+    history: list[tuple[str, str]] = []
+    for row in reversed(rows):
+        if row.role in {"user", "assistant"} and (row.content or "").strip():
+            history.append((row.role, row.content))
+    return history
 
 
 def _save_assistant(

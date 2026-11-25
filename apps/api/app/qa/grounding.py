@@ -6,7 +6,14 @@ import json
 import re
 from collections.abc import Iterator
 
-from app.knowledge.limits import CONFLICT_KINDS, CONTEXT_SNIPPET_CHARS, KINDS, OPERATING_KINDS
+from app.knowledge.limits import (
+    CONFLICT_KINDS,
+    CONTEXT_SNIPPET_CHARS,
+    KINDS,
+    OPERATING_KINDS,
+    QA_CONTEXT_CHARS,
+    QA_HISTORY_CHARS,
+)
 from app.retrieval.evidence_builder import EvidenceHit
 
 LABELS = {key: title for key, title in KINDS}
@@ -17,31 +24,31 @@ BAD_CITATION = "模型没有基于资料给出可用回答。"
 LOW_CRED_HINT = "这些资料可信度不足，不能当作已核实事实。"
 
 
-def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str], low_cred: bool = False) -> list[dict[str, str]]:
+def context_messages(
+    question: str,
+    hits: list[EvidenceHit],
+    conflicts: list[str],
+    low_cred: bool = False,
+    history: list[tuple[str, str]] | None = None,
+) -> list[dict[str, str]]:
     blocks = []
+    used = 0
     for hit in hits:
-        body = (hit.snippet or hit.content)[:CONTEXT_SNIPPET_CHARS]
-        evidence = (hit.evidence or "")[:240]
-        nature = "网页正文摘录。" if hit.source_kind == "passage" else "结构化知识。"
-        if hit.source_class == "official_site" and hit.credibility_score >= 40 and not hit.conflict_group_id:
-            nature += "官网高可信且无冲突的资料可以陈述，但仍需引用条目编号。"
-        blocks.append(
-            "\n".join(
-                [
-                    f"条目 {hit.item_id}",
-                    f"商家：{hit.merchant_name}",
-                    f"类型：{hit.kind_label}",
-                    f"栏目：{hit.section_title or '未标注'}",
-                    f"资料性质：{nature}",
-                    f"来源判定：{hit.source_class or 'unknown'}",
-                    f"机器可信度：{hit.credibility_score}",
-                    f"时效：{hit.freshness_status or 'unknown'}",
-                    f"内容：{body}",
-                    f"摘录：{evidence}",
-                    f"来源：{hit.source_url or '没有网页来源'}",
-                ]
+        body = (hit.snippet or hit.content or "")[:CONTEXT_SNIPPET_CHARS]
+        line = " · ".join(
+            part
+            for part in (
+                f"条目 {hit.item_id}",
+                hit.kind_label,
+                hit.section_title,
+                body,
             )
+            if part
         )
+        if used + len(line) > QA_CONTEXT_CHARS:
+            break
+        blocks.append(line)
+        used += len(line) + 1
     conflict_line = ""
     if conflicts:
         names = "、".join(LABELS.get(kind, kind) for kind in conflicts)
@@ -58,13 +65,31 @@ def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str
         "资料里已经有能回答问题的语句时，不要因为缺少人工确认或用词不完全相同就拒绝。"
         "资料只覆盖问题的一部分时，回答已有证据的部分，并写明其余没有资料。"
         "直接用 Markdown 写给用户看的正文：段落、列表或表格都可以。不要输出 JSON，不要输出 answer、cited_item_ids 这些字段名。"
+        "回答尽量短：事实题两三句；列表每项一行且只写资料里的具体名称；流程按顺序写步骤标题，不要复述全部摘录。"
         "问流程或步骤时，按资料中的先后顺序列出，不要打乱。"
         "问列出若干商品时，只写资料里出现的具体名称；栏目名（如畅销产品）不是商品。数量不足时写明资料里只有这些，不要编造。"
         f"只有没有任何资料涉及这个问题时，才只回答：{NO_KNOWLEDGE}"
-        "正文结束后另起一行，写：CITED: 条目编号，用逗号分隔。只能填写这次用到的条目编号。核对引用由系统完成，你不必保证格式以外的内容。"
+        "正文结束后另起一行，写：CITED: 条目编号，用逗号分隔，最多 8 个。核对引用由系统完成。"
     )
-    user = f"{conflict_line}{stale_line}{low_line}问题：{question}\n\n资料：\n\n" + "\n\n".join(blocks)
+    if history:
+        clipped = []
+        for role, text in history[-4:]:
+            clipped.append(f"{role}: {(text or '')[:QA_HISTORY_CHARS]}")
+        if clipped:
+            system += "近期对话仅作指代，不能替代本轮资料。\n" + "\n".join(clipped)
+    user = f"{conflict_line}{stale_line}{low_line}问题：{question}\n\n资料：\n" + "\n".join(blocks)
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def continue_messages(messages: list[dict[str, str]], partial: str) -> list[dict[str, str]]:
+    return [
+        *messages,
+        {"role": "assistant", "content": partial[:2000]},
+        {
+            "role": "user",
+            "content": "上一轮因长度限制中断。从断开处继续写完，不要重复已写出的句子，不要编造资料里没有的事实。写完后另起一行给出 CITED: 编号。",
+        },
+    ]
 
 
 def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:

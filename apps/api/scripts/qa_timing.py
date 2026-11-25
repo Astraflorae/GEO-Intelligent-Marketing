@@ -21,6 +21,7 @@ from app.config import settings
 from app.llm import current_model
 from app.models import Merchant
 from app.qa.grounding import context_messages, visible_answer
+from app.retrieval.adapt import classify_intent, llm_hits
 from app.retrieval.hybrid import search_for_answer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,7 +62,9 @@ def main() -> int:
         if model is None:
             row["llm"] = "skipped"
         else:
-            messages = context_messages(question, outcome.hits, [], False)
+            intent, requested = classify_intent(question)
+            packed = llm_hits(outcome.hits, intent, requested)
+            messages = context_messages(question, packed, [], False)
             raw = ""
             shown = ""
             ttfb = None
@@ -74,9 +77,14 @@ def main() -> int:
                 if current and not shown:
                     shown = current
             row["llm"] = {
+                "mode": "real",
                 "ttfb_ms": ttfb,
                 "gen_ms": int((time.perf_counter() - gen_at) * 1000),
                 "chars": len(visible_answer(raw)),
+                "finish_reason": getattr(model, "last_finish_reason", ""),
+                "reasoning_chars": getattr(model, "last_reasoning_chars", 0),
+                "packed_hits": len(packed),
+                "context_chars": len(messages[1]["content"]),
                 "json_leaked": visible_answer(raw).lstrip().startswith("{"),
             }
         report["runs"].append(row)

@@ -31,6 +31,7 @@ class OpenAICompatibleModel(LanguageModel):
     def stream(self, messages: list[dict[str, str]]) -> Iterator[str]:
         payload = self._payload(messages, stream=True)
         self.last_finish_reason = ""
+        self.last_reasoning_chars = 0
         try:
             with httpx.stream("POST", self._url(), headers=self._headers(), json=payload, timeout=self.timeout, trust_env=False) as response:
                 if response.status_code >= 400:
@@ -54,6 +55,9 @@ class OpenAICompatibleModel(LanguageModel):
                     if reason:
                         self.last_finish_reason = str(reason)
                     delta = choice.get("delta") or {}
+                    thought = delta.get("reasoning_content") or delta.get("reasoning") or ""
+                    if thought:
+                        self.last_reasoning_chars += len(thought)
                     text = delta.get("content") or ""
                     if text:
                         yield text
@@ -65,21 +69,16 @@ class OpenAICompatibleModel(LanguageModel):
             raise ModelCallError("模型服务没有连上。没有生成已证实回答。") from exc
 
     def _payload(self, messages: list[dict[str, str]], stream: bool) -> dict[str, object]:
+        name = (self.name or "").lower()
+        reasoner = "reasoner" in name or "r1" in name
+        budget = max(self.max_tokens, 8192) if reasoner else self.max_tokens
         return {
             "model": self.name,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": self.max_tokens,
+            "max_tokens": budget,
             "stream": stream,
         }
-
-    def _url(self) -> str:
-        if self.base_url.endswith("/chat/completions"):
-            return self.base_url
-        return f"{self.base_url}/chat/completions"
-
-    def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
 
     def _read_body(self, response: httpx.Response) -> str:
         if response.status_code >= 400:
@@ -94,9 +93,19 @@ class OpenAICompatibleModel(LanguageModel):
         message = choices[0].get("message") or {}
         self.last_finish_reason = str(choices[0].get("finish_reason") or "")
         content = message.get("content") or ""
+        thought = message.get("reasoning_content") or message.get("reasoning") or ""
+        self.last_reasoning_chars = len(thought)
         if not content.strip():
             raise ModelCallError("模型返回了空内容。")
         return content
+
+    def _url(self) -> str:
+        if self.base_url.endswith("/chat/completions"):
+            return self.base_url
+        return f"{self.base_url}/chat/completions"
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
 
     def _http_message(self, status: int) -> str:
         return f"模型服务返回 {status}。没有生成已证实回答。"

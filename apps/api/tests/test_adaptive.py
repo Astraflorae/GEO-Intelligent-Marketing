@@ -9,7 +9,7 @@ from app.knowledge.extract_info import extract_items
 from app.main import app
 from app.models import KnowledgeItem, KnowledgeLibrary, Merchant
 from app.qa.service import answer_events
-from app.retrieval.adapt import classify_intent, fetch_limit, shape_hits
+from app.retrieval.adapt import classify_intent, fetch_limit, llm_hits, shape_hits
 from app.retrieval.evidence_builder import EvidenceHit
 from app.retrieval.hybrid import search_for_answer
 
@@ -93,6 +93,8 @@ def test_count_list_honors_n_and_keeps_merchants_apart() -> None:
         None,
     )
     assert [hit.content for hit in process] == ["在线申请", "选址评估", "合同签署"]
+    packed = llm_hits(first + padding, "count_list", 19)
+    assert len(packed) <= 8
 
 
 def test_listing_six_returns_six_named_products_across_two_merchants() -> None:

@@ -15,6 +15,7 @@ class LanguageModel:
     name = ""
     provider = ""
     last_finish_reason = ""
+    last_reasoning_chars = 0
 
     def complete(self, messages: list[dict[str, str]]) -> str:
         raise NotImplementedError
