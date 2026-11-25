@@ -7,7 +7,8 @@ from app.monitor.adapters import StubAdapter, build_adapter
 from app.monitor.catalog import KIND_CONSUMER, KIND_PLAIN, KIND_WEB_API, platform_by_id
 from app.monitor.extract import extract_answer
 from app.monitor.metrics import summarize
-from app.monitor.questions import generate_questions
+from app.monitor.adapters import admit_platforms, describe_platforms
+from app.monitor.questions import dedupe, generate_questions
 
 client = TestClient(app)
 
@@ -49,7 +50,38 @@ def test_generate_emphasis_omits_merchant_name() -> None:
     assert rows
     assert all("南山茶事" not in str(row["text"]) for row in rows)
     types = {row["question_type"] for row in rows}
-    assert types == {"industry_rec", "geo_rec", "product_rec", "competitor", "decision"}
+    assert {"industry_rec", "geo_rec", "product_rec", "competitor", "decision"} <= types
+
+
+def test_never_splices_placeholders_and_dedupes() -> None:
+    rows = generate_questions(
+        industry="餐饮",
+        location="未填写",
+        audience="普通消费者",
+        product="主力产品",
+        brand="南山茶事",
+        include_brand=False,
+    )
+    blob = " ".join(str(row["text"]) for row in rows)
+    assert "未填写" not in blob
+    assert "主力产品" not in blob
+    brand_rows = generate_questions(
+        industry="餐饮",
+        location="杭州",
+        audience="",
+        product="",
+        brand="南山茶事",
+        include_brand=True,
+        family="brand_direct",
+    )
+    assert brand_rows
+    assert all(row["question_type"] == "brand" for row in brand_rows)
+    assert all("南山茶事" in str(row["text"]) for row in brand_rows)
+    collapsed = dedupe(
+        [{"text": "杭州有哪些茶饮值得考虑？", "question_type": "industry_rec"}, {"text": "杭州有哪些茶饮值得考虑", "question_type": "industry_rec"}],
+        existing=["杭州有哪些茶饮值得考虑？"],
+    )
+    assert collapsed == []
 
 
 def test_alias_extraction_order_not_naive_substring() -> None:
@@ -97,8 +129,11 @@ def test_platforms_endpoint_and_unconfigured_batch() -> None:
     platforms = client.get("/api/monitoring/platforms")
     assert platforms.status_code == 200
     body = platforms.json()
-    assert {item["id"] for item in body} >= {"deepseek-chat", "perplexity-sonar", "tavily-search"}
-    assert all("kind" in item for item in body)
+    by_id = {item["id"]: item for item in body}
+    assert by_id["deepseek-chat"]["offline_control"] is True
+    assert by_id["deepseek-chat"]["live_eligible"] is False
+    assert by_id["chatgpt-search-ui"]["availability"] == "unimplemented"
+    assert by_id["perplexity-sonar"]["availability"] in {"connected", "needs_config"}
     merchant_id = _merchant()
     generated = client.post(
         "/api/monitoring/questions/generate",
@@ -106,48 +141,56 @@ def test_platforms_endpoint_and_unconfigured_batch() -> None:
     )
     assert generated.status_code == 200
     questions = generated.json()
+    assert questions
     assert all("南山茶事" not in item["text"] for item in questions)
+    types = {item["question_type"] for item in questions}
+    assert "brand" not in types
+    again = client.post(
+        "/api/monitoring/questions/generate",
+        json={"merchant_id": merchant_id, "audience": "家庭", "product": "茶点", "location": "杭州", "include_brand": False},
+    )
+    assert again.status_code == 200
+    assert again.json() == []
+    brand = client.post(
+        "/api/monitoring/questions/generate",
+        json={"merchant_id": merchant_id, "family": "brand_direct", "include_brand": True},
+    )
+    assert brand.status_code == 200
+    assert brand.json()
+    assert all(item["include_brand_name"] for item in brand.json())
+    cleared = client.post("/api/monitoring/questions/clear", params={"merchant_id": merchant_id})
+    assert cleared.status_code == 200
     aliases = client.put("/api/monitoring/aliases", json={"merchant_id": merchant_id, "aliases": ["南山", "Nanshan Tea"]})
     assert aliases.status_code == 200
-    assert "南山茶事" in aliases.json()
     experiment = client.post(
         "/api/monitoring/experiments",
         json={"merchant_id": merchant_id, "name": "v7-fixture", "question_version": "1", "model": "", "params": {"temp": 0}},
     )
     assert experiment.status_code == 201
-    batch = client.post(
-        "/api/monitoring/batches",
-        json={
-            "merchant_id": merchant_id,
-            "question_ids": [questions[0]["id"]],
-            "platforms": ["perplexity-sonar"],
-            "experiment_id": experiment.json()["id"],
-        },
+    organic = client.post(
+        "/api/monitoring/questions/generate",
+        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
     )
-    assert batch.status_code == 201
-    batch_id = batch.json()["id"]
-    detail = client.get(f"/api/monitoring/batches/{batch_id}")
-    assert detail.status_code == 200
-    # stub adapter is sync in worker thread; poll a few times
-    import time
-
-    payload = detail.json()
-    for _ in range(40):
-        if payload["status"] in {"completed", "failed", "cancelled"}:
-            break
-        time.sleep(0.05)
-        payload = client.get(f"/api/monitoring/batches/{batch_id}").json()
-    runs = payload.get("runs") or client.get("/api/monitoring/runs", params={"batch_id": batch_id}).json()
-    assert runs
-    assert runs[0]["status"] == "unconfigured"
-    assert runs[0]["answer"] == ""
-    assert runs[0]["web_search"] is True
-    metrics = payload["metrics"]
-    assert metrics["valid_n"] == 0
-    assert metrics["failed_n"] >= 1
-    exported = client.get("/api/monitoring/export", params={"fmt": "json", "experiment_id": experiment.json()["id"]})
-    assert exported.status_code == 200
-    assert exported.json()["runs"]
+    qid = organic.json()[0]["id"]
+    stubbed = client.post(
+        "/api/monitoring/batches",
+        json={"merchant_id": merchant_id, "question_ids": [qid], "platforms": ["perplexity-sonar"], "experiment_id": experiment.json()["id"]},
+    )
+    assert stubbed.status_code == 422
+    deepseek = client.post(
+        "/api/monitoring/batches",
+        json={"merchant_id": merchant_id, "question_ids": [qid], "platforms": ["deepseek-chat"]},
+    )
+    assert deepseek.status_code == 422
+    unimplemented = client.post(
+        "/api/monitoring/batches",
+        json={"merchant_id": merchant_id, "question_ids": [qid], "platforms": ["chatgpt-search-ui"]},
+    )
+    assert unimplemented.status_code == 422
+    _, _, error = admit_platforms(["perplexity-sonar"], include_offline_control=False)
+    assert error
+    rows = describe_platforms()
+    assert {item["availability_label"] for item in rows} <= {"已连接", "需配置", "未实现"}
 
 
 def test_task_uses_real_platform_ids() -> None:

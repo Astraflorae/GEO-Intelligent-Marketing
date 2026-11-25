@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
@@ -23,10 +23,17 @@ from app.models import (
     MonitoringPrompt,
     MonitoringTask,
 )
-from app.monitor.adapters import describe_platforms
-from app.monitor.catalog import platform_by_id
+from app.monitor.adapters import admit_platforms, describe_platforms
+from app.monitor.cost import estimate_runs
 from app.monitor.metrics import summarize
-from app.monitor.questions import generate_questions
+from app.monitor.questions import (
+    contains_placeholder,
+    dedupe,
+    generate_questions,
+    kb_context,
+    llm_organic,
+    usable,
+)
 from app.monitor.service import create_runs, request_cancel, spawn_batch
 from app.schemas import TaskIn, TaskOut
 
@@ -187,6 +194,9 @@ class GenerateIn(BaseModel):
     product: str = ""
     location: str = ""
     include_brand: bool = False
+    family: str = "organic"
+    replace: bool = False
+    source: str = "auto"
 
 
 def _question_out(row: MonitorQuestion) -> dict:
@@ -226,8 +236,10 @@ def create_question(body: QuestionIn, db: Session = Depends(get_db)) -> dict:
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="请填写问题。")
+    if contains_placeholder(text):
+        raise HTTPException(status_code=422, detail="问题里不要写入「未填写」或「主力产品」这类占位词。")
     if not body.include_brand_name and merchant.name and merchant.name in text and body.question_type != "brand":
-        raise HTTPException(status_code=422, detail="强调查询不应包含商家名。请改类型为品牌或去掉店名。")
+        raise HTTPException(status_code=422, detail="自然问句不应包含商家名。品牌直问请单独生成。")
     question = MonitorQuestion(
         merchant_id=str(body.merchant_id),
         task_id=str(body.task_id) if body.task_id else None,
@@ -273,36 +285,77 @@ def delete_question(question_id: str, db: Session = Depends(get_db)) -> Response
     return Response(status_code=204)
 
 
+def _persist_drafts(db: Session, merchant: Merchant, task_id: str | None, drafts: list[dict], existing_texts: list[str]) -> list[MonitorQuestion]:
+    created: list[MonitorQuestion] = []
+    unique = dedupe(drafts, existing_texts)
+    for draft in unique:
+        text = str(draft["text"])
+        if contains_placeholder(text):
+            continue
+        question = MonitorQuestion(
+            merchant_id=merchant.id,
+            task_id=task_id,
+            question_type=str(draft["question_type"]),
+            text=text,
+            include_brand_name=bool(draft["include_brand_name"]),
+            audience=str(draft.get("audience") or ""),
+            product=str(draft.get("product") or ""),
+            location=str(draft.get("location") or ""),
+            sort_order=int(draft.get("sort_order") or 0),
+        )
+        db.add(question)
+        created.append(question)
+        existing_texts.append(text)
+    db.commit()
+    return created
+
+
 @router.post("/questions/generate")
 def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
     merchant = db.get(Merchant, str(body.merchant_id))
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
+    task_id = str(body.task_id) if body.task_id else None
+    if body.replace:
+        statement = delete(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)
+        if task_id:
+            statement = statement.where(MonitorQuestion.task_id == task_id)
+        db.execute(statement)
+        db.commit()
+    existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+    existing_texts = [row.text for row in existing]
+    context = kb_context(db, merchant)
+    location = usable(body.location) or usable(merchant.city)
+    audience = usable(body.audience)
+    product = usable(body.product)
+    family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
+    llm_rows = None
+    if family == "organic" and body.source != "rules":
+        llm_rows = llm_organic(merchant, context, location, audience, product)
     drafts = generate_questions(
         industry=merchant.industry,
-        location=body.location or merchant.city,
-        audience=body.audience,
-        product=body.product,
+        location=location,
+        audience=audience,
+        product=product,
         brand=merchant.name,
-        include_brand=body.include_brand,
+        include_brand=family == "brand_direct",
+        family=family,
+        kb_products=context.get("products") or [],
+        llm_rows=llm_rows,
+        existing=existing_texts,
     )
-    created = []
-    for draft in drafts:
-        question = MonitorQuestion(
-            merchant_id=merchant.id,
-            task_id=str(body.task_id) if body.task_id else None,
-            question_type=str(draft["question_type"]),
-            text=str(draft["text"]),
-            include_brand_name=bool(draft["include_brand_name"]),
-            audience=str(draft["audience"]),
-            product=str(draft["product"]),
-            location=str(draft["location"]),
-            sort_order=int(draft["sort_order"]),
-        )
-        db.add(question)
-        created.append(question)
-    db.commit()
+    created = _persist_drafts(db, merchant, task_id, drafts, existing_texts)
     return [_question_out(row) for row in created]
+
+
+@router.post("/questions/clear")
+def clear_questions(merchant_id: str, task_id: str = "", db: Session = Depends(get_db)) -> dict:
+    statement = delete(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant_id)
+    if task_id:
+        statement = statement.where(MonitorQuestion.task_id == task_id)
+    result = db.execute(statement)
+    db.commit()
+    return {"deleted": result.rowcount or 0}
 
 
 class AliasIn(BaseModel):
@@ -344,6 +397,8 @@ class BatchIn(BaseModel):
     question_ids: list[UUID] = Field(default_factory=list)
     platforms: list[str] = Field(default_factory=list)
     experiment_id: UUID | None = None
+    include_offline_control: bool = False
+    start: bool = True
 
 
 def _run_out(run: MonitorRun) -> dict:
@@ -366,6 +421,15 @@ def _run_out(run: MonitorRun) -> dict:
         "prompt_tokens": run.prompt_tokens,
         "completion_tokens": run.completion_tokens,
         "error_message": run.error_message,
+        "status_label": {
+            "queued": "排队中",
+            "running": "运行中",
+            "succeeded": "成功",
+            "failed": "失败",
+            "unconfigured": "未配置",
+            "cancelled": "已取消",
+        }.get(run.status, run.status),
+        "web_search_label": "已开启联网" if run.web_search else "未开启联网（离线对照）",
         "created_at": run.created_at.isoformat() if run.created_at else "",
         "finished_at": run.finished_at.isoformat() if run.finished_at else "",
         "mention": evidence.get("mention"),
@@ -392,6 +456,10 @@ def _batch_out(batch: MonitorBatch) -> dict:
         "done": batch.done,
         "progress": progress,
         "error_message": batch.error_message,
+        "cost": batch.cost or {},
+        "status_label": {"queued": "排队中", "running": "运行中", "completed": "已完成", "cancelled": "已取消", "failed": "失败"}.get(
+            batch.status, batch.status
+        ),
         "created_at": batch.created_at.isoformat() if batch.created_at else "",
         "started_at": batch.started_at.isoformat() if batch.started_at else "",
         "finished_at": batch.finished_at.isoformat() if batch.finished_at else "",
@@ -420,15 +488,36 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     else:
         questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     platforms = body.platforms or ([item.platform_name for item in task.platforms] if task else [])
-    unknown = [name for name in platforms if platform_by_id(name) is None]
-    if unknown:
-        raise HTTPException(status_code=422, detail="所选平台不在可配置名单中。")
-    if not questions or not platforms:
-        raise HTTPException(status_code=422, detail="请选择问题和平台。")
+    live, control, error = admit_platforms(platforms, include_offline_control=body.include_offline_control)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    admitted = live + control
+    if not questions or not admitted:
+        raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。未配置或未实现的适配器不能进入监测队列。")
     experiment_id = str(body.experiment_id) if body.experiment_id else None
-    batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=platforms, experiment_id=experiment_id)
-    spawn_batch(batch.id)
+    batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=admitted, experiment_id=experiment_id)
+    cost = estimate_runs(admitted, len(questions))
+    cost["saved"] = True
+    cost["offline_control"] = control
+    cost["live"] = live
+    stored = db.get(MonitorBatch, batch.id)
+    if stored is not None:
+        stored.cost = cost
+        db.commit()
+    if body.start:
+        spawn_batch(batch.id)
     return _batch_out(db.get(MonitorBatch, batch.id))
+
+
+@router.post("/batches/{batch_id}/run")
+def run_saved_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+    batch = db.get(MonitorBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    if batch.status not in {"queued", "cancelled", "failed"}:
+        raise HTTPException(status_code=409, detail="当前批次不能开始运行。")
+    spawn_batch(batch.id)
+    return _batch_out(batch)
 
 
 @router.get("/batches")
@@ -479,7 +568,7 @@ def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
             reset += 1
     batch.status = "queued"
     batch.done = sum(1 for run in runs if run.status == "succeeded")
-    batch.current_step = "重试排队"
+    batch.current_step = "排队中"
     batch.finished_at = None
     db.commit()
     spawn_batch(batch.id)

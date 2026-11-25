@@ -24,6 +24,9 @@ class PlatformSpec:
     env_keys: tuple[str, ...]
     paid: bool
     note: str
+    implemented: bool = True
+    live_eligible: bool = False
+    offline_control: bool = False
 
 
 PLATFORMS: tuple[PlatformSpec, ...] = (
@@ -34,7 +37,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         False,
         ("DEEPSEEK_API_KEY", "LLM_API_KEY", "API_KEY"),
         False,
-        "官方聊天补全。没有官方 web-search 工具，禁止标成联网搜索。",
+        "离线对照：官方聊天补全，不算 AI 搜索监测。",
+        True,
+        False,
+        True,
     ),
     PlatformSpec(
         "openai-chat",
@@ -43,7 +49,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         False,
         ("OPENAI_API_KEY",),
         True,
-        "Chat Completions，无 web_search 工具。",
+        "离线对照：无 web_search 工具。",
+        True,
+        False,
+        True,
     ),
     PlatformSpec(
         "openai-web-search",
@@ -52,7 +61,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         True,
         ("OPENAI_API_KEY",),
         True,
-        "Responses API 官方 web_search 工具。未批准密钥时 stub。",
+        "官方 web_search。无密钥则需配置，不得进入监测队列。",
+        True,
+        True,
+        False,
     ),
     PlatformSpec(
         "qwen-chat",
@@ -61,7 +73,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         False,
         ("DASHSCOPE_API_KEY",),
         False,
-        "DashScope 聊天，enable_search 关闭。",
+        "离线对照：未开启联网。",
+        True,
+        False,
+        True,
     ),
     PlatformSpec(
         "qwen-web-search",
@@ -70,7 +85,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         True,
         ("DASHSCOPE_API_KEY",),
         False,
-        "DashScope 官方 enable_search。无密钥则 unconfigured。",
+        "官方 enable_search。无密钥则需配置，不得进入监测队列。",
+        True,
+        True,
+        False,
     ),
     PlatformSpec(
         "perplexity-sonar",
@@ -79,7 +97,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         True,
         ("PERPLEXITY_API_KEY",),
         True,
-        "消费级 AI 搜索的官方 API。禁止用普通聊天冒充。未付费 stub。",
+        "消费级 AI 搜索官方 API。无密钥则需配置，不得进入监测队列。",
+        True,
+        True,
+        False,
     ),
     PlatformSpec(
         "tavily-search",
@@ -88,7 +109,10 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         True,
         ("TAVILY_API_KEY",),
         True,
-        "官方网页检索 API，不是消费端聊天产品。未批准 stub。",
+        "官方网页检索。无密钥则需配置，不得进入监测队列。",
+        True,
+        True,
+        False,
     ),
     PlatformSpec(
         "gemini-grounding",
@@ -97,7 +121,22 @@ PLATFORMS: tuple[PlatformSpec, ...] = (
         True,
         ("GEMINI_API_KEY",),
         True,
-        "Google 官方 grounding。未批准 stub。",
+        "Google 官方 grounding。无密钥则需配置，不得进入监测队列。",
+        True,
+        True,
+        False,
+    ),
+    PlatformSpec(
+        "chatgpt-search-ui",
+        "ChatGPT 搜索（消费端页面）",
+        KIND_CONSUMER,
+        True,
+        (),
+        True,
+        "消费端页面抓取未实现。禁止登录或验证码绕过，不得进入监测队列。",
+        False,
+        False,
+        False,
     ),
 )
 

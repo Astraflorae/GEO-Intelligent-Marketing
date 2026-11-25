@@ -181,6 +181,7 @@ class MonitorBatch(Base):
     total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     done: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    cost: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -9,6 +9,13 @@ export type MonitoringPlatform = {
   paid: boolean;
   connected: boolean;
   stub: boolean;
+  implemented: boolean;
+  live_eligible: boolean;
+  offline_control: boolean;
+  availability: string;
+  availability_label: string;
+  queue_role: string;
+  queue_role_label: string;
   note: string;
 };
 
@@ -52,11 +59,13 @@ export type MonitorBatch = {
   task_id: string | null;
   experiment_id: string | null;
   status: string;
+  status_label?: string;
   current_step: string;
   total: number;
   done: number;
   progress: number;
   error_message: string;
+  cost?: { estimated_cny?: number; saved?: boolean; runs?: number };
   created_at: string;
   runs?: MonitorRun[];
   metrics?: MonitorMetrics;
@@ -70,7 +79,9 @@ export type MonitorRun = {
   model: string;
   kind: string;
   web_search: boolean;
+  web_search_label?: string;
   status: string;
+  status_label?: string;
   answer: string;
   citations: unknown[];
   evidence: Record<string, unknown>;
@@ -140,16 +151,45 @@ export function listQuestions(params: { merchantId?: string; taskId?: string }) 
   return request<MonitorQuestion[]>(`/api/monitoring/questions${query ? `?${query}` : ""}`);
 }
 
-export function generateQuestions(body: { merchant_id: string; task_id?: string; audience: string; product: string; location: string; include_brand: boolean }) {
+export function generateQuestions(body: {
+  merchant_id: string;
+  task_id?: string;
+  audience: string;
+  product: string;
+  location: string;
+  include_brand: boolean;
+  family?: string;
+  replace?: boolean;
+}) {
   return request<MonitorQuestion[]>("/api/monitoring/questions/generate", jsonInit("POST", body));
+}
+
+export function updateQuestion(id: string, body: Partial<MonitorQuestion> & { merchant_id: string; question_type: string; text: string }) {
+  return request<MonitorQuestion>(`/api/monitoring/questions/${id}`, jsonInit("PUT", body));
 }
 
 export function deleteQuestion(id: string) {
   return request<void>(`/api/monitoring/questions/${id}`, { method: "DELETE" });
 }
 
-export function startBatch(body: { merchant_id: string; task_id?: string; question_ids?: string[]; platforms: string[]; experiment_id?: string }) {
+export function clearQuestions(merchantId: string) {
+  return request<{ deleted: number }>(`/api/monitoring/questions/clear?merchant_id=${encodeURIComponent(merchantId)}`, { method: "POST" });
+}
+
+export function startBatch(body: {
+  merchant_id: string;
+  task_id?: string;
+  question_ids?: string[];
+  platforms: string[];
+  experiment_id?: string;
+  include_offline_control?: boolean;
+  start?: boolean;
+}) {
   return request<MonitorBatch>("/api/monitoring/batches", jsonInit("POST", body));
+}
+
+export function runBatch(id: string) {
+  return request<MonitorBatch>(`/api/monitoring/batches/${id}/run`, { method: "POST" });
 }
 
 export function getBatch(id: string) {

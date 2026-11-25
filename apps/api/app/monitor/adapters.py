@@ -313,25 +313,83 @@ def build_adapter(platform_id: str) -> SearchAdapter:
     return StubAdapter(spec, "未实现的适配器。")
 
 
+AVAIL_LABEL = {"connected": "已连接", "needs_config": "需配置", "unimplemented": "未实现"}
+ROLE_LABEL = {"live": "监测队列", "offline_control": "离线对照", "none": "不可入队"}
+
+
+def availability_of(spec: PlatformSpec) -> str:
+    if not spec.implemented:
+        return "unimplemented"
+    if spec.live_eligible or spec.offline_control:
+        return "connected" if key_present(spec) else "needs_config"
+    return "unimplemented"
+
+
+def queue_role_of(spec: PlatformSpec) -> str:
+    if availability_of(spec) != "connected":
+        return "none"
+    if spec.live_eligible:
+        return "live"
+    if spec.offline_control:
+        return "offline_control"
+    return "none"
+
+
 def describe_platforms() -> list[dict]:
     rows = []
     for spec in PLATFORMS:
-        connected = key_present(spec)
+        availability = availability_of(spec)
+        role = queue_role_of(spec)
         rows.append(
             {
                 "id": spec.id,
                 "name": spec.name,
                 "kind": spec.kind,
                 "kind_label": {
-                    KIND_PLAIN: "普通大模型",
+                    KIND_PLAIN: "普通大模型（离线对照）",
                     KIND_WEB_API: "官方联网 API",
                     KIND_CONSUMER: "消费级 AI 搜索",
                 }[spec.kind],
                 "web_search": spec.web_search,
                 "paid": spec.paid,
-                "connected": connected,
-                "stub": spec.paid and not connected or not connected,
+                "connected": availability == "connected",
+                "stub": availability != "connected",
+                "implemented": spec.implemented,
+                "live_eligible": spec.live_eligible,
+                "offline_control": spec.offline_control,
+                "availability": availability,
+                "availability_label": AVAIL_LABEL[availability],
+                "queue_role": role,
+                "queue_role_label": ROLE_LABEL[role],
                 "note": spec.note,
             }
         )
     return rows
+
+
+def admit_platforms(platform_ids: list[str], *, include_offline_control: bool) -> tuple[list[str], list[str], str | None]:
+    live: list[str] = []
+    control: list[str] = []
+    for platform_id in platform_ids:
+        spec = platform_by_id(platform_id)
+        if spec is None:
+            return [], [], "所选平台不在可配置名单中。"
+        availability = availability_of(spec)
+        if availability == "unimplemented":
+            return [], [], f"「{spec.name}」未实现，不能进入监测队列。"
+        if availability == "needs_config":
+            return [], [], f"「{spec.name}」需配置官方密钥，未配置适配器不能进入监测队列。"
+        role = queue_role_of(spec)
+        if role == "live":
+            live.append(platform_id)
+        elif role == "offline_control":
+            if not include_offline_control:
+                return [], [], f"「{spec.name}」只作离线对照，不能当作联网监测。请改用已连接的官方搜索 API，或显式勾选离线对照。"
+            control.append(platform_id)
+        else:
+            return [], [], f"「{spec.name}」不能进入监测队列。"
+    if not live and not control:
+        return [], [], "请选择已连接且可入队的平台。"
+    if not live and include_offline_control and control:
+        return [], control, None
+    return live, control, None

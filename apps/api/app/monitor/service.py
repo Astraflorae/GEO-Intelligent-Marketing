@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import SessionLocal
 from app.models import BrandAlias, Competitor, Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
-from app.monitor.adapters import AdapterResult, build_adapter
+from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
+from app.monitor.cost import actual_cost
 from app.monitor.extract import evidence_dict, extract_answer
 
 _cancel = set()
@@ -83,7 +84,7 @@ def execute_batch(batch_id: str) -> None:
         brand_aliases, competitors = catalog_for_merchant(db, merchant)
         batch.status = "running"
         batch.started_at = datetime.now(timezone.utc)
-        batch.current_step = "开始监测"
+        batch.current_step = "运行中"
         db.commit()
         runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at, MonitorRun.id)))
         for run in runs:
@@ -95,21 +96,40 @@ def execute_batch(batch_id: str) -> None:
             if run.status not in {"queued", "failed", "unconfigured", "cancelled"}:
                 batch.done += 1
                 continue
+            spec = platform_by_id(run.platform)
+            if spec is None or availability_of(spec) != "connected":
+                run.status = "failed"
+                run.error_message = "未配置或未实现的适配器不能进入监测队列。"
+                run.finished_at = datetime.now(timezone.utc)
+                batch.done = min(batch.total, batch.done + 1)
+                db.commit()
+                continue
             run.status = "running"
-            batch.current_step = f"{run.platform} · {run.prompt_text[:24]}"
+            batch.current_step = f"运行中 · {run.prompt_text[:24]}"
             db.commit()
             adapter = build_adapter(run.platform)
             result = adapter.search(run.prompt_text)
-            apply_extraction(run, result, brand_aliases, competitors)
+            if result.raw.get("stub"):
+                run.status = "failed"
+                run.answer = ""
+                run.error_message = "适配器为占位，未写入监测结果。"
+                run.finished_at = datetime.now(timezone.utc)
+            else:
+                apply_extraction(run, result, brand_aliases, competitors)
             batch.done = min(batch.total, batch.done + 1)
             db.commit()
         batch.finished_at = datetime.now(timezone.utc)
+        cost_rows = [
+            {"platform": item.platform, "prompt_tokens": item.prompt_tokens, "completion_tokens": item.completion_tokens}
+            for item in runs
+        ]
+        batch.cost = {**(batch.cost or {}), **actual_cost(cost_rows), "saved": True}
         if _cancelled(batch_id):
             batch.status = "cancelled"
             batch.current_step = "已取消"
         else:
             batch.status = "completed"
-            batch.current_step = "完成"
+            batch.current_step = "已完成"
         db.commit()
     except Exception as exc:  # noqa: BLE001 — persist failure, do not invent runs
         db.rollback()
@@ -140,7 +160,7 @@ def create_runs(
         task_id=task.id if task else None,
         experiment_id=experiment_id,
         status="queued",
-        current_step="排队",
+        current_step="排队中",
         total=len(questions) * len(platforms),
     )
     db.add(batch)
