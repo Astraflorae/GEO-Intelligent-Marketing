@@ -3,9 +3,9 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from app.adapters import PLATFORMS
 from app.config import settings
 from app.main import app
+from app.monitor.adapters import build_adapter
 
 client = TestClient(app)
 
@@ -29,18 +29,18 @@ def _counts(task_id: str) -> tuple[int, int, int]:
     return prompts, platforms, merchants
 
 
-def test_platforms_are_reserved_and_not_connected() -> None:
+def test_platforms_are_catalogued_and_unpaid_stub() -> None:
     response = client.get("/api/monitoring/platforms")
     assert response.status_code == 200
     body = response.json()
-    assert [item["name"] for item in body] == ["示意模型 A", "示意模型 B", "示意模型 C"]
-    assert all(item["connected"] is False for item in body)
-    try:
-        PLATFORMS[0].search("儿童齿科哪家更适合？")
-    except RuntimeError as error:
-        assert "尚未接入" in str(error)
-    else:
-        raise AssertionError("reserved adapter returned a result")
+    ids = [item["id"] for item in body]
+    assert "deepseek-chat" in ids
+    assert "perplexity-sonar" in ids
+    sonar = next(item for item in body if item["id"] == "perplexity-sonar")
+    assert sonar["kind"] == "consumer_ai_search"
+    result = build_adapter("tavily-search").search("附近齿科")
+    assert result.status == "unconfigured"
+    assert result.answer == ""
 
 
 def test_task_prompts_platforms_and_delete_keep_merchant() -> None:
@@ -52,14 +52,14 @@ def test_task_prompts_platforms_and_delete_keep_merchant() -> None:
             "task_name": "接口儿童齿科",
             "description": "只保存配置",
             "prompts": ["哪家儿童齿科更适合？", "涂氟价格是多少？", "哪家儿童齿科更适合？"],
-            "platforms": ["示意模型 A", "示意模型 B"],
+            "platforms": ["deepseek-chat", "qwen-chat"],
         },
     )
     assert first.status_code == 201
     first_id = first.json()["id"]
     assert first.json()["status"] == "configured"
     assert first.json()["prompts"] == ["哪家儿童齿科更适合？", "涂氟价格是多少？"]
-    assert first.json()["platforms"] == ["示意模型 A", "示意模型 B"]
+    assert first.json()["platforms"] == ["deepseek-chat", "qwen-chat"]
     second = client.post(
         "/api/monitoring/tasks",
         json={
@@ -67,7 +67,7 @@ def test_task_prompts_platforms_and_delete_keep_merchant() -> None:
             "task_name": "接口周末到店",
             "description": "",
             "prompts": ["周末能否预约？"],
-            "platforms": ["示意模型 C"],
+            "platforms": ["openai-chat"],
         },
     )
     assert second.status_code == 201
@@ -89,12 +89,12 @@ def test_task_prompts_platforms_and_delete_keep_merchant() -> None:
                 "task_name": "接口儿童齿科",
                 "description": "补充问题",
                 "prompts": ["哪家儿童齿科更适合？", "是否提供涂氟？"],
-                "platforms": ["示意模型 A"],
+                "platforms": ["deepseek-chat"],
             },
         )
         assert updated.status_code == 200
         assert updated.json()["prompts"] == ["哪家儿童齿科更适合？", "是否提供涂氟？"]
-        assert updated.json()["platforms"] == ["示意模型 A"]
+        assert updated.json()["platforms"] == ["deepseek-chat"]
         assert _counts(first_id) == (2, 1, 1)
         rejected = client.post(
             "/api/monitoring/tasks",

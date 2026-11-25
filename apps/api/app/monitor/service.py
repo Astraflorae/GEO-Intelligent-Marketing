@@ -1,0 +1,161 @@
+"""Batch execution, retry, cancel. Never writes mock answers as succeeded."""
+
+from __future__ import annotations
+
+import threading
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db import SessionLocal
+from app.models import BrandAlias, Competitor, Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
+from app.monitor.adapters import AdapterResult, build_adapter
+from app.monitor.extract import evidence_dict, extract_answer
+
+_cancel = set()
+_lock = threading.Lock()
+
+
+def request_cancel(batch_id: str) -> None:
+    with _lock:
+        _cancel.add(batch_id)
+
+
+def _cancelled(batch_id: str) -> bool:
+    with _lock:
+        return batch_id in _cancel
+
+
+def _clear_cancel(batch_id: str) -> None:
+    with _lock:
+        _cancel.discard(batch_id)
+
+
+def catalog_for_merchant(db: Session, merchant: Merchant) -> tuple[list[str], list[str]]:
+    aliases = [merchant.name] + [row.alias for row in merchant.aliases]
+    competitors = [row.name for row in merchant.competitors]
+    seen: list[str] = []
+    for name in aliases:
+        text = name.strip()
+        if text and text not in seen:
+            seen.append(text)
+    return seen, competitors
+
+
+def apply_extraction(run: MonitorRun, result: AdapterResult, brand_aliases: list[str], competitors: list[str]) -> None:
+    run.status = result.status
+    run.answer = result.answer
+    run.model = result.model
+    run.kind = result.kind
+    run.web_search = result.web_search
+    run.citations = result.citations
+    run.latency_ms = result.latency_ms
+    run.prompt_tokens = result.prompt_tokens
+    run.completion_tokens = result.completion_tokens
+    run.error_message = result.error
+    run.finished_at = datetime.now(timezone.utc)
+    extracted = extract_answer(result.answer, brand_aliases=brand_aliases, competitor_names=competitors, citation_payload=result.citations)
+    evidence = evidence_dict(extracted)
+    evidence["adapter"] = {"status": result.status, "raw": result.raw, "kind": result.kind, "web_search": result.web_search}
+    run.evidence = evidence
+
+
+def spawn_batch(batch_id: str) -> None:
+    thread = threading.Thread(target=execute_batch, args=(batch_id,), daemon=True)
+    thread.start()
+
+
+def execute_batch(batch_id: str) -> None:
+    db = SessionLocal()
+    try:
+        batch = db.get(MonitorBatch, batch_id)
+        if batch is None:
+            return
+        merchant = db.scalar(
+            select(Merchant).options(selectinload(Merchant.aliases), selectinload(Merchant.competitors)).where(Merchant.id == batch.merchant_id)
+        )
+        if merchant is None:
+            batch.status = "failed"
+            batch.error_message = "商家不存在。"
+            db.commit()
+            return
+        brand_aliases, competitors = catalog_for_merchant(db, merchant)
+        batch.status = "running"
+        batch.started_at = datetime.now(timezone.utc)
+        batch.current_step = "开始监测"
+        db.commit()
+        runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at, MonitorRun.id)))
+        for run in runs:
+            if _cancelled(batch_id):
+                run.status = "cancelled"
+                run.error_message = "用户取消。"
+                run.finished_at = datetime.now(timezone.utc)
+                continue
+            if run.status not in {"queued", "failed", "unconfigured", "cancelled"}:
+                batch.done += 1
+                continue
+            run.status = "running"
+            batch.current_step = f"{run.platform} · {run.prompt_text[:24]}"
+            db.commit()
+            adapter = build_adapter(run.platform)
+            result = adapter.search(run.prompt_text)
+            apply_extraction(run, result, brand_aliases, competitors)
+            batch.done = min(batch.total, batch.done + 1)
+            db.commit()
+        batch.finished_at = datetime.now(timezone.utc)
+        if _cancelled(batch_id):
+            batch.status = "cancelled"
+            batch.current_step = "已取消"
+        else:
+            batch.status = "completed"
+            batch.current_step = "完成"
+        db.commit()
+    except Exception as exc:  # noqa: BLE001 — persist failure, do not invent runs
+        db.rollback()
+        batch = db.get(MonitorBatch, batch_id)
+        if batch is not None:
+            batch.status = "failed"
+            batch.error_message = "监测中断，未写入假结果。"
+            batch.current_step = "失败"
+            batch.finished_at = datetime.now(timezone.utc)
+            db.commit()
+        raise exc
+    finally:
+        _clear_cancel(batch_id)
+        db.close()
+
+
+def create_runs(
+    db: Session,
+    *,
+    merchant_id: str,
+    task: MonitoringTask | None,
+    questions: list[MonitorQuestion],
+    platforms: list[str],
+    experiment_id: str | None,
+) -> MonitorBatch:
+    batch = MonitorBatch(
+        merchant_id=merchant_id,
+        task_id=task.id if task else None,
+        experiment_id=experiment_id,
+        status="queued",
+        current_step="排队",
+        total=len(questions) * len(platforms),
+    )
+    db.add(batch)
+    db.flush()
+    for question in questions:
+        for platform in platforms:
+            db.add(
+                MonitorRun(
+                    batch_id=batch.id,
+                    merchant_id=merchant_id,
+                    question_id=question.id,
+                    prompt_text=question.text,
+                    platform=platform,
+                    status="queued",
+                )
+            )
+    db.commit()
+    return batch

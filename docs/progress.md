@@ -11,7 +11,7 @@
 
 目标：真实 AI 搜索监测，而不是示意扫描。
 
-已交付（实现提交）：统一适配器目录；题库与生成；跑批状态机；指标与别名抽取；监测/分析/总览改为真实数据或空态；实验导出；单测 + `scripts/live_monitor.py`。
+已交付：统一适配器目录；题库与生成；跑批状态机；指标与别名抽取；监测/分析/总览改为真实数据或空态；实验导出；单测（本环境 72 passed）+ `scripts/live_monitor.py`。
 
 未交付（需用户批准密钥后才能 live）：OpenAI web_search、Perplexity、Tavily、Gemini grounding 等付费调用。无密钥时适配器 stub。
 

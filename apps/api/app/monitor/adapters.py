@@ -1,0 +1,337 @@
+"""Unified search adapters. Official HTTP APIs only. Unpaid paid-APIs stub."""
+
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass, field
+from typing import Protocol
+
+import httpx
+
+from app.config import settings
+from app.monitor.catalog import KIND_CONSUMER, KIND_PLAIN, KIND_WEB_API, PLATFORMS, PlatformSpec, platform_by_id
+
+
+@dataclass
+class AdapterResult:
+    status: str
+    platform: str
+    kind: str
+    web_search: bool
+    model: str = ""
+    answer: str = ""
+    citations: list[dict] = field(default_factory=list)
+    latency_ms: int = 0
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    error: str = ""
+    raw: dict = field(default_factory=dict)
+
+
+class SearchAdapter(Protocol):
+    spec: PlatformSpec
+
+    def search(self, prompt: str) -> AdapterResult: ...
+
+
+def _env_value(names: tuple[str, ...]) -> str:
+    for name in names:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    if "LLM_API_KEY" in names or "API_KEY" in names:
+        return settings.llm_api_key.strip()
+    return ""
+
+
+def key_present(spec: PlatformSpec) -> bool:
+    if spec.id == "deepseek-chat":
+        return bool(_env_value(spec.env_keys) or (settings.llm_configured and (settings.llm_provider or "deepseek") == "deepseek"))
+    if spec.id == "qwen-chat" or spec.id == "qwen-web-search":
+        return bool(_env_value(spec.env_keys) or (settings.llm_configured and settings.llm_provider == "qwen"))
+    return bool(_env_value(spec.env_keys))
+
+
+def _stub(spec: PlatformSpec, reason: str) -> AdapterResult:
+    return AdapterResult(
+        status="unconfigured",
+        platform=spec.id,
+        kind=spec.kind,
+        web_search=spec.web_search,
+        model="",
+        error=reason,
+        raw={"stub": True, "paid": spec.paid, "kind": spec.kind},
+    )
+
+
+def _usage(payload: dict) -> tuple[int | None, int | None]:
+    usage = payload.get("usage") or {}
+    prompt = usage.get("prompt_tokens")
+    completion = usage.get("completion_tokens")
+    return (int(prompt) if prompt is not None else None, int(completion) if completion is not None else None)
+
+
+class StubAdapter:
+    def __init__(self, spec: PlatformSpec, reason: str) -> None:
+        self.spec = spec
+        self.reason = reason
+
+    def search(self, prompt: str) -> AdapterResult:
+        result = _stub(self.spec, self.reason)
+        result.raw["prompt_preview"] = prompt[:80]
+        return result
+
+
+class OpenAICompatAdapter:
+    def __init__(self, spec: PlatformSpec, base_url: str, api_key: str, model: str, enable_search: bool = False) -> None:
+        self.spec = spec
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.model = model
+        self.enable_search = enable_search
+
+    def search(self, prompt: str) -> AdapterResult:
+        started = time.perf_counter()
+        payload: dict[str, object] = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0,
+        }
+        if self.enable_search:
+            payload["enable_search"] = True
+        try:
+            response = httpx.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                json=payload,
+                timeout=settings.llm_timeout_seconds,
+                trust_env=False,
+            )
+        except httpx.HTTPError as exc:
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                model=self.model,
+                error=f"请求失败：{exc}",
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+        latency = int((time.perf_counter() - started) * 1000)
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        if response.status_code >= 400:
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                model=self.model,
+                error=f"HTTP {response.status_code}",
+                latency_ms=latency,
+                raw=body if isinstance(body, dict) else {},
+            )
+        choices = body.get("choices") or []
+        message = (choices[0].get("message") or {}) if choices else {}
+        answer = str(message.get("content") or "")
+        citations = []
+        for item in body.get("search_info", {}).get("search_results", []) if isinstance(body.get("search_info"), dict) else []:
+            if isinstance(item, dict) and item.get("url"):
+                citations.append({"url": item.get("url"), "title": item.get("title") or ""})
+        prompt_tokens, completion_tokens = _usage(body)
+        return AdapterResult(
+            status="succeeded",
+            platform=self.spec.id,
+            kind=self.spec.kind,
+            web_search=self.spec.web_search,
+            model=self.model,
+            answer=answer,
+            citations=citations,
+            latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            raw={"id": body.get("id"), "enable_search": self.enable_search},
+        )
+
+
+class OfficialJsonAdapter:
+    """Generic POST JSON adapter for Tavily / Perplexity / OpenAI responses / Gemini."""
+
+    def __init__(self, spec: PlatformSpec, url: str, headers: dict[str, str], payload_builder) -> None:
+        self.spec = spec
+        self.url = url
+        self.headers = headers
+        self.payload_builder = payload_builder
+
+    def search(self, prompt: str) -> AdapterResult:
+        started = time.perf_counter()
+        try:
+            response = httpx.post(
+                self.url,
+                headers=self.headers,
+                json=self.payload_builder(prompt),
+                timeout=settings.llm_timeout_seconds,
+                trust_env=False,
+            )
+        except httpx.HTTPError as exc:
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                error=str(exc),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+        latency = int((time.perf_counter() - started) * 1000)
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        if response.status_code >= 400:
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                error=f"HTTP {response.status_code}",
+                latency_ms=latency,
+                raw=body if isinstance(body, dict) else {},
+            )
+        answer, citations, model, prompt_tokens, completion_tokens = _parse_vendor(self.spec.id, body)
+        return AdapterResult(
+            status="succeeded",
+            platform=self.spec.id,
+            kind=self.spec.kind,
+            web_search=self.spec.web_search,
+            model=model,
+            answer=answer,
+            citations=citations,
+            latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            raw={"keys": list(body)[:12] if isinstance(body, dict) else []},
+        )
+
+
+def _parse_vendor(platform_id: str, body: dict) -> tuple[str, list[dict], str, int | None, int | None]:
+    if platform_id == "tavily-search":
+        answer = str(body.get("answer") or "")
+        citations = [{"url": item.get("url"), "title": item.get("title") or ""} for item in body.get("results") or [] if isinstance(item, dict)]
+        return answer, citations, "tavily", None, None
+    if platform_id == "perplexity-sonar":
+        choices = body.get("choices") or []
+        message = (choices[0].get("message") or {}) if choices else {}
+        answer = str(message.get("content") or "")
+        citations = [{"url": item} if isinstance(item, str) else item for item in body.get("citations") or []]
+        prompt_tokens, completion_tokens = _usage(body)
+        return answer, citations, str(body.get("model") or "sonar"), prompt_tokens, completion_tokens
+    if platform_id == "openai-web-search":
+        answer = str(body.get("output_text") or "")
+        citations = []
+        for item in body.get("output") or []:
+            if not isinstance(item, dict):
+                continue
+            for content in item.get("content") or []:
+                if isinstance(content, dict) and content.get("type") == "output_text":
+                    answer = answer or str(content.get("text") or "")
+        prompt_tokens, completion_tokens = _usage(body)
+        return answer, citations, str(body.get("model") or ""), prompt_tokens, completion_tokens
+    if platform_id == "gemini-grounding":
+        candidates = body.get("candidates") or []
+        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+        answer = "".join(str(part.get("text") or "") for part in parts if isinstance(part, dict))
+        citations = []
+        grounding = (candidates[0].get("groundingMetadata") or {}) if candidates else {}
+        for chunk in grounding.get("groundingChunks") or []:
+            web = chunk.get("web") or {}
+            if web.get("uri"):
+                citations.append({"url": web.get("uri"), "title": web.get("title") or ""})
+        return answer, citations, "gemini", None, None
+    return "", [], "", None, None
+
+
+def build_adapter(platform_id: str) -> SearchAdapter:
+    spec = platform_by_id(platform_id)
+    if spec is None:
+        raise ValueError("未知平台")
+    if spec.paid and not key_present(spec):
+        return StubAdapter(spec, f"{spec.name} 为付费官方 API，尚未配置或未获批准。未发起请求，没有编造答案。")
+    if not key_present(spec):
+        return StubAdapter(spec, f"{spec.name} 未配置密钥。未发起请求，没有编造答案。")
+    if spec.id == "deepseek-chat":
+        key = _env_value(spec.env_keys) or settings.llm_api_key
+        base = settings.llm_api_base_url.strip() or "https://api.deepseek.com"
+        model = settings.llm_model_name.strip() or "deepseek-chat"
+        return OpenAICompatAdapter(spec, base, key, model, enable_search=False)
+    if spec.id == "qwen-chat":
+        key = _env_value(spec.env_keys)
+        return OpenAICompatAdapter(spec, "https://dashscope.aliyuncs.com/compatible-mode/v1", key, "qwen-plus", False)
+    if spec.id == "qwen-web-search":
+        key = _env_value(spec.env_keys)
+        return OpenAICompatAdapter(spec, "https://dashscope.aliyuncs.com/compatible-mode/v1", key, "qwen-plus", True)
+    if spec.id == "openai-chat":
+        key = _env_value(spec.env_keys)
+        return OpenAICompatAdapter(spec, "https://api.openai.com/v1", key, "gpt-4o-mini", False)
+    if spec.id == "openai-web-search":
+        key = _env_value(spec.env_keys)
+        return OfficialJsonAdapter(
+            spec,
+            "https://api.openai.com/v1/responses",
+            {"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            lambda prompt: {"model": "gpt-4o-mini", "tools": [{"type": "web_search"}], "input": prompt},
+        )
+    if spec.id == "perplexity-sonar":
+        key = _env_value(spec.env_keys)
+        return OfficialJsonAdapter(
+            spec,
+            "https://api.perplexity.ai/chat/completions",
+            {"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            lambda prompt: {"model": "sonar", "messages": [{"role": "user", "content": prompt}]},
+        )
+    if spec.id == "tavily-search":
+        key = _env_value(spec.env_keys)
+        return OfficialJsonAdapter(
+            spec,
+            "https://api.tavily.com/search",
+            {"Content-Type": "application/json"},
+            lambda prompt: {"api_key": key, "query": prompt, "include_answer": True},
+        )
+    if spec.id == "gemini-grounding":
+        key = _env_value(spec.env_keys)
+        return OfficialJsonAdapter(
+            spec,
+            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={key}",
+            {"Content-Type": "application/json"},
+            lambda prompt: {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "tools": [{"google_search": {}}],
+            },
+        )
+    return StubAdapter(spec, "未实现的适配器。")
+
+
+def describe_platforms() -> list[dict]:
+    rows = []
+    for spec in PLATFORMS:
+        connected = key_present(spec)
+        rows.append(
+            {
+                "id": spec.id,
+                "name": spec.name,
+                "kind": spec.kind,
+                "kind_label": {
+                    KIND_PLAIN: "普通大模型",
+                    KIND_WEB_API: "官方联网 API",
+                    KIND_CONSUMER: "消费级 AI 搜索",
+                }[spec.kind],
+                "web_search": spec.web_search,
+                "paid": spec.paid,
+                "connected": connected,
+                "stub": spec.paid and not connected or not connected,
+                "note": spec.note,
+            }
+        )
+    return rows

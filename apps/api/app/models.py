@@ -36,6 +36,12 @@ class Merchant(Base):
     tasks: Mapped[list["MonitoringTask"]] = relationship(back_populates="merchant")
     reports: Mapped[list["DiagnosisReport"]] = relationship(back_populates="merchant")
     library: Mapped["KnowledgeLibrary | None"] = relationship(back_populates="merchant")
+    aliases: Mapped[list["BrandAlias"]] = relationship(
+        back_populates="merchant",
+        cascade="all, delete-orphan",
+        order_by="BrandAlias.sort_order",
+    )
+    monitor_questions: Mapped[list["MonitorQuestion"]] = relationship(back_populates="merchant")
 
 
 class Competitor(Base):
@@ -75,6 +81,11 @@ class MonitoringTask(Base):
         cascade="all, delete-orphan",
         order_by="MonitoringPlatform.sort_order",
     )
+    questions: Mapped[list["MonitorQuestion"]] = relationship(
+        back_populates="task",
+        cascade="all, delete-orphan",
+        order_by="MonitorQuestion.sort_order",
+    )
 
 
 class MonitoringPrompt(Base):
@@ -101,6 +112,106 @@ class MonitoringPlatform(Base):
     platform_name: Mapped[str] = mapped_column(String(40), nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
     task: Mapped[MonitoringTask] = relationship(back_populates="platforms")
+
+
+QUESTION_TYPES = ("brand", "industry_rec", "geo_rec", "product_rec", "competitor", "decision")
+RUN_STATUSES = ("queued", "running", "succeeded", "failed", "unconfigured", "cancelled")
+BATCH_STATUSES = ("queued", "running", "completed", "cancelled", "failed")
+
+
+class BrandAlias(Base):
+    __tablename__ = "brand_aliases"
+    __table_args__ = (UniqueConstraint("merchant_id", "alias", name="uq_brand_aliases_alias"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    alias: Mapped[str] = mapped_column(String(80), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    merchant: Mapped[Merchant] = relationship(back_populates="aliases")
+
+
+class MonitorQuestion(Base):
+    __tablename__ = "monitor_questions"
+    __table_args__ = (
+        CheckConstraint(
+            "question_type in ('brand', 'industry_rec', 'geo_rec', 'product_rec', 'competitor', 'decision')",
+            name="ck_monitor_questions_type",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id: Mapped[str | None] = mapped_column(ForeignKey("monitoring_tasks.id", ondelete="CASCADE"), nullable=True, index=True)
+    question_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    text: Mapped[str] = mapped_column(String(400), nullable=False)
+    include_brand_name: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    audience: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    product: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    location: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    merchant: Mapped[Merchant] = relationship(back_populates="monitor_questions")
+    task: Mapped[MonitoringTask | None] = relationship(back_populates="questions")
+
+
+class MonitorExperiment(Base):
+    __tablename__ = "monitor_experiments"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id", ondelete="SET NULL"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    question_version: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    model: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    params: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    batches: Mapped[list["MonitorBatch"]] = relationship(back_populates="experiment")
+
+
+class MonitorBatch(Base):
+    __tablename__ = "monitor_batches"
+    __table_args__ = (CheckConstraint("status in ('queued', 'running', 'completed', 'cancelled', 'failed')", name="ck_monitor_batches_status"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id: Mapped[str | None] = mapped_column(ForeignKey("monitoring_tasks.id", ondelete="SET NULL"), nullable=True, index=True)
+    experiment_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_experiments.id", ondelete="SET NULL"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="queued", index=True)
+    current_step: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    done: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    experiment: Mapped[MonitorExperiment | None] = relationship(back_populates="batches")
+    runs: Mapped[list["MonitorRun"]] = relationship(back_populates="batch", cascade="all, delete-orphan")
+
+
+class MonitorRun(Base):
+    __tablename__ = "monitor_runs"
+    __table_args__ = (CheckConstraint("status in ('queued', 'running', 'succeeded', 'failed', 'unconfigured', 'cancelled')", name="ck_monitor_runs_status"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    batch_id: Mapped[str] = mapped_column(ForeignKey("monitor_batches.id", ondelete="CASCADE"), nullable=False, index=True)
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_questions.id", ondelete="SET NULL"), nullable=True, index=True)
+    prompt_text: Mapped[str] = mapped_column(String(400), nullable=False)
+    platform: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    model: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, server_default="plain_llm")
+    web_search: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="queued", index=True)
+    answer: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    citations: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    evidence: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    batch: Mapped[MonitorBatch] = relationship(back_populates="runs")
 
 
 class DiagnosisReport(Base):

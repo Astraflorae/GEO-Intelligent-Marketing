@@ -1,75 +1,76 @@
-import gsap from "gsap";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { ease } from "../motion";
+import { useEffect, useState } from "react";
+import { listMerchants, type Merchant } from "../api/merchants";
+import {
+  cancelBatch,
+  generateQuestions,
+  getBatch,
+  listBatches,
+  listPlatforms,
+  listQuestions,
+  retryBatch,
+  startBatch,
+  type MonitorBatch,
+  type MonitorQuestion,
+  type MonitoringPlatform,
+} from "../api/monitoring";
 import { MonitorTasks } from "./MonitorTasks";
 
-const platforms = ["示意模型 A", "示意模型 B", "示意模型 C"];
-const mentions = [
-  { brand: "澄明口腔", note: "被提及，位次第 2" },
-  { brand: "青梧口腔", note: "竞品被提及，位次第 1" },
-  { brand: "官网", note: "未被引用" },
-];
-const citations = [
-  "qingwu.example/children",
-  "health-guide.example/fluoride",
-  "chengming.example 未出现",
-];
+const TYPE_LABEL: Record<string, string> = {
+  brand: "品牌",
+  industry_rec: "行业推荐",
+  geo_rec: "地域推荐",
+  product_rec: "产品推荐",
+  competitor: "竞品",
+  decision: "决策",
+};
 
 export function MonitorsPage() {
-  const reduce = useReducedMotion();
-  const beam = useRef<HTMLDivElement>(null);
-  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [merchantId, setMerchantId] = useState("");
+  const [platforms, setPlatforms] = useState<MonitoringPlatform[]>([]);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [questions, setQuestions] = useState<MonitorQuestion[]>([]);
+  const [batches, setBatches] = useState<MonitorBatch[]>([]);
+  const [active, setActive] = useState<MonitorBatch | null>(null);
+  const [audience, setAudience] = useState("家庭");
+  const [product, setProduct] = useState("主力产品");
+  const [location, setLocation] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function reload() {
+    if (!merchantId) return;
+    listQuestions({ merchantId }).then(setQuestions).catch(() => setQuestions([]));
+    listBatches(merchantId).then(setBatches).catch(() => setBatches([]));
+  }
 
   useEffect(() => {
-    return () => {
-      timelineRef.current?.kill();
-    };
+    Promise.all([listMerchants({}), listPlatforms()])
+      .then(([rows, platformRows]) => {
+        setMerchants(rows);
+        setPlatforms(platformRows);
+        setMerchantId((current) => current || rows[0]?.id || "");
+        setChosen(platformRows.filter((item) => !item.paid).map((item) => item.id).slice(0, 2));
+      })
+      .catch(() => setError("平台或商家读取失败。"));
   }, []);
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [active, setActive] = useState(-1);
-  const [shownMentions, setShownMentions] = useState(0);
-  const [shownCitations, setShownCitations] = useState(0);
 
-  function start() {
-    if (running) return;
-    setRunning(true);
-    setProgress(0);
-    setActive(-1);
-    setShownMentions(0);
-    setShownCitations(0);
-    if (reduce) {
-      setProgress(100);
-      setActive(platforms.length - 1);
-      setShownMentions(mentions.length);
-      setShownCitations(citations.length);
-      setRunning(false);
-      return;
-    }
-    timelineRef.current?.kill();
-    const proxy = { value: 0 };
-    const timeline = gsap.timeline({ onComplete: () => setRunning(false) });
-    timelineRef.current = timeline;
-    timeline.to(proxy, {
-      value: 100,
-      duration: 3.2,
-      ease: "power1.inOut",
-      onUpdate: () => setProgress(Math.round(proxy.value)),
-    });
-    platforms.forEach((_, index) => {
-      timeline.call(() => setActive(index), [], 0.35 + index * 0.7);
-    });
-    mentions.forEach((_, index) => {
-      timeline.call(() => setShownMentions(index + 1), [], 1.5 + index * 0.35);
-    });
-    citations.forEach((_, index) => {
-      timeline.call(() => setShownCitations(index + 1), [], 2.3 + index * 0.22);
-    });
-    if (beam.current) {
-      timeline.fromTo(beam.current, { left: "0%" }, { left: "100%", duration: 3.2, ease: "power1.inOut" }, 0);
-    }
-  }
+  useEffect(() => {
+    reload();
+  }, [merchantId]);
+
+  useEffect(() => {
+    if (!active || !["queued", "running"].includes(active.status)) return;
+    const timer = window.setInterval(() => {
+      getBatch(active.id).then((row) => {
+        setActive(row);
+        setBatches((current) => current.map((item) => (item.id === row.id ? row : item)));
+      });
+    }, 1200);
+    return () => window.clearInterval(timer);
+  }, [active?.id, active?.status]);
+
+  const merchant = merchants.find((item) => item.id === merchantId);
 
   return (
     <div>
@@ -77,60 +78,155 @@ export function MonitorsPage() {
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">MONITOR</p>
           <h1 className="mt-2 text-4xl font-semibold text-ink">监测扫描</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">这是一次模拟扫描。结果会标明示意，不代表真实模型回答。</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted">
+            只跑官方 API。普通聊天不会标成联网搜索；未配置的付费搜索记未配置，不写假回答。
+          </p>
         </div>
-        <button type="button" disabled={running} onClick={start} className="rounded-full bg-ink px-5 py-2.5 text-sm text-white transition-colors hover:bg-pine disabled:opacity-50">
-          {running ? "扫描中" : "开始扫描"}
-        </button>
+        <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
+          {merchants.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <section className="relative mt-8 overflow-hidden rounded-[28px] bg-ink px-6 py-8 text-[#e7f0ea]">
-        <div ref={beam} className="pointer-events-none absolute top-0 bottom-0 w-px bg-gold" />
-        <div className="flex items-end justify-between">
-          <p className="text-sm">儿童齿科对比 · 澄明口腔</p>
-          <p className="text-3xl font-semibold text-gold">{progress}%</p>
+      <section className="mt-8 rounded-[28px] bg-jade p-6">
+        <p className="text-[11px] tracking-[0.18em] text-pine">BATCH</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <label className="text-xs text-muted">
+            人群
+            <input value={audience} onChange={(event) => setAudience(event.target.value)} className="mt-1 w-full border-b border-line bg-transparent py-1 text-sm text-ink outline-none" />
+          </label>
+          <label className="text-xs text-muted">
+            产品
+            <input value={product} onChange={(event) => setProduct(event.target.value)} className="mt-1 w-full border-b border-line bg-transparent py-1 text-sm text-ink outline-none" />
+          </label>
+          <label className="text-xs text-muted">
+            地点
+            <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder={merchant?.city || "城市"} className="mt-1 w-full border-b border-line bg-transparent py-1 text-sm text-ink outline-none" />
+          </label>
         </div>
-        <div className="mt-6 grid gap-3 md:grid-cols-3">
-          {platforms.map((name, index) => {
-            const state = active < index ? "等待" : active === index && running ? "扫描中" : active >= index ? "已返回" : "等待";
-            return (
-              <div key={name} className={`rounded-2xl border px-4 py-4 transition-colors ${active >= index ? "border-gold/70 bg-white/5" : "border-white/10"}`}>
-                <p className="text-sm">{name}</p>
-                <p className="mt-2 text-xs text-[#b7c9be]">{state}</p>
-              </div>
-            );
-          })}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {platforms.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setChosen((current) => (current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]))}
+              className={`rounded-full px-3 py-1 text-xs ${chosen.includes(item.id) ? "bg-ink text-white" : "bg-white/70 text-muted"}`}
+              title={item.note}
+            >
+              {item.name}
+              {item.stub ? " · stub" : ""}
+            </button>
+          ))}
         </div>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={busy || !merchantId}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              generateQuestions({
+                merchant_id: merchantId,
+                audience,
+                product,
+                location: location || merchant?.city || "",
+                include_brand: false,
+              })
+                .then(() => reload())
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "生成失败。"))
+                .finally(() => setBusy(false));
+            }}
+            className="rounded-full bg-ink px-4 py-2 text-sm text-white disabled:opacity-50"
+          >
+            生成不含店名的问题
+          </button>
+          <button
+            type="button"
+            disabled={busy || !merchantId || chosen.length === 0 || questions.length === 0}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              startBatch({ merchant_id: merchantId, question_ids: questions.map((item) => item.id), platforms: chosen })
+                .then((row) => {
+                  setActive(row);
+                  reload();
+                })
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "开跑失败。"))
+                .finally(() => setBusy(false));
+            }}
+            className="rounded-full border border-ink px-4 py-2 text-sm"
+          >
+            批量跑
+          </button>
+        </div>
+        {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
       </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section>
-          <h2 className="text-sm font-semibold text-ink">品牌提及</h2>
-          <ul className="mt-3">
-            <AnimatePresence>
-              {mentions.slice(0, shownMentions).map((item) => (
-                <motion.li key={item.brand} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="flex justify-between border-t border-line py-3 text-sm">
-                  <span>{item.brand}</span>
-                  <span className="text-muted">{item.note}</span>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-            {shownMentions === 0 ? <li className="py-6 text-sm text-muted">扫描开始后，提及会逐条出现。</li> : null}
-          </ul>
-        </section>
-        <section className="rounded-[28px] bg-jade p-5">
-          <h2 className="text-sm font-semibold text-ink">引用来源</h2>
-          <ol className="mt-4 space-y-3">
-            {citations.slice(0, shownCitations).map((item, index) => (
-              <motion.li key={item} initial={reduce ? false : { opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="text-sm">
-                <span className="mr-3 text-gold">0{index + 1}</span>
-                {item}
-              </motion.li>
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <article className="rounded-[28px] bg-card p-6">
+          <h2 className="text-sm font-semibold">题库</h2>
+          {questions.length === 0 ? <p className="mt-4 text-sm text-muted">还没有监测问题。先生成或在任务里保存。</p> : null}
+          <ul className="mt-3 space-y-3">
+            {questions.map((item) => (
+              <li key={item.id} className="border-t border-line pt-3 text-sm">
+                <span className="text-xs text-pine">{TYPE_LABEL[item.question_type] ?? item.question_type}</span>
+                <p>{item.text}</p>
+              </li>
             ))}
-          </ol>
-        </section>
+          </ul>
+        </article>
+        <article className="rounded-[28px] bg-ink p-6 text-[#e7f0ea]">
+          <h2 className="text-sm">当前批次</h2>
+          {active ? (
+            <>
+              <p className="mt-3 text-3xl font-semibold text-gold">{active.progress}%</p>
+              <p className="mt-1 text-xs text-[#b7c9be]">
+                {active.status} · {active.current_step} · {active.done}/{active.total}
+              </p>
+              <div className="mt-4 flex gap-3">
+                <button type="button" onClick={() => cancelBatch(active.id).then(setActive)} className="text-xs text-gold">
+                  取消
+                </button>
+                <button type="button" onClick={() => retryBatch(active.id).then(setActive)} className="text-xs text-[#b7c9be]">
+                  重试失败项
+                </button>
+              </div>
+              <ul className="mt-4 max-h-64 space-y-2 overflow-auto text-xs">
+                {(active.runs ?? []).map((run) => (
+                  <li key={run.id}>
+                    {run.platform} · {run.status} · web_search={String(run.web_search)}
+                    {run.error_message ? ` · ${run.error_message}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-6 text-sm text-[#b7c9be]">没有正在查看的批次。未跑过的商家保持空态，不会播放示意扫描。</p>
+          )}
+        </article>
       </div>
-      <div className="mt-12 border-t border-line pt-10">
+
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold">历史</h2>
+        {batches.length === 0 ? <p className="mt-3 text-sm text-muted">暂无历史批次。</p> : null}
+        <ul className="mt-3">
+          {batches.map((item) => (
+            <li key={item.id}>
+              <button type="button" onClick={() => getBatch(item.id).then(setActive)} className="flex w-full justify-between border-t border-line py-3 text-left text-sm">
+                <span>
+                  {item.status} · {item.current_step || "批次"}
+                </span>
+                <span className="text-muted">{item.progress}%</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="mt-12">
         <MonitorTasks />
       </div>
     </div>

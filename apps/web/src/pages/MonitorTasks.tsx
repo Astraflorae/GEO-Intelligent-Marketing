@@ -181,7 +181,7 @@ export function MonitorTasks() {
                 <div>
                   <p className="text-xs text-muted">目标平台</p>
                   <p className="mt-2 text-sm">{current.platforms.join("、")}</p>
-                  <p className="mt-2 text-xs text-pine">平台尚未接入，这里没有监测结果。</p>
+                  <p className="mt-2 text-xs text-pine">保存配置后请到上方批量跑。未配置密钥的平台会记 unconfigured。</p>
                 </div>
               </div>
               <div className="mt-10 flex flex-wrap items-center gap-4">
@@ -353,10 +353,10 @@ function TaskDrawer({
           </button>
         </div>
         <div>
-          <p className="text-xs text-muted">目标平台 · 尚未接入</p>
+          <p className="text-xs text-muted">目标平台</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {platforms.map((item) => (
-              <button key={item.name} type="button" onClick={() => togglePlatform(item.name)} className={`rounded-full px-3 py-1 text-xs ${chosen.includes(item.name) ? "bg-jade text-ink" : "text-muted"}`}>
+              <button key={item.id} type="button" onClick={() => togglePlatform(item.id)} className={`rounded-full px-3 py-1 text-xs ${chosen.includes(item.id) ? "bg-jade text-ink" : "text-muted"}`}>
                 {item.name}
               </button>
             ))}
