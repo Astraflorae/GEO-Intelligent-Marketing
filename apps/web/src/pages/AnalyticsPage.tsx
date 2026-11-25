@@ -37,7 +37,7 @@ export function AnalyticsPage() {
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">ANALYTICS</p>
           <h1 className="mt-2 text-4xl font-semibold text-ink">数据分析</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">只统计 succeeded。失败与 unconfigured 不记成「未推荐」。无跑批则为空态。</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">顶层只统计联网 run。离线对照单独成块，从不混算。失败不记成「未推荐」。</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
@@ -66,15 +66,18 @@ export function AnalyticsPage() {
         </article>
       ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-3">
-          <Stat label="可见性" value={metrics.visibility_score?.toFixed(1) ?? "—"} hint="加权公式见 API note" />
-          <Stat label="提及率" value={pct(metrics.mention_rate)} hint={`valid N=${metrics.valid_n}`} />
+          <Stat label="联网可见性" value={metrics.visibility_score?.toFixed(1) ?? "—"} hint="仅 web_search=true" />
+          <Stat label="提及率" value={pct(metrics.mention_rate)} hint={`联网 valid N=${metrics.valid_n}`} />
           <Stat label="正向推荐率" value={pct(metrics.recommend_rate)} hint="失败不计入分母" />
           <Stat label="首位率" value={pct(metrics.first_place_rate)} />
-          <Stat label="引用率" value={pct(metrics.citation_rate)} />
+          <Stat label="官方引用率" value={pct(metrics.official_cite_rate ?? null)} hint="search_info 角标命中官网/品牌" />
+          <Stat label="任意引用率" value={pct(metrics.citation_rate)} />
           <Stat label="均位" value={metrics.avg_rank == null ? "—" : String(metrics.avg_rank)} />
           <Stat label="竞品提及" value={pct(metrics.competitor_mention_rate)} />
           <Stat label="竞品推荐" value={pct(metrics.competitor_recommend_rate)} />
-          <Stat label="成功率" value={pct(metrics.success_rate)} hint={`失败 ${metrics.failed_n}`} />
+          <Stat label="联网成功率" value={pct(metrics.success_rate)} hint={`失败 ${metrics.failed_n}`} />
+          <Stat label="离线提及" value={pct(metrics.offline?.mention_rate ?? null)} hint={`离线 N=${metrics.offline?.valid_n ?? 0}`} />
+          <Stat label="离线推荐" value={pct(metrics.offline?.recommend_rate ?? null)} hint="不与联网混算" />
         </div>
       )}
 

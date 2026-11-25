@@ -30,7 +30,7 @@ export function DashboardPage() {
         <h1 className="mt-2 text-4xl font-semibold tracking-tight text-ink">经营总览</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
           {(directory === "loading" ? "正在读取商家目录。" : directory === "error" ? "商家目录暂时无法读取。" : `在管 ${directory} 家商家。`) +
-            " 可见性来自真实监测 run；没有成功样本时保持空态。"}
+            " 可见性只计联网监测；没有成功样本时保持空态。"}
         </p>
       </div>
       {error ? <p className="mb-4 text-sm text-[#9a5a4a]">{error}</p> : null}

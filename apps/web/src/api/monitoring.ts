@@ -84,8 +84,16 @@ export type MonitorRun = {
   status_label?: string;
   answer: string;
   citations: unknown[];
+  search_sources?: unknown[];
+  cited_urls?: string[];
+  search_requested?: boolean;
+  search_executed?: boolean;
+  request_params?: Record<string, unknown>;
+  model_version?: string;
   evidence: Record<string, unknown>;
   latency_ms: number;
+  cost_cny?: number | null;
+  official_cite?: boolean;
   error_message: string;
   mention?: boolean;
   positive?: boolean;
@@ -93,7 +101,7 @@ export type MonitorRun = {
   rank?: number | null;
 };
 
-export type MonitorMetrics = {
+export type MonitorMetricSlice = {
   total: number;
   valid_n: number;
   failed_n: number;
@@ -102,12 +110,20 @@ export type MonitorMetrics = {
   recommend_rate: number | null;
   first_place_rate: number | null;
   citation_rate: number | null;
+  official_cite_rate: number | null;
   avg_rank: number | null;
   competitor_mention_rate: number | null;
   competitor_recommend_rate: number | null;
   visibility_score: number | null;
-  empty?: boolean;
   note?: string;
+};
+
+export type MonitorMetrics = MonitorMetricSlice & {
+  web?: MonitorMetricSlice;
+  offline?: MonitorMetricSlice;
+  mixed?: boolean;
+  empty?: boolean;
+  official_cite_rate?: number | null;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -120,6 +136,18 @@ function jsonInit(method: string, body: unknown): RequestInit {
 
 export function listPlatforms() {
   return request<MonitoringPlatform[]>("/api/monitoring/platforms");
+}
+
+export function testConnection(body: { platform: string; live?: boolean }) {
+  return request<{
+    ok?: boolean;
+    called: boolean;
+    live: boolean;
+    configured: boolean;
+    protocol: string;
+    note: string;
+    dashscope?: Record<string, unknown>;
+  }>("/api/monitoring/connection-test", jsonInit("POST", body));
 }
 
 export function listTasks(params: { q?: string; merchantId?: string; status?: string }) {

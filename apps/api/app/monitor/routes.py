@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import settings
 from app.db import get_db
 from app.models import (
     BrandAlias,
@@ -23,14 +24,14 @@ from app.models import (
     MonitoringPrompt,
     MonitoringTask,
 )
-from app.monitor.adapters import admit_platforms, describe_platforms
+from app.monitor.adapters import admit_platforms, describe_platforms, key_present, platform_by_id
 from app.monitor.cost import estimate_runs
+from app.monitor.dashscope import dashscope_settings, mask_key
 from app.monitor.metrics import summarize
 from app.monitor.questions import (
     contains_placeholder,
     dedupe,
     generate_questions,
-    kb_context,
     llm_organic,
     usable,
 )
@@ -102,6 +103,59 @@ def _replace_children(task: MonitoringTask, body: TaskIn, merchant: Merchant, db
 @router.get("/platforms")
 def list_platforms() -> list[dict]:
     return describe_platforms()
+
+
+class ConnectionTestIn(BaseModel):
+    platform: str = "qwen-web-search"
+    live: bool = False
+
+
+@router.post("/connection-test")
+def connection_test(body: ConnectionTestIn) -> dict:
+    spec = platform_by_id(body.platform)
+    if spec is None:
+        raise HTTPException(status_code=422, detail="未知平台。")
+    cfg = dashscope_settings() if body.platform.startswith("qwen") else {}
+    configured = key_present(spec)
+    payload = {
+        "platform": body.platform,
+        "configured": configured,
+        "live": False,
+        "called": False,
+        "protocol": "dashscope-native" if body.platform.startswith("qwen") else spec.kind,
+        "not_consumer_qwen_app": True,
+        "dashscope": {
+            "key_present": bool(cfg.get("api_key")),
+            "key_masked": mask_key(str(cfg.get("api_key") or "")),
+            "region": cfg.get("region"),
+            "base_url": cfg.get("base_url"),
+            "model": cfg.get("model"),
+            "search_strategy": cfg.get("search_strategy"),
+        }
+        if cfg
+        else {},
+        "note": "默认只检查环境变量，不调用付费接口。live=true 才会向 DashScope 发请求。",
+    }
+    if not body.live:
+        payload["ok"] = configured if body.platform.startswith("qwen") else configured
+        return payload
+    if body.platform not in {"qwen-web-search", "qwen-chat"}:
+        raise HTTPException(status_code=422, detail="V7.1 连接测试只覆盖通义千问 DashScope。")
+    if not configured:
+        raise HTTPException(status_code=422, detail="未配置 DASHSCOPE_API_KEY，未发起请求。")
+    from app.monitor.adapters import build_adapter
+
+    result = build_adapter(body.platform).search("连接测试：回复一个字「好」。")
+    payload["live"] = True
+    payload["called"] = True
+    payload["ok"] = result.status == "succeeded"
+    payload["status"] = result.status
+    payload["error"] = result.error
+    payload["search_requested"] = result.search_requested
+    payload["search_executed"] = result.search_executed
+    payload["latency_ms"] = result.latency_ms
+    payload["model_version"] = result.model_version
+    return payload
 
 
 @router.get("/tasks", response_model=list[TaskOut])
@@ -324,14 +378,13 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
         db.commit()
     existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     existing_texts = [row.text for row in existing]
-    context = kb_context(db, merchant)
     location = usable(body.location) or usable(merchant.city)
     audience = usable(body.audience)
     product = usable(body.product)
     family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
     llm_rows = None
-    if family == "organic" and body.source != "rules":
-        llm_rows = llm_organic(merchant, context, location, audience, product)
+    if family == "organic" and body.source == "llm":
+        llm_rows = llm_organic(merchant, {}, location, audience, product)
     drafts = generate_questions(
         industry=merchant.industry,
         location=location,
@@ -340,7 +393,7 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
         brand=merchant.name,
         include_brand=family == "brand_direct",
         family=family,
-        kb_products=context.get("products") or [],
+        kb_products=[],
         llm_rows=llm_rows,
         existing=existing_texts,
     )
@@ -416,10 +469,17 @@ def _run_out(run: MonitorRun) -> dict:
         "status": run.status,
         "answer": run.answer,
         "citations": run.citations,
+        "search_sources": run.search_sources,
+        "cited_urls": run.cited_urls,
+        "search_requested": run.search_requested,
+        "search_executed": run.search_executed,
+        "request_params": run.request_params,
+        "model_version": run.model_version,
         "evidence": evidence,
         "latency_ms": run.latency_ms,
         "prompt_tokens": run.prompt_tokens,
         "completion_tokens": run.completion_tokens,
+        "cost_cny": run.cost_cny,
         "error_message": run.error_message,
         "status_label": {
             "queued": "排队中",
@@ -440,6 +500,7 @@ def _run_out(run: MonitorRun) -> dict:
         "rank": evidence.get("rank"),
         "competitor_mention": evidence.get("competitor_mention"),
         "competitor_recommend": evidence.get("competitor_recommend"),
+        "official_cite": evidence.get("official_cite"),
     }
 
 
@@ -494,9 +555,19 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     admitted = live + control
     if not questions or not admitted:
         raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。未配置或未实现的适配器不能进入监测队列。")
+    cost = estimate_runs(admitted, len(questions))
+    if cost["runs"] > settings.monitor_max_runs_per_batch:
+        raise HTTPException(
+            status_code=422,
+            detail=f"本批 {cost['runs']} 次调用超过 MONITOR_MAX_RUNS_PER_BATCH={settings.monitor_max_runs_per_batch}。",
+        )
+    if cost["estimated_cny"] > settings.monitor_budget_cny:
+        raise HTTPException(
+            status_code=422,
+            detail=f"预估 {cost['estimated_cny']} 元超过 MONITOR_BUDGET_CNY={settings.monitor_budget_cny}。未发起调用。",
+        )
     experiment_id = str(body.experiment_id) if body.experiment_id else None
     batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=admitted, experiment_id=experiment_id)
-    cost = estimate_runs(admitted, len(questions))
     cost["saved"] = True
     cost["offline_control"] = control
     cost["live"] = live
@@ -594,7 +665,7 @@ def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
         statement = statement.where(MonitorRun.merchant_id == merchant_id)
     runs = [_run_out(row) for row in db.scalars(statement).all()]
     payload = summarize(runs)
-    payload["empty"] = payload["valid_n"] == 0
+    payload["empty"] = payload.get("empty", payload["valid_n"] == 0)
     return payload
 
 

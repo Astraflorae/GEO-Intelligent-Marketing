@@ -1,4 +1,4 @@
-"""Visibility metrics. Failed requests are excluded from recommend denominators."""
+"""Visibility metrics. Failed requests are excluded. Web and offline are never mixed."""
 
 from __future__ import annotations
 
@@ -8,15 +8,15 @@ from collections.abc import Iterable
 #   0.25 * mention_rate
 # + 0.30 * recommend_rate
 # + 0.20 * first_place_rate
-# + 0.15 * citation_rate
+# + 0.15 * official_cite_rate
 # + 0.10 * (1 - competitor_recommend_rate)
 # )
-# All rates use valid_n = count(status == succeeded) only.
+# All rates use valid_n = count(status == succeeded) only, within one slice.
 WEIGHTS = {
     "mention": 0.25,
     "recommend": 0.30,
     "first_place": 0.20,
-    "citation": 0.15,
+    "official_cite": 0.15,
     "competitor_gap": 0.10,
 }
 
@@ -29,7 +29,13 @@ def _rate(numer: int, denom: int) -> float | None:
     return round(numer / denom, 4)
 
 
-def summarize(runs: Iterable[dict]) -> dict:
+def _slice(rows: list[dict], *, web_search: bool | None) -> list[dict]:
+    if web_search is None:
+        return rows
+    return [row for row in rows if bool(row.get("web_search")) is web_search]
+
+
+def summarize_slice(runs: Iterable[dict]) -> dict:
     rows = list(runs)
     total = len(rows)
     succeeded = [row for row in rows if row.get("status") == SUCCESS]
@@ -40,6 +46,7 @@ def summarize(runs: Iterable[dict]) -> dict:
     negative_n = sum(1 for row in succeeded if row.get("negative"))
     first_n = sum(1 for row in succeeded if row.get("first_place"))
     cite_n = sum(1 for row in succeeded if row.get("cited"))
+    official_n = sum(1 for row in succeeded if row.get("official_cite"))
     competitor_m = sum(1 for row in succeeded if row.get("competitor_mention"))
     competitor_r = sum(1 for row in succeeded if row.get("competitor_recommend"))
     ranks = [int(row["rank"]) for row in succeeded if row.get("rank")]
@@ -48,6 +55,7 @@ def summarize(runs: Iterable[dict]) -> dict:
     recommend_rate = _rate(recommend_n, valid_n)
     first_rate = _rate(first_n, valid_n)
     citation_rate = _rate(cite_n, valid_n)
+    official_cite_rate = _rate(official_n, valid_n)
     competitor_mention_rate = _rate(competitor_m, valid_n)
     competitor_recommend_rate = _rate(competitor_r, valid_n)
     visibility = None
@@ -58,7 +66,7 @@ def summarize(runs: Iterable[dict]) -> dict:
                 WEIGHTS["mention"] * (mention_rate or 0)
                 + WEIGHTS["recommend"] * (recommend_rate or 0)
                 + WEIGHTS["first_place"] * (first_rate or 0)
-                + WEIGHTS["citation"] * (citation_rate or 0)
+                + WEIGHTS["official_cite"] * (official_cite_rate or 0)
                 + WEIGHTS["competitor_gap"] * (1 - (competitor_recommend_rate or 0))
             ),
             2,
@@ -73,15 +81,46 @@ def summarize(runs: Iterable[dict]) -> dict:
         "negative_n": negative_n,
         "first_place_n": first_n,
         "citation_n": cite_n,
+        "official_cite_n": official_n,
         "mention_rate": mention_rate,
         "recommend_rate": recommend_rate,
         "negative_rate": _rate(negative_n, valid_n),
         "first_place_rate": first_rate,
         "citation_rate": citation_rate,
+        "official_cite_rate": official_cite_rate,
         "avg_rank": avg_rank,
         "competitor_mention_rate": competitor_mention_rate,
         "competitor_recommend_rate": competitor_recommend_rate,
         "visibility_score": visibility,
         "weights": WEIGHTS,
-        "note": "valid_n 仅计 succeeded。失败/未配置/取消不计入未推荐。提及≠正向推荐≠负向≠引用。",
+        "note": "valid_n 仅计 succeeded。失败/未配置/取消不计入未推荐。提及≠正向推荐≠负向≠官方引用。",
+    }
+
+
+def summarize(runs: Iterable[dict]) -> dict:
+    rows = list(runs)
+    web = summarize_slice(_slice(rows, web_search=True))
+    offline = summarize_slice(_slice(rows, web_search=False))
+    return {
+        "web": web,
+        "offline": offline,
+        "mixed": False,
+        "empty": web["valid_n"] == 0 and offline["valid_n"] == 0,
+        "valid_n": web["valid_n"],
+        "failed_n": web["failed_n"],
+        "recommend_n": web["recommend_n"],
+        "mention_n": web["mention_n"],
+        "total": len(rows),
+        "mention_rate": web["mention_rate"],
+        "recommend_rate": web["recommend_rate"],
+        "first_place_rate": web["first_place_rate"],
+        "citation_rate": web["citation_rate"],
+        "official_cite_rate": web["official_cite_rate"],
+        "competitor_mention_rate": web["competitor_mention_rate"],
+        "competitor_recommend_rate": web["competitor_recommend_rate"],
+        "visibility_score": web["visibility_score"],
+        "success_rate": web["success_rate"],
+        "avg_rank": web["avg_rank"],
+        "weights": WEIGHTS,
+        "note": "顶层指标只计 web_search=true。离线对照在 offline，从不与联网混算。",
     }

@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from app.monitor.dashscope import official_site_hit
+
 POSITIVE = ("推荐", "建议选择", "首选", "值得去", "可以考虑", "口碑好")
 NEGATIVE = ("不推荐", "不建议", "避雷", "不要去", "差评", "踩雷")
 URL_RE = re.compile(r"https?://[^\s\]）)>\"]+", re.I)
@@ -34,6 +36,7 @@ class Extraction:
     rank: int | None = None
     competitor_mention: bool = False
     competitor_recommend: bool = False
+    official_cite: bool = False
 
 
 def _is_boundary(text: str, start: int, end: int) -> bool:
@@ -87,6 +90,9 @@ def extract_answer(
     brand_aliases: list[str],
     competitor_names: list[str],
     citation_payload: list | None = None,
+    cited_urls: list[str] | None = None,
+    search_sources: list | None = None,
+    merchant_site: str = "",
 ) -> Extraction:
     body = text or ""
     urls = [match.group(0) for match in URL_RE.finditer(body)]
@@ -94,6 +100,12 @@ def extract_answer(
         if isinstance(item, str) and item.startswith("http"):
             urls.append(item)
         elif isinstance(item, dict) and str(item.get("url") or "").startswith("http"):
+            urls.append(str(item["url"]))
+    for item in cited_urls or []:
+        if item.startswith("http"):
+            urls.append(item)
+    for item in search_sources or []:
+        if isinstance(item, dict) and str(item.get("url") or "").startswith("http"):
             urls.append(str(item["url"]))
     urls = list(dict.fromkeys(urls))
 
@@ -141,6 +153,8 @@ def extract_answer(
         cited = cited or any(any(alias.lower() in url.lower() for alias in brand_aliases) for url in urls)
     competitor_mention = any(item.role == "competitor" for item in brands)
     competitor_recommend = any(item.role == "competitor" and item.positive for item in brands)
+    mapped = [item for item in (cited_urls or []) if item]
+    official_cite = bool(mapped) and official_site_hit(mapped, merchant_site, brand_aliases)
     return Extraction(
         brands=brands,
         citation_urls=urls,
@@ -152,6 +166,7 @@ def extract_answer(
         rank=self_rank,
         competitor_mention=competitor_mention,
         competitor_recommend=competitor_recommend,
+        official_cite=official_cite,
     )
 
 
@@ -178,4 +193,5 @@ def evidence_dict(extraction: Extraction) -> dict:
         "rank": extraction.rank,
         "competitor_mention": extraction.competitor_mention,
         "competitor_recommend": extraction.competitor_recommend,
+        "official_cite": extraction.official_cite,
     }

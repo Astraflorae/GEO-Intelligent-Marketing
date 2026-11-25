@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import SessionLocal
-from app.models import BrandAlias, Competitor, Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
+from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
 from app.monitor.cost import actual_cost
 from app.monitor.extract import evidence_dict, extract_answer
@@ -44,21 +44,46 @@ def catalog_for_merchant(db: Session, merchant: Merchant) -> tuple[list[str], li
     return seen, competitors
 
 
-def apply_extraction(run: MonitorRun, result: AdapterResult, brand_aliases: list[str], competitors: list[str]) -> None:
+def apply_extraction(run: MonitorRun, result: AdapterResult, brand_aliases: list[str], competitors: list[str], merchant_site: str = "") -> None:
     run.status = result.status
     run.answer = result.answer
     run.model = result.model
+    run.model_version = result.model_version or result.model
     run.kind = result.kind
     run.web_search = result.web_search
     run.citations = result.citations
+    run.search_sources = result.search_sources
+    run.cited_urls = result.cited_urls
+    run.search_requested = result.search_requested
+    run.search_executed = result.search_executed
+    run.request_params = result.request_params
     run.latency_ms = result.latency_ms
     run.prompt_tokens = result.prompt_tokens
     run.completion_tokens = result.completion_tokens
+    run.cost_cny = result.cost_cny
     run.error_message = result.error
     run.finished_at = datetime.now(timezone.utc)
-    extracted = extract_answer(result.answer, brand_aliases=brand_aliases, competitor_names=competitors, citation_payload=result.citations)
+    extracted = extract_answer(
+        result.answer,
+        brand_aliases=brand_aliases,
+        competitor_names=competitors,
+        citation_payload=result.citations,
+        cited_urls=result.cited_urls,
+        search_sources=result.search_sources,
+        merchant_site=merchant_site,
+    )
     evidence = evidence_dict(extracted)
-    evidence["adapter"] = {"status": result.status, "raw": result.raw, "kind": result.kind, "web_search": result.web_search}
+    evidence["adapter"] = {
+        "status": result.status,
+        "raw": result.raw,
+        "kind": result.kind,
+        "web_search": result.web_search,
+        "search_requested": result.search_requested,
+        "search_executed": result.search_executed,
+        "protocol": result.protocol,
+    }
+    evidence["search_sources"] = result.search_sources
+    evidence["cited_urls"] = result.cited_urls
     run.evidence = evidence
 
 
@@ -115,12 +140,18 @@ def execute_batch(batch_id: str) -> None:
                 run.error_message = "适配器为占位，未写入监测结果。"
                 run.finished_at = datetime.now(timezone.utc)
             else:
-                apply_extraction(run, result, brand_aliases, competitors)
+                apply_extraction(run, result, brand_aliases, competitors, merchant.site)
             batch.done = min(batch.total, batch.done + 1)
             db.commit()
         batch.finished_at = datetime.now(timezone.utc)
         cost_rows = [
-            {"platform": item.platform, "prompt_tokens": item.prompt_tokens, "completion_tokens": item.completion_tokens}
+            {
+                "platform": item.platform,
+                "prompt_tokens": item.prompt_tokens,
+                "completion_tokens": item.completion_tokens,
+                "cost_cny": item.cost_cny,
+                "search_executed": item.search_executed,
+            }
             for item in runs
         ]
         batch.cost = {**(batch.cost or {}), **actual_cost(cost_rows), "saved": True}

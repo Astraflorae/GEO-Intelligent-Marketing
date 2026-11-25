@@ -104,10 +104,10 @@ def test_alias_extraction_order_not_naive_substring() -> None:
 
 def test_metrics_ignore_failed_as_not_recommended() -> None:
     rows = [
-        {"status": "succeeded", "mention": True, "positive": True, "negative": False, "first_place": True, "cited": True, "rank": 1, "competitor_mention": False, "competitor_recommend": False},
-        {"status": "failed", "mention": False, "positive": False, "negative": False, "first_place": False, "cited": False, "rank": None, "competitor_mention": False, "competitor_recommend": False},
-        {"status": "unconfigured", "mention": False, "positive": False, "negative": False, "first_place": False, "cited": False, "rank": None, "competitor_mention": False, "competitor_recommend": False},
-        {"status": "succeeded", "mention": True, "positive": False, "negative": True, "first_place": False, "cited": False, "rank": 3, "competitor_mention": True, "competitor_recommend": False},
+        {"status": "succeeded", "web_search": True, "mention": True, "positive": True, "negative": False, "first_place": True, "cited": True, "official_cite": True, "rank": 1, "competitor_mention": False, "competitor_recommend": False},
+        {"status": "failed", "web_search": True, "mention": False, "positive": False, "negative": False, "first_place": False, "cited": False, "official_cite": False, "rank": None, "competitor_mention": False, "competitor_recommend": False},
+        {"status": "unconfigured", "web_search": True, "mention": False, "positive": False, "negative": False, "first_place": False, "cited": False, "official_cite": False, "rank": None, "competitor_mention": False, "competitor_recommend": False},
+        {"status": "succeeded", "web_search": True, "mention": True, "positive": False, "negative": True, "first_place": False, "cited": False, "official_cite": False, "rank": 3, "competitor_mention": True, "competitor_recommend": False},
     ]
     body = summarize(rows)
     assert body["valid_n"] == 2
