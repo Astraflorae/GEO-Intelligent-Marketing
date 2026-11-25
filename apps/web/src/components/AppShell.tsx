@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { ease } from "../motion";
 import { BrandMark } from "./BrandMark";
 
@@ -37,6 +37,7 @@ type AppShellProps = {
 
 export function AppShell({ collapsed, onToggle, children }: AppShellProps) {
   const reduce = useReducedMotion();
+  const location = useLocation();
 
   return (
     <div className="flex h-screen bg-canvas text-text">
@@ -66,11 +67,12 @@ export function AppShell({ collapsed, onToggle, children }: AppShellProps) {
                   to={item.to}
                   end={item.end}
                   title={item.label}
-                  className={({ isActive }) =>
-                    `mb-1 flex items-center rounded-full px-3 py-2 text-sm transition-colors duration-200 ${
-                      isActive ? "bg-jade text-ink" : "text-[#d5e4db] hover:bg-white/8"
-                    } ${collapsed ? "justify-center" : ""}`
-                  }
+                  className={({ isActive }) => {
+                    const active = item.to === "/monitors" ? location.pathname.startsWith("/monitors") : isActive;
+                    return `mb-1 flex items-center rounded-full px-3 py-2 text-sm transition-colors duration-200 ${
+                      active ? "bg-jade text-ink" : "text-[#d5e4db] hover:bg-white/8"
+                    } ${collapsed ? "justify-center" : ""}`;
+                  }}
                 >
                   {collapsed ? item.label.slice(0, 1) : item.label}
                 </NavLink>

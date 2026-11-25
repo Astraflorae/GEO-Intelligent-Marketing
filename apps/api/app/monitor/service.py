@@ -12,6 +12,7 @@ from app.db import SessionLocal
 from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
 from app.monitor.cost import actual_cost
+from app.monitor.errors import CODE_COPY, is_account_permission
 from app.monitor.extract import evidence_dict, extract_answer
 
 _cancel = set()
@@ -61,6 +62,9 @@ def apply_extraction(run: MonitorRun, result: AdapterResult, brand_aliases: list
     run.prompt_tokens = result.prompt_tokens
     run.completion_tokens = result.completion_tokens
     run.cost_cny = result.cost_cny
+    run.http_status = result.http_status
+    run.error_code = result.error_code
+    run.request_id = result.request_id
     run.error_message = result.error
     run.finished_at = datetime.now(timezone.utc)
     extracted = extract_answer(
@@ -112,21 +116,35 @@ def execute_batch(batch_id: str) -> None:
         batch.current_step = "运行中"
         db.commit()
         runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at, MonitorRun.id)))
+        paused_platforms: set[str] = set()
         for run in runs:
             if _cancelled(batch_id):
-                run.status = "cancelled"
-                run.error_message = "用户取消。"
-                run.finished_at = datetime.now(timezone.utc)
+                if run.status in {"queued", "running"}:
+                    run.status = "cancelled"
+                    run.error_message = "用户取消。"
+                    run.finished_at = datetime.now(timezone.utc)
+                batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
+                db.commit()
                 continue
-            if run.status not in {"queued", "failed", "unconfigured", "cancelled"}:
-                batch.done += 1
+            if run.status == "succeeded":
+                continue
+            if run.status not in {"queued", "failed", "unconfigured", "cancelled", "running"}:
+                continue
+            if run.platform in paused_platforms:
+                run.status = "failed"
+                run.answer = ""
+                run.error_code = "PAUSED_ACCOUNT_PERMISSION"
+                run.error_message = CODE_COPY["PAUSED_ACCOUNT_PERMISSION"]
+                run.finished_at = datetime.now(timezone.utc)
+                batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
+                db.commit()
                 continue
             spec = platform_by_id(run.platform)
             if spec is None or availability_of(spec) != "connected":
                 run.status = "failed"
-                run.error_message = "未配置或未实现的适配器不能进入监测队列。"
+                run.error_message = "该平台尚未就绪，不能进入监测队列。"
                 run.finished_at = datetime.now(timezone.utc)
-                batch.done = min(batch.total, batch.done + 1)
+                batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
                 db.commit()
                 continue
             run.status = "running"
@@ -137,12 +155,16 @@ def execute_batch(batch_id: str) -> None:
             if result.raw.get("stub"):
                 run.status = "failed"
                 run.answer = ""
-                run.error_message = "适配器为占位，未写入监测结果。"
+                run.error_message = "该平台尚未就绪，未写入监测结果。"
                 run.finished_at = datetime.now(timezone.utc)
             else:
                 apply_extraction(run, result, brand_aliases, competitors, merchant.site)
-            batch.done = min(batch.total, batch.done + 1)
+            if is_account_permission(result.error_code, result.http_status, result.error):
+                paused_platforms.add(run.platform)
+                batch.current_step = f"已暂停 · {run.platform}"
+            batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
             db.commit()
+        batch.done = sum(1 for item in runs if item.status not in {"queued", "running"})
         batch.finished_at = datetime.now(timezone.utc)
         cost_rows = [
             {
@@ -198,6 +220,8 @@ def create_runs(
     db.flush()
     for question in questions:
         for platform in platforms:
+            spec = platform_by_id(platform)
+            web = bool(spec.web_search) if spec else False
             db.add(
                 MonitorRun(
                     batch_id=batch.id,
@@ -205,6 +229,9 @@ def create_runs(
                     question_id=question.id,
                     prompt_text=question.text,
                     platform=platform,
+                    kind=spec.kind if spec else "plain_llm",
+                    web_search=web,
+                    search_requested=web,
                     status="queued",
                 )
             )

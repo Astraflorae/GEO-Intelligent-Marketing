@@ -1,0 +1,17 @@
+export type SearchSource = {
+  index?: number;
+  title?: string;
+  url?: string;
+  site_name?: string;
+};
+
+export function asSources(value: unknown): SearchSource[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is SearchSource => typeof item === "object" && item != null);
+}
+
+export function sourceUrl(item: SearchSource) {
+  return item.url || "";
+}
+
+export const WIZARD_STEPS = ["选择商家", "设置监测问题", "选择平台", "确认费用", "开始监测", "查看报告"] as const;

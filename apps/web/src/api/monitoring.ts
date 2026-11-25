@@ -17,6 +17,7 @@ export type MonitoringPlatform = {
   queue_role: string;
   queue_role_label: string;
   note: string;
+  env_keys?: string[];
 };
 
 export type MonitoringTask = {
@@ -65,8 +66,9 @@ export type MonitorBatch = {
   done: number;
   progress: number;
   error_message: string;
-  cost?: { estimated_cny?: number; saved?: boolean; runs?: number };
+  cost?: { estimated_cny?: number; saved?: boolean; runs?: number; question_count?: number; over_budget?: boolean; over_runs?: boolean };
   created_at: string;
+  retried?: number;
   runs?: MonitorRun[];
   metrics?: MonitorMetrics;
 };
@@ -82,6 +84,8 @@ export type MonitorRun = {
   web_search_label?: string;
   status: string;
   status_label?: string;
+  outcome?: string;
+  outcome_label?: string;
   answer: string;
   citations: unknown[];
   search_sources?: unknown[];
@@ -94,6 +98,12 @@ export type MonitorRun = {
   latency_ms: number;
   cost_cny?: number | null;
   official_cite?: boolean;
+  first_place?: boolean;
+  competitor_mention?: boolean;
+  competitor_recommend?: boolean;
+  http_status?: number | null;
+  error_code?: string;
+  request_id?: string;
   error_message: string;
   mention?: boolean;
   positive?: boolean;
@@ -134,11 +144,11 @@ function jsonInit(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-export function listPlatforms() {
-  return request<MonitoringPlatform[]>("/api/monitoring/platforms");
+export function listPlatforms(debug = false) {
+  return request<MonitoringPlatform[]>(`/api/monitoring/platforms${debug ? "?debug=true" : ""}`);
 }
 
-export function testConnection(body: { platform: string; live?: boolean }) {
+export function testConnection(body: { platform: string; live?: boolean; debug?: boolean }) {
   return request<{
     ok?: boolean;
     called: boolean;
@@ -202,6 +212,26 @@ export function deleteQuestion(id: string) {
 
 export function clearQuestions(merchantId: string) {
   return request<{ deleted: number }>(`/api/monitoring/questions/clear?merchant_id=${encodeURIComponent(merchantId)}`, { method: "POST" });
+}
+
+export function estimateBatch(body: {
+  merchant_id: string;
+  question_ids?: string[];
+  platforms: string[];
+  include_offline_control?: boolean;
+}) {
+  return request<{
+    runs: number;
+    estimated_cny: number;
+    budget_cny: number;
+    max_runs: number;
+    question_count: number;
+    over_budget: boolean;
+    over_runs: boolean;
+    note: string;
+    live?: string[];
+    offline_control?: string[];
+  }>("/api/monitoring/batches/estimate", jsonInit("POST", body));
 }
 
 export function startBatch(body: {

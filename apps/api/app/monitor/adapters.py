@@ -22,6 +22,7 @@ from app.monitor.dashscope import (
     parse_usage,
     search_executed,
 )
+from app.monitor.errors import official_code, request_id_of, user_message
 
 
 @dataclass
@@ -46,6 +47,9 @@ class AdapterResult:
     error: str = ""
     raw: dict = field(default_factory=dict)
     protocol: str = ""
+    http_status: int | None = None
+    error_code: str = ""
+    request_id: str = ""
 
 
 class SearchAdapter(Protocol):
@@ -298,7 +302,7 @@ class DashScopeNativeAdapter:
                 search_requested=self.enable_search,
                 request_params=params_meta,
                 protocol="dashscope-native",
-                error=f"请求失败：{exc}",
+                error=user_message(code="", http_status=None, vendor_message=str(exc), web_search=self.enable_search),
                 latency_ms=int((time.perf_counter() - started) * 1000),
             )
         latency = int((time.perf_counter() - started) * 1000)
@@ -309,6 +313,8 @@ class DashScopeNativeAdapter:
         if not isinstance(body, dict):
             body = {}
         if response.status_code >= 400 or body.get("code"):
+            code = official_code(body, body)
+            req_id = request_id_of(body, body)
             return AdapterResult(
                 status="failed",
                 platform=self.spec.id,
@@ -318,9 +324,17 @@ class DashScopeNativeAdapter:
                 search_requested=self.enable_search,
                 request_params=params_meta,
                 protocol="dashscope-native",
-                error=str(body.get("message") or f"HTTP {response.status_code}"),
+                error=user_message(
+                    code=code,
+                    http_status=response.status_code,
+                    vendor_message=str(body.get("message") or ""),
+                    web_search=self.enable_search,
+                ),
                 latency_ms=latency,
-                raw={"code": body.get("code"), "request_id": body.get("request_id")},
+                http_status=response.status_code,
+                error_code=code,
+                request_id=req_id,
+                raw={"code": code, "request_id": req_id, "http_status": response.status_code, "message": body.get("message")},
             )
         answer = parse_answer(body)
         sources = parse_search_info(body) if self.enable_search else []
@@ -349,6 +363,8 @@ class DashScopeNativeAdapter:
             completion_tokens=completion_tokens,
             cost_cny=round(fee, 6) if fee else None,
             protocol="dashscope-native",
+            http_status=response.status_code,
+            request_id=str(body.get("request_id") or ""),
             raw={
                 "request_id": body.get("request_id"),
                 "model": model_version,
@@ -358,6 +374,7 @@ class DashScopeNativeAdapter:
                 "search_executed": executed,
                 "search_requested": self.enable_search,
                 "not_consumer_qwen_app": True,
+                "http_status": response.status_code,
             },
         )
 
@@ -479,37 +496,38 @@ def queue_role_of(spec: PlatformSpec) -> str:
     return "none"
 
 
-def describe_platforms() -> list[dict]:
+def describe_platforms(*, debug: bool = False) -> list[dict]:
     rows = []
     for spec in PLATFORMS:
         availability = availability_of(spec)
         role = queue_role_of(spec)
-        rows.append(
-            {
-                "id": spec.id,
-                "name": spec.name,
-                "kind": spec.kind,
-                "kind_label": {
-                    KIND_PLAIN: "普通大模型（离线对照）",
-                    KIND_WEB_API: "官方联网 API",
-                    KIND_CONSUMER: "消费级 AI 搜索",
-                }[spec.kind],
-                "web_search": spec.web_search,
-                "paid": spec.paid,
-                "connected": availability == "connected",
-                "stub": availability != "connected",
-                "implemented": spec.implemented,
-                "live_eligible": spec.live_eligible,
-                "offline_control": spec.offline_control,
-                "availability": availability,
-                "availability_label": AVAIL_LABEL[availability],
-                "queue_role": role,
-                "queue_role_label": ROLE_LABEL[role],
-                "note": spec.note,
-                "same_model_control": spec.id in {"qwen-chat", "qwen-web-search"},
-                "protocol": "dashscope-native" if spec.id in {"qwen-chat", "qwen-web-search"} else "",
-            }
-        )
+        row = {
+            "id": spec.id,
+            "name": spec.name,
+            "kind": spec.kind,
+            "kind_label": {
+                KIND_PLAIN: "普通大模型（离线对照）",
+                KIND_WEB_API: "官方联网 API",
+                KIND_CONSUMER: "消费级 AI 搜索",
+            }[spec.kind],
+            "web_search": spec.web_search,
+            "paid": spec.paid,
+            "connected": availability == "connected",
+            "stub": availability != "connected",
+            "implemented": spec.implemented,
+            "live_eligible": spec.live_eligible,
+            "offline_control": spec.offline_control,
+            "availability": availability,
+            "availability_label": AVAIL_LABEL[availability],
+            "queue_role": role,
+            "queue_role_label": ROLE_LABEL[role],
+            "note": spec.note,
+            "same_model_control": spec.id in {"qwen-chat", "qwen-web-search"},
+            "protocol": "dashscope-native" if spec.id in {"qwen-chat", "qwen-web-search"} else "",
+        }
+        if debug:
+            row["env_keys"] = list(spec.env_keys)
+        rows.append(row)
     return rows
 
 

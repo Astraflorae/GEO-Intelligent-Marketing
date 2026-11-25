@@ -8,6 +8,10 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { DiagnosisPage } from "./pages/DiagnosisPage";
 import { KnowledgePage } from "./pages/KnowledgePage";
 import { MerchantsPage } from "./pages/MerchantsPage";
+import { MonitorDebugPage } from "./pages/MonitorDebugPage";
+import { MonitorHistoryPage } from "./pages/MonitorHistoryPage";
+import { MonitorTasksPage } from "./pages/MonitorTasksPage";
+import { MonitorWizardPage } from "./pages/MonitorWizardPage";
 import { MonitorsPage } from "./pages/MonitorsPage";
 import { OptimizePage } from "./pages/OptimizePage";
 import { QaPage } from "./pages/QaPage";
@@ -18,6 +22,10 @@ const pages: Record<string, ReactNode> = {
   "/": <DashboardPage />,
   "/merchants": <MerchantsPage />,
   "/monitors": <MonitorsPage />,
+  "/monitors/new": <MonitorWizardPage />,
+  "/monitors/history": <MonitorHistoryPage />,
+  "/monitors/tasks": <MonitorTasksPage />,
+  "/monitors/debug": <MonitorDebugPage />,
   "/diagnosis": <DiagnosisPage />,
   "/knowledge": <KnowledgePage />,
   "/retrieval": <RetrievalPage />,

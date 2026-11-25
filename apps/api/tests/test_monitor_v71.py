@@ -83,7 +83,10 @@ def test_connection_test_does_not_call_paid_api() -> None:
     assert body["live"] is False
     assert body["not_consumer_qwen_app"] is True
     assert body["protocol"] == "dashscope-native"
-    assert "DASHSCOPE" in body["note"] or "环境变量" in body["note"]
+    assert "DASHSCOPE" not in body["note"]
+    assert "dashscope" not in body
+    debug = client.post("/api/monitoring/connection-test", json={"platform": "qwen-web-search", "live": False, "debug": True})
+    assert "环境变量" in debug.json()["note"] or "dashscope" in debug.json()
 
 
 def test_unconfigured_qwen_web_cannot_enter_queue() -> None:
@@ -194,3 +197,129 @@ def test_never_fakes_web_search_without_key() -> None:
     assert result.status == "unconfigured"
     assert result.answer == ""
     assert result.raw.get("stub") is True
+
+
+def test_unpurchased_is_account_state_not_protocol_bug(monkeypatch) -> None:
+    spec = platform_by_id("qwen-web-search")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test-not-live")
+    from app.config import Settings
+
+    monkeypatch.setattr("app.monitor.dashscope.settings", Settings())
+    adapter = DashScopeNativeAdapter(spec, enable_search=True)
+
+    class FakeResp:
+        status_code = 403
+
+        def json(self):
+            return {"code": "AccessDenied.Unpurchased", "message": "unpurchased", "request_id": "req-denied"}
+
+    with patch("app.monitor.adapters.httpx.post", lambda *args, **kwargs: FakeResp()):
+        result = adapter.search("杭州有哪些茶饮值得去？")
+    assert result.status == "failed"
+    assert result.error_code == "AccessDenied.Unpurchased"
+    assert result.http_status == 403
+    assert result.request_id == "req-denied"
+    assert "开通" in result.error
+    assert "协议" in result.error
+
+
+def test_queued_web_jobs_are_not_offline(monkeypatch) -> None:
+    from app.monitor.errors import run_outcome, web_search_label
+
+    label = web_search_label(web_search=True, search_requested=True, search_executed=False, status="queued")
+    assert "离线" not in label
+    assert run_outcome(status="queued", web_search=True, search_executed=False, search_requested=True) == "waiting"
+    assert run_outcome(status="succeeded", web_search=True, search_executed=False, search_requested=True) == "search_not_executed"
+    assert run_outcome(status="succeeded", web_search=True, search_executed=True, search_requested=True) == "web_search_ok"
+    assert run_outcome(status="failed", web_search=True, search_executed=False, search_requested=True) == "call_failed"
+
+
+def test_permission_error_pauses_remaining_and_retry_skips_success(monkeypatch) -> None:
+    from app.monitor.adapters import AdapterResult
+    from app.monitor.catalog import KIND_WEB_API
+    from app.monitor.service import execute_batch
+
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "sk-test-not-live")
+    from app.config import Settings
+
+    monkeypatch.setattr("app.monitor.dashscope.settings", Settings())
+    merchant_id = client.get("/api/merchants", params={"q": "南山茶事"}).json()[0]["id"]
+    client.post("/api/monitoring/questions/clear", params={"merchant_id": merchant_id})
+    generated = client.post(
+        "/api/monitoring/questions/generate",
+        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
+    )
+    ids = [row["id"] for row in generated.json()[:2]]
+    assert len(ids) == 2
+    created = client.post(
+        "/api/monitoring/batches",
+        json={"merchant_id": merchant_id, "question_ids": ids, "platforms": ["qwen-web-search"], "start": False},
+    )
+    assert created.status_code == 201
+    batch_id = created.json()["id"]
+    queued = client.get(f"/api/monitoring/batches/{batch_id}").json()
+    assert all(row["outcome"] == "waiting" for row in queued["runs"])
+    assert all("离线" not in (row["web_search_label"] or "") for row in queued["runs"])
+    calls = []
+
+    class FakeAdapter:
+        spec = platform_by_id("qwen-web-search")
+
+        def search(self, prompt: str):
+            calls.append(prompt)
+            return AdapterResult(
+                status="failed",
+                platform="qwen-web-search",
+                kind=KIND_WEB_API,
+                web_search=True,
+                search_requested=True,
+                http_status=403,
+                error_code="AccessDenied.Unpurchased",
+                request_id="req-denied",
+                error="账号尚未开通该服务。请在阿里云百炼控制台开通后再试。这不是接口协议错误。",
+            )
+
+    with patch("app.monitor.service.build_adapter", lambda platform_id: FakeAdapter()):
+        execute_batch(batch_id)
+    assert len(calls) == 1
+    body = client.get(f"/api/monitoring/batches/{batch_id}").json()
+    outcomes = {row["outcome"] for row in body["runs"]}
+    assert outcomes == {"call_failed"}
+    assert any(row["error_code"] == "PAUSED_ACCOUNT_PERMISSION" for row in body["runs"])
+    assert any(row["error_code"] == "AccessDenied.Unpurchased" for row in body["runs"])
+    assert all("离线对照" not in (row["web_search_label"] or "") for row in body["runs"])
+    assert body["metrics"]["web"]["valid_n"] == 0
+    assert body["metrics"]["web"]["failed_n"] == 2
+    retried = client.post(f"/api/monitoring/batches/{batch_id}/retry")
+    assert retried.status_code == 200
+    assert retried.json()["retried"] == 2
+
+    class OkAdapter:
+        spec = platform_by_id("qwen-web-search")
+
+        def search(self, prompt: str):
+            return AdapterResult(
+                status="succeeded",
+                platform="qwen-web-search",
+                kind=KIND_WEB_API,
+                web_search=True,
+                search_requested=True,
+                search_executed=True,
+                answer=f"可以考虑南山茶事。{prompt[:8]}",
+                search_sources=[{"index": 1, "url": "https://nanshancha.com", "title": "南山茶事"}],
+                cited_urls=["https://nanshancha.com"],
+                http_status=200,
+                request_id="req-ok",
+            )
+
+    with patch("app.monitor.service.build_adapter", lambda platform_id: OkAdapter()):
+        execute_batch(batch_id)
+    ok = client.get(f"/api/monitoring/batches/{batch_id}").json()
+    assert all(row["status"] == "succeeded" for row in ok["runs"])
+    blocked = client.post(f"/api/monitoring/batches/{batch_id}/retry")
+    assert blocked.status_code == 409
+    assert ok["metrics"]["web"]["valid_n"] == 2
+    assert ok["metrics"]["web"]["mention_rate"] == 1.0
+    platforms = client.get("/api/monitoring/platforms").json()
+    assert all("DASHSCOPE" not in (item.get("note") or "") for item in platforms)
+    assert all("env_keys" not in item for item in platforms)

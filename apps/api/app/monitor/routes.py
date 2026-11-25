@@ -27,6 +27,7 @@ from app.models import (
 from app.monitor.adapters import admit_platforms, describe_platforms, key_present, platform_by_id
 from app.monitor.cost import estimate_runs
 from app.monitor.dashscope import dashscope_settings, mask_key
+from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
 from app.monitor.metrics import summarize
 from app.monitor.questions import (
     contains_placeholder,
@@ -101,13 +102,14 @@ def _replace_children(task: MonitoringTask, body: TaskIn, merchant: Merchant, db
 
 
 @router.get("/platforms")
-def list_platforms() -> list[dict]:
-    return describe_platforms()
+def list_platforms(debug: bool = False) -> list[dict]:
+    return describe_platforms(debug=debug)
 
 
 class ConnectionTestIn(BaseModel):
     platform: str = "qwen-web-search"
     live: bool = False
+    debug: bool = False
 
 
 @router.post("/connection-test")
@@ -124,7 +126,10 @@ def connection_test(body: ConnectionTestIn) -> dict:
         "called": False,
         "protocol": "dashscope-native" if body.platform.startswith("qwen") else spec.kind,
         "not_consumer_qwen_app": True,
-        "dashscope": {
+        "note": "默认只检查服务端是否已配置通义密钥，不会调用付费接口。",
+    }
+    if body.debug and cfg:
+        payload["dashscope"] = {
             "key_present": bool(cfg.get("api_key")),
             "key_masked": mask_key(str(cfg.get("api_key") or "")),
             "region": cfg.get("region"),
@@ -132,17 +137,14 @@ def connection_test(body: ConnectionTestIn) -> dict:
             "model": cfg.get("model"),
             "search_strategy": cfg.get("search_strategy"),
         }
-        if cfg
-        else {},
-        "note": "默认只检查环境变量，不调用付费接口。live=true 才会向 DashScope 发请求。",
-    }
+        payload["note"] = "调试：检查服务端环境变量，默认不调用付费接口。live=true 才会发请求。"
     if not body.live:
-        payload["ok"] = configured if body.platform.startswith("qwen") else configured
+        payload["ok"] = configured
         return payload
     if body.platform not in {"qwen-web-search", "qwen-chat"}:
-        raise HTTPException(status_code=422, detail="V7.1 连接测试只覆盖通义千问 DashScope。")
+        raise HTTPException(status_code=422, detail="连接测试目前只覆盖通义千问官方接口。")
     if not configured:
-        raise HTTPException(status_code=422, detail="未配置 DASHSCOPE_API_KEY，未发起请求。")
+        raise HTTPException(status_code=422, detail="尚未配置通义密钥，未发起请求。")
     from app.monitor.adapters import build_adapter
 
     result = build_adapter(body.platform).search("连接测试：回复一个字「好」。")
@@ -456,6 +458,18 @@ class BatchIn(BaseModel):
 
 def _run_out(run: MonitorRun) -> dict:
     evidence = run.evidence or {}
+    outcome = run_outcome(
+        status=run.status,
+        web_search=run.web_search,
+        search_executed=run.search_executed,
+        search_requested=run.search_requested,
+    )
+    search_label = web_search_label(
+        web_search=run.web_search,
+        search_requested=run.search_requested,
+        search_executed=run.search_executed,
+        status=run.status,
+    )
     return {
         "id": run.id,
         "batch_id": run.batch_id,
@@ -480,16 +494,14 @@ def _run_out(run: MonitorRun) -> dict:
         "prompt_tokens": run.prompt_tokens,
         "completion_tokens": run.completion_tokens,
         "cost_cny": run.cost_cny,
+        "http_status": run.http_status,
+        "error_code": run.error_code,
+        "request_id": run.request_id,
         "error_message": run.error_message,
-        "status_label": {
-            "queued": "排队中",
-            "running": "运行中",
-            "succeeded": "成功",
-            "failed": "失败",
-            "unconfigured": "未配置",
-            "cancelled": "已取消",
-        }.get(run.status, run.status),
-        "web_search_label": "已开启联网" if run.web_search else "未开启联网（离线对照）",
+        "outcome": outcome,
+        "outcome_label": OUTCOME_LABEL.get(outcome, outcome),
+        "status_label": OUTCOME_LABEL.get(outcome, run.status),
+        "web_search_label": search_label,
         "created_at": run.created_at.isoformat() if run.created_at else "",
         "finished_at": run.finished_at.isoformat() if run.finished_at else "",
         "mention": evidence.get("mention"),
@@ -559,12 +571,12 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     if cost["runs"] > settings.monitor_max_runs_per_batch:
         raise HTTPException(
             status_code=422,
-            detail=f"本批 {cost['runs']} 次调用超过 MONITOR_MAX_RUNS_PER_BATCH={settings.monitor_max_runs_per_batch}。",
+            detail=f"本批 {cost['runs']} 次调用超过上限（{settings.monitor_max_runs_per_batch} 次）。请减少问题或平台。",
         )
     if cost["estimated_cny"] > settings.monitor_budget_cny:
         raise HTTPException(
             status_code=422,
-            detail=f"预估 {cost['estimated_cny']} 元超过 MONITOR_BUDGET_CNY={settings.monitor_budget_cny}。未发起调用。",
+            detail=f"预估 {cost['estimated_cny']} 元超过预算上限（{settings.monitor_budget_cny} 元）。未发起调用。",
         )
     experiment_id = str(body.experiment_id) if body.experiment_id else None
     batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=admitted, experiment_id=experiment_id)
@@ -578,6 +590,30 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     if body.start:
         spawn_batch(batch.id)
     return _batch_out(db.get(MonitorBatch, batch.id))
+
+
+@router.post("/batches/estimate")
+def estimate_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    if body.question_ids:
+        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.id.in_([str(item) for item in body.question_ids]))))
+    else:
+        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+    live, control, error = admit_platforms(body.platforms, include_offline_control=body.include_offline_control)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    admitted = live + control
+    if not questions or not admitted:
+        raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。")
+    cost = estimate_runs(admitted, len(questions))
+    cost["live"] = live
+    cost["offline_control"] = control
+    cost["question_count"] = len(questions)
+    cost["over_budget"] = cost["estimated_cny"] > settings.monitor_budget_cny
+    cost["over_runs"] = cost["runs"] > settings.monitor_max_runs_per_batch
+    return cost
 
 
 @router.post("/batches/{batch_id}/run")
@@ -631,14 +667,21 @@ def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
     reset = 0
     for run in runs:
-        if run.status in {"failed", "unconfigured", "cancelled"}:
-            run.status = "queued"
-            run.answer = ""
-            run.error_message = ""
-            run.evidence = {}
-            reset += 1
+        if run.status != "failed":
+            continue
+        run.status = "queued"
+        run.answer = ""
+        run.error_message = ""
+        run.error_code = ""
+        run.request_id = ""
+        run.http_status = None
+        run.evidence = {}
+        reset += 1
+    if reset == 0:
+        raise HTTPException(status_code=409, detail="没有失败项可重试。成功结果不会重新调用。")
     batch.status = "queued"
     batch.done = sum(1 for run in runs if run.status == "succeeded")
+    batch.error_message = ""
     batch.current_step = "排队中"
     batch.finished_at = None
     db.commit()
