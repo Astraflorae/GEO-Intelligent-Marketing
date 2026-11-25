@@ -27,26 +27,10 @@ export function splitCompetitors(value: string) {
   return names;
 }
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "商家服务返回了无法识别的结果。";
-  }
-  return "请检查名称、官网和行业是否填写正确。";
-}
+import { apiRequest } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, init);
-  } catch {
-    throw new Error("无法连接商家服务，请稍后重试。");
-  }
-  if (!response.ok) throw new Error(await readError(response));
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return apiRequest<T>(path, init, "商家请求没有完成。");
 }
 
 export function listMerchants(params: { q?: string; industry?: string }) {

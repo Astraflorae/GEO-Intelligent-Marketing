@@ -40,6 +40,7 @@ export function MerchantsPage() {
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [impact, setImpact] = useState<MerchantImpact | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -83,6 +84,7 @@ export function MerchantsPage() {
 
   function openDelete(kind: DialogKind, ids: string[]) {
     setNotice("");
+    setDialogError("");
     merchantImpact(ids)
       .then((row) => {
         setImpact(row);
@@ -91,11 +93,13 @@ export function MerchantsPage() {
       .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "无法读取删除影响。"));
   }
 
-  function finish(message: string) {
+  function finish(message: string, options?: { clearSelection?: boolean; clearChecked?: boolean }) {
     setDialog(null);
     setImpact(null);
+    setDialogError("");
     setNotice(message);
-    setChecked([]);
+    if (options?.clearChecked !== false) setChecked([]);
+    if (options?.clearSelection) setSelected("");
     setVersion((value) => value + 1);
   }
 
@@ -120,7 +124,7 @@ export function MerchantsPage() {
         </button>
       </div>
       {notice ? (
-        <p className="mt-4 text-sm text-pine" role="status">
+        <p className={`mt-4 text-sm ${notice.includes("没有") || notice.includes("失败") || notice.includes("拦住") ? "text-[#9a5a4a]" : "text-pine"}`} role="status">
           {notice}
         </p>
       ) : null}
@@ -275,13 +279,18 @@ export function MerchantsPage() {
         secondConfirm
         confirmLabel="清空知识"
         busy={busy}
+        error={dialogError}
         onCancel={() => setDialog(null)}
         onConfirm={() => {
           if (!current) return;
           setBusy(true);
           clearLibrary(current.id, "all", "清空知识库")
-            .then((result) => finish(result.note))
-            .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "知识资料没有清空。"))
+            .then((result) => finish(result.note, { clearChecked: false }))
+            .catch((reason: unknown) => {
+              const text = reason instanceof Error ? reason.message : "知识资料没有清空。";
+              setDialogError(text);
+              setNotice(text);
+            })
             .finally(() => setBusy(false));
         }}
       />
@@ -296,16 +305,21 @@ export function MerchantsPage() {
         secondConfirm
         confirmLabel="删除商家"
         busy={busy}
-        onCancel={() => { setDialog(null); setImpact(null); }}
+        error={dialogError}
+        onCancel={() => { setDialog(null); setImpact(null); setDialogError(""); }}
         onConfirm={() => {
           const ids = dialog === "delete-one" && current ? [current.id] : checked;
           setBusy(true);
           batchDeleteMerchants(ids, "确认删除")
             .then((result) => {
               if (current && ids.includes(current.id)) setSelected("");
-              finish(`已删除 ${result.deleted} 个商家。`);
+              finish(`已删除 ${result.deleted} 个商家。`, { clearSelection: Boolean(current && ids.includes(current.id)) });
             })
-            .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "商家没有删除。"))
+            .catch((reason: unknown) => {
+              const text = reason instanceof Error ? reason.message : "商家没有删除。";
+              setDialogError(text);
+              setNotice(text);
+            })
             .finally(() => setBusy(false));
         }}
       />
@@ -320,15 +334,20 @@ export function MerchantsPage() {
         secondConfirm
         confirmLabel="清空全部"
         busy={busy}
-        onCancel={() => { setDialog(null); setImpact(null); }}
+        error={dialogError}
+        onCancel={() => { setDialog(null); setImpact(null); setDialogError(""); }}
         onConfirm={() => {
           setBusy(true);
           clearAllMerchants("清空全部商家")
             .then((result) => {
               setSelected("");
-              finish(`已清空 ${result.deleted} 个商家。`);
+              finish(`已清空 ${result.deleted} 个商家。`, { clearSelection: true });
             })
-            .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "没有清空商家。"))
+            .catch((reason: unknown) => {
+              const text = reason instanceof Error ? reason.message : "没有清空商家。";
+              setDialogError(text);
+              setNotice(text);
+            })
             .finally(() => setBusy(false));
         }}
       />

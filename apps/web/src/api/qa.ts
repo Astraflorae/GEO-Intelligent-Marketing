@@ -49,21 +49,10 @@ export type ProviderStatus = {
   provider?: string;
 };
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "问答服务返回了无法识别的结果。";
-  }
-  return "问答没有完成。";
-}
+import { apiRequest, readHttpError } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!response.ok) throw new Error(await readError(response));
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return apiRequest<T>(path, init, "问答没有完成。");
 }
 
 export function getProvider() {
@@ -125,7 +114,7 @@ export async function askQuestion(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  if (!response.ok) throw new Error(await readError(response));
+  if (!response.ok) throw new Error(await readHttpError(response, "问答没有完成。"));
   if (!response.body) throw new Error("问答没有返回内容。");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.http_errors import chinese_validation_error
 from sqlalchemy import update
 
 from app.db import SessionLocal
@@ -32,6 +35,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="见引 GEO", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, chinese_validation_error)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],

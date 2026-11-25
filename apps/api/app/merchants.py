@@ -1,8 +1,6 @@
-from uuid import UUID
-
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -11,13 +9,20 @@ from app.knowledge.display import LABEL_OK
 from app.knowledge.credibility import item_display_label, score_library
 from app.models import (
     INDUSTRIES,
+    ChatMessage,
     Competitor,
     Conversation,
+    CrawledPage,
     CrawlJob,
+    DiagnosisCheck,
     DiagnosisReport,
+    KnowledgeConflict,
     KnowledgeItem,
     KnowledgeLibrary,
     Merchant,
+    MessageSource,
+    MonitoringPlatform,
+    MonitoringPrompt,
     MonitoringTask,
     PagePassage,
     RetrievalQuery,
@@ -80,7 +85,7 @@ def count_merchants(db: Session = Depends(get_db)) -> dict[str, int]:
 
 
 class MerchantIdsIn(BaseModel):
-    merchant_ids: list[UUID] = Field(default_factory=list, max_length=500)
+    merchant_ids: list[str] = Field(default_factory=list, max_length=500)
     confirm: str = ""
 
 
@@ -129,70 +134,82 @@ def _impact(db: Session, merchants: list[Merchant]) -> dict[str, object]:
 
 
 def _purge_merchant(db: Session, merchant: Merchant) -> None:
-    running = db.scalar(select(CrawlJob.id).where(CrawlJob.merchant_id == merchant.id, CrawlJob.status == "running"))
+    mid = merchant.id
+    running = db.scalar(select(CrawlJob.id).where(CrawlJob.merchant_id == mid, CrawlJob.status == "running"))
     if running is not None:
         raise HTTPException(status_code=409, detail=f"「{merchant.name}」采集还在进行，不能删除。")
-    for row in list(db.scalars(select(Conversation).where(Conversation.merchant_id == merchant.id)).all()):
-        db.delete(row)
-    for row in list(db.scalars(select(RetrievalQuery).where(RetrievalQuery.merchant_id == merchant.id)).all()):
-        db.delete(row)
-    for row in list(db.scalars(select(DiagnosisReport).where(DiagnosisReport.merchant_id == merchant.id)).all()):
-        db.delete(row)
-    tasks = list(
-        db.scalars(
-            select(MonitoringTask)
-            .options(selectinload(MonitoringTask.prompts), selectinload(MonitoringTask.platforms))
-            .where(MonitoringTask.merchant_id == merchant.id)
-        ).all()
+    libraries = select(KnowledgeLibrary.id).where(KnowledgeLibrary.merchant_id == mid)
+    items = select(KnowledgeItem.id).where(KnowledgeItem.library_id.in_(libraries))
+    jobs = select(CrawlJob.id).where(CrawlJob.merchant_id == mid)
+    reports = select(DiagnosisReport.id).where(DiagnosisReport.merchant_id == mid)
+    tasks = select(MonitoringTask.id).where(MonitoringTask.merchant_id == mid)
+    conversations = select(Conversation.id).where(Conversation.merchant_id == mid)
+    messages = select(ChatMessage.id).where(ChatMessage.conversation_id.in_(conversations))
+    db.execute(
+        delete(MessageSource).where(or_(MessageSource.message_id.in_(messages), MessageSource.item_id.in_(items), MessageSource.passage_id.in_(select(PagePassage.id).where(PagePassage.library_id.in_(libraries)))))
     )
-    for row in tasks:
-        db.delete(row)
+    db.execute(delete(ChatMessage).where(ChatMessage.conversation_id.in_(conversations)))
+    db.execute(delete(Conversation).where(Conversation.merchant_id == mid))
+    db.execute(delete(RetrievalQuery).where(RetrievalQuery.merchant_id == mid))
+    db.execute(delete(DiagnosisCheck).where(DiagnosisCheck.report_id.in_(reports)))
+    db.execute(delete(DiagnosisReport).where(DiagnosisReport.merchant_id == mid))
+    db.execute(delete(MonitoringPrompt).where(MonitoringPrompt.task_id.in_(tasks)))
+    db.execute(delete(MonitoringPlatform).where(MonitoringPlatform.task_id.in_(tasks)))
+    db.execute(delete(MonitoringTask).where(MonitoringTask.merchant_id == mid))
+    db.execute(
+        update(KnowledgeItem)
+        .where(KnowledgeItem.library_id.in_(libraries))
+        .values(job_id=None, page_id=None, conflict_group_id=None)
+    )
+    db.execute(delete(KnowledgeConflict).where(KnowledgeConflict.library_id.in_(libraries)))
+    db.execute(delete(PagePassage).where(or_(PagePassage.library_id.in_(libraries), PagePassage.merchant_id == mid)))
+    db.execute(delete(KnowledgeItem).where(KnowledgeItem.library_id.in_(libraries)))
+    db.execute(delete(CrawledPage).where(CrawledPage.job_id.in_(jobs)))
+    db.execute(delete(CrawlJob).where(CrawlJob.merchant_id == mid))
+    db.execute(delete(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == mid))
+    db.execute(delete(Competitor).where(Competitor.merchant_id == mid))
+    db.execute(delete(Merchant).where(Merchant.id == mid))
     db.flush()
-    library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
-    if library is not None:
-        items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)).all())
-        passages = list(db.scalars(select(PagePassage).where(PagePassage.library_id == library.id)).all())
-        jobs = list(db.scalars(select(CrawlJob).where(CrawlJob.merchant_id == merchant.id)).all())
-        for passage in passages:
-            db.delete(passage)
-        for item in items:
-            item.job_id = None
-            item.page_id = None
-        db.flush()
-        for item in items:
-            db.delete(item)
-        db.flush()
-        for job in jobs:
-            db.delete(job)
-        db.flush()
-        db.delete(library)
-        db.flush()
-    db.delete(merchant)
+
+
+def _commit_purge(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="删除被数据库外键拦住了，已回滚。请重试或检查采集是否仍在进行。") from None
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="删除没有完成，已回滚。表结构和配置没有改动。") from None
 
 
 @router.post("/impact")
 def merchant_impact(payload: MerchantIdsIn, db: Session = Depends(get_db)) -> dict[str, object]:
-    ids = [str(item) for item in payload.merchant_ids] if payload.merchant_ids else None
+    ids = [item.strip() for item in payload.merchant_ids if item.strip()] or None
     merchants = _merchants_by_ids(db, ids)
-    if payload.merchant_ids and len(merchants) != len(set(ids or [])):
+    if ids is not None and len(merchants) != len(set(ids)):
         raise HTTPException(status_code=404, detail="有商家没有找到。")
     return _impact(db, merchants)
 
 
 @router.post("/batch-delete")
 def batch_delete_merchants(payload: MerchantIdsIn, db: Session = Depends(get_db)) -> dict[str, object]:
-    if not payload.merchant_ids:
+    ids = [item.strip() for item in payload.merchant_ids if item.strip()]
+    if not ids:
         raise HTTPException(status_code=422, detail="请选择要删除的商家。")
     if payload.confirm != CONFIRM_DELETE:
         raise HTTPException(status_code=422, detail="请输入「确认删除」以确认。")
-    ids = [str(item) for item in payload.merchant_ids]
     merchants = _merchants_by_ids(db, ids)
     if len(merchants) != len(set(ids)):
         raise HTTPException(status_code=404, detail="有商家没有找到。")
     impact = _impact(db, merchants)
-    for merchant in merchants:
-        _purge_merchant(db, merchant)
-    db.commit()
+    try:
+        for merchant in merchants:
+            _purge_merchant(db, merchant)
+        _commit_purge(db)
+    except HTTPException:
+        db.rollback()
+        raise
     return {"deleted": len(merchants), "impact": impact}
 
 
@@ -202,9 +219,13 @@ def clear_all_merchants(payload: MerchantIdsIn, db: Session = Depends(get_db)) -
         raise HTTPException(status_code=422, detail="请输入「清空全部商家」以确认。")
     merchants = _merchants_by_ids(db, None)
     impact = _impact(db, merchants)
-    for merchant in merchants:
-        _purge_merchant(db, merchant)
-    db.commit()
+    try:
+        for merchant in merchants:
+            _purge_merchant(db, merchant)
+        _commit_purge(db)
+    except HTTPException:
+        db.rollback()
+        raise
     return {"deleted": len(merchants), "impact": impact}
 
 
@@ -239,7 +260,7 @@ def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
         blockers.append("知识库")
     if jobs and library is None:
         blockers.append(f"采集记录 {jobs} 次")
-    detail = "没有挡住删除的关联数据。" if not blockers else "数据库不允许直接删除，需要先处理：" + "、".join(blockers) + "。这些外键限制不能跳过。可以只清空知识资料并保留商家。"
+    detail = "删除商家会一并清除该商家的知识、采集、诊断、监测任务和对话。也可以只清空知识资料并保留商家。表结构和 .env 不会改动。"
     return {
         "merchant_id": merchant.id,
         "library_id": library.id if library is not None else None,
@@ -305,19 +326,16 @@ def merchant_relations(merchant_id: str, db: Session = Depends(get_db)) -> dict[
     return _relations(db, merchant)
 
 
-@router.delete("/{merchant_id}", status_code=204)
-def delete_merchant(merchant_id: str, db: Session = Depends(get_db)) -> Response:
+@router.delete("/{merchant_id}")
+def delete_merchant(merchant_id: str, db: Session = Depends(get_db)) -> dict[str, object]:
     merchant = db.scalar(select(Merchant).options(selectinload(Merchant.competitors)).where(Merchant.id == merchant_id))
     if merchant is None:
         raise HTTPException(status_code=404, detail="没有找到这个商家。")
-    relations = _relations(db, merchant)
-    blockers = relations["blockers"]
-    if blockers:
-        raise HTTPException(status_code=409, detail=str(relations["detail"]))
-    db.delete(merchant)
+    impact = _impact(db, [merchant])
     try:
-        db.commit()
-    except IntegrityError:
+        _purge_merchant(db, merchant)
+        _commit_purge(db)
+    except HTTPException:
         db.rollback()
-        raise HTTPException(status_code=409, detail="删除被数据库外键拦住了。请先处理监测任务、诊断报告或知识库，不能跳过这些限制。") from None
-    return Response(status_code=204)
+        raise
+    return {"deleted": 1, "impact": impact}

@@ -13,6 +13,7 @@ export type ConfirmDialogProps = {
   secondConfirm?: boolean;
   confirmLabel?: string;
   busy?: boolean;
+  error?: string;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   secondConfirm,
   confirmLabel = "确认",
   busy,
+  error,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -103,13 +105,14 @@ export function ConfirmDialog({
                 </ul>
               </div>
             ) : null}
+            {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
             {phrase && !needsSecond ? (
               <label className="mt-4 block text-xs text-muted">
                 请输入「{phrase}」
                 <input
                   value={typed}
                   onChange={(event) => setTyped(event.target.value)}
-                  className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none"
+                  className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-pine"
                   autoComplete="off"
                 />
               </label>

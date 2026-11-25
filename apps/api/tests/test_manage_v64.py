@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, func, select, text
 from app.config import settings
 from app.db import SessionLocal
 from app.main import app
-from app.models import Conversation, KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, RetrievalQuery
+from app.models import Conversation, CrawledPage, CrawlJob, DiagnosisReport, KnowledgeItem, KnowledgeLibrary, Merchant, MonitoringTask, PagePassage, RetrievalQuery
 
 client = TestClient(app)
 
@@ -99,9 +99,17 @@ def test_merchant_impact_batch_delete_does_not_wipe_others() -> None:
         lib = KnowledgeLibrary(merchant_id=a["id"])
         db.add(lib)
         db.flush()
-        db.add(KnowledgeItem(library_id=lib.id, kind="history", content="批删甲创立于2001年。", evidence="2001", review_status="pending", source_url="https://batch-a.example/about"))
+        item = KnowledgeItem(library_id=lib.id, kind="history", content="批删甲创立于2001年。", evidence="2001", review_status="pending", source_url="https://batch-a.example/about")
+        job = CrawlJob(library_id=lib.id, merchant_id=a["id"], requested_url="https://batch-a.example/", status="completed")
+        db.add_all([item, job])
+        db.flush()
+        db.add(CrawledPage(job_id=job.id, url="https://batch-a.example/about", status="ok"))
+        db.add(PagePassage(library_id=lib.id, merchant_id=a["id"], source_url="https://batch-a.example/about", content="批删甲创立于2001年。", evidence="2001", content_hash="batch-a-hash"))
         db.add(Conversation(merchant_id=a["id"], title="甲对话"))
+        db.add(MonitoringTask(merchant_id=a["id"], task_name="甲监测", description="配置"))
+        db.add(DiagnosisReport(merchant_id=a["id"], requested_url="https://batch-a.example/", rule_version="v4-test", status="completed"))
         db.commit()
+        item_id, job_id, lib_id = item.id, job.id, lib.id
         db.close()
         impact = client.post("/api/merchants/impact", json={"merchant_ids": [a["id"]]})
         assert impact.status_code == 200, impact.text
@@ -109,21 +117,37 @@ def test_merchant_impact_batch_delete_does_not_wipe_others() -> None:
         assert body["merchant_count"] == 1
         assert body["knowledge_items"] == 1
         assert body["conversations"] == 1
-        assert any("结构化知识" in item for item in body["deleted"])
-        assert any(".env" in item for item in body["kept"])
+        assert body["crawl_jobs"] == 1
+        assert body["monitoring_tasks"] == 1
+        assert body["diagnosis_reports"] == 1
+        assert any("结构化知识" in row for row in body["deleted"])
+        assert any(".env" in row for row in body["kept"])
         denied = client.post("/api/merchants/batch-delete", json={"merchant_ids": [a["id"]], "confirm": "错"})
         assert denied.status_code == 422
+        assert isinstance(denied.json()["detail"], str)
         still = client.get("/api/merchants").json()
-        assert any(item["id"] == a["id"] for item in still)
-        assert any(item["id"] == b["id"] for item in still)
-        restrict = client.delete(f"/api/merchants/{a['id']}")
-        assert restrict.status_code == 409
-        gone = client.post("/api/merchants/batch-delete", json={"merchant_ids": [a["id"]], "confirm": "确认删除"})
+        assert any(row["id"] == a["id"] for row in still)
+        assert any(row["id"] == b["id"] for row in still)
+        cascaded = client.delete(f"/api/merchants/{a['id']}")
+        assert cascaded.status_code == 200, cascaded.text
+        assert cascaded.json()["deleted"] == 1
+        db = SessionLocal()
+        assert db.get(Merchant, a["id"]) is None
+        assert db.get(KnowledgeItem, item_id) is None
+        assert db.get(CrawlJob, job_id) is None
+        assert db.get(KnowledgeLibrary, lib_id) is None
+        assert db.scalar(select(func.count()).select_from(MonitoringTask).where(MonitoringTask.merchant_id == a["id"])) == 0
+        assert db.scalar(select(func.count()).select_from(DiagnosisReport).where(DiagnosisReport.merchant_id == a["id"])) == 0
+        assert db.scalar(select(func.count()).select_from(Conversation).where(Conversation.merchant_id == a["id"])) == 0
+        db.close()
+        leftover = client.get("/api/merchants").json()
+        assert all(row["id"] != a["id"] for row in leftover)
+        assert any(row["id"] == b["id"] for row in leftover)
+        gone = client.post("/api/merchants/batch-delete", json={"merchant_ids": [b["id"]], "confirm": "确认删除"})
         assert gone.status_code == 200, gone.text
         assert gone.json()["deleted"] == 1
         leftover = client.get("/api/merchants").json()
-        assert all(item["id"] != a["id"] for item in leftover)
-        assert any(item["id"] == b["id"] for item in leftover)
+        assert all(row["id"] != b["id"] for row in leftover)
         before = client.get("/api/merchants/count").json()["total"]
         blocked_all = client.post("/api/merchants/clear", json={"confirm": "错"})
         assert blocked_all.status_code == 422

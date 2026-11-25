@@ -67,21 +67,10 @@ export type HitDetail = {
   updated_at: string | null;
 };
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "检索服务返回了无法识别的结果。";
-  }
-  return "检索没有完成。";
-}
+import { apiRequest } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!response.ok) throw new Error(await readError(response));
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return apiRequest<T>(path, init, "检索没有完成。");
 }
 
 export function searchKnowledge(input: {
