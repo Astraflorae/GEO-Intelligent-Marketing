@@ -71,9 +71,9 @@ class CitingModel(LanguageModel):
             answer = "资料中的营业时间是 09:00-18:00。"
         else:
             answer = "已根据资料回答。"
-        payload = json.dumps({"answer": answer, "cited_item_ids": ids, "conflict_note": ""}, ensure_ascii=False)
-        yield payload[:24]
-        yield payload[24:]
+        yield answer
+        if ids:
+            yield "\nCITED: " + ",".join(ids)
 
 
 class WildModel(LanguageModel):
@@ -253,6 +253,22 @@ def test_refusal_is_not_rewritten_as_pending_evidence() -> None:
     assert processed.merchant_hint == "蜜雪冰城"
     assert "使命" in processed.content_terms
     assert "品牌理念" not in [term.text for term in processed.terms if term.role == "token"]
+
+
+def test_plain_stream_emits_tokens_without_json() -> None:
+    from app.qa.grounding import visible_answer
+
+    shown = ""
+    tokens = []
+    raw = ""
+    for piece in ["加盟", "流程：", "\n1. 申请", "\nCITED: abc"]:
+        raw += piece
+        current = visible_answer(raw)
+        if len(current) > len(shown) and current.startswith(shown):
+            tokens.append(current[len(shown) :])
+            shown = current
+    assert "".join(tokens) == "加盟流程：\n1. 申请"
+    assert "{" not in "".join(tokens)
 
 
 def test_truncated_json_is_not_shown_to_users() -> None:

@@ -30,6 +30,7 @@ export type ChatMessage = {
   provider?: string;
   created_at: string;
   sources: ChatSource[];
+  timings?: Record<string, number>;
 };
 
 export type Conversation = {
@@ -99,7 +100,7 @@ export function deleteMessage(id: string) {
 
 export type AskEvent =
   | { event: "sources"; sources: ChatSource[] }
-  | { event: "status"; status: string; model_name: string }
+  | { event: "status"; status: string; model_name: string; stage?: string; timings?: Record<string, number> }
   | { event: "token"; text: string }
   | { event: "done"; message: ChatMessage }
   | { event: "error"; message: string };
@@ -108,11 +109,13 @@ export async function askQuestion(
   conversationId: string,
   input: { question: string; kind?: string; confirmed_only?: boolean },
   onEvent: (event: AskEvent) => void,
+  signal?: AbortSignal,
 ) {
   const response = await fetch(`/api/qa/conversations/${conversationId}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+    signal,
   });
   if (!response.ok) throw new Error(await readHttpError(response, "问答没有完成。"));
   if (!response.body) throw new Error("问答没有返回内容。");
@@ -144,7 +147,15 @@ function parseEvent(block: string): AskEvent | null {
   if (!name || !data) return null;
   const payload = JSON.parse(data) as Record<string, unknown>;
   if (name === "sources") return { event: "sources", sources: payload.sources as ChatSource[] };
-  if (name === "status") return { event: "status", status: String(payload.status ?? ""), model_name: String(payload.model_name ?? "") };
+  if (name === "status") {
+    return {
+      event: "status",
+      status: String(payload.status ?? ""),
+      model_name: String(payload.model_name ?? ""),
+      stage: payload.stage ? String(payload.stage) : undefined,
+      timings: (payload.timings as Record<string, number> | undefined) ?? undefined,
+    };
+  }
   if (name === "token") return { event: "token", text: String(payload.text ?? "") };
   if (name === "error") return { event: "error", message: String(payload.message ?? "") };
   if (name === "done") return { event: "done", message: payload as unknown as ChatMessage };

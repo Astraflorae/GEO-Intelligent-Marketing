@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
+
+from app.config import settings
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -55,42 +58,59 @@ def answer_events(
     db.add(user)
     db.commit()
     merchant_id = conversation.merchant_id or ""
+    timings: dict[str, int] = {}
+    yield "status", {"status": "retrieving", "model_name": "", "stage": "intent"}
+    search_at = time.perf_counter()
     outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only)
+    timings.update((outcome.diagnostics or {}).get("stages") or {})
+    timings["search_ms"] = int((time.perf_counter() - search_at) * 1000)
+    yield "status", {"status": "retrieving", "model_name": "", "stage": "adaptive", "timings": timings}
     hits, low_cred = select_qa_hits(outcome.hits, min_credibility)
     yield "sources", {"sources": [_source_payload(hit, False) for hit in hits]}
     provider = getattr(model, "provider", "") or provider_name()
     if not hits:
-        message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider)
+        message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider, timings)
         yield "done", message
         return
     if model is None:
-        message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider)
+        message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider, timings)
         yield "done", message
         return
-    yield "status", {"status": "generating", "model_name": model.name}
+    yield "status", {"status": "generating", "model_name": model.name, "stage": "llm", "timings": timings}
     messages = context_messages(question, hits, conflict_kinds(hits), low_cred)
     raw = ""
     shown = ""
+    ttfb_ms = 0
+    gen_at = time.perf_counter()
+    deadline = gen_at + max(8.0, float(settings.llm_timeout_seconds))
     try:
         for delta in model.stream(messages):
+            if time.perf_counter() > deadline:
+                raise ModelCallError("模型请求超时。没有生成已证实回答。")
             raw += delta
             current = visible_answer(raw)
-            if current.startswith("{") or '"answer"' in current[:24]:
+            if not current or current.lstrip().startswith("{") or current.lstrip().startswith('"answer"'):
                 continue
+            if not shown:
+                ttfb_ms = int((time.perf_counter() - gen_at) * 1000)
+                timings["llm_ttfb_ms"] = ttfb_ms
             if len(current) > len(shown) and current.startswith(shown):
                 fresh = current[len(shown) :]
                 shown = current
-                if fresh and not fresh.startswith("{"):
+                if fresh and "{" not in fresh[:8] and '"answer"' not in fresh:
                     yield "token", {"text": fresh}
     except ModelCallError as exc:
-        message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider)
+        timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
+        message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider, timings)
         yield "error", {"message": exc.message}
         yield "done", message
         return
-    if not visible_answer(raw) and getattr(model, "last_finish_reason", "") == "length":
-        raw = model.complete(messages)
+    timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
+    parse_at = time.perf_counter()
     answer, trust, cited, _note, refuse_reason = finalize(raw, hits)
-    if getattr(model, "last_finish_reason", "") == "length" and answer and not answer.endswith("。"):
+    timings["parse_ms"] = int((time.perf_counter() - parse_at) * 1000)
+    timings["citation_ms"] = timings["parse_ms"]
+    if getattr(model, "last_finish_reason", "") == "length" and answer:
         notice = "（回答因长度限制被截断，以上为已生成部分。）"
         if notice not in answer:
             answer = f"{answer}\n{notice}"
@@ -103,7 +123,8 @@ def answer_events(
     if only_stale and not any(hit.kind in OPERATING_KINDS and hit.freshness_status != "stale" for hit in hits):
         if refuse_reason == "":
             refuse_reason = "stale_only"
-    message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider)
+    yield "status", {"status": "checking", "model_name": model.name, "stage": "citation", "timings": timings}
+    message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider, timings)
     yield "done", message
 
 
@@ -119,6 +140,7 @@ def _save_assistant(
     cited: list[str],
     refuse_reason: str = "",
     provider: str = "",
+    timings: dict[str, int] | None = None,
 ) -> dict[str, object]:
     message = ChatMessage(
         conversation_id=conversation.id,
@@ -159,7 +181,10 @@ def _save_assistant(
     conversation.updated_at = datetime.now(UTC)
     db.commit()
     stored = db.scalars(select(ChatMessage).options(selectinload(ChatMessage.sources)).where(ChatMessage.id == message.id)).one()
-    return message_payload(stored)
+    payload = message_payload(stored)
+    payload["timings"] = timings or {}
+    payload["trust"] = stored.trust
+    return payload
 
 
 def message_payload(message: ChatMessage) -> dict[str, object]:

@@ -13,6 +13,7 @@ class ChannelStats:
     vector_passages: int = 0
     embed_status: str = "skip"
     dropped: list[dict[str, str]] = field(default_factory=list)
+    stages: dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -22,4 +23,5 @@ class ChannelStats:
             "vector_passages": self.vector_passages,
             "embed_status": self.embed_status,
             "dropped": self.dropped,
+            "stages": self.stages,
         }

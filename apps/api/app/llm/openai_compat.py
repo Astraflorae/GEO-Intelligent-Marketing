@@ -26,17 +26,10 @@ class OpenAICompatibleModel(LanguageModel):
             raise ModelCallError("模型请求超时。没有生成已证实回答。") from exc
         except httpx.HTTPError as exc:
             raise ModelCallError("模型服务没有连上。没有生成已证实回答。") from exc
-        if response.status_code == 400 and "response_format" in payload:
-            payload.pop("response_format")
-            try:
-                response = httpx.post(self._url(), headers=self._headers(), json=payload, timeout=self.timeout, trust_env=False)
-            except httpx.HTTPError as exc:
-                raise ModelCallError("模型服务没有连上。没有生成已证实回答。") from exc
         return self._read_body(response)
 
     def stream(self, messages: list[dict[str, str]]) -> Iterator[str]:
         payload = self._payload(messages, stream=True)
-        payload.pop("response_format", None)
         self.last_finish_reason = ""
         try:
             with httpx.stream("POST", self._url(), headers=self._headers(), json=payload, timeout=self.timeout, trust_env=False) as response:
@@ -78,7 +71,6 @@ class OpenAICompatibleModel(LanguageModel):
             "temperature": 0,
             "max_tokens": self.max_tokens,
             "stream": stream,
-            "response_format": {"type": "json_object"},
         }
 
     def _url(self) -> str:

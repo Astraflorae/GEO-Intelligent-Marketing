@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listMerchants, type Merchant } from "../api/merchants";
 import {
   askQuestion,
@@ -22,7 +22,20 @@ type QaDialog = "conversation" | "conversations" | "message" | null;
 
 const STATUS = { completed: "完成", failed: "调用失败", unconfigured: "尚未配置模型", no_knowledge: "知识库没有可靠资料" } as const;
 
-type DraftMessage = ChatMessage & { streaming?: boolean; liveStatus?: string };
+type DraftMessage = ChatMessage & { streaming?: boolean; liveStatus?: string; liveStage?: string };
+
+const STAGE: Record<string, string> = {
+  intent: "正在理解问题",
+  retrieving: "正在检索知识",
+  bge: "正在计算向量",
+  db: "正在查询知识库",
+  hybrid: "正在融合结果",
+  adaptive: "正在整理证据",
+  llm: "正在连接模型",
+  generating: "正在生成回答",
+  citation: "正在核对引用",
+  checking: "正在核对引用",
+};
 
 export function QaPage() {
   const reduce = useReducedMotion();
@@ -39,6 +52,7 @@ export function QaPage() {
   const [dialog, setDialog] = useState<QaDialog>(null);
   const [pendingMessage, setPendingMessage] = useState("");
   const [dialogBusy, setDialogBusy] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     listMerchants({})
@@ -57,6 +71,11 @@ export function QaPage() {
     if (!asked || asking) return;
     setQuestion(asked);
     setError("");
+    abortRef.current?.abort();
+    const abort = new AbortController();
+    abortRef.current = abort;
+    const waitMs = Math.round(((provider?.timeout_seconds ?? 45) + 15) * 1000);
+    const timeout = window.setTimeout(() => abort.abort(), waitMs);
     setAsking(true);
     const placeholderId = `live-${Date.now()}`;
     const userMessage = localMessage("user", asked);
@@ -74,32 +93,42 @@ export function QaPage() {
       } else {
         setMessages((items) => [...items, userMessage, placeholder]);
       }
-      await askQuestion(activeId, { question: asked }, (event) => {
-        if (event.event === "sources") {
-          setMessages((items) => items.map((item) => (item.id === placeholderId ? { ...item, sources: event.sources } : item)));
-        }
-        if (event.event === "status") {
-          setMessages((items) =>
-            items.map((item) => (item.id === placeholderId ? { ...item, liveStatus: event.status, model_name: event.model_name } : item)),
-          );
-        }
-        if (event.event === "token") {
-          setMessages((items) =>
-            items.map((item) => (item.id === placeholderId ? { ...item, content: item.content + event.text, liveStatus: "generating" } : item)),
-          );
-        }
-        if (event.event === "error") {
-          setError(event.message);
-        }
-        if (event.event === "done") {
-          setMessages((items) => items.map((item) => (item.id === placeholderId ? { ...event.message, streaming: false } : item)));
-        }
-      });
+      await askQuestion(
+        activeId,
+        { question: asked },
+        (event) => {
+          if (event.event === "sources") {
+            setMessages((items) => items.map((item) => (item.id === placeholderId ? { ...item, sources: event.sources.map((source) => ({ ...source, cited: false })) } : item)));
+          }
+          if (event.event === "status") {
+            setMessages((items) =>
+              items.map((item) =>
+                item.id === placeholderId
+                  ? { ...item, liveStatus: event.status, liveStage: event.stage, model_name: event.model_name || item.model_name, timings: event.timings ?? item.timings }
+                  : item,
+              ),
+            );
+          }
+          if (event.event === "token") {
+            setMessages((items) =>
+              items.map((item) => (item.id === placeholderId ? { ...item, content: item.content + event.text, liveStatus: "generating", liveStage: "generating" } : item)),
+            );
+          }
+          if (event.event === "error") {
+            setError(event.message);
+          }
+          if (event.event === "done") {
+            setMessages((items) => items.map((item) => (item.id === placeholderId ? { ...event.message, streaming: false } : item)));
+          }
+        },
+        abort.signal,
+      );
       const saved = await getConversation(activeId);
       setMessages(saved.messages ?? []);
       setConversations(await listConversations());
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : "问答没有完成。");
+      const aborted = reason instanceof DOMException && reason.name === "AbortError";
+      setError(aborted ? "已停止生成。" : reason instanceof Error ? reason.message : "问答没有完成。");
       setMessages((items) =>
         items.map((item) =>
           item.id === placeholderId
@@ -108,6 +137,8 @@ export function QaPage() {
         ),
       );
     } finally {
+      window.clearTimeout(timeout);
+      if (abortRef.current === abort) abortRef.current = null;
       setAsking(false);
     }
   }
@@ -149,9 +180,15 @@ export function QaPage() {
           <button type="button" onClick={() => { setConversationId(""); setMessages([]); setEvidenceFor(""); setError(""); }} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">新对话</button>
           <button type="button" disabled={!conversationId || asking} onClick={() => setDialog("conversation")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除对话</button>
           <button type="button" disabled={asking || conversations.length === 0} onClick={() => setDialog("conversations")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">清空对话</button>
-          <button type="submit" disabled={asking} className="ml-auto rounded-full bg-ink px-4 py-2 text-sm text-white disabled:opacity-60">
-            {asking ? "回答中" : "提问"}
-          </button>
+          {asking ? (
+            <button type="button" onClick={() => abortRef.current?.abort()} className="ml-auto rounded-full bg-jade px-4 py-2 text-sm text-ink">
+              停止
+            </button>
+          ) : (
+            <button type="submit" className="ml-auto rounded-full bg-ink px-4 py-2 text-sm text-white">
+              提问
+            </button>
+          )}
         </div>
       </form>
       {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
@@ -328,7 +365,7 @@ function excerpt(text: string, limit = 160) {
 }
 
 function answerState(item: DraftMessage) {
-  if (item.streaming) return item.liveStatus === "generating" ? "正在生成回答" : "正在查询知识库";
+  if (item.streaming) return STAGE[item.liveStage || ""] || STAGE[item.liveStatus || ""] || "正在查询知识库";
   if (item.status === "failed") return "回答失败";
   if (item.status === "unconfigured") return "尚未配置模型";
   if (item.status === "no_knowledge" || item.content.includes("当前知识库没有找到可靠资料")) return "证据不足";
@@ -379,7 +416,25 @@ function AssistantBody({
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-jade px-3 py-1 text-ink">{answerState(item)}</span>
-        {!item.streaming && item.sources.length > 0 ? <span className="text-muted">已检索 {item.sources.length} 条，引用 {cited} 条</span> : null}
+        {item.streaming ? <span className="text-muted">引用尚未核对</span> : item.sources.length > 0 ? <span className="text-muted">已检索 {item.sources.length} 条，引用 {cited} 条</span> : null}
+        {item.timings && Object.keys(item.timings).length > 0 ? (
+          <span className="text-muted">
+            {[
+              ["intent_ms", "意图"],
+              ["bge_ms", "向量"],
+              ["db_ms", "库"],
+              ["hybrid_ms", "融合"],
+              ["adaptive_ms", "证据"],
+              ["llm_ttfb_ms", "首字"],
+              ["llm_gen_ms", "生成"],
+              ["parse_ms", "解析"],
+              ["citation_ms", "引用"],
+            ]
+              .filter(([key]) => item.timings && item.timings[key] != null)
+              .map(([key, label]) => `${label} ${item.timings?.[key] ?? 0}ms`)
+              .join(" · ")}
+          </span>
+        ) : null}
         {item.model_name ? <span className="text-muted">{item.model_name}</span> : null}
       </div>
       {item.error_message ? <p className="mt-3 text-sm text-[#9a5a4a]">{item.error_message}</p> : null}

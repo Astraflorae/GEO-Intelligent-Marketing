@@ -57,12 +57,11 @@ def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str
         "网页若把相关表述写成使命、愿景、理念或价值观，而问题问的是品牌理念，就依据原文回答，并保留原文用词。"
         "资料里已经有能回答问题的语句时，不要因为缺少人工确认或用词不完全相同就拒绝。"
         "资料只覆盖问题的一部分时，回答已有证据的部分，并写明其余没有资料。"
-        "answer 使用 Markdown：可用段落、列表、表格，不要输出未闭合的 JSON，不要把 JSON 键名展示给用户。"
+        "直接用 Markdown 写给用户看的正文：段落、列表或表格都可以。不要输出 JSON，不要输出 answer、cited_item_ids 这些字段名。"
         "问流程或步骤时，按资料中的先后顺序列出，不要打乱。"
         "问列出若干商品时，只写资料里出现的具体名称；栏目名（如畅销产品）不是商品。数量不足时写明资料里只有这些，不要编造。"
         f"只有没有任何资料涉及这个问题时，才只回答：{NO_KNOWLEDGE}"
-        "输出一个 JSON 对象，字段为 answer、cited_item_ids、conflict_note。answer 是给用户看的 Markdown 字符串。"
-        "cited_item_ids 只能填写这次回答实际用到的条目编号。"
+        "正文结束后另起一行，写：CITED: 条目编号，用逗号分隔。只能填写这次用到的条目编号。核对引用由系统完成，你不必保证格式以外的内容。"
     )
     user = f"{conflict_line}{stale_line}{low_line}问题：{question}\n\n资料：\n\n" + "\n\n".join(blocks)
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -77,19 +76,23 @@ def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:
     return [kind for kind, values in grouped.items() if len(values) > 1]
 
 
+CITED_SPLIT = re.compile(r"\n(?:CITED|引用条目)\s*[:：]\s*", re.I)
+
+
 def visible_answer(raw: str) -> str:
     text = _strip_fence(raw)
-    match = re.search(r'"answer"\s*:\s*"((?:\\.|[^"\\])*)', text)
-    if match:
+    if _looks_like_json(text) or text.lstrip().startswith("{"):
+        match = re.search(r'"answer"\s*:\s*"((?:\\.|[^"\\])*)', text)
+        if not match:
+            return ""
         return _looks_clean(_decode_partial(match.group(1)), nested=True)
-    if _looks_like_json(text):
-        return ""
-    return _looks_clean(text.strip(), nested=True)
+    body = CITED_SPLIT.split(text, maxsplit=1)[0]
+    return _looks_clean(body.rstrip(), nested=True)
 
 
 def parse_output(raw: str) -> dict[str, object]:
     text = _strip_fence(raw)
-    parsed = _load_json_object(text)
+    parsed = _load_json_object(text) if _looks_like_json(text) or text.lstrip().startswith("{") else None
     if isinstance(parsed, dict):
         answer = parsed.get("answer")
         if isinstance(answer, list):
@@ -99,12 +102,16 @@ def parse_output(raw: str) -> dict[str, object]:
             "cited_item_ids": parsed.get("cited_item_ids") or [],
             "conflict_note": parsed.get("conflict_note") or "",
         }
+    parts = CITED_SPLIT.split(text, maxsplit=1)
+    cited = _ids_from_cited(parts[1]) if len(parts) > 1 else _ids_from_text(text)
     extracted = visible_answer(text)
-    if extracted:
-        return {"answer": extracted, "cited_item_ids": _ids_from_text(text), "conflict_note": ""}
-    if _looks_like_json(text):
+    if _looks_like_json(text) and not extracted:
         return {"answer": "", "cited_item_ids": [], "conflict_note": ""}
-    return {"answer": _looks_clean(text), "cited_item_ids": [], "conflict_note": ""}
+    return {"answer": extracted, "cited_item_ids": cited, "conflict_note": ""}
+
+
+def _ids_from_cited(blob: str) -> list[str]:
+    return [item.strip(" ,;，") for item in re.split(r"[,\s]+", blob.strip()) if len(item.strip(" ,;，")) >= 8]
 
 
 def _strip_fence(raw: str) -> str:
