@@ -8,9 +8,12 @@ from datetime import UTC, datetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.knowledge.credibility import make_snippet, score_passage
 from app.knowledge.domains import hostname, registrable_domain
+from app.knowledge.limits import RETRIEVAL_SNIPPET_CHARS
 from app.models import Merchant, PagePassage, RetrievalQuery
-from app.retrieval.embedder import embed_query
+from app.retrieval.diagnostics import ChannelStats
+from app.retrieval.embedder import embed_query, embedding_status
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import process_query
 from app.retrieval.ranker import rank
@@ -24,7 +27,7 @@ def search_for_answer(db: Session, question: str, merchant_id: str, kind: str, c
     outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, limit)
     hits = _focus_hits(outcome.hits, outcome.processed)
     message = outcome.message if hits else "没有找到相关知识。没有生成答案。"
-    outcome = RetrievalOutcome(outcome.processed, hits, message)
+    outcome = RetrievalOutcome(outcome.processed, hits, message, outcome.diagnostics)
     db.add(
         RetrievalQuery(
             question=question.strip()[:500],
@@ -32,6 +35,8 @@ def search_for_answer(db: Session, question: str, merchant_id: str, kind: str, c
             kind=kind,
             confirmed_only=confirmed_only,
             result_count=len(outcome.hits),
+            mode="qa",
+            channel_stats=outcome.diagnostics or {},
         )
     )
     db.commit()
@@ -50,19 +55,31 @@ def retrieve_hybrid(
     processed = process_query(question, names)
     merchants = _merchant_ids(db, merchant_id, processed.merchant_hint)
     candidates = retrieve(db, processed, "", kind, confirmed_only, merchants)
-    structured = build(rank(processed, candidates, scoped=bool(merchants)), limit)
+    structured_all = build(rank(processed, candidates, scoped=bool(merchants)), limit)
+    stats = ChannelStats(structured_candidates=len(candidates), embed_status=embedding_status())
     if confirmed_only:
-        message = "没有找到相关知识。没有生成答案。" if not structured else "这些结果来自知识库中的已有条目，不是生成的回答。"
-        return RetrievalOutcome(processed, structured, message)
+        stats.structured_after_filter = len(structured_all)
+        message = "没有找到相关知识。没有生成答案。" if not structured_all else "这些结果来自知识库中的已有条目，不是生成的回答。"
+        return RetrievalOutcome(processed, structured_all, message, stats.as_dict())
     specific = _specific_tokens(processed)
-    structured = [hit for hit in structured if _contains_specific(hit.content, specific)]
+    structured = structured_all
+    stats.structured_after_filter = len(structured)
     keyword_hits = [hit for hit in _keyword_passages(db, processed, merchants, limit) if _contains_specific(hit.content, specific)]
+    stats.keyword_passages = len(keyword_hits)
     vector_hits = _vector_passages(db, question, merchants, limit)
+    stats.embed_status = embedding_status()
+    stats.vector_passages = len(vector_hits)
     if specific and not any(_contains_specific(hit.content, specific) for hit in [*structured, *keyword_hits, *vector_hits]):
         vector_hits = [hit for hit in vector_hits if hit.score >= 0.70]
     fused = _fuse([structured, keyword_hits, vector_hits], processed, limit)
-    message = "没有找到相关知识。没有生成答案。" if not fused else "结果包含结构化知识和未经审核的网页正文。网页正文不能直接当作已确认事实。"
-    return RetrievalOutcome(processed, fused, message)
+    message = "没有找到相关知识。没有生成答案。" if not fused else "结果包含结构化知识和未经审核的网页正文。"
+    if stats.embed_status == "skip":
+        message += " 本库暂无向量（已跳过嵌入），混合结果不含语义通道。" if fused else message
+    elif stats.embed_status == "fail":
+        extra = " 向量通道失败，混合结果不含语义通道。"
+        if extra.strip() not in message:
+            message = (message + extra).strip()
+    return RetrievalOutcome(processed, fused, message, stats.as_dict())
 
 
 def retrieve_vectors(db: Session, question: str, merchant_id: str = "", limit: int = 8) -> RetrievalOutcome:
@@ -71,8 +88,18 @@ def retrieve_vectors(db: Session, question: str, merchant_id: str = "", limit: i
     hits = _vector_passages(db, question, _merchant_ids(db, merchant_id, processed.merchant_hint), limit)
     for index, hit in enumerate(hits, start=1):
         hit.rank = index
-    message = "没有找到语义相近的网页正文。" if not hits else "这些结果来自网页正文的向量相似度，尚未审核。"
-    return RetrievalOutcome(processed, hits, message)
+    status = embedding_status()
+    if not hits:
+        if status == "skip":
+            message = "没有找到语义相近的网页正文。本库暂无向量（已跳过嵌入）。"
+        elif status == "fail":
+            message = "没有找到语义相近的网页正文。向量通道失败。"
+        else:
+            message = "没有找到语义相近的网页正文。"
+    else:
+        message = "这些结果来自网页正文的向量相似度，尚未审核。"
+    stats = ChannelStats(vector_passages=len(hits), embed_status=status)
+    return RetrievalOutcome(processed, hits, message, stats.as_dict())
 
 
 def _merchant_ids(db: Session, merchant_id: str, hint: str) -> list[str] | None:
@@ -97,7 +124,7 @@ def _merchant_ids(db: Session, merchant_id: str, hint: str) -> list[str] | None:
 
 
 def _keyword_passages(db: Session, processed, merchants: list[str] | None, limit: int) -> list[EvidenceHit]:
-    statement = select(PagePassage, Merchant.name).join(Merchant, Merchant.id == PagePassage.merchant_id)
+    statement = select(PagePassage, Merchant.name, Merchant.site).join(Merchant, Merchant.id == PagePassage.merchant_id)
     if merchants is not None:
         if not merchants:
             return []
@@ -112,12 +139,12 @@ def _keyword_passages(db: Session, processed, merchants: list[str] | None, limit
         statement = statement.where(fuzzy > 0.25)
     statement = statement.order_by(fuzzy.desc()).limit(30)
     hits: list[EvidenceHit] = []
-    for passage, merchant_name in db.execute(statement).all():
+    for passage, merchant_name, merchant_site in db.execute(statement).all():
         matched = [term for term in processed.content_terms if term.casefold() in passage.content.casefold()]
         if processed.content_terms and not matched:
             continue
         coverage = len(matched) / len(processed.content_terms) if processed.content_terms else 1.0
-        hits.append(_passage_hit(passage, merchant_name, matched, round(coverage, 4), "keyword"))
+        hits.append(_passage_hit(passage, merchant_name, merchant_site, matched, round(coverage, 4), "keyword"))
         if len(hits) >= limit:
             break
     return hits
@@ -127,29 +154,38 @@ def _vector_passages(db: Session, question: str, merchants: list[str] | None, li
     query = embed_query(question)
     if not query:
         return []
-    statement = select(PagePassage, Merchant.name).join(Merchant, Merchant.id == PagePassage.merchant_id).where(PagePassage.embedding.is_not(None))
+    statement = select(PagePassage, Merchant.name, Merchant.site).join(Merchant, Merchant.id == PagePassage.merchant_id).where(PagePassage.embedding.is_not(None))
     if merchants is not None:
         if not merchants:
             return []
         statement = statement.where(PagePassage.merchant_id.in_(merchants))
     statement = statement.limit(800)
-    scored: list[tuple[float, PagePassage, str]] = []
-    for passage, merchant_name in db.execute(statement).all():
+    scored: list[tuple[float, PagePassage, str, str]] = []
+    for passage, merchant_name, merchant_site in db.execute(statement).all():
         vector = passage.embedding if isinstance(passage.embedding, list) else None
         if not vector or len(vector) != len(query):
             continue
         score = _cosine(query, vector)
         if score >= VECTOR_FLOOR:
-            scored.append((score, passage, merchant_name))
+            scored.append((score, passage, merchant_name, merchant_site))
     scored.sort(key=lambda item: item[0], reverse=True)
-    return [_passage_hit(passage, merchant_name, [], round(score, 4), "vector") for score, passage, merchant_name in scored[:limit]]
+    return [_passage_hit(passage, merchant_name, merchant_site, [], round(score, 4), "vector") for score, passage, merchant_name, merchant_site in scored[:limit]]
 
 
 def _focus_hits(hits: list[EvidenceHit], processed) -> list[EvidenceHit]:
-    """问答只把和问题有词面关系的网页正文交给模型。纯语义结果在没有任何词面命中时保留。"""
+    """问答只把和问题有词面关系的网页正文交给模型。高可信语义命中保留。"""
     if not hits:
         return hits
-    useful = [hit for hit in hits if hit.source_kind == "item" or _coverage(hit.content, processed) > 0]
+    useful = []
+    for hit in hits:
+        if hit.source_kind == "item":
+            useful.append(hit)
+            continue
+        if _coverage(hit.content, processed) > 0:
+            useful.append(hit)
+            continue
+        if "vector" in hit.match_method and hit.score >= 0.70 and hit.credibility_score >= 40:
+            useful.append(hit)
     return useful or hits
 
 
@@ -176,19 +212,30 @@ def _fuse(groups: list[list[EvidenceHit]], processed, limit: int) -> list[Eviden
     scores: dict[tuple[str, str], float] = {}
     methods: dict[tuple[str, str], set[str]] = {}
     chosen: dict[tuple[str, str], EvidenceHit] = {}
+    seen_text: dict[str, tuple[str, str]] = {}
     for group in groups:
-        for rank, hit in enumerate(group, start=1):
+        for rank_index, hit in enumerate(group, start=1):
             key = (hit.source_kind, hit.item_id)
-            scores[key] = scores.get(key, 0.0) + 1 / (60 + rank)
+            fingerprint = " ".join((hit.content or "")[:240].split()).casefold()
+            if fingerprint and fingerprint in seen_text and seen_text[fingerprint] != key:
+                continue
+            scores[key] = scores.get(key, 0.0) + 1 / (60 + rank_index)
             methods.setdefault(key, set()).add(hit.match_method)
             current = chosen.get(key)
-            if current is None or (hit.review_status == "confirmed" and current.review_status != "confirmed"):
+            if current is None or hit.credibility_score > current.credibility_score or (
+                hit.review_status == "confirmed" and current.review_status != "confirmed"
+            ):
                 chosen[key] = hit
+            if fingerprint:
+                seen_text[fingerprint] = key
     totals = {
-        key: scores[key] + 0.35 * _coverage(chosen[key].content, processed) + (0.05 if chosen[key].review_status == "confirmed" and chosen[key].source_kind == "item" else 0.0)
+        key: scores[key]
+        + 0.35 * _coverage(chosen[key].content, processed)
+        + 0.06 * (chosen[key].credibility_score / 100)
+        + (0.05 if chosen[key].review_status == "confirmed" and chosen[key].source_kind == "item" else 0.0)
         for key in chosen
     }
-    ordered = sorted(chosen, key=lambda key: (totals[key], chosen[key].review_status == "confirmed"), reverse=True)
+    ordered = sorted(chosen, key=lambda key: (totals[key], chosen[key].credibility_score, chosen[key].review_status == "confirmed"), reverse=True)
     hits: list[EvidenceHit] = []
     for index, key in enumerate(ordered[:limit], start=1):
         hit = chosen[key]
@@ -199,8 +246,15 @@ def _fuse(groups: list[list[EvidenceHit]], processed, limit: int) -> list[Eviden
     return hits
 
 
-def _passage_hit(passage: PagePassage, merchant_name: str, matched: list[str], score: float, method: str) -> EvidenceHit:
+def _passage_hit(passage: PagePassage, merchant_name: str, merchant_site: str, matched: list[str], score: float, method: str) -> EvidenceHit:
     moment = passage.crawled_at or datetime.now(UTC)
+    cred = int(passage.credibility_score or 0)
+    source = passage.source_class or ""
+    fresh = passage.freshness_status or ""
+    if cred == 0:
+        computed, _reasons, source, fresh = score_passage(passage, merchant_site, datetime.now(UTC))
+        cred = computed
+    snippet = passage.snippet or make_snippet(passage.content, RETRIEVAL_SNIPPET_CHARS)
     return EvidenceHit(
         rank=0,
         item_id=passage.id,
@@ -219,6 +273,10 @@ def _passage_hit(passage: PagePassage, merchant_name: str, matched: list[str], s
         matched_terms=matched,
         source_kind="passage",
         match_method=method,
+        snippet=snippet,
+        source_class=source,
+        credibility_score=cred,
+        freshness_status=fresh,
     )
 
 

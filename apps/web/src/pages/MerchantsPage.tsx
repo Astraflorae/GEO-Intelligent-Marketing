@@ -1,12 +1,26 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { createMerchant, deleteMerchant, getMerchantRelations, listMerchants, splitCompetitors, type Merchant, type MerchantRelations } from "../api/merchants";
+import {
+  batchDeleteMerchants,
+  clearAllMerchants,
+  createMerchant,
+  getMerchantRelations,
+  listMerchants,
+  merchantImpact,
+  splitCompetitors,
+  updateMerchant,
+  type Merchant,
+  type MerchantImpact,
+  type MerchantRelations,
+} from "../api/merchants";
 import { clearLibrary } from "../api/knowledge";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Drawer } from "../components/Drawer";
 import { ease } from "../motion";
 
 type Status = "loading" | "ready" | "error";
+type DialogKind = "clear-knowledge" | "delete-one" | "delete-batch" | "clear-all" | null;
 
 export function MerchantsPage() {
   const reduce = useReducedMotion();
@@ -15,12 +29,18 @@ export function MerchantsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [selected, setSelected] = useState("");
+  const [checked, setChecked] = useState<string[]>([]);
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [relations, setRelations] = useState<MerchantRelations | null>(null);
+  const [dialog, setDialog] = useState<DialogKind>(null);
+  const [impact, setImpact] = useState<MerchantImpact | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -31,6 +51,7 @@ export function MerchantsPage() {
           if (!alive) return;
           setMerchants(rows);
           setSelected((current) => (rows.some((item) => item.id === current) ? current : rows[0]?.id ?? ""));
+          setChecked((current) => current.filter((id) => rows.some((item) => item.id === id)));
           setStatus("ready");
         })
         .catch(() => {
@@ -57,6 +78,31 @@ export function MerchantsPage() {
 
   const current = merchants.find((item) => item.id === selected) ?? null;
 
+  function toggle(id: string) {
+    setChecked((currentIds) => (currentIds.includes(id) ? currentIds.filter((item) => item !== id) : [...currentIds, id]));
+  }
+
+  function openDelete(kind: DialogKind, ids: string[]) {
+    setNotice("");
+    setDialogError("");
+    merchantImpact(ids)
+      .then((row) => {
+        setImpact(row);
+        setDialog(kind);
+      })
+      .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "无法读取删除影响。"));
+  }
+
+  function finish(message: string, options?: { clearSelection?: boolean; clearChecked?: boolean }) {
+    setDialog(null);
+    setImpact(null);
+    setDialogError("");
+    setNotice(message);
+    if (options?.clearChecked !== false) setChecked([]);
+    if (options?.clearSelection) setSelected("");
+    setVersion((value) => value + 1);
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -69,6 +115,7 @@ export function MerchantsPage() {
           onClick={() => {
             setNotice("");
             setError("");
+            setEditing(false);
             setOpen(true);
           }}
           className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine"
@@ -77,10 +124,21 @@ export function MerchantsPage() {
         </button>
       </div>
       {notice ? (
-        <p className="mt-4 text-sm text-pine" role="status">
+        <p className={`mt-4 text-sm ${notice.includes("没有") || notice.includes("失败") || notice.includes("拦住") ? "text-[#9a5a4a]" : "text-pine"}`} role="status">
           {notice}
         </p>
       ) : null}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => setChecked(merchants.map((item) => item.id))} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">
+          全选当前列表
+        </button>
+        <button type="button" disabled={checked.length === 0} onClick={() => openDelete("delete-batch", checked)} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">
+          删除所选 {checked.length ? `(${checked.length})` : ""}
+        </button>
+        <button type="button" onClick={() => openDelete("clear-all", [])} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">
+          清空全部商家
+        </button>
+      </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-[320px_1fr]">
         <div>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称或网址" className="w-full border-b border-line bg-transparent py-2 text-sm outline-none focus:border-pine" />
@@ -104,8 +162,9 @@ export function MerchantsPage() {
               <AnimatePresence initial={false}>
                 {status === "ready"
                   ? merchants.map((item) => (
-                      <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <button type="button" onClick={() => setSelected(item.id)} className={`flex w-full items-baseline justify-between border-t border-line py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
+                      <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-2 border-t border-line">
+                        <input type="checkbox" checked={checked.includes(item.id)} aria-label={`选择 ${item.name}`} onChange={() => toggle(item.id)} />
+                        <button type="button" onClick={() => setSelected(item.id)} className={`flex w-full items-baseline justify-between py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
                           <span>{item.name}</span>
                           <span className="text-xs">{item.city}</span>
                         </button>
@@ -128,48 +187,18 @@ export function MerchantsPage() {
                 <div className="sm:col-span-2"><dt className="text-xs text-muted">主要竞品</dt><dd className="mt-1">{current.competitors.length ? current.competitors.join("、") : "尚未填写"}</dd></div>
               </dl>
               <p className="mt-10 max-w-md text-sm leading-6 text-pine">商家资料保存在数据库中。监测任务只保存配置，尚未执行 AI 监测。网站诊断会真实请求官网，得到的是技术评分，不是 AI 推荐率。知识库只保存官网摘录和手工录入。</p>
-              <Link to={`/knowledge?merchant=${current.id}`} className="mt-6 inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Link to={`/knowledge?merchant=${current.id}`} className="inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
+                <button type="button" onClick={() => { setEditing(true); setOpen(true); setError(""); }} className="rounded-full bg-white px-4 py-2 text-sm text-ink">修改商家</button>
+              </div>
               {relations && relations.merchant_id === current.id ? (
                 <div className="mt-8 border-t border-line/70 pt-6">
                   <h3 className="text-sm font-semibold text-ink">关联数据</h3>
-                  <p className="mt-2 text-sm leading-6 text-pine">知识条目 {relations.knowledge_items} 条，机器可信 {relations.trusted_items ?? 0} 条，需关注 {relations.attention_items ?? 0} 条，人工已确认 {relations.confirmed_items} 条。网页正文 {relations.passages} 块。采集记录 {relations.crawl_jobs} 次。监测任务 {relations.monitoring_tasks} 个。诊断报告 {relations.diagnosis_reports} 份。</p>
+                  <p className="mt-2 text-sm leading-6 text-pine">知识条目 {relations.knowledge_items} 条，机器可信 {relations.trusted_items ?? 0} 条，需关注 {relations.attention_items ?? 0} 条，人工已确认 {relations.confirmed_items} 条。网页正文 {relations.passages} 块。采集记录 {relations.crawl_jobs} 次。监测任务 {relations.monitoring_tasks} 个。诊断报告 {relations.diagnosis_reports} 份。对话 {relations.conversations ?? 0} 段。检索记录 {relations.retrieval_queries ?? 0} 条。</p>
                   <p className="mt-2 text-sm leading-6 text-ink">{relations.detail}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!window.confirm(`将清空「${current.name}」的结构化知识（含已确认）、网页正文和采集记录。商家本身、监测任务和诊断报告保留。`)) return;
-                        clearLibrary(current.id, "all")
-                          .then((result) => {
-                            setNotice(result.note);
-                            setVersion((value) => value + 1);
-                          })
-                          .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "知识资料没有清空。"));
-                      }}
-                      className="rounded-full bg-white px-3 py-1 text-xs text-ink"
-                    >
-                      只清空知识资料
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (relations.blockers.length > 0) {
-                          setNotice(relations.detail);
-                          return;
-                        }
-                        if (!window.confirm(`将删除商家「${current.name}」。当前没有监测任务、诊断报告和知识库。竞品会一并删除。对话和检索记录会保留，只是不再指向这个商家。`)) return;
-                        deleteMerchant(current.id)
-                          .then(() => {
-                            setNotice("商家已删除。");
-                            setSelected("");
-                            setVersion((value) => value + 1);
-                          })
-                          .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "商家没有删除。"));
-                      }}
-                      className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]"
-                    >
-                      删除商家
-                    </button>
+                    <button type="button" onClick={() => setDialog("clear-knowledge")} className="rounded-full bg-white px-3 py-1 text-xs text-ink">只清空知识资料</button>
+                    <button type="button" onClick={() => openDelete("delete-one", [current.id])} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">删除商家</button>
                   </div>
                 </div>
               ) : null}
@@ -181,7 +210,7 @@ export function MerchantsPage() {
           )}
         </AnimatePresence>
       </div>
-      <Drawer open={open} title="新增商家" kicker="目录" onClose={() => setOpen(false)}>
+      <Drawer open={open} title={editing ? "修改商家" : "新增商家"} kicker="目录" onClose={() => { setOpen(false); setEditing(false); }}>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -200,11 +229,14 @@ export function MerchantsPage() {
             const formElement = event.currentTarget;
             setSubmitting(true);
             setError("");
-            createMerchant({ name, site, industry: trade, city: city || "未填写", competitors })
+            const draft = { name, site, industry: trade, city: city || "未填写", competitors };
+            const task = editing && current ? updateMerchant(current.id, draft) : createMerchant(draft);
+            task
               .then((created) => {
                 formElement.reset();
                 setOpen(false);
-                setNotice("已写入商家目录。");
+                setEditing(false);
+                setNotice(editing ? "商家资料已更新。" : "已写入商家目录。");
                 setQuery("");
                 setIndustry("");
                 setSelected(created.id);
@@ -236,6 +268,89 @@ export function MerchantsPage() {
           </button>
         </form>
       </Drawer>
+      <ConfirmDialog
+        open={dialog === "clear-knowledge" && Boolean(current)}
+        title="只清空知识资料"
+        body={`将清空「${current?.name ?? ""}」的结构化知识、网页正文和采集记录。商家本身、监测任务、诊断报告仍保留。表结构和 .env 不会改动。`}
+        deleted={["结构化知识（含已确认）", "网页正文", "采集记录与页面摘要"]}
+        kept={["商家目录行", "监测任务", "诊断报告", "对话与检索历史", "表结构与 .env"]}
+        phrase="清空知识库"
+        danger
+        secondConfirm
+        confirmLabel="清空知识"
+        busy={busy}
+        error={dialogError}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (!current) return;
+          setBusy(true);
+          clearLibrary(current.id, "all", "清空知识库")
+            .then((result) => finish(result.note, { clearChecked: false }))
+            .catch((reason: unknown) => {
+              const text = reason instanceof Error ? reason.message : "知识资料没有清空。";
+              setDialogError(text);
+              setNotice(text);
+            })
+            .finally(() => setBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === "delete-one" || dialog === "delete-batch"}
+        title={dialog === "delete-one" ? `删除商家「${current?.name ?? ""}」` : `删除所选 ${checked.length} 个商家`}
+        body={impact?.note ?? "删除前请核对影响。不会删除表结构或配置。"}
+        deleted={impact?.deleted}
+        kept={impact?.kept}
+        phrase="确认删除"
+        danger
+        secondConfirm
+        confirmLabel="删除商家"
+        busy={busy}
+        error={dialogError}
+        onCancel={() => { setDialog(null); setImpact(null); setDialogError(""); }}
+        onConfirm={() => {
+          const ids = dialog === "delete-one" && current ? [current.id] : checked;
+          setBusy(true);
+          batchDeleteMerchants(ids, "确认删除")
+            .then((result) => {
+              if (current && ids.includes(current.id)) setSelected("");
+              finish(`已删除 ${result.deleted} 个商家。`, { clearSelection: Boolean(current && ids.includes(current.id)) });
+            })
+            .catch((reason: unknown) => {
+              const text = reason instanceof Error ? reason.message : "商家没有删除。";
+              setDialogError(text);
+              setNotice(text);
+            })
+            .finally(() => setBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === "clear-all"}
+        title="清空全部商家"
+        body={impact?.note ?? "将删除目录中的全部商家及其关联业务数据。不会 DROP 表、不会改 alembic、不会动 .env。"}
+        deleted={impact?.deleted}
+        kept={impact?.kept}
+        phrase="清空全部商家"
+        danger
+        secondConfirm
+        confirmLabel="清空全部"
+        busy={busy}
+        error={dialogError}
+        onCancel={() => { setDialog(null); setImpact(null); setDialogError(""); }}
+        onConfirm={() => {
+          setBusy(true);
+          clearAllMerchants("清空全部商家")
+            .then((result) => {
+              setSelected("");
+              finish(`已清空 ${result.deleted} 个商家。`, { clearSelection: true });
+            })
+            .catch((reason: unknown) => {
+              const text = reason instanceof Error ? reason.message : "没有清空商家。";
+              setDialogError(text);
+              setNotice(text);
+            })
+            .finally(() => setBusy(false));
+        }}
+      />
     </div>
   );
 }

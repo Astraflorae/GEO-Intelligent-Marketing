@@ -34,7 +34,8 @@ def test_clearing_crawls_keeps_confirmed_knowledge_and_merchant_delete_respects_
     merchant_id = created.json()["id"]
     try:
         blocked = client.delete(f"/api/merchants/{merchant_id}")
-        assert blocked.status_code == 204
+        assert blocked.status_code == 200
+        assert blocked.json()["deleted"] == 1
         created = client.post("/api/merchants", json={"name": "管理测试茶社", "site": "https://manage-tea.example/", "industry": "餐饮", "city": "杭州", "competitors": []})
         merchant_id = created.json()["id"]
         db = SessionLocal()
@@ -58,12 +59,10 @@ def test_clearing_crawls_keeps_confirmed_knowledge_and_merchant_delete_respects_
         body = relations.json()
         assert body["confirmed_items"] == 1
         assert body["crawl_jobs"] == 1
-        assert "知识库" in body["blockers"]
-        denied = client.delete(f"/api/merchants/{merchant_id}")
-        assert denied.status_code == 409
-        assert "外键" in denied.json()["detail"] or "知识库" in denied.json()["detail"]
 
-        cleared = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "crawls"})
+        denied_clear = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "crawls"})
+        assert denied_clear.status_code == 422
+        cleared = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "crawls", "confirm": "确认清空"})
         assert cleared.status_code == 200, cleared.text
         assert cleared.json()["deleted_jobs"] == 1
         assert cleared.json()["kept_confirmed_items"] == 1
@@ -74,7 +73,7 @@ def test_clearing_crawls_keeps_confirmed_knowledge_and_merchant_delete_respects_
         assert db.get(CrawlJob, job_id) is None
         db.close()
 
-        removed_items = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "items"})
+        removed_items = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "items", "confirm": "确认清空"})
         assert removed_items.status_code == 200
         assert removed_items.json()["deleted_items"] == 1
         db = SessionLocal()
@@ -82,17 +81,18 @@ def test_clearing_crawls_keeps_confirmed_knowledge_and_merchant_delete_respects_
         assert db.get(PagePassage, passage_id) is not None
         db.close()
 
-        removed_passages = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "passages"})
+        removed_passages = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "passages", "confirm": "确认清空"})
         assert removed_passages.status_code == 200
         assert removed_passages.json()["deleted_passages"] == 1
 
-        still_blocked = client.delete(f"/api/merchants/{merchant_id}")
-        assert still_blocked.status_code == 409
-        emptied = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "all"})
+        emptied = client.post("/api/knowledge/library/clear", json={"merchant_id": merchant_id, "scope": "all", "confirm": "清空知识库"})
         assert emptied.status_code == 200
         assert emptied.json()["deleted_library"] is True
+        listed = client.get("/api/merchants").json()
+        assert any(item["id"] == merchant_id for item in listed)
         deleted = client.delete(f"/api/merchants/{merchant_id}")
-        assert deleted.status_code == 204
+        assert deleted.status_code == 200
+        assert deleted.json()["deleted"] == 1
         missing = client.get(f"/api/merchants/{merchant_id}/relations")
         assert missing.status_code == 404
         merchant_id = ""

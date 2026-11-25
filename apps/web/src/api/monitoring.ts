@@ -24,26 +24,10 @@ export type MonitoringDraft = {
   platforms: string[];
 };
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "监测服务返回了无法识别的结果。";
-  }
-  return "请检查商家、任务名称、问题和平台。";
-}
+import { apiRequest } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, init);
-  } catch {
-    throw new Error("无法连接监测服务，请稍后重试。");
-  }
-  if (!response.ok) throw new Error(await readError(response));
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return apiRequest<T>(path, init, "监测请求没有完成。");
 }
 
 function jsonInit(method: string, draft: MonitoringDraft): RequestInit {

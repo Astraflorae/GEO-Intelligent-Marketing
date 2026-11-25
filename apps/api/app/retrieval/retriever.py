@@ -17,6 +17,7 @@ class Candidate:
     merchant_id: str
     merchant_name: str
     fuzzy: float
+    merchant_site: str = ""
 
 
 def retrieve(
@@ -37,7 +38,7 @@ def retrieve(
     )
     fuzzy = func.greatest(content_fuzzy, evidence_fuzzy)
     statement = (
-        select(KnowledgeItem, Merchant.id, Merchant.name, fuzzy.label("fuzzy"))
+        select(KnowledgeItem, Merchant.id, Merchant.name, Merchant.site, fuzzy.label("fuzzy"))
         .join(KnowledgeLibrary, KnowledgeItem.library_id == KnowledgeLibrary.id)
         .join(Merchant, KnowledgeLibrary.merchant_id == Merchant.id)
         .where(KnowledgeItem.review_status != "rejected")
@@ -63,8 +64,8 @@ def retrieve(
         statement = statement.where(fuzzy > 0.2)
     statement = statement.order_by(fuzzy.desc()).limit(80)
     found: list[Candidate] = []
-    for item, found_merchant_id, merchant_name, score in db.execute(statement).all():
-        found.append(Candidate(item, found_merchant_id, merchant_name, float(score or 0)))
+    for item, found_merchant_id, merchant_name, merchant_site, score in db.execute(statement).all():
+        found.append(Candidate(item, found_merchant_id, merchant_name, float(score or 0), merchant_site or ""))
     return found
 
 

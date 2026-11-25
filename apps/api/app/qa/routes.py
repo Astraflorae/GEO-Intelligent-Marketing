@@ -12,11 +12,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import SessionLocal, get_db
 from app.knowledge.limits import KIND_KEYS
+from app.llm import current_model, provider_name
 from app.models import ChatMessage, Conversation, Merchant
-from app.qa.adapter import current_model
 from app.qa.service import answer_events, load_conversation, message_payload
 
 router = APIRouter(prefix="/qa", tags=["qa"])
+
+CONFIRM_CLEAR = "确认清空"
 
 
 class ConversationIn(BaseModel):
@@ -35,6 +37,7 @@ class AskIn(BaseModel):
     question: str = Field(max_length=500)
     kind: str = ""
     confirmed_only: bool = False
+    min_credibility: int | None = None
 
 
 class ProviderOut(BaseModel):
@@ -42,6 +45,16 @@ class ProviderOut(BaseModel):
     model_name: str
     timeout_seconds: float
     max_output_tokens: int
+    provider: str
+
+
+class BatchConversationsIn(BaseModel):
+    conversation_ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class ClearConversationsIn(BaseModel):
+    merchant_id: UUID | None = None
+    confirm: str = ""
 
 
 def _conversation_out(row: Conversation) -> ConversationOut:
@@ -56,11 +69,13 @@ def _conversation_out(row: Conversation) -> ConversationOut:
 
 @router.get("/provider", response_model=ProviderOut)
 def provider() -> ProviderOut:
+    name = provider_name()
     return ProviderOut(
-        configured=settings.llm_configured,
+        configured=settings.llm_configured or name == "mock",
         model_name=settings.llm_model_name.strip() if settings.llm_configured else "",
         timeout_seconds=settings.llm_timeout_seconds,
         max_output_tokens=settings.llm_max_output_tokens,
+        provider=name or "none",
     )
 
 
@@ -79,10 +94,13 @@ def create_conversation(payload: ConversationIn, db: Session = Depends(get_db)) 
 
 
 @router.get("/conversations", response_model=list[ConversationOut])
-def list_conversations(limit: int = 20, db: Session = Depends(get_db)) -> list[ConversationOut]:
+def list_conversations(limit: int = 20, merchant_id: UUID | None = None, db: Session = Depends(get_db)) -> list[ConversationOut]:
     if limit < 1 or limit > 50:
         raise HTTPException(status_code=422, detail="一次最多查看 50 段对话。")
-    rows = db.scalars(select(Conversation).order_by(Conversation.updated_at.desc()).limit(limit)).all()
+    statement = select(Conversation).order_by(Conversation.updated_at.desc())
+    if merchant_id is not None:
+        statement = statement.where(Conversation.merchant_id == str(merchant_id))
+    rows = db.scalars(statement.limit(limit)).all()
     return [_conversation_out(row) for row in rows]
 
 
@@ -110,9 +128,27 @@ def delete_conversation(conversation_id: UUID, db: Session = Depends(get_db)) ->
     db.commit()
 
 
+@router.post("/conversations/batch-delete")
+def batch_delete_conversations(payload: BatchConversationsIn, db: Session = Depends(get_db)) -> dict[str, int]:
+    ids = [str(item) for item in payload.conversation_ids]
+    rows = list(db.scalars(select(Conversation).where(Conversation.id.in_(ids))).all())
+    if not rows:
+        raise HTTPException(status_code=404, detail="没有找到要删除的对话。")
+    for row in rows:
+        db.delete(row)
+    db.commit()
+    return {"deleted": len(rows)}
+
+
 @router.post("/conversations/clear")
-def clear_conversations(db: Session = Depends(get_db)) -> dict[str, int]:
-    rows = list(db.scalars(select(Conversation)).all())
+def clear_conversations(payload: ClearConversationsIn | None = None, db: Session = Depends(get_db)) -> dict[str, int]:
+    body = payload or ClearConversationsIn()
+    if body.confirm != CONFIRM_CLEAR:
+        raise HTTPException(status_code=422, detail="请输入「确认清空」以确认。")
+    statement = select(Conversation)
+    if body.merchant_id is not None:
+        statement = statement.where(Conversation.merchant_id == str(body.merchant_id))
+    rows = list(db.scalars(statement).all())
     for row in rows:
         db.delete(row)
     db.commit()
@@ -140,7 +176,9 @@ def ask(conversation_id: UUID, payload: AskIn) -> StreamingResponse:
     def encode() -> object:
         db = SessionLocal()
         try:
-            for name, data in answer_events(db, str(conversation_id), question, payload.kind, payload.confirmed_only, model):
+            for name, data in answer_events(
+                db, str(conversation_id), question, payload.kind, payload.confirmed_only, model, payload.min_credibility
+            ):
                 yield f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
         finally:
             db.close()

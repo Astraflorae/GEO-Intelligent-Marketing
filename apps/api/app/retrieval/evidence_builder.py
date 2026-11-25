@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.knowledge.limits import KINDS
+from app.knowledge.credibility import make_snippet
+from app.knowledge.limits import KINDS, RETRIEVAL_SNIPPET_CHARS
 from app.retrieval.ranker import Ranked
 
 LABELS = {key: title for key, title in KINDS}
@@ -30,12 +31,18 @@ class EvidenceHit:
     matched_terms: list[str]
     source_kind: str = "item"
     match_method: str = "keyword"
+    snippet: str = ""
+    source_class: str = ""
+    credibility_score: int = 0
+    freshness_status: str = ""
+    conflict_group_id: str | None = None
 
 
 def build(ranked: list[Ranked], limit: int) -> list[EvidenceHit]:
     hits: list[EvidenceHit] = []
     for index, item in enumerate(ranked[:limit], start=1):
         source = item.candidate.item
+        content = source.content
         hits.append(
             EvidenceHit(
                 rank=index,
@@ -44,7 +51,7 @@ def build(ranked: list[Ranked], limit: int) -> list[EvidenceHit]:
                 merchant_name=item.candidate.merchant_name,
                 kind=source.kind,
                 kind_label=LABELS.get(source.kind, source.kind),
-                content=source.content,
+                content=content,
                 review_status=source.review_status,
                 trust_status=source.trust_status,
                 source_url=source.source_url,
@@ -53,6 +60,11 @@ def build(ranked: list[Ranked], limit: int) -> list[EvidenceHit]:
                 updated_at=source.updated_at,
                 score=item.score,
                 matched_terms=item.matched_terms,
+                snippet=make_snippet(content, RETRIEVAL_SNIPPET_CHARS),
+                source_class=source.source_class or "",
+                credibility_score=item.credibility_score or int(source.credibility_score or 0),
+                freshness_status=source.freshness_status or "",
+                conflict_group_id=source.conflict_group_id,
             )
         )
     return hits

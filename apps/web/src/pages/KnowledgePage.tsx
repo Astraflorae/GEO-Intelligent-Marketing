@@ -20,7 +20,14 @@ import {
   type KnowledgeLibrary,
 } from "../api/knowledge";
 import { listMerchants, type Merchant } from "../api/merchants";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ease } from "../motion";
+
+type KnowledgeDialog =
+  | { kind: "item"; item: KnowledgeItem }
+  | { kind: "batch" }
+  | { kind: "clear"; scope: "items" | "passages" | "crawls" | "all" }
+  | { kind: "job"; jobId: string };
 
 const REVIEW: Record<KnowledgeItem["review_status"], string> = {
   pending: "待审核",
@@ -69,6 +76,8 @@ export function KnowledgePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [dialog, setDialog] = useState<KnowledgeDialog | null>(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
 
   useEffect(() => {
     listMerchants({})
@@ -173,82 +182,21 @@ export function KnowledgePage() {
   }
 
   function remove(item: KnowledgeItem) {
-    if (confirmDelete !== item.id) {
-      setConfirmDelete(item.id);
-      return;
-    }
-    const warning = item.review_status === "confirmed"
-      ? "将删除这一条已确认的结构化知识。网页正文和采集记录不会删除。"
-      : "将删除这一条结构化知识。网页正文和采集记录不会删除。";
-    if (!window.confirm(warning)) {
-      setConfirmDelete("");
-      return;
-    }
-    deleteItem(item.id)
-      .then(() => {
-        setItems((current) => current.filter((entry) => entry.id !== item.id));
-        setSelected((current) => current.filter((id) => id !== item.id));
-        setConfirmDelete("");
-        setNotice("这条结构化知识已删除。网页正文和采集记录仍保留。");
-        return getLibrary(merchantId);
-      })
-      .then(setLibrary)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "删除没有完成。"));
+    setDialog({ kind: "item", item });
   }
 
   function removeSelected() {
     if (selected.length === 0) return;
-    const confirmed = items.filter((item) => selected.includes(item.id) && item.review_status === "confirmed").length;
-    if (!window.confirm(`将删除 ${selected.length} 条结构化知识，其中已确认 ${confirmed} 条。不会删除网页正文和采集记录。`)) return;
-    deleteItems(selected)
-      .then((result) => {
-        setItems((current) => current.filter((item) => !selected.includes(item.id)));
-        setSelected([]);
-        setNotice(`已删除 ${result.deleted} 条结构化知识，其中已确认 ${result.confirmed} 条。网页正文和采集记录仍保留。`);
-        return getLibrary(merchantId);
-      })
-      .then(setLibrary)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "批量删除没有完成。"));
+    setDialog({ kind: "batch" });
   }
 
   function clearScope(scope: "items" | "passages" | "crawls" | "all") {
     if (!merchantId) return;
-    const prompts = {
-      items: "将删除这个商家的全部结构化知识，包括已确认条目。网页正文和采集记录保留。",
-      passages: "将删除这个商家的全部网页正文。结构化知识（含已确认）和采集记录保留。",
-      crawls: "将删除这个商家的全部采集记录和页面摘要。结构化知识（含已确认）保留。网页正文保留，只是不再指向这些采集。",
-      all: "将清空这个商家的整个知识库，包括结构化知识、网页正文和采集记录。商家本身保留。",
-    };
-    if (!window.confirm(prompts[scope])) return;
-    clearLibrary(merchantId, scope)
-      .then((result) => {
-        setNotice(result.note);
-        setSelected([]);
-        setJob(null);
-        return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status })]);
-      })
-      .then(([libraryRow, jobRows, itemRows]) => {
-        setLibrary(libraryRow);
-        setJobs(jobRows);
-        setJob(libraryRow.latest_job);
-        setItems(itemRows);
-      })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "清空没有完成。"));
+    setDialog({ kind: "clear", scope });
   }
 
   function removeJob(jobId: string) {
-    if (!window.confirm("只删除这一次采集记录和当时的页面摘要。结构化知识会保留，已确认的知识不会删除。网页正文会保留，只是不再指向这次采集。")) return;
-    deleteJob(jobId)
-      .then(() => {
-        setNotice("这次采集记录已删除。结构化知识和网页正文仍保留。");
-        return Promise.all([listJobs(merchantId), getLibrary(merchantId)]);
-      })
-      .then(([jobRows, libraryRow]) => {
-        setJobs(jobRows);
-        setLibrary(libraryRow);
-        setJob(libraryRow.latest_job);
-      })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "采集记录没有删除。"));
+    setDialog({ kind: "job", jobId });
   }
 
   function addManual() {
@@ -486,6 +434,133 @@ export function KnowledgePage() {
         <input value={manualEvidence} onChange={(event) => setManualEvidence(event.target.value)} placeholder="备注，可选" className="mt-3 w-full bg-transparent text-sm outline-none" />
         <button type="button" onClick={addManual} className="mt-4 rounded-full bg-ink px-4 py-2 text-sm text-white">保存条目</button>
       </section>
+      <ConfirmDialog
+        open={dialog?.kind === "item"}
+        title="删除这条知识"
+        body={dialog?.kind === "item" && dialog.item.review_status === "confirmed" ? "将删除这一条已确认的结构化知识。网页正文和采集记录不会删除。" : "将删除这一条结构化知识。网页正文和采集记录不会删除。"}
+        deleted={["所选结构化知识"]}
+        kept={["网页正文", "采集记录", "商家"]}
+        danger={dialog?.kind === "item" && dialog.item.review_status === "confirmed"}
+        secondConfirm={dialog?.kind === "item" && dialog.item.review_status === "confirmed"}
+        confirmLabel="删除"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind !== "item") return;
+          const item = dialog.item;
+          setDialogBusy(true);
+          deleteItem(item.id)
+            .then(() => {
+              setItems((current) => current.filter((entry) => entry.id !== item.id));
+              setSelected((current) => current.filter((id) => id !== item.id));
+              setConfirmDelete("");
+              setNotice("这条结构化知识已删除。网页正文和采集记录仍保留。");
+              setDialog(null);
+              return getLibrary(merchantId);
+            })
+            .then(setLibrary)
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "删除没有完成。"))
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "batch"}
+        title="删除所选知识"
+        body={`将删除 ${selected.length} 条结构化知识，其中已确认 ${items.filter((item) => selected.includes(item.id) && item.review_status === "confirmed").length} 条。不会删除网页正文和采集记录。`}
+        deleted={["所选结构化知识"]}
+        kept={["网页正文", "采集记录", "商家"]}
+        phrase={items.some((item) => selected.includes(item.id) && item.review_status === "confirmed") ? "确认清空" : undefined}
+        danger
+        secondConfirm
+        confirmLabel="删除所选"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          const confirmed = items.filter((item) => selected.includes(item.id) && item.review_status === "confirmed").length;
+          setDialogBusy(true);
+          deleteItems(selected, confirmed ? "确认清空" : "")
+            .then((result) => {
+              setItems((current) => current.filter((item) => !selected.includes(item.id)));
+              setSelected([]);
+              setNotice(`已删除 ${result.deleted} 条结构化知识，其中已确认 ${result.confirmed} 条。网页正文和采集记录仍保留。`);
+              setDialog(null);
+              return getLibrary(merchantId);
+            })
+            .then(setLibrary)
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "批量删除没有完成。"))
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "clear"}
+        title="清空知识资料"
+        body={
+          dialog?.kind === "clear"
+            ? {
+                items: "将删除这个商家的全部结构化知识，包括已确认条目。网页正文和采集记录保留。",
+                passages: "将删除这个商家的全部网页正文。结构化知识（含已确认）和采集记录保留。",
+                crawls: "将删除这个商家的全部采集记录和页面摘要。结构化知识（含已确认）保留。网页正文保留，只是不再指向这些采集。",
+                all: "将清空这个商家的整个知识库，包括结构化知识、网页正文和采集记录。商家本身保留。",
+              }[dialog.scope]
+            : ""
+        }
+        phrase={dialog?.kind === "clear" && dialog.scope === "all" ? "清空知识库" : "确认清空"}
+        danger
+        secondConfirm
+        confirmLabel="确认清空"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind !== "clear" || !merchantId) return;
+          const scope = dialog.scope;
+          const expected = scope === "all" ? "清空知识库" : "确认清空";
+          setDialogBusy(true);
+          clearLibrary(merchantId, scope, expected)
+            .then((result) => {
+              setNotice(result.note);
+              setSelected([]);
+              setJob(null);
+              setDialog(null);
+              return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status })]);
+            })
+            .then(([libraryRow, jobRows, itemRows]) => {
+              setLibrary(libraryRow);
+              setJobs(jobRows);
+              setJob(libraryRow.latest_job);
+              setItems(itemRows);
+            })
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "清空没有完成。"))
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "job"}
+        title="删除采集记录"
+        body="只删除这一次采集记录和当时的页面摘要。结构化知识会保留，已确认的知识不会删除。网页正文会保留，只是不再指向这次采集。"
+        deleted={["这次采集任务与页面摘要"]}
+        kept={["结构化知识", "网页正文", "商家"]}
+        danger
+        confirmLabel="删除采集"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind !== "job") return;
+          setDialogBusy(true);
+          deleteJob(dialog.jobId)
+            .then(() => {
+              setNotice("这次采集记录已删除。结构化知识和网页正文仍保留。");
+              setDialog(null);
+              return Promise.all([listJobs(merchantId), getLibrary(merchantId)]);
+            })
+            .then(([jobRows, libraryRow]) => {
+              setJobs(jobRows);
+              setLibrary(libraryRow);
+              setJob(libraryRow.latest_job);
+            })
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "采集记录没有删除。"))
+            .finally(() => setDialogBusy(false));
+        }}
+      />
     </div>
   );
 }

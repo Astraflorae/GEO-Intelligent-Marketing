@@ -8,37 +8,59 @@ from pathlib import Path
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
 CACHE = Path(__file__).resolve().parents[2] / ".cache" / "fastembed"
 _model = None
+_last_status = "skip"
+
+
+def embedding_status() -> str:
+    """ok / skip (GEO_SKIP_EMBED) / fail (load or encode error)."""
+    if os.environ.get("GEO_SKIP_EMBED") == "1":
+        return "skip"
+    return _last_status
 
 
 def embed_passages(texts: list[str]) -> list[list[float] | None]:
+    global _last_status
     model = _load()
     if model is None or not texts:
         return [None for _ in texts]
     try:
-        return [vector.tolist() for vector in model.embed(texts)]
+        vectors = [vector.tolist() for vector in model.embed(texts)]
+        _last_status = "ok"
+        return vectors
     except Exception:
+        _last_status = "fail"
         return [None for _ in texts]
 
 
 def embed_query(text: str) -> list[float] | None:
+    global _last_status
+    if os.environ.get("GEO_SKIP_EMBED") == "1":
+        _last_status = "skip"
+        return None
     model = _load()
-    if model is None or not text.strip():
+    if model is None:
+        return None
+    if not text.strip():
         return None
     try:
         if hasattr(model, "query_embed"):
             vector = next(iter(model.query_embed([text])))
         else:
             vector = next(iter(model.embed(["为这个句子生成表示以用于检索相关文章：" + text])))
+        _last_status = "ok"
         return vector.tolist()
     except Exception:
+        _last_status = "fail"
         return None
 
 
 def _load():
-    global _model
+    global _model, _last_status
     if os.environ.get("GEO_SKIP_EMBED") == "1":
+        _last_status = "skip"
         return None
     if _model is False:
+        _last_status = "fail"
         return None
     if _model is not None:
         return _model
@@ -48,7 +70,9 @@ def _load():
         from fastembed import TextEmbedding
 
         _model = TextEmbedding(MODEL_NAME, cache_dir=str(CACHE))
+        _last_status = "ok"
     except Exception:
         _model = False
+        _last_status = "fail"
         return None
     return _model

@@ -8,11 +8,31 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.knowledge.credibility import make_snippet
+from app.knowledge.limits import CONTEXT_SNIPPET_CHARS, OPERATING_KINDS, QA_MIN_CREDIBILITY, RETRIEVAL_SNIPPET_CHARS
+from app.llm import provider_name
 from app.models import ChatMessage, Conversation, MessageSource
 from app.qa.adapter import LanguageModel, ModelCallError
-from app.qa.grounding import NO_KNOWLEDGE, UNCONFIGURED, conflict_kinds, context_messages, finalize, visible_answer
+from app.qa.grounding import (
+    LOW_CRED_HINT,
+    NO_KNOWLEDGE,
+    UNCONFIGURED,
+    conflict_kinds,
+    context_messages,
+    finalize,
+    visible_answer,
+)
 from app.retrieval.evidence_builder import EvidenceHit
 from app.retrieval.hybrid import search_for_answer
+
+
+def select_qa_hits(hits: list[EvidenceHit], min_credibility: int | None = None) -> tuple[list[EvidenceHit], bool]:
+    floor = QA_MIN_CREDIBILITY if min_credibility is None else min_credibility
+    kept = [hit for hit in hits if hit.credibility_score >= floor]
+    if kept:
+        return kept, False
+    ranked = sorted(hits, key=lambda hit: hit.credibility_score, reverse=True)[:3]
+    return ranked, bool(ranked)
 
 
 def answer_events(
@@ -22,6 +42,7 @@ def answer_events(
     kind: str,
     confirmed_only: bool,
     model: LanguageModel | None,
+    min_credibility: int | None = None,
 ) -> Iterator[tuple[str, dict[str, object]]]:
     conversation = db.get(Conversation, conversation_id)
     if conversation is None:
@@ -35,18 +56,19 @@ def answer_events(
     db.commit()
     merchant_id = conversation.merchant_id or ""
     outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only, limit=6)
-    hits = outcome.hits
+    hits, low_cred = select_qa_hits(outcome.hits, min_credibility)
     yield "sources", {"sources": [_source_payload(hit, False) for hit in hits]}
+    provider = getattr(model, "provider", "") or provider_name()
     if not hits:
-        message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [])
+        message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider)
         yield "done", message
         return
     if model is None:
-        message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [])
+        message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider)
         yield "done", message
         return
     yield "status", {"status": "generating", "model_name": model.name}
-    messages = context_messages(question, hits, conflict_kinds(hits))
+    messages = context_messages(question, hits, conflict_kinds(hits), low_cred)
     raw = ""
     shown = ""
     try:
@@ -58,12 +80,21 @@ def answer_events(
                 shown = current
                 yield "token", {"text": fresh}
     except ModelCallError as exc:
-        message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [])
+        message = _save_assistant(db, conversation, "", "failed", "not_applicable", model.name, exc.message, hits, [], "", provider)
         yield "error", {"message": exc.message}
         yield "done", message
         return
-    answer, trust, cited, _note = finalize(raw, hits)
-    message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited)
+    answer, trust, cited, _note, refuse_reason = finalize(raw, hits)
+    if low_cred and LOW_CRED_HINT[:4] not in answer and "可信度不足" not in answer and "不能当作已核实事实" not in answer:
+        answer = f"{answer}\n{LOW_CRED_HINT}".strip()
+    operating = any(hit.kind in OPERATING_KINDS for hit in hits)
+    only_stale = operating and hits and all(hit.freshness_status == "stale" or hit.kind not in OPERATING_KINDS for hit in hits) and any(
+        hit.kind in OPERATING_KINDS and hit.freshness_status == "stale" for hit in hits
+    )
+    if only_stale and not any(hit.kind in OPERATING_KINDS and hit.freshness_status != "stale" for hit in hits):
+        if refuse_reason == "":
+            refuse_reason = "stale_only"
+    message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider)
     yield "done", message
 
 
@@ -77,6 +108,8 @@ def _save_assistant(
     error_message: str,
     hits: list[EvidenceHit],
     cited: list[str],
+    refuse_reason: str = "",
+    provider: str = "",
 ) -> dict[str, object]:
     message = ChatMessage(
         conversation_id=conversation.id,
@@ -86,6 +119,8 @@ def _save_assistant(
         trust=trust,
         model_name=model_name,
         error_message=error_message,
+        refuse_reason=refuse_reason,
+        provider=provider or "",
     )
     db.add(message)
     db.flush()
@@ -106,6 +141,10 @@ def _save_assistant(
                 source_url=hit.source_url,
                 score=hit.score,
                 cited=hit.item_id in cited_set,
+                credibility_score=hit.credibility_score,
+                freshness_status=hit.freshness_status,
+                source_class=hit.source_class,
+                updated_at=hit.updated_at,
             )
         )
     conversation.updated_at = datetime.now(UTC)
@@ -124,6 +163,8 @@ def message_payload(message: ChatMessage) -> dict[str, object]:
         "trust": message.trust,
         "model_name": message.model_name,
         "error_message": message.error_message,
+        "refuse_reason": message.refuse_reason,
+        "provider": message.provider,
         "created_at": message.created_at.isoformat(),
         "sources": [
             {
@@ -134,10 +175,15 @@ def message_payload(message: ChatMessage) -> dict[str, object]:
                 "kind_label": source.kind_label,
                 "review_status": source.review_status,
                 "content": source.content,
+                "snippet": make_snippet(source.content, RETRIEVAL_SNIPPET_CHARS),
                 "evidence": source.evidence,
                 "source_url": source.source_url,
                 "score": source.score,
                 "cited": source.cited,
+                "credibility_score": source.credibility_score,
+                "freshness_status": source.freshness_status,
+                "source_class": source.source_class,
+                "updated_at": source.updated_at.isoformat() if source.updated_at else None,
             }
             for source in message.sources
         ],
@@ -157,9 +203,14 @@ def _source_payload(hit: EvidenceHit, cited: bool) -> dict[str, object]:
         "kind": hit.kind,
         "kind_label": hit.kind_label,
         "review_status": hit.review_status,
-        "content": hit.content,
+        "content": hit.snippet or make_snippet(hit.content, CONTEXT_SNIPPET_CHARS),
+        "snippet": hit.snippet or make_snippet(hit.content, RETRIEVAL_SNIPPET_CHARS),
         "evidence": hit.evidence,
         "source_url": hit.source_url,
         "score": hit.score,
         "cited": cited,
+        "credibility_score": hit.credibility_score,
+        "freshness_status": hit.freshness_status,
+        "source_class": hit.source_class,
+        "updated_at": hit.updated_at.isoformat() if hit.updated_at else None,
     }

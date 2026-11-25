@@ -76,21 +76,10 @@ export type KnowledgeLibrary = {
   job_count: number;
 };
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "知识库服务返回了无法识别的结果。";
-  }
-  return "知识库请求没有完成。";
-}
+import { apiRequest } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!response.ok) throw new Error(await readError(response));
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return apiRequest<T>(path, init, "知识库请求没有完成。");
 }
 
 export function getLibrary(merchantId: string) {
@@ -144,14 +133,14 @@ export function deleteItem(id: string) {
   return request<void>(`/api/knowledge/items/${id}`, { method: "DELETE" });
 }
 
-export function deleteItems(ids: string[]) {
+export function deleteItems(ids: string[], confirm = "") {
   return request<{ deleted: number; confirmed: number }>("/api/knowledge/items/batch-delete", {
     method: "POST",
-    body: JSON.stringify({ item_ids: ids }),
+    body: JSON.stringify({ item_ids: ids, confirm }),
   });
 }
 
-export function clearLibrary(merchantId: string, scope: "items" | "passages" | "crawls" | "all") {
+export function clearLibrary(merchantId: string, scope: "items" | "passages" | "crawls" | "all", confirm: string) {
   return request<{
     scope: string;
     deleted_items: number;
@@ -162,6 +151,6 @@ export function clearLibrary(merchantId: string, scope: "items" | "passages" | "
     note: string;
   }>("/api/knowledge/library/clear", {
     method: "POST",
-    body: JSON.stringify({ merchant_id: merchantId, scope }),
+    body: JSON.stringify({ merchant_id: merchantId, scope, confirm }),
   });
 }

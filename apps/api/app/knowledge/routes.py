@@ -486,11 +486,13 @@ def delete_item(item_id: UUID, db: Session = Depends(get_db)) -> Response:
 
 class BatchDeleteIn(BaseModel):
     item_ids: list[UUID] = Field(min_length=1, max_length=200)
+    confirm: str = ""
 
 
 class ClearIn(BaseModel):
     merchant_id: UUID
     scope: str
+    confirm: str = ""
 
 
 class ClearOut(BaseModel):
@@ -510,6 +512,8 @@ def batch_delete_items(payload: BatchDeleteIn, db: Session = Depends(get_db)) ->
     if not rows:
         raise HTTPException(status_code=404, detail="没有找到要删除的知识。")
     confirmed = sum(item.review_status == "confirmed" for item in rows)
+    if confirmed and payload.confirm != "确认清空":
+        raise HTTPException(status_code=422, detail="所选包含已确认条目，请输入「确认清空」以确认。")
     libraries = {item.library_id for item in rows}
     for item in rows:
         db.delete(item)
@@ -527,6 +531,9 @@ def batch_delete_items(payload: BatchDeleteIn, db: Session = Depends(get_db)) ->
 def clear_library(payload: ClearIn, db: Session = Depends(get_db)) -> ClearOut:
     if payload.scope not in {"items", "passages", "crawls", "all"}:
         raise HTTPException(status_code=422, detail="请选择要清空的范围：结构化知识、网页正文、采集记录，或整个知识库。")
+    expected = "清空知识库" if payload.scope == "all" else "确认清空"
+    if payload.confirm != expected:
+        raise HTTPException(status_code=422, detail=f"请输入「{expected}」以确认。")
     merchant = _merchant(db, payload.merchant_id)
     library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
     if library is None:

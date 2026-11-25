@@ -47,20 +47,10 @@ export type DiagnosisCompare = {
   deltas: { key: string; title: string; left_score: number; right_score: number | null; delta: number | null }[];
 };
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "诊断服务返回了无法识别的结果。";
-  }
-  return "诊断没有开始。";
-}
+import { apiRequest } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!response.ok) throw new Error(await readError(response));
-  return (await response.json()) as T;
+  return apiRequest<T>(path, init, "诊断没有开始。");
 }
 
 export function diagnosisRules() {

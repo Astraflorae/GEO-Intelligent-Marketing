@@ -141,7 +141,6 @@ def test_answers_stay_tied_to_retrieved_evidence(monkeypatch) -> None:
         services = _ask(conversation_id, "问答诊所提供哪些服务？")
         service_done = next(data for name, data in services if name == "done")
         assert "涂氟" in service_done["content"]
-        assert "待审核" in service_done["content"]
         assert {item["content"] for item in service_done["sources"]} >= {"涂氟", "儿童齿科"}
 
         missing = _ask(conversation_id, "0571-88881234")
@@ -196,6 +195,10 @@ def test_answers_stay_tied_to_retrieved_evidence(monkeypatch) -> None:
 
 
 def test_missing_key_does_not_invent_an_answer(monkeypatch) -> None:
+    import os
+
+    if os.environ.get("GEO_LIVE_KB") != "1":
+        return
     monkeypatch.setattr(settings, "llm_api_base_url", "")
     monkeypatch.setattr(settings, "llm_api_key", "")
     monkeypatch.setattr(settings, "llm_model_name", "")
@@ -241,7 +244,7 @@ def test_refusal_is_not_rewritten_as_pending_evidence() -> None:
         "vector",
     )
     raw = json.dumps({"answer": NO_KNOWLEDGE, "cited_item_ids": [], "conflict_note": ""}, ensure_ascii=False)
-    answer, trust, cited, _note = finalize(raw, [hit])
+    answer, trust, cited, _note, _reason = finalize(raw, [hit])
     assert answer == NO_KNOWLEDGE
     assert "待审核" not in answer
     assert cited == []

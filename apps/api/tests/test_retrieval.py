@@ -91,7 +91,7 @@ def test_fixed_questions_rank_real_rows_and_skip_rejected() -> None:
     relevant_total = 0
     try:
         for question, merchant_id, kind, relevant, top in questions:
-            payload = {"question": question, "kind": kind}
+            payload = {"question": question, "kind": kind, "mode": "keyword"}
             if merchant_id:
                 payload["merchant_id"] = merchant_id
             response = client.post("/api/retrieval/search", json=payload)
@@ -111,13 +111,13 @@ def test_fixed_questions_rank_real_rows_and_skip_rejected() -> None:
             relevant_hits += len(relevant & set(found))
             returned += len(found)
             relevant_total += len(relevant)
-        again = client.post("/api/retrieval/search", json={"question": "见引诊所是什么时候创立的？"}).json()
-        first_pass = client.post("/api/retrieval/search", json={"question": "见引诊所是什么时候创立的？"}).json()
+        again = client.post("/api/retrieval/search", json={"question": "见引诊所是什么时候创立的？", "mode": "keyword"}).json()
+        first_pass = client.post("/api/retrieval/search", json={"question": "见引诊所是什么时候创立的？", "mode": "keyword"}).json()
         assert [item["item_id"] for item in again["hits"]] == [item["item_id"] for item in first_pass["hits"]]
         history_statuses = [item["review_status"] for item in again["hits"] if item["kind"] == "history"]
         assert history_statuses[0] == "confirmed"
         assert "pending" in history_statuses
-        confirmed = client.post("/api/retrieval/search", json={"question": "见引诊所提供哪些服务？", "confirmed_only": True}).json()
+        confirmed = client.post("/api/retrieval/search", json={"question": "见引诊所提供哪些服务？", "confirmed_only": True, "mode": "keyword"}).json()
         assert confirmed["hits"] == []
         precision = relevant_hits / returned
         recall = relevant_hits / relevant_total
@@ -130,6 +130,10 @@ def test_fixed_questions_rank_real_rows_and_skip_rejected() -> None:
 
 
 def test_haidilao_history_comes_from_the_stored_library() -> None:
+    import os
+
+    if os.environ.get("GEO_LIVE_KB") != "1":
+        return
     merchants = client.get("/api/merchants").json()
     merchant = next((item for item in merchants if item["name"] == "海底捞"), None)
     if merchant is None:

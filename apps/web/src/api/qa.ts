@@ -5,11 +5,16 @@ export type ChatSource = {
   kind_label: string;
   review_status: "pending" | "confirmed" | "rejected" | "needs_review" | string;
   content: string;
+  snippet?: string;
   evidence: string;
   source_url: string;
   score: number;
   cited: boolean;
   source_kind?: "item" | "passage" | string;
+  credibility_score?: number;
+  freshness_status?: string;
+  source_class?: string;
+  updated_at?: string | null;
 };
 
 export type ChatMessage = {
@@ -21,6 +26,8 @@ export type ChatMessage = {
   trust: "grounded" | "unverified" | "not_applicable" | string;
   model_name: string;
   error_message: string;
+  refuse_reason?: string;
+  provider?: string;
   created_at: string;
   sources: ChatSource[];
 };
@@ -39,23 +46,13 @@ export type ProviderStatus = {
   model_name: string;
   timeout_seconds: number;
   max_output_tokens: number;
+  provider?: string;
 };
 
-async function readError(response: Response) {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    return "问答服务返回了无法识别的结果。";
-  }
-  return "问答没有完成。";
-}
+import { apiRequest, readHttpError } from "./http";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!response.ok) throw new Error(await readError(response));
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return apiRequest<T>(path, init, "问答没有完成。");
 }
 
 export function getProvider() {
@@ -69,8 +66,9 @@ export function createConversation(merchantId: string | null) {
   });
 }
 
-export function listConversations() {
-  return request<Conversation[]>("/api/qa/conversations");
+export function listConversations(merchantId?: string) {
+  const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
+  return request<Conversation[]>(`/api/qa/conversations${query}`);
 }
 
 export function getConversation(id: string) {
@@ -81,8 +79,18 @@ export function deleteConversation(id: string) {
   return request<void>(`/api/qa/conversations/${id}`, { method: "DELETE" });
 }
 
-export function clearConversations() {
-  return request<{ deleted: number }>("/api/qa/conversations/clear", { method: "POST", body: "{}" });
+export function batchDeleteConversations(ids: string[]) {
+  return request<{ deleted: number }>("/api/qa/conversations/batch-delete", {
+    method: "POST",
+    body: JSON.stringify({ conversation_ids: ids }),
+  });
+}
+
+export function clearConversations(confirm: string, merchantId?: string) {
+  return request<{ deleted: number }>("/api/qa/conversations/clear", {
+    method: "POST",
+    body: JSON.stringify({ confirm, merchant_id: merchantId || undefined }),
+  });
 }
 
 export function deleteMessage(id: string) {
@@ -106,7 +114,7 @@ export async function askQuestion(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  if (!response.ok) throw new Error(await readError(response));
+  if (!response.ok) throw new Error(await readHttpError(response, "问答没有完成。"));
   if (!response.body) throw new Error("问答没有返回内容。");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
