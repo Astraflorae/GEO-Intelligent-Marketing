@@ -74,6 +74,8 @@ export type MerchantRelations = {
   library_id: string | null;
   knowledge_items: number;
   confirmed_items: number;
+  trusted_items: number;
+  attention_items: number;
   passages: number;
   crawl_jobs: number;
   monitoring_tasks: number;

@@ -20,3 +20,28 @@ KINDS: tuple[tuple[str, str], ...] = (
 CONFLICT_KINDS = {"brand_name", "introduction", "industry", "history", "hours", "address"}
 KIND_KEYS = {key for key, _title in KINDS}
 REVIEW_STATES = {"pending", "confirmed", "rejected", "needs_review"}
+SOURCE_CLASSES = {"official_site", "same_brand_host", "manual", "off_site", "unknown"}
+FRESHNESS_STATES = {"fresh", "aging", "stale", "unknown"}
+OPERATING_KINDS = {"hours", "address", "contact", "stores"}
+QA_MIN_CREDIBILITY = 40
+QA_STALE_KIND_BLOCK = True
+QA_CONFLICT_MUST_DISCLOSE = True
+QA_REFUSE_IF_NO_HIT = True
+CONTEXT_SNIPPET_CHARS = 400
+RETRIEVAL_SNIPPET_CHARS = 160
+CONFLICT_SCORE_CAP = 55
+STALE_OPERATING_CAP = 50
+DISPLAY_UNKNOWN_BELOW = 40
+FRESHNESS_TTL: dict[str, tuple[int, int]] = {
+    "hours": (30, 90),
+    "address": (30, 90),
+    "contact": (30, 90),
+    "stores": (30, 90),
+    "products": (90, 180),
+    "faq": (90, 180),
+    "passage": (90, 180),
+    "introduction": (365, 730),
+    "brand_name": (365, 730),
+    "industry": (365, 730),
+    "history": (365, 730),
+}

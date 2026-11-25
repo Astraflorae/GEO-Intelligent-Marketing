@@ -43,6 +43,24 @@ export type KnowledgeItem = {
   version: number;
   extracted_at: string;
   updated_at: string;
+  source_class: string;
+  credibility_score: number;
+  credibility_reasons: { code: string; delta: number }[];
+  freshness_status: string;
+  freshness_days: number;
+  conflict_group_id: string | null;
+  display_label: string;
+};
+
+export type KnowledgeConflict = {
+  id: string;
+  library_id: string;
+  kind: string;
+  kind_label: string;
+  item_ids: string[];
+  normalized_values: string[];
+  created_at: string;
+  resolved_at: string | null;
 };
 
 export type KnowledgeLibrary = {
@@ -95,12 +113,23 @@ export function deleteJob(id: string) {
   return request<void>(`/api/knowledge/jobs/${id}`, { method: "DELETE" });
 }
 
-export function listItems(merchantId: string, filters: { kind?: string; status?: string; q?: string }) {
+export function listItems(
+  merchantId: string,
+  filters: { kind?: string; status?: string; q?: string; attention?: boolean; freshness?: string; source_class?: string; min_credibility?: number },
+) {
   const search = new URLSearchParams({ merchant_id: merchantId });
   if (filters.kind) search.set("kind", filters.kind);
   if (filters.status) search.set("status", filters.status);
   if (filters.q) search.set("q", filters.q);
+  if (filters.attention) search.set("attention", "true");
+  if (filters.freshness) search.set("freshness", filters.freshness);
+  if (filters.source_class) search.set("source_class", filters.source_class);
+  if (filters.min_credibility) search.set("min_credibility", String(filters.min_credibility));
   return request<KnowledgeItem[]>(`/api/knowledge/items?${search.toString()}`);
+}
+
+export function listConflicts(merchantId: string) {
+  return request<KnowledgeConflict[]>(`/api/knowledge/conflicts?merchant_id=${encodeURIComponent(merchantId)}`);
 }
 
 export function createItem(input: { merchant_id: string; kind: string; content: string; source_url?: string; evidence?: string }) {

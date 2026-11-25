@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.knowledge.credibility import make_snippet
 from app.models import CrawlJob, CrawledPage, PagePassage
 from app.retrieval.embedder import embed_passages
 
@@ -121,6 +122,7 @@ def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> N
             if _prefer(page.final_url or page.url, existing.source_url):
                 existing.source_url = (page.final_url or page.url)[:500]
                 existing.evidence = content
+                existing.snippet = make_snippet(existing.content)
             continue
         db.add(
             PagePassage(
@@ -133,6 +135,7 @@ def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> N
                 content_hash=digest,
                 embedding=vector,
                 crawled_at=now,
+                snippet=make_snippet(content),
             )
         )
     source = (page.final_url or page.url)[:500].rstrip("/")

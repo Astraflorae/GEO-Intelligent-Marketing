@@ -132,7 +132,7 @@ export function MerchantsPage() {
               {relations && relations.merchant_id === current.id ? (
                 <div className="mt-8 border-t border-line/70 pt-6">
                   <h3 className="text-sm font-semibold text-ink">关联数据</h3>
-                  <p className="mt-2 text-sm leading-6 text-pine">知识条目 {relations.knowledge_items} 条，其中已确认 {relations.confirmed_items} 条。网页正文 {relations.passages} 块。采集记录 {relations.crawl_jobs} 次。监测任务 {relations.monitoring_tasks} 个。诊断报告 {relations.diagnosis_reports} 份。</p>
+                  <p className="mt-2 text-sm leading-6 text-pine">知识条目 {relations.knowledge_items} 条，机器可信 {relations.trusted_items ?? 0} 条，需关注 {relations.attention_items ?? 0} 条，人工已确认 {relations.confirmed_items} 条。网页正文 {relations.passages} 块。采集记录 {relations.crawl_jobs} 次。监测任务 {relations.monitoring_tasks} 个。诊断报告 {relations.diagnosis_reports} 份。</p>
                   <p className="mt-2 text-sm leading-6 text-ink">{relations.detail}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
