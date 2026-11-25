@@ -151,6 +151,6 @@ def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> N
 
 
 def _prefer(new_url: str, old_url: str) -> bool:
-    new_rank = 0 if any(word in new_url.lower() for word in ("about", "brand", "story")) else 1
-    old_rank = 0 if any(word in old_url.lower() for word in ("about", "brand", "story")) else 1
+    new_rank = 0 if any(word in new_url.lower() for word in ("about", "brand", "story", "franchise", "join", "history")) else 1
+    old_rank = 0 if any(word in old_url.lower() for word in ("about", "brand", "story", "franchise", "join", "history")) else 1
     return new_rank < old_rank

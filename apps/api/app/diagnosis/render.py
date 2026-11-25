@@ -173,6 +173,21 @@ class PlaywrightRenderer:
                 except PlaywrightTimeout:
                     pass
                 page.wait_for_timeout(SETTLE_MS)
+                try:
+                    page.evaluate(
+                        """() => {
+                            document.querySelectorAll('details').forEach((node) => { node.open = true; });
+                            const locked = document.querySelectorAll('[aria-expanded="false"]');
+                            locked.forEach((node, index) => {
+                                if (index < 12) {
+                                    try { node.click(); } catch (error) {}
+                                }
+                            });
+                        }"""
+                    )
+                    page.wait_for_timeout(800)
+                except Exception:
+                    pass
                 html = page.content()
                 final_url = page.url
                 return RenderResult(

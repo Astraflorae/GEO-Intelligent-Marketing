@@ -2,7 +2,7 @@
 
 MAX_PAGES = 10
 MAX_DEPTH = 1
-MAX_RENDERS = 4
+MAX_RENDERS = 6
 
 KINDS: tuple[tuple[str, str], ...] = (
     ("brand_name", "品牌名称"),

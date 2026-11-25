@@ -66,6 +66,7 @@ def _drop(merchant_id: str) -> None:
     engine = create_engine(settings.database_url)
     with engine.begin() as connection:
         connection.execute(text("delete from knowledge_items where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
+        connection.execute(text("delete from page_passages where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from crawled_pages where job_id in (select id from crawl_jobs where merchant_id = :id)"), {"id": merchant_id})
         connection.execute(text("delete from crawl_jobs where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from knowledge_libraries where merchant_id = :id"), {"id": merchant_id})
@@ -406,6 +407,83 @@ def test_store_query_links_are_skipped_for_about_pages() -> None:
     assert f"{ROOT}/history" in urls
     assert f"{ROOT}/about" in urls
     assert all("storeId" not in page.url for page in outcome.pages)
+
+
+def test_join_process_is_extracted_chunked_and_recalled() -> None:
+    from app.knowledge.extract_info import extract_items
+    from app.knowledge.passages import chunk_text, clean_text
+    from app.retrieval.query_processor import process_query
+
+    html = """<!doctype html><html><body>
+    <header><img src="/logo.png" alt="logo"><nav>招商加盟</nav></header>
+    <h2>2026年加盟流程</h2>
+    <ul>
+      <li>通过小程序提交合作申请，申请人为门店签约法人。</li>
+      <li>资料审核通过后邀约面试。</li>
+      <li>根据规划完成门店选址并由公司审核。</li>
+      <li>选址通过后签署店铺合同并缴纳相关费用。</li>
+    </ul>
+    <h3>选址要求</h3>
+    <p>最低面积三十平米起，门头宽度不低于六米。</p>
+    </body></html>"""
+    items = extract_items(html)
+    faqs = [item.content for item in items if item.kind == "faq"]
+    assert any("合作申请" in text and "选址" in text and "合同" in text for text in faqs)
+    text = clean_text(html)
+    assert "合作申请" in text
+    assert any("加盟合同" in part or "选址" in part for part in chunk_text(text))
+    processed = process_query("示例茶饮如何加盟", ["示例茶饮"])
+    assert "faq" in processed.kind_hints
+    assert "加盟" in processed.keywords
+
+    join_page = html
+    home = """<!doctype html><html><body><a href="/join">加盟合作</a><p>示例茶饮创始于2015年。</p></body></html>"""
+    fetcher = CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, home),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain"),
+            f"{ROOT}/join": _page(f"{ROOT}/join", 200, join_page),
+        }
+    )
+    db = SessionLocal()
+    merchant = Merchant(name="示例茶饮", site=f"{ROOT}/", industry="餐饮", city="深圳")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        stored = SessionLocal()
+        row = stored.get(Merchant, merchant_id)
+        assert row is not None
+        from app.knowledge.routes import _library_for
+
+        shelf = _library_for(stored, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=row.site, status="running")
+        stored.add(job)
+        stored.commit()
+        job_id = job.id
+        stored.close()
+        execute_job(job_id, fetcher=fetcher, use_browser=False)
+        found = client.post("/api/retrieval/search", json={"question": "示例茶饮如何加盟", "merchant_id": merchant_id, "mode": "keyword"}).json()
+        blob = " ".join(item["content"] + item["evidence"] for item in found["hits"])
+        assert "申请" in blob or "选址" in blob or "合同" in blob, found
+        assert any("join" in (item.get("source_url") or "") for item in found["hits"])
+    finally:
+        _drop(merchant_id)
+
+
+def test_image_only_page_is_not_a_text_success() -> None:
+    html = """<!doctype html><html><head><title>流程图</title></head><body>
+    <img src="/a.png" alt=""><img src="/b.png" alt=""><img src="/c.png" alt=""><img src="/d.png" alt="">
+    </body></html>"""
+    outcome = crawl_site(
+        f"{ROOT}/poster",
+        CountingFetcher({f"{ROOT}/poster": _page(f"{ROOT}/poster", 200, html), f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain")}),
+        None,
+    )
+    assert outcome.pages[0].status == "failed"
+    assert "OCR" in outcome.pages[0].error
+    assert outcome.pages[0].text == ""
 
 
 def test_looks_like_document_rejects_brotli_garbage() -> None:

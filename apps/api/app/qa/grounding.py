@@ -55,6 +55,7 @@ def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str
         "仅在资料互相冲突、资料已过期、或整体可信度不足时提出警告。"
         "网页若把相关表述写成使命、愿景、理念或价值观，而问题问的是品牌理念，就依据原文回答，并保留原文用词。"
         "资料里已经有能回答问题的语句时，不要因为缺少人工确认或用词不完全相同就拒绝。"
+        "资料只覆盖问题的一部分时，回答已有证据的部分，并写明其余没有资料。"
         f"只有没有任何资料涉及这个问题时，才只回答：{NO_KNOWLEDGE}"
         "输出 JSON，对象包含 answer、cited_item_ids、conflict_note。"
         "cited_item_ids 只能填写这次回答实际用到的条目编号。"

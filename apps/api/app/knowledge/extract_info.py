@@ -12,6 +12,8 @@ PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目|茶饮")
 HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|创办于|品牌于\s*\d{4}|\d{4}\s*年(?:正式)?成立")
 FOUNDER_HEADING = re.compile(r"创始人|创办人")
 PHILOSOPHY_HEADING = re.compile(r"理念|使命|愿景|价值观")
+JOIN_HEADING = re.compile(r"加盟|招商|合作流程|申请流程|合伙人|选址要求|加盟费用")
+SOCIAL_PRODUCTS = {"微博", "抖音", "微信", "facebook", "instagram", "twitter", "youtube", "小红书"}
 BRAND_NOISE = (
     "关于",
     "联系",
@@ -67,6 +69,7 @@ class _Reader(HTMLParser):
         self.summary = ""
         self.in_details = False
         self.faqs: list[tuple[str, str]] = []
+        self.process: list[tuple[str, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr = {key.lower(): value or "" for key, value in attrs}
@@ -84,7 +87,7 @@ class _Reader(HTMLParser):
                 self.site_name = _clean(attr.get("content", ""))
         if tag == "details":
             self.in_details = True
-        if tag in {"title", "h1", "h2", "h3", "p", "li", "summary", "td", "article"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
+        if tag in {"title", "h1", "h2", "h3", "h4", "p", "li", "summary", "td", "article"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
             self.capture = tag
             self.buffer = []
 
@@ -104,7 +107,7 @@ class _Reader(HTMLParser):
             self.title = text[:200]
         elif tag == "h1" and len(self.h1) < 4:
             self.h1.append(text[:80])
-        elif tag in {"h2", "h3"}:
+        elif tag in {"h2", "h3", "h4"}:
             self.heading = text[:80]
         elif tag == "summary":
             self.summary = text[:80]
@@ -113,10 +116,14 @@ class _Reader(HTMLParser):
             if self.summary and self.in_details:
                 self.faqs.append((self.summary, text[:240]))
                 self.summary = ""
+            if self.heading and JOIN_HEADING.search(self.heading):
+                self.process.append((self.heading, text[:240]))
         elif tag == "li" and self.heading:
             self.lists.append((self.heading, text[:80]))
-            if FOUNDER_HEADING.search(self.heading) or PHILOSOPHY_HEADING.search(self.heading):
+            if FOUNDER_HEADING.search(self.heading) or PHILOSOPHY_HEADING.search(self.heading) or JOIN_HEADING.search(self.heading):
                 self.paragraphs.append(text[:500])
+            if JOIN_HEADING.search(self.heading):
+                self.process.append((self.heading, text[:240]))
 
     def handle_data(self, data: str) -> None:
         if self.skip or self.capture is None:
@@ -152,7 +159,7 @@ def extract_items(html: str) -> list[ItemDraft]:
         found.append(ItemDraft("history", history[:240], history[:240]))
     products = []
     for heading, text in reader.lists:
-        if PRODUCT_HEADING.search(heading) and 1 < len(text) <= 30 and text not in products:
+        if PRODUCT_HEADING.search(heading) and 1 < len(text) <= 30 and text not in products and text.casefold() not in SOCIAL_PRODUCTS:
             products.append(text)
             found.append(ItemDraft("products", text, f"{heading}：{text}"))
         if len(products) >= 6:
@@ -188,6 +195,13 @@ def extract_items(html: str) -> list[ItemDraft]:
         if len(addresses) >= 3:
             break
     faqs = list(reader.faqs)
+    grouped: dict[str, list[str]] = {}
+    for heading, step in reader.process:
+        grouped.setdefault(heading, [])
+        if step not in grouped[heading]:
+            grouped[heading].append(step)
+    for heading, steps in grouped.items():
+        faqs.append((heading, " ".join(steps)))
     for match in FAQ_MARK.finditer(visible):
         faqs.append((match.group(1), match.group(2)))
     seen_faq: set[str] = set()
@@ -196,8 +210,8 @@ def extract_items(html: str) -> list[ItemDraft]:
         if content in seen_faq:
             continue
         seen_faq.add(content)
-        found.append(ItemDraft("faq", content[:300], content[:300]))
-        if len(seen_faq) >= 4:
+        found.append(ItemDraft("faq", content[:400], content[:400]))
+        if len(seen_faq) >= 8:
             break
     return _unique(found)
 

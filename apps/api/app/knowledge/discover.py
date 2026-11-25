@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
-from app.diagnosis.extract import extract_page, readable_excerpt
+from app.diagnosis.extract import content_units, extract_page, readable_excerpt
 from app.diagnosis.fetch import USER_AGENT, Fetcher, FetchResult
 from app.diagnosis.render import Renderer, needs_dynamic_render, render_added_content
 from app.knowledge.domains import accepted_destination, same_host
@@ -41,6 +41,12 @@ INTEREST = (
     "intro",
     "company",
     "csr",
+    "加盟",
+    "招商",
+    "合作",
+    "join",
+    "franchise",
+    "partner",
 )
 STRONG_INTEREST = (
     "history",
@@ -55,6 +61,11 @@ STRONG_INTEREST = (
     "创始",
     "品牌",
     "introduction",
+    "加盟",
+    "招商",
+    "join",
+    "franchise",
+    "partner",
 )
 SKIP_PARTS = ("/login", "/signin", "/signup", "/register", "/account", "/cart", "/checkout", "/wp-admin", "/wp-login", "/search")
 SKIP_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".pdf", ".zip", ".css", ".js", ".mp4")
@@ -177,9 +188,22 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
     facts = extract_page(FetchResult(url=url, final_url=fetched.final_url, status_code=200, headers={"content-type": "text/html"}, body=html))
     title = (facts.title if facts else "")[:200]
     summary = readable_excerpt(facts.text, 180) if facts else ""
+    items = extract_items(html)
     note = ""
     if mode == "render_failed":
         note = "动态渲染没有增加可见正文。以下内容只来自已取回的 HTML，不能说明页面没有其他信息。"
+    if _image_only(html, text, items):
+        return PageDraft(
+            url=url,
+            final_url=fetched.final_url or url,
+            title=title,
+            summary=summary,
+            status="failed",
+            error="页面主要是图片，没有抽出可读正文。未做 OCR，不能当作已采集到文字。",
+            extract_mode=mode or "static",
+            depth=depth,
+            redirects=redirects,
+        )
     return PageDraft(
         url=url,
         final_url=fetched.final_url or url,
@@ -191,8 +215,17 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
         depth=depth,
         redirects=redirects,
         text=text,
-        items=extract_items(html),
+        items=items,
     )
+
+
+def _image_only(html: str, text: str, items: list[ItemDraft]) -> bool:
+    if content_units(text) >= 24:
+        return False
+    images = len(re.findall(r"<img\b", html, flags=re.I))
+    if images < 3:
+        return False
+    return not any(item.kind != "brand_name" for item in items)
 
 
 def _choose(start: str, links: list[str], sitemap: list[str], robots_text: str | None, expand: bool) -> tuple[list[tuple[str, int]], list[str]]:
