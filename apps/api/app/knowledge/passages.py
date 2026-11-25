@@ -15,6 +15,7 @@ from app.models import CrawlJob, CrawledPage, PagePassage
 from app.retrieval.embedder import embed_passages
 
 SKIP_TAGS = {"script", "style", "noscript", "nav", "footer", "header", "form", "button", "svg"}
+VOID_TAGS = {"img", "br", "hr", "input", "meta", "link", "source", "area", "col", "embed", "wbr", "base", "param", "track"}
 NOISE = re.compile(r"京ICP|京公网安备|copyright|版权所有|营业执照|all rights reserved|备案号|不支持\s*HTML5|扫一扫", re.I)
 NAV_LINE = re.compile(r"^(首页|登录|注册|关于我们|联系我们|招商加盟|新闻中心|加入我们|网站地图)$")
 CHUNK_SIZE = 180
@@ -29,14 +30,15 @@ class _Visible(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if self.skip:
-            self.skip += 1
+            if tag not in VOID_TAGS:
+                self.skip += 1
             return
         attr = {key.lower(): value or "" for key, value in attrs}
         marker = f"{attr.get('class', '')} {attr.get('id', '')}".lower()
         if tag in SKIP_TAGS or any(word in marker for word in ("footer", "navbar", "nav-menu", "breadcrumb", "copyright", "site-nav")):
             self.skip = 1
             return
-        if tag in {"p", "li", "h1", "h2", "h3", "h4", "br", "div", "section", "tr", "a"}:
+        if tag in {"p", "li", "h1", "h2", "h3", "h4", "br", "div", "section", "article", "tr", "a"}:
             self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:

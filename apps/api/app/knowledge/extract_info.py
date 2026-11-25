@@ -8,8 +8,32 @@ from html.parser import HTMLParser
 
 from app.diagnosis.extract import content_units
 
-PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目")
-HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|品牌于\s*\d{4}")
+PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目|茶饮")
+HISTORY_MARK = re.compile(r"创始于|创立于|成立于|始创于|创办于|品牌于\s*\d{4}|\d{4}\s*年(?:正式)?成立")
+FOUNDER_HEADING = re.compile(r"创始人|创办人")
+PHILOSOPHY_HEADING = re.compile(r"理念|使命|愿景|价值观")
+BRAND_NOISE = (
+    "关于",
+    "联系",
+    "登录",
+    "首页",
+    "简介",
+    "介绍",
+    "创始",
+    "公益",
+    "投关",
+    "历程",
+    "吉祥",
+    "招聘",
+    "contact",
+    "brand",
+    "profile",
+    "super",
+    "news",
+    "index",
+    "privacy",
+    "market",
+)
 INDUSTRY_MARK = re.compile(r"(?:所属行业|行业分类|行业)[:：]\s*([^\s，。；]{2,16})")
 HOURS_MARK = re.compile(r"营业时间[:：]\s*([0-9]{1,2}[:：][0-9]{2}\s*[-~～至到]+\s*[0-9]{1,2}[:：][0-9]{2})")
 ADDRESS_MARK = re.compile(r"地址[:：]\s*([^\n。]{6,80})")
@@ -60,7 +84,7 @@ class _Reader(HTMLParser):
                 self.site_name = _clean(attr.get("content", ""))
         if tag == "details":
             self.in_details = True
-        if tag in {"title", "h1", "h2", "h3", "p", "li", "summary"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
+        if tag in {"title", "h1", "h2", "h3", "p", "li", "summary", "td", "article"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
             self.capture = tag
             self.buffer = []
 
@@ -84,13 +108,15 @@ class _Reader(HTMLParser):
             self.heading = text[:80]
         elif tag == "summary":
             self.summary = text[:80]
-        elif tag in {"p", "div"}:
+        elif tag in {"p", "div", "td", "article"}:
             self.paragraphs.append(text[:500])
             if self.summary and self.in_details:
                 self.faqs.append((self.summary, text[:240]))
                 self.summary = ""
         elif tag == "li" and self.heading:
             self.lists.append((self.heading, text[:80]))
+            if FOUNDER_HEADING.search(self.heading) or PHILOSOPHY_HEADING.search(self.heading):
+                self.paragraphs.append(text[:500])
 
     def handle_data(self, data: str) -> None:
         if self.skip or self.capture is None:
@@ -105,18 +131,23 @@ def extract_items(html: str) -> list[ItemDraft]:
     visible = "\n".join([reader.title, reader.description, *reader.h1, *reader.paragraphs, *[text for _heading, text in reader.lists]])
     found: list[ItemDraft] = []
     brand = reader.site_name or (reader.h1[0] if len(reader.h1) == 1 else "") or _title_name(reader.title)
-    if any(word in brand for word in ("关于", "联系", "登录", "首页")):
+    if any(word in brand.lower() for word in BRAND_NOISE):
         brand = reader.site_name
     if 1 < len(brand) <= 20:
         evidence = reader.site_name or (reader.h1[0] if reader.h1 else reader.title)
         found.append(ItemDraft("brand_name", brand, evidence or brand))
-    intro = reader.description if content_units(reader.description) >= 12 else _longest(reader.paragraphs)
+    intro = _longest(reader.paragraphs)
+    if not intro and content_units(reader.description) >= 12:
+        intro = reader.description
     if intro and content_units(intro) >= 12:
         found.append(ItemDraft("introduction", intro[:240], intro[:240]))
+    for heading, text in reader.lists:
+        if PHILOSOPHY_HEADING.search(heading) and content_units(text) >= 8:
+            found.append(ItemDraft("introduction", text[:240], f"{heading}：{text}"[:240]))
     industry = INDUSTRY_MARK.search(visible)
     if industry:
         found.append(ItemDraft("industry", industry.group(1), industry.group(0)[:80]))
-    history = _history(reader.paragraphs)
+    history = _history([reader.description, *reader.h1, *reader.paragraphs])
     if history:
         found.append(ItemDraft("history", history[:240], history[:240]))
     products = []

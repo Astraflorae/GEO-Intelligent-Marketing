@@ -359,6 +359,63 @@ def test_redirect_chain_is_stored() -> None:
         _drop(merchant_id)
 
 
+def test_header_images_do_not_drop_page_body() -> None:
+    from app.knowledge.passages import clean_text
+
+    html = """<html><body><header class="header"><img src="/logo.png" alt="logo"><nav>关于</nav></header>
+    <section><p>奈雪的茶首店于2015年11月在深圳卓越世纪开业，这是品牌公开的发展历程。</p></section></body></html>"""
+    text = clean_text(html)
+    assert "2015" in text
+    assert "深圳卓越世纪" in text
+
+
+def test_extracts_year_founded_and_ignores_section_titles_as_brand() -> None:
+    from app.knowledge.extract_info import extract_items
+
+    html = """<html><head><meta property="og:site_name" content="百果园">
+    <meta name="description" content="水果零售企业"></head>
+    <body><h1>创始人介绍</h1><p>百果园2001年成立于深圳，是一家水果零售企业。</p>
+    <h2>产品</h2><ul><li>进口鲜果</li></ul></body></html>"""
+    items = extract_items(html)
+    brands = [item.content for item in items if item.kind == "brand_name"]
+    assert brands == ["百果园"]
+    histories = [item.content for item in items if item.kind == "history"]
+    assert histories and "2001" in histories[0]
+    assert any(item.content == "进口鲜果" for item in items if item.kind == "products")
+
+
+def test_store_query_links_are_skipped_for_about_pages() -> None:
+    home = """<!doctype html><html><body>
+    <a href="/about">关于</a>
+    <a href="/history">历程</a>
+    <a href="/stores?categoryId=1&storeId=2">门店</a>
+    <a href="/stores">门店列表</a>
+    <p>示例茶饮创始于2015年。</p>
+    </body></html>"""
+    fetcher = CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, home),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain"),
+            f"{ROOT}/about": _page(f"{ROOT}/about", 200, "<p>关于品牌</p>"),
+            f"{ROOT}/history": _page(f"{ROOT}/history", 200, "<p>发展历程</p>"),
+            f"{ROOT}/stores": _page(f"{ROOT}/stores", 200, "<p>门店列表页</p>"),
+        }
+    )
+    outcome = crawl_site(f"{ROOT}/", fetcher, None)
+    urls = [page.url for page in outcome.pages]
+    assert f"{ROOT}/history" in urls
+    assert f"{ROOT}/about" in urls
+    assert all("storeId" not in page.url for page in outcome.pages)
+
+
+def test_looks_like_document_rejects_brotli_garbage() -> None:
+    from app.diagnosis.fetch import _looks_like_document
+
+    assert _looks_like_document("<!DOCTYPE html><html></html>")
+    assert _looks_like_document("User-agent: *\nDisallow: /secret\n")
+    assert not _looks_like_document("\x1b\x01PUUU compressed-bytes")
+
+
 def test_haidilao_history_comes_from_the_rendered_page() -> None:
     pages = crawl_site("https://www.haidilao.com/", SafeFetcher(), PlaywrightRenderer()).pages
     home = pages[0]

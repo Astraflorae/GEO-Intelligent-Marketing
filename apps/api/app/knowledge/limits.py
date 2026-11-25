@@ -1,8 +1,8 @@
 """采集边界。只覆盖商家官网的少量页面，不是通用搜索。"""
 
-MAX_PAGES = 6
+MAX_PAGES = 10
 MAX_DEPTH = 1
-MAX_RENDERS = 2
+MAX_RENDERS = 4
 
 KINDS: tuple[tuple[str, str], ...] = (
     ("brand_name", "品牌名称"),

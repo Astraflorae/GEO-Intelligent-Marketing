@@ -70,7 +70,7 @@ def retrieve_hybrid(
     stats.embed_status = embedding_status()
     stats.vector_passages = len(vector_hits)
     if specific and not any(_contains_specific(hit.content, specific) for hit in [*structured, *keyword_hits, *vector_hits]):
-        vector_hits = [hit for hit in vector_hits if hit.score >= 0.70]
+        vector_hits = [hit for hit in vector_hits if hit.score >= VECTOR_FLOOR]
     fused = _fuse([structured, keyword_hits, vector_hits], processed, limit)
     message = "没有找到相关知识。没有生成答案。" if not fused else "结果包含结构化知识和未经审核的网页正文。"
     if stats.embed_status == "skip":

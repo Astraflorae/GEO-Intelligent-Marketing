@@ -17,9 +17,48 @@ from app.knowledge.passages import clean_text
 from app.knowledge.extract_info import ItemDraft, extract_items
 from app.knowledge.limits import MAX_DEPTH, MAX_PAGES, MAX_RENDERS
 
-INTEREST = ("关于", "品牌", "联系", "门店", "问题", "about", "contact", "store", "faq", "service")
+INTEREST = (
+    "关于",
+    "品牌",
+    "联系",
+    "门店",
+    "问题",
+    "简介",
+    "介绍",
+    "历程",
+    "历史",
+    "创始",
+    "理念",
+    "about",
+    "contact",
+    "store",
+    "faq",
+    "service",
+    "history",
+    "brand",
+    "story",
+    "founder",
+    "intro",
+    "company",
+    "csr",
+)
+STRONG_INTEREST = (
+    "history",
+    "about",
+    "brand",
+    "founder",
+    "story",
+    "intro",
+    "历程",
+    "简介",
+    "关于",
+    "创始",
+    "品牌",
+    "introduction",
+)
 SKIP_PARTS = ("/login", "/signin", "/signup", "/register", "/account", "/cart", "/checkout", "/wp-admin", "/wp-login", "/search")
 SKIP_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".pdf", ".zip", ".css", ".js", ".mp4")
+SKIP_QUERY = ("storeid=", "categoryid=", "productid=", "skuid=", "utm_", "from=")
 
 
 @dataclass
@@ -82,7 +121,7 @@ def crawl_site(start_url: str, fetcher: Fetcher, renderer: Renderer | None = Non
     planned = len(chosen) + len(blocked[:3])
     progress(robots_note or "正在采集页面", planned, 0, None)
     pages: list[PageDraft] = []
-    for index, (url, depth) in enumerate(chosen, start=1):
+    for index, (url, depth) in enumerate(_render_first(chosen), start=1):
         progress(f"正在采集第 {index} 页", planned, index - 1, None)
         if index == 1 or url == landed or url.rstrip("/") == start_url.rstrip("/"):
             page = _page_from(start_url if index == 1 else url, depth, home, home_html, home_mode)
@@ -161,7 +200,7 @@ def _choose(start: str, links: list[str], sitemap: list[str], robots_text: str |
     blocked: list[str] = []
     if expand:
         pool = sitemap + links
-        pool.sort(key=lambda item: (0 if any(word in item.lower() for word in INTEREST) else 1, len(item)))
+        pool.sort(key=lambda item: (_link_rank(item), len(item)))
         for raw in pool:
             url = _normalize(raw)
             if not url or not same_host(start, url) or url in ordered or url in blocked:
@@ -176,6 +215,25 @@ def _choose(start: str, links: list[str], sitemap: list[str], robots_text: str |
                 break
     paired = [(url, 0 if index == 0 else min(1, MAX_DEPTH)) for index, url in enumerate(ordered[:MAX_PAGES])]
     return paired, blocked
+
+
+def _link_rank(url: str) -> int:
+    lowered = url.lower()
+    if any(word in lowered for word in STRONG_INTEREST):
+        return 0
+    if any(word in lowered for word in INTEREST):
+        return 1
+    if urlsplit(url).query:
+        return 3
+    return 2
+
+
+def _render_first(chosen: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    if len(chosen) <= 1:
+        return chosen
+    home, rest = chosen[0], chosen[1:]
+    rest.sort(key=lambda item: (_link_rank(item[0]), len(item[0])))
+    return [home, *rest]
 
 
 def _robots_document(page: FetchResult) -> str:
@@ -194,8 +252,12 @@ def _allowed(robots_text: str, url: str) -> bool:
 
 
 def _skip(url: str) -> bool:
-    path = urlsplit(url).path.lower()
+    parts = urlsplit(url)
+    path = parts.path.lower()
+    query = parts.query.lower()
     if any(part in path for part in SKIP_PARTS):
+        return True
+    if any(token in query for token in SKIP_QUERY):
         return True
     return path.endswith(SKIP_EXT)
 
