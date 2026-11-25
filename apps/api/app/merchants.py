@@ -1,4 +1,7 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -6,8 +9,23 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import get_db
 from app.knowledge.display import LABEL_OK
 from app.knowledge.credibility import item_display_label, score_library
-from app.models import INDUSTRIES, Competitor, CrawlJob, DiagnosisReport, KnowledgeItem, KnowledgeLibrary, Merchant, MonitoringTask, PagePassage
+from app.models import (
+    INDUSTRIES,
+    Competitor,
+    Conversation,
+    CrawlJob,
+    DiagnosisReport,
+    KnowledgeItem,
+    KnowledgeLibrary,
+    Merchant,
+    MonitoringTask,
+    PagePassage,
+    RetrievalQuery,
+)
 from app.schemas import MerchantIn, MerchantOut
+
+CONFIRM_DELETE = "确认删除"
+CONFIRM_CLEAR_ALL = "清空全部商家"
 
 router = APIRouter(prefix="/merchants", tags=["merchants"])
 
@@ -61,6 +79,135 @@ def count_merchants(db: Session = Depends(get_db)) -> dict[str, int]:
     return {"total": total or 0}
 
 
+class MerchantIdsIn(BaseModel):
+    merchant_ids: list[UUID] = Field(default_factory=list, max_length=500)
+    confirm: str = ""
+
+
+def _merchants_by_ids(db: Session, ids: list[str] | None) -> list[Merchant]:
+    statement = select(Merchant).options(selectinload(Merchant.competitors)).order_by(Merchant.created_at.asc(), Merchant.id.asc())
+    if ids is not None:
+        if not ids:
+            return []
+        statement = statement.where(Merchant.id.in_(ids))
+    return list(db.scalars(statement).all())
+
+
+def _impact(db: Session, merchants: list[Merchant]) -> dict[str, object]:
+    relations = [_relations(db, merchant) for merchant in merchants]
+    def total(key: str) -> int:
+        return sum(int(row[key] or 0) for row in relations)
+
+    return {
+        "merchant_count": len(merchants),
+        "names": [merchant.name for merchant in merchants],
+        "knowledge_items": total("knowledge_items"),
+        "passages": total("passages"),
+        "crawl_jobs": total("crawl_jobs"),
+        "diagnosis_reports": total("diagnosis_reports"),
+        "monitoring_tasks": total("monitoring_tasks"),
+        "conversations": total("conversations"),
+        "retrieval_queries": total("retrieval_queries"),
+        "deleted": [
+            f"商家 {len(merchants)} 个（含竞品）",
+            f"结构化知识 {total('knowledge_items')} 条",
+            f"网页正文 {total('passages')} 块",
+            f"采集记录 {total('crawl_jobs')} 次",
+            f"诊断报告 {total('diagnosis_reports')} 份",
+            f"监测任务 {total('monitoring_tasks')} 个",
+            f"这些商家的对话 {total('conversations')} 段",
+            f"这些商家的检索记录 {total('retrieval_queries')} 条",
+        ],
+        "kept": [
+            "未选中的其他商家及其知识",
+            "数据库表结构、索引与 alembic 修订",
+            "服务端配置与 .env（含密钥，不会删除）",
+            "V4 诊断规则与监测平台名单",
+        ],
+        "note": "清空知识库可以只删资料并保留商家。删除商家会连带该商家的知识、采集、诊断、监测任务和对话。不会删表、不会改配置文件。",
+    }
+
+
+def _purge_merchant(db: Session, merchant: Merchant) -> None:
+    running = db.scalar(select(CrawlJob.id).where(CrawlJob.merchant_id == merchant.id, CrawlJob.status == "running"))
+    if running is not None:
+        raise HTTPException(status_code=409, detail=f"「{merchant.name}」采集还在进行，不能删除。")
+    for row in list(db.scalars(select(Conversation).where(Conversation.merchant_id == merchant.id)).all()):
+        db.delete(row)
+    for row in list(db.scalars(select(RetrievalQuery).where(RetrievalQuery.merchant_id == merchant.id)).all()):
+        db.delete(row)
+    for row in list(db.scalars(select(DiagnosisReport).where(DiagnosisReport.merchant_id == merchant.id)).all()):
+        db.delete(row)
+    tasks = list(
+        db.scalars(
+            select(MonitoringTask)
+            .options(selectinload(MonitoringTask.prompts), selectinload(MonitoringTask.platforms))
+            .where(MonitoringTask.merchant_id == merchant.id)
+        ).all()
+    )
+    for row in tasks:
+        db.delete(row)
+    db.flush()
+    library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
+    if library is not None:
+        items = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)).all())
+        passages = list(db.scalars(select(PagePassage).where(PagePassage.library_id == library.id)).all())
+        jobs = list(db.scalars(select(CrawlJob).where(CrawlJob.merchant_id == merchant.id)).all())
+        for passage in passages:
+            db.delete(passage)
+        for item in items:
+            item.job_id = None
+            item.page_id = None
+        db.flush()
+        for item in items:
+            db.delete(item)
+        db.flush()
+        for job in jobs:
+            db.delete(job)
+        db.flush()
+        db.delete(library)
+        db.flush()
+    db.delete(merchant)
+
+
+@router.post("/impact")
+def merchant_impact(payload: MerchantIdsIn, db: Session = Depends(get_db)) -> dict[str, object]:
+    ids = [str(item) for item in payload.merchant_ids] if payload.merchant_ids else None
+    merchants = _merchants_by_ids(db, ids)
+    if payload.merchant_ids and len(merchants) != len(set(ids or [])):
+        raise HTTPException(status_code=404, detail="有商家没有找到。")
+    return _impact(db, merchants)
+
+
+@router.post("/batch-delete")
+def batch_delete_merchants(payload: MerchantIdsIn, db: Session = Depends(get_db)) -> dict[str, object]:
+    if not payload.merchant_ids:
+        raise HTTPException(status_code=422, detail="请选择要删除的商家。")
+    if payload.confirm != CONFIRM_DELETE:
+        raise HTTPException(status_code=422, detail="请输入「确认删除」以确认。")
+    ids = [str(item) for item in payload.merchant_ids]
+    merchants = _merchants_by_ids(db, ids)
+    if len(merchants) != len(set(ids)):
+        raise HTTPException(status_code=404, detail="有商家没有找到。")
+    impact = _impact(db, merchants)
+    for merchant in merchants:
+        _purge_merchant(db, merchant)
+    db.commit()
+    return {"deleted": len(merchants), "impact": impact}
+
+
+@router.post("/clear")
+def clear_all_merchants(payload: MerchantIdsIn, db: Session = Depends(get_db)) -> dict[str, object]:
+    if payload.confirm != CONFIRM_CLEAR_ALL:
+        raise HTTPException(status_code=422, detail="请输入「清空全部商家」以确认。")
+    merchants = _merchants_by_ids(db, None)
+    impact = _impact(db, merchants)
+    for merchant in merchants:
+        _purge_merchant(db, merchant)
+    db.commit()
+    return {"deleted": len(merchants), "impact": impact}
+
+
 def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
     library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
     stored = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)).all()) if library else []
@@ -81,6 +228,8 @@ def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
     jobs = int(db.scalar(select(func.count()).select_from(CrawlJob).where(CrawlJob.merchant_id == merchant.id)) or 0)
     tasks = int(db.scalar(select(func.count()).select_from(MonitoringTask).where(MonitoringTask.merchant_id == merchant.id)) or 0)
     reports = int(db.scalar(select(func.count()).select_from(DiagnosisReport).where(DiagnosisReport.merchant_id == merchant.id)) or 0)
+    conversations = int(db.scalar(select(func.count()).select_from(Conversation).where(Conversation.merchant_id == merchant.id)) or 0)
+    retrieval_queries = int(db.scalar(select(func.count()).select_from(RetrievalQuery).where(RetrievalQuery.merchant_id == merchant.id)) or 0)
     blockers: list[str] = []
     if tasks:
         blockers.append(f"监测任务 {tasks} 个")
@@ -102,7 +251,25 @@ def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
         "crawl_jobs": jobs,
         "monitoring_tasks": tasks,
         "diagnosis_reports": reports,
+        "conversations": conversations,
+        "retrieval_queries": retrieval_queries,
         "blockers": blockers,
+        "deleted": [
+            "商家目录行与竞品",
+            f"结构化知识 {items} 条",
+            f"网页正文 {passages} 块",
+            f"采集记录 {jobs} 次",
+            f"诊断报告 {reports} 份",
+            f"监测任务 {tasks} 个",
+            f"该商家对话 {conversations} 段",
+            f"该商家检索记录 {retrieval_queries} 条",
+        ],
+        "kept": [
+            "其他商家及其知识",
+            "数据库表结构与 alembic",
+            "服务配置与 .env",
+            "监测平台名单与诊断规则",
+        ],
         "detail": detail,
     }
 

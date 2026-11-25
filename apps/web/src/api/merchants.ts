@@ -88,8 +88,27 @@ export type MerchantRelations = {
   crawl_jobs: number;
   monitoring_tasks: number;
   diagnosis_reports: number;
+  conversations?: number;
+  retrieval_queries?: number;
   blockers: string[];
+  deleted?: string[];
+  kept?: string[];
   detail: string;
+};
+
+export type MerchantImpact = {
+  merchant_count: number;
+  names: string[];
+  knowledge_items: number;
+  passages: number;
+  crawl_jobs: number;
+  diagnosis_reports: number;
+  monitoring_tasks: number;
+  conversations: number;
+  retrieval_queries: number;
+  deleted: string[];
+  kept: string[];
+  note: string;
 };
 
 export function getMerchantRelations(id: string) {
@@ -98,4 +117,28 @@ export function getMerchantRelations(id: string) {
 
 export function deleteMerchant(id: string) {
   return request<void>(`/api/merchants/${id}`, { method: "DELETE" });
+}
+
+export function merchantImpact(ids: string[]) {
+  return request<MerchantImpact>("/api/merchants/impact", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ merchant_ids: ids }),
+  });
+}
+
+export function batchDeleteMerchants(ids: string[], confirm: string) {
+  return request<{ deleted: number; impact: MerchantImpact }>("/api/merchants/batch-delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ merchant_ids: ids, confirm }),
+  });
+}
+
+export function clearAllMerchants(confirm: string) {
+  return request<{ deleted: number; impact: MerchantImpact }>("/api/merchants/clear", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ confirm }),
+  });
 }

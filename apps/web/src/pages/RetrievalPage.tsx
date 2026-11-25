@@ -24,8 +24,11 @@ import {
   type RetrievalHistory,
   type RetrievalResult,
 } from "../api/retrieval";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Drawer } from "../components/Drawer";
 import { ease } from "../motion";
+
+type RetrievalDialog = "conversation" | "conversations" | "message" | "history" | "histories" | null;
 
 const METHODS = { keyword: "关键词基线", vector: "向量", hybrid: "混合" } as const;
 const STATUS = { completed: "完成", failed: "调用失败", unconfigured: "尚未配置模型", no_knowledge: "知识库没有可靠资料" } as const;
@@ -67,6 +70,10 @@ export function RetrievalPage() {
   const [evidenceFor, setEvidenceFor] = useState("");
   const [debug, setDebug] = useState(false);
   const [expanded, setExpanded] = useState<HitDetail | null>(null);
+  const [dialog, setDialog] = useState<RetrievalDialog>(null);
+  const [pendingMessage, setPendingMessage] = useState("");
+  const [pendingHistory, setPendingHistory] = useState("");
+  const [dialogBusy, setDialogBusy] = useState(false);
 
   useEffect(() => {
     listMerchants({})
@@ -176,46 +183,27 @@ export function RetrievalPage() {
 
   async function removeConversation() {
     if (!conversationId || asking) return;
-    if (!window.confirm("删除这段对话及其消息、引用记录。商家知识和采集记录不会改变。")) return;
-    await deleteConversation(conversationId);
-    setConversations((items) => items.filter((item) => item.id !== conversationId));
-    setConversationId("");
-    setMessages([]);
-    setEvidenceFor("");
+    setDialog("conversation");
   }
 
   async function removeAllConversations() {
     if (asking) return;
-    if (!window.confirm("将删除当前范围的对话、消息和引用记录。商家知识库、采集记录和已经保存的知识不会改变。")) return;
-    const typed = window.prompt("请输入「确认清空」以清空问答历史", "");
-    if (typed !== "确认清空") return;
-    await clearConversations(typed, merchantId || undefined);
-    setConversations([]);
-    setConversationId("");
-    setMessages([]);
-    setEvidenceFor("");
+    setDialog("conversations");
   }
 
   async function removeOneMessage(id: string) {
     if (asking || id.startsWith("live-") || id.startsWith("user-") || id.startsWith("assistant-")) return;
-    if (!window.confirm("只删除这一条消息。如果它是回答，连同引用记录一起删除。商家知识不会改变。")) return;
-    await deleteMessage(id);
-    setMessages((items) => items.filter((item) => item.id !== id));
-    if (evidenceFor === id) setEvidenceFor("");
+    setPendingMessage(id);
+    setDialog("message");
   }
 
   async function removeHistory(id: string) {
-    if (!window.confirm("只删除这一条检索记录，不删除知识本身。")) return;
-    await deleteRetrievalHistory(id);
-    setHistory((items) => items.filter((item) => item.id !== id));
+    setPendingHistory(id);
+    setDialog("history");
   }
 
   async function removeAllHistory() {
-    if (!window.confirm("将清空检索记录。商家知识、采集记录和对话不会改变。")) return;
-    const typed = window.prompt("请输入「确认清空」以清空检索历史", "");
-    if (typed !== "确认清空") return;
-    await clearRetrievalHistory(typed, merchantId || undefined);
-    setHistory([]);
+    setDialog("histories");
   }
 
   function hostOf(url: string) {
@@ -425,6 +413,112 @@ export function RetrievalPage() {
         </div>
       )}
       <EvidenceDrawer message={messages.find((item) => item.id === evidenceFor) ?? null} onClose={() => setEvidenceFor("")} />
+      <ConfirmDialog
+        open={dialog === "conversation"}
+        title="删除这段对话"
+        body="删除这段对话及其消息、引用记录。商家知识和采集记录不会改变。"
+        deleted={["当前对话、消息、引用快照"]}
+        kept={["商家知识", "采集记录", "其他对话"]}
+        danger
+        confirmLabel="删除对话"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (!conversationId) return;
+          setDialogBusy(true);
+          deleteConversation(conversationId)
+            .then(() => {
+              setConversations((items) => items.filter((item) => item.id !== conversationId));
+              setConversationId("");
+              setMessages([]);
+              setEvidenceFor("");
+              setDialog(null);
+            })
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === "conversations"}
+        title="清空问答历史"
+        body="将删除当前范围的对话、消息和引用记录。商家知识库、采集记录和已经保存的知识不会改变。"
+        phrase="确认清空"
+        danger
+        secondConfirm
+        confirmLabel="清空对话"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          setDialogBusy(true);
+          clearConversations("确认清空", merchantId || undefined)
+            .then(() => {
+              setConversations([]);
+              setConversationId("");
+              setMessages([]);
+              setEvidenceFor("");
+              setDialog(null);
+            })
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === "message"}
+        title="删除这条消息"
+        body="只删除这一条消息。如果它是回答，连同引用记录一起删除。商家知识不会改变。"
+        confirmLabel="删除消息"
+        busy={dialogBusy}
+        onCancel={() => { setDialog(null); setPendingMessage(""); }}
+        onConfirm={() => {
+          const id = pendingMessage;
+          setDialogBusy(true);
+          deleteMessage(id)
+            .then(() => {
+              setMessages((items) => items.filter((item) => item.id !== id));
+              if (evidenceFor === id) setEvidenceFor("");
+              setDialog(null);
+              setPendingMessage("");
+            })
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === "history"}
+        title="删除检索记录"
+        body="只删除这一条检索记录，不删除知识本身。"
+        confirmLabel="删除记录"
+        busy={dialogBusy}
+        onCancel={() => { setDialog(null); setPendingHistory(""); }}
+        onConfirm={() => {
+          const id = pendingHistory;
+          setDialogBusy(true);
+          deleteRetrievalHistory(id)
+            .then(() => {
+              setHistory((items) => items.filter((item) => item.id !== id));
+              setDialog(null);
+              setPendingHistory("");
+            })
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === "histories"}
+        title="清空检索记录"
+        body="将清空检索记录。商家知识、采集记录和对话不会改变。"
+        phrase="确认清空"
+        danger
+        secondConfirm
+        confirmLabel="清空检索"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          setDialogBusy(true);
+          clearRetrievalHistory("确认清空", merchantId || undefined)
+            .then(() => {
+              setHistory([]);
+              setDialog(null);
+            })
+            .finally(() => setDialogBusy(false));
+        }}
+      />
     </div>
   );
 }

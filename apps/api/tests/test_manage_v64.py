@@ -21,6 +21,8 @@ def _drop(merchant_id: str) -> None:
         connection.execute(text("delete from conversations where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from retrieval_queries where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from page_passages where merchant_id = :id"), {"id": merchant_id})
+        connection.execute(text("update knowledge_items set conflict_group_id = null where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
+        connection.execute(text("delete from knowledge_conflicts where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
         connection.execute(text("delete from knowledge_items where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
         connection.execute(text("delete from knowledge_libraries where merchant_id = :id"), {"id": merchant_id})
         connection.execute(text("delete from merchants where id = :id"), {"id": merchant_id})
@@ -83,6 +85,51 @@ def test_clear_confirm_and_isolation() -> None:
         assert updated.status_code == 200
         assert updated.json()["city"] == "宁波"
         assert updated.json()["name"] == "清空乙改名"
+    finally:
+        for merchant_id in ids:
+            _drop(merchant_id)
+
+
+def test_merchant_impact_batch_delete_does_not_wipe_others() -> None:
+    a = client.post("/api/merchants", json={"name": "批删甲", "site": "https://batch-a.example/", "industry": "餐饮", "city": "杭州", "competitors": []}).json()
+    b = client.post("/api/merchants", json={"name": "批删乙", "site": "https://batch-b.example/", "industry": "餐饮", "city": "杭州", "competitors": []}).json()
+    ids = [a["id"], b["id"]]
+    try:
+        db = SessionLocal()
+        lib = KnowledgeLibrary(merchant_id=a["id"])
+        db.add(lib)
+        db.flush()
+        db.add(KnowledgeItem(library_id=lib.id, kind="history", content="批删甲创立于2001年。", evidence="2001", review_status="pending", source_url="https://batch-a.example/about"))
+        db.add(Conversation(merchant_id=a["id"], title="甲对话"))
+        db.commit()
+        db.close()
+        impact = client.post("/api/merchants/impact", json={"merchant_ids": [a["id"]]})
+        assert impact.status_code == 200, impact.text
+        body = impact.json()
+        assert body["merchant_count"] == 1
+        assert body["knowledge_items"] == 1
+        assert body["conversations"] == 1
+        assert any("结构化知识" in item for item in body["deleted"])
+        assert any(".env" in item for item in body["kept"])
+        denied = client.post("/api/merchants/batch-delete", json={"merchant_ids": [a["id"]], "confirm": "错"})
+        assert denied.status_code == 422
+        still = client.get("/api/merchants").json()
+        assert any(item["id"] == a["id"] for item in still)
+        assert any(item["id"] == b["id"] for item in still)
+        restrict = client.delete(f"/api/merchants/{a['id']}")
+        assert restrict.status_code == 409
+        gone = client.post("/api/merchants/batch-delete", json={"merchant_ids": [a["id"]], "confirm": "确认删除"})
+        assert gone.status_code == 200, gone.text
+        assert gone.json()["deleted"] == 1
+        leftover = client.get("/api/merchants").json()
+        assert all(item["id"] != a["id"] for item in leftover)
+        assert any(item["id"] == b["id"] for item in leftover)
+        before = client.get("/api/merchants/count").json()["total"]
+        blocked_all = client.post("/api/merchants/clear", json={"confirm": "错"})
+        assert blocked_all.status_code == 422
+        after = client.get("/api/merchants/count").json()["total"]
+        assert after == before
+        assert client.get("/api/merchants/count").json()["total"] >= 1
     finally:
         for merchant_id in ids:
             _drop(merchant_id)
