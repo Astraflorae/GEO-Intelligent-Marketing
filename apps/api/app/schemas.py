@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.adapters import platform_names
+from app.monitor.catalog import platform_ids
 from app.models import INDUSTRIES
 
 SITE_PATTERN = re.compile(r"^https?://.+")
@@ -117,7 +117,7 @@ class TaskIn(BaseModel):
     @classmethod
     def clean_platforms(cls, value: list[str]) -> list[str]:
         names = _unique_text(value, limit=40, empty_message="请至少选择一个平台。")
-        allowed = set(platform_names())
+        allowed = set(platform_ids())
         unknown = [name for name in names if name not in allowed]
         if unknown:
             raise ValueError("所选平台不在可配置名单中。")

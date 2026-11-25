@@ -21,6 +21,11 @@ from app.models import (
     KnowledgeLibrary,
     Merchant,
     MessageSource,
+    BrandAlias,
+    MonitorBatch,
+    MonitorExperiment,
+    MonitorQuestion,
+    MonitorRun,
     MonitoringPlatform,
     MonitoringPrompt,
     MonitoringTask,
@@ -127,7 +132,7 @@ def _impact(db: Session, merchants: list[Merchant]) -> dict[str, object]:
             "未选中的其他商家及其知识",
             "数据库表结构、索引与 alembic 修订",
             "服务端配置与 .env（含密钥，不会删除）",
-            "V4 诊断规则与监测平台名单",
+            "V7 监测平台名单与适配器代码",
         ],
         "note": "清空知识库可以只删资料并保留商家。删除商家会连带该商家的知识、采集、诊断、监测任务和对话。不会删表、不会改配置文件。",
     }
@@ -153,6 +158,11 @@ def _purge_merchant(db: Session, merchant: Merchant) -> None:
     db.execute(delete(RetrievalQuery).where(RetrievalQuery.merchant_id == mid))
     db.execute(delete(DiagnosisCheck).where(DiagnosisCheck.report_id.in_(reports)))
     db.execute(delete(DiagnosisReport).where(DiagnosisReport.merchant_id == mid))
+    db.execute(delete(MonitorRun).where(MonitorRun.merchant_id == mid))
+    db.execute(delete(MonitorBatch).where(MonitorBatch.merchant_id == mid))
+    db.execute(delete(MonitorQuestion).where(MonitorQuestion.merchant_id == mid))
+    db.execute(delete(MonitorExperiment).where(MonitorExperiment.merchant_id == mid))
+    db.execute(delete(BrandAlias).where(BrandAlias.merchant_id == mid))
     db.execute(delete(MonitoringPrompt).where(MonitoringPrompt.task_id.in_(tasks)))
     db.execute(delete(MonitoringPlatform).where(MonitoringPlatform.task_id.in_(tasks)))
     db.execute(delete(MonitoringTask).where(MonitoringTask.merchant_id == mid))

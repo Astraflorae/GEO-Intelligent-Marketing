@@ -1,0 +1,693 @@
+from __future__ import annotations
+
+import csv
+import io
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db import get_db
+from app.models import (
+    BrandAlias,
+    Merchant,
+    MonitorBatch,
+    MonitorExperiment,
+    MonitorQuestion,
+    MonitorRun,
+    MonitoringPlatform,
+    MonitoringPrompt,
+    MonitoringTask,
+)
+from app.monitor.adapters import admit_platforms, describe_platforms
+from app.monitor.cost import estimate_runs
+from app.monitor.metrics import summarize
+from app.monitor.questions import (
+    contains_placeholder,
+    dedupe,
+    generate_questions,
+    kb_context,
+    llm_organic,
+    usable,
+)
+from app.monitor.service import create_runs, request_cancel, spawn_batch
+from app.schemas import TaskIn, TaskOut
+
+router = APIRouter(prefix="/monitoring", tags=["monitoring"])
+TASK_STATUS = "configured"
+
+
+def _clean_keyword(value: str) -> str:
+    return value.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _load_task(task_id: str, db: Session) -> MonitoringTask:
+    task = db.scalar(
+        select(MonitoringTask)
+        .options(
+            selectinload(MonitoringTask.prompts),
+            selectinload(MonitoringTask.platforms),
+            selectinload(MonitoringTask.merchant),
+            selectinload(MonitoringTask.questions),
+        )
+        .where(MonitoringTask.id == task_id)
+    )
+    if task is None:
+        raise HTTPException(status_code=404, detail="监测任务不存在。")
+    return task
+
+
+def _to_out(task: MonitoringTask) -> TaskOut:
+    return TaskOut(
+        id=task.id,
+        merchant_id=task.merchant_id,
+        merchant_name=task.merchant.name,
+        task_name=task.task_name,
+        status=task.status,
+        description=task.description,
+        prompts=[item.prompt_text for item in task.prompts],
+        platforms=[item.platform_name for item in task.platforms],
+        created_at=task.created_at,
+        updated_at=task.updated_at,
+    )
+
+
+def _fill_children(task: MonitoringTask, body: TaskIn, merchant: Merchant) -> None:
+    task.prompts = [MonitoringPrompt(prompt_text=text, sort_order=index) for index, text in enumerate(body.prompts)]
+    task.platforms = [MonitoringPlatform(platform_name=name, sort_order=index) for index, name in enumerate(body.platforms)]
+    task.questions = [
+        MonitorQuestion(
+            merchant_id=merchant.id,
+            question_type="brand" if merchant.name in text else "industry_rec",
+            text=text,
+            include_brand_name=merchant.name in text,
+            sort_order=index,
+        )
+        for index, text in enumerate(body.prompts)
+    ]
+
+
+def _replace_children(task: MonitoringTask, body: TaskIn, merchant: Merchant, db: Session) -> None:
+    task.prompts.clear()
+    task.platforms.clear()
+    task.questions.clear()
+    db.flush()
+    _fill_children(task, body, merchant)
+
+
+@router.get("/platforms")
+def list_platforms() -> list[dict]:
+    return describe_platforms()
+
+
+@router.get("/tasks", response_model=list[TaskOut])
+def list_tasks(q: str = "", merchant_id: str = "", status: str = "", db: Session = Depends(get_db)) -> list[TaskOut]:
+    if status and status != TASK_STATUS:
+        raise HTTPException(status_code=422, detail="请选择任务状态。")
+    statement = (
+        select(MonitoringTask)
+        .join(Merchant)
+        .options(
+            selectinload(MonitoringTask.prompts),
+            selectinload(MonitoringTask.platforms),
+            selectinload(MonitoringTask.merchant),
+        )
+        .order_by(MonitoringTask.created_at.desc(), MonitoringTask.id.desc())
+    )
+    if merchant_id:
+        statement = statement.where(MonitoringTask.merchant_id == merchant_id)
+    if status:
+        statement = statement.where(MonitoringTask.status == status)
+    keyword = _clean_keyword(q)
+    if keyword:
+        pattern = f"%{keyword}%"
+        prompt_match = (
+            select(MonitoringPrompt.id)
+            .where(MonitoringPrompt.task_id == MonitoringTask.id, MonitoringPrompt.prompt_text.ilike(pattern, escape="\\"))
+            .exists()
+        )
+        statement = statement.where(or_(MonitoringTask.task_name.ilike(pattern, escape="\\"), Merchant.name.ilike(pattern, escape="\\"), prompt_match))
+    return [_to_out(row) for row in db.scalars(statement).unique().all()]
+
+
+@router.post("/tasks", response_model=TaskOut, status_code=201)
+def create_task(body: TaskIn, db: Session = Depends(get_db)) -> TaskOut:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    task = MonitoringTask(merchant_id=str(body.merchant_id), task_name=body.task_name, status=TASK_STATUS, description=body.description)
+    _fill_children(task, body, merchant)
+    db.add(task)
+    db.commit()
+    return _to_out(_load_task(task.id, db))
+
+
+@router.get("/tasks/{task_id}", response_model=TaskOut)
+def get_task(task_id: str, db: Session = Depends(get_db)) -> TaskOut:
+    return _to_out(_load_task(task_id, db))
+
+
+@router.put("/tasks/{task_id}", response_model=TaskOut)
+def update_task(task_id: str, body: TaskIn, db: Session = Depends(get_db)) -> TaskOut:
+    task = _load_task(task_id, db)
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    task.merchant_id = str(body.merchant_id)
+    task.task_name = body.task_name
+    task.description = body.description
+    task.status = TASK_STATUS
+    task.updated_at = datetime.now(timezone.utc)
+    _replace_children(task, body, merchant, db)
+    db.commit()
+    return _to_out(_load_task(task.id, db))
+
+
+@router.delete("/tasks/{task_id}", status_code=204)
+def delete_task(task_id: str, db: Session = Depends(get_db)) -> Response:
+    task = _load_task(task_id, db)
+    db.delete(task)
+    db.commit()
+    return Response(status_code=204)
+
+
+class QuestionIn(BaseModel):
+    merchant_id: UUID
+    task_id: UUID | None = None
+    question_type: str
+    text: str = Field(max_length=400)
+    include_brand_name: bool = False
+    audience: str = ""
+    product: str = ""
+    location: str = ""
+    version: int = 1
+
+
+class GenerateIn(BaseModel):
+    merchant_id: UUID
+    task_id: UUID | None = None
+    audience: str = ""
+    product: str = ""
+    location: str = ""
+    include_brand: bool = False
+    family: str = "organic"
+    replace: bool = False
+    source: str = "auto"
+
+
+def _question_out(row: MonitorQuestion) -> dict:
+    return {
+        "id": row.id,
+        "merchant_id": row.merchant_id,
+        "task_id": row.task_id,
+        "question_type": row.question_type,
+        "text": row.text,
+        "include_brand_name": row.include_brand_name,
+        "audience": row.audience,
+        "product": row.product,
+        "location": row.location,
+        "version": row.version,
+        "sort_order": row.sort_order,
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+    }
+
+
+@router.get("/questions")
+def list_questions(merchant_id: str = "", task_id: str = "", db: Session = Depends(get_db)) -> list[dict]:
+    statement = select(MonitorQuestion).order_by(MonitorQuestion.sort_order, MonitorQuestion.created_at)
+    if merchant_id:
+        statement = statement.where(MonitorQuestion.merchant_id == merchant_id)
+    if task_id:
+        statement = statement.where(MonitorQuestion.task_id == task_id)
+    return [_question_out(row) for row in db.scalars(statement)]
+
+
+@router.post("/questions", status_code=201)
+def create_question(body: QuestionIn, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    if body.question_type not in {"brand", "industry_rec", "geo_rec", "product_rec", "competitor", "decision"}:
+        raise HTTPException(status_code=422, detail="请选择问题类型。")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="请填写问题。")
+    if contains_placeholder(text):
+        raise HTTPException(status_code=422, detail="问题里不要写入「未填写」或「主力产品」这类占位词。")
+    if not body.include_brand_name and merchant.name and merchant.name in text and body.question_type != "brand":
+        raise HTTPException(status_code=422, detail="自然问句不应包含商家名。品牌直问请单独生成。")
+    question = MonitorQuestion(
+        merchant_id=str(body.merchant_id),
+        task_id=str(body.task_id) if body.task_id else None,
+        question_type=body.question_type,
+        text=text,
+        include_brand_name=body.include_brand_name,
+        audience=body.audience.strip(),
+        product=body.product.strip(),
+        location=body.location.strip(),
+        version=body.version,
+    )
+    db.add(question)
+    db.commit()
+    db.refresh(question)
+    return _question_out(question)
+
+
+@router.put("/questions/{question_id}")
+def update_question(question_id: str, body: QuestionIn, db: Session = Depends(get_db)) -> dict:
+    question = db.get(MonitorQuestion, question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="问题不存在。")
+    question.question_type = body.question_type
+    question.text = body.text.strip()
+    question.include_brand_name = body.include_brand_name
+    question.audience = body.audience.strip()
+    question.product = body.product.strip()
+    question.location = body.location.strip()
+    question.version = body.version
+    question.task_id = str(body.task_id) if body.task_id else None
+    db.commit()
+    db.refresh(question)
+    return _question_out(question)
+
+
+@router.delete("/questions/{question_id}", status_code=204)
+def delete_question(question_id: str, db: Session = Depends(get_db)) -> Response:
+    question = db.get(MonitorQuestion, question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="问题不存在。")
+    db.delete(question)
+    db.commit()
+    return Response(status_code=204)
+
+
+def _persist_drafts(db: Session, merchant: Merchant, task_id: str | None, drafts: list[dict], existing_texts: list[str]) -> list[MonitorQuestion]:
+    created: list[MonitorQuestion] = []
+    unique = dedupe(drafts, existing_texts)
+    for draft in unique:
+        text = str(draft["text"])
+        if contains_placeholder(text):
+            continue
+        question = MonitorQuestion(
+            merchant_id=merchant.id,
+            task_id=task_id,
+            question_type=str(draft["question_type"]),
+            text=text,
+            include_brand_name=bool(draft["include_brand_name"]),
+            audience=str(draft.get("audience") or ""),
+            product=str(draft.get("product") or ""),
+            location=str(draft.get("location") or ""),
+            sort_order=int(draft.get("sort_order") or 0),
+        )
+        db.add(question)
+        created.append(question)
+        existing_texts.append(text)
+    db.commit()
+    return created
+
+
+@router.post("/questions/generate")
+def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    task_id = str(body.task_id) if body.task_id else None
+    if body.replace:
+        statement = delete(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)
+        if task_id:
+            statement = statement.where(MonitorQuestion.task_id == task_id)
+        db.execute(statement)
+        db.commit()
+    existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+    existing_texts = [row.text for row in existing]
+    context = kb_context(db, merchant)
+    location = usable(body.location) or usable(merchant.city)
+    audience = usable(body.audience)
+    product = usable(body.product)
+    family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
+    llm_rows = None
+    if family == "organic" and body.source != "rules":
+        llm_rows = llm_organic(merchant, context, location, audience, product)
+    drafts = generate_questions(
+        industry=merchant.industry,
+        location=location,
+        audience=audience,
+        product=product,
+        brand=merchant.name,
+        include_brand=family == "brand_direct",
+        family=family,
+        kb_products=context.get("products") or [],
+        llm_rows=llm_rows,
+        existing=existing_texts,
+    )
+    created = _persist_drafts(db, merchant, task_id, drafts, existing_texts)
+    return [_question_out(row) for row in created]
+
+
+@router.post("/questions/clear")
+def clear_questions(merchant_id: str, task_id: str = "", db: Session = Depends(get_db)) -> dict:
+    statement = delete(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant_id)
+    if task_id:
+        statement = statement.where(MonitorQuestion.task_id == task_id)
+    result = db.execute(statement)
+    db.commit()
+    return {"deleted": result.rowcount or 0}
+
+
+class AliasIn(BaseModel):
+    merchant_id: UUID
+    aliases: list[str]
+
+
+@router.get("/aliases")
+def list_aliases(merchant_id: str, db: Session = Depends(get_db)) -> list[str]:
+    merchant = db.get(Merchant, merchant_id)
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    rows = db.scalars(select(BrandAlias).where(BrandAlias.merchant_id == merchant_id).order_by(BrandAlias.sort_order))
+    names = [merchant.name] + [row.alias for row in rows]
+    return list(dict.fromkeys(names))
+
+
+@router.put("/aliases")
+def replace_aliases(body: AliasIn, db: Session = Depends(get_db)) -> list[str]:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    merchant.aliases.clear()
+    db.flush()
+    cleaned: list[str] = []
+    for raw in body.aliases:
+        text = raw.strip()
+        if not text or text == merchant.name or text in cleaned:
+            continue
+        cleaned.append(text)
+    merchant.aliases = [BrandAlias(alias=name, sort_order=index) for index, name in enumerate(cleaned)]
+    db.commit()
+    return [merchant.name] + cleaned
+
+
+class BatchIn(BaseModel):
+    merchant_id: UUID
+    task_id: UUID | None = None
+    question_ids: list[UUID] = Field(default_factory=list)
+    platforms: list[str] = Field(default_factory=list)
+    experiment_id: UUID | None = None
+    include_offline_control: bool = False
+    start: bool = True
+
+
+def _run_out(run: MonitorRun) -> dict:
+    evidence = run.evidence or {}
+    return {
+        "id": run.id,
+        "batch_id": run.batch_id,
+        "merchant_id": run.merchant_id,
+        "question_id": run.question_id,
+        "prompt_text": run.prompt_text,
+        "platform": run.platform,
+        "model": run.model,
+        "kind": run.kind,
+        "web_search": run.web_search,
+        "status": run.status,
+        "answer": run.answer,
+        "citations": run.citations,
+        "evidence": evidence,
+        "latency_ms": run.latency_ms,
+        "prompt_tokens": run.prompt_tokens,
+        "completion_tokens": run.completion_tokens,
+        "error_message": run.error_message,
+        "status_label": {
+            "queued": "排队中",
+            "running": "运行中",
+            "succeeded": "成功",
+            "failed": "失败",
+            "unconfigured": "未配置",
+            "cancelled": "已取消",
+        }.get(run.status, run.status),
+        "web_search_label": "已开启联网" if run.web_search else "未开启联网（离线对照）",
+        "created_at": run.created_at.isoformat() if run.created_at else "",
+        "finished_at": run.finished_at.isoformat() if run.finished_at else "",
+        "mention": evidence.get("mention"),
+        "positive": evidence.get("positive"),
+        "negative": evidence.get("negative"),
+        "cited": evidence.get("cited"),
+        "first_place": evidence.get("first_place"),
+        "rank": evidence.get("rank"),
+        "competitor_mention": evidence.get("competitor_mention"),
+        "competitor_recommend": evidence.get("competitor_recommend"),
+    }
+
+
+def _batch_out(batch: MonitorBatch) -> dict:
+    progress = 0 if batch.total == 0 else int(round(100 * batch.done / batch.total))
+    return {
+        "id": batch.id,
+        "merchant_id": batch.merchant_id,
+        "task_id": batch.task_id,
+        "experiment_id": batch.experiment_id,
+        "status": batch.status,
+        "current_step": batch.current_step,
+        "total": batch.total,
+        "done": batch.done,
+        "progress": progress,
+        "error_message": batch.error_message,
+        "cost": batch.cost or {},
+        "status_label": {"queued": "排队中", "running": "运行中", "completed": "已完成", "cancelled": "已取消", "failed": "失败"}.get(
+            batch.status, batch.status
+        ),
+        "created_at": batch.created_at.isoformat() if batch.created_at else "",
+        "started_at": batch.started_at.isoformat() if batch.started_at else "",
+        "finished_at": batch.finished_at.isoformat() if batch.finished_at else "",
+    }
+
+
+@router.post("/batches", status_code=201)
+def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    task = _load_task(str(body.task_id), db) if body.task_id else None
+    if body.question_ids:
+        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.id.in_([str(item) for item in body.question_ids]))))
+    elif task is not None:
+        questions = list(task.questions) or [
+            MonitorQuestion(merchant_id=merchant.id, task_id=task.id, question_type="industry_rec", text=prompt.prompt_text, sort_order=i)
+            for i, prompt in enumerate(task.prompts)
+        ]
+        if task.questions:
+            questions = list(task.questions)
+        else:
+            for item in questions:
+                db.add(item)
+            db.flush()
+    else:
+        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+    platforms = body.platforms or ([item.platform_name for item in task.platforms] if task else [])
+    live, control, error = admit_platforms(platforms, include_offline_control=body.include_offline_control)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    admitted = live + control
+    if not questions or not admitted:
+        raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。未配置或未实现的适配器不能进入监测队列。")
+    experiment_id = str(body.experiment_id) if body.experiment_id else None
+    batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=admitted, experiment_id=experiment_id)
+    cost = estimate_runs(admitted, len(questions))
+    cost["saved"] = True
+    cost["offline_control"] = control
+    cost["live"] = live
+    stored = db.get(MonitorBatch, batch.id)
+    if stored is not None:
+        stored.cost = cost
+        db.commit()
+    if body.start:
+        spawn_batch(batch.id)
+    return _batch_out(db.get(MonitorBatch, batch.id))
+
+
+@router.post("/batches/{batch_id}/run")
+def run_saved_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+    batch = db.get(MonitorBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    if batch.status not in {"queued", "cancelled", "failed"}:
+        raise HTTPException(status_code=409, detail="当前批次不能开始运行。")
+    spawn_batch(batch.id)
+    return _batch_out(batch)
+
+
+@router.get("/batches")
+def list_batches(merchant_id: str = "", db: Session = Depends(get_db)) -> list[dict]:
+    statement = select(MonitorBatch).order_by(MonitorBatch.created_at.desc())
+    if merchant_id:
+        statement = statement.where(MonitorBatch.merchant_id == merchant_id)
+    return [_batch_out(row) for row in db.scalars(statement).all()]
+
+
+@router.get("/batches/{batch_id}")
+def get_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+    batch = db.get(MonitorBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at))]
+    payload = _batch_out(batch)
+    payload["runs"] = runs
+    payload["metrics"] = summarize(runs)
+    return payload
+
+
+@router.post("/batches/{batch_id}/cancel")
+def cancel_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+    batch = db.get(MonitorBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    request_cancel(batch_id)
+    if batch.status in {"queued", "running"}:
+        batch.current_step = "正在取消"
+        db.commit()
+    return _batch_out(batch)
+
+
+@router.post("/batches/{batch_id}/retry")
+def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+    batch = db.get(MonitorBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
+    reset = 0
+    for run in runs:
+        if run.status in {"failed", "unconfigured", "cancelled"}:
+            run.status = "queued"
+            run.answer = ""
+            run.error_message = ""
+            run.evidence = {}
+            reset += 1
+    batch.status = "queued"
+    batch.done = sum(1 for run in runs if run.status == "succeeded")
+    batch.current_step = "排队中"
+    batch.finished_at = None
+    db.commit()
+    spawn_batch(batch.id)
+    payload = _batch_out(batch)
+    payload["retried"] = reset
+    return payload
+
+
+@router.get("/runs")
+def list_runs(merchant_id: str = "", batch_id: str = "", db: Session = Depends(get_db)) -> list[dict]:
+    statement = select(MonitorRun).order_by(MonitorRun.created_at.desc())
+    if merchant_id:
+        statement = statement.where(MonitorRun.merchant_id == merchant_id)
+    if batch_id:
+        statement = statement.where(MonitorRun.batch_id == batch_id)
+    return [_run_out(row) for row in db.scalars(statement).all()]
+
+
+@router.get("/metrics")
+def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
+    statement = select(MonitorRun)
+    if merchant_id:
+        statement = statement.where(MonitorRun.merchant_id == merchant_id)
+    runs = [_run_out(row) for row in db.scalars(statement).all()]
+    payload = summarize(runs)
+    payload["empty"] = payload["valid_n"] == 0
+    return payload
+
+
+@router.get("/overview")
+def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
+    metrics_body = metrics(merchant_id, db)
+    batches = list_batches(merchant_id, db)[:8]
+    return {"metrics": metrics_body, "batches": batches, "platforms": describe_platforms()}
+
+
+class ExperimentIn(BaseModel):
+    merchant_id: UUID | None = None
+    name: str = Field(max_length=80)
+    question_version: str = ""
+    model: str = ""
+    params: dict = Field(default_factory=dict)
+
+
+@router.post("/experiments", status_code=201)
+def create_experiment(body: ExperimentIn, db: Session = Depends(get_db)) -> dict:
+    experiment = MonitorExperiment(
+        merchant_id=str(body.merchant_id) if body.merchant_id else None,
+        name=body.name.strip(),
+        question_version=body.question_version.strip(),
+        model=body.model.strip(),
+        params=body.params,
+    )
+    if not experiment.name:
+        raise HTTPException(status_code=422, detail="请填写实验名称。")
+    db.add(experiment)
+    db.commit()
+    db.refresh(experiment)
+    return {
+        "id": experiment.id,
+        "merchant_id": experiment.merchant_id,
+        "name": experiment.name,
+        "question_version": experiment.question_version,
+        "model": experiment.model,
+        "params": experiment.params,
+        "created_at": experiment.created_at.isoformat() if experiment.created_at else "",
+    }
+
+
+@router.get("/experiments")
+def list_experiments(db: Session = Depends(get_db)) -> list[dict]:
+    rows = db.scalars(select(MonitorExperiment).order_by(MonitorExperiment.created_at.desc()))
+    return [
+        {
+            "id": row.id,
+            "merchant_id": row.merchant_id,
+            "name": row.name,
+            "question_version": row.question_version,
+            "model": row.model,
+            "params": row.params,
+            "created_at": row.created_at.isoformat() if row.created_at else "",
+        }
+        for row in rows
+    ]
+
+
+@router.get("/export")
+def export_runs(fmt: str = "json", merchant_id: str = "", experiment_id: str = "", db: Session = Depends(get_db)):
+    statement = select(MonitorRun).order_by(MonitorRun.created_at)
+    if merchant_id:
+        statement = statement.where(MonitorRun.merchant_id == merchant_id)
+    if experiment_id:
+        batch_ids = select(MonitorBatch.id).where(MonitorBatch.experiment_id == experiment_id)
+        statement = statement.where(MonitorRun.batch_id.in_(batch_ids))
+    rows = [_run_out(row) for row in db.scalars(statement).all()]
+    if fmt == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(
+            buffer,
+            fieldnames=[
+                "id",
+                "batch_id",
+                "prompt_text",
+                "platform",
+                "model",
+                "kind",
+                "web_search",
+                "status",
+                "mention",
+                "positive",
+                "negative",
+                "cited",
+                "rank",
+                "latency_ms",
+                "created_at",
+            ],
+        )
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row.get(key) for key in writer.fieldnames})
+        return PlainTextResponse(buffer.getvalue(), media_type="text/csv")
+    return {"runs": rows, "metrics": summarize(rows)}

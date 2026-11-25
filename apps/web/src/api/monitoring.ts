@@ -1,6 +1,22 @@
+import { apiRequest } from "./http";
+
 export type MonitoringPlatform = {
+  id: string;
   name: string;
+  kind: string;
+  kind_label: string;
+  web_search: boolean;
+  paid: boolean;
   connected: boolean;
+  stub: boolean;
+  implemented: boolean;
+  live_eligible: boolean;
+  offline_control: boolean;
+  availability: string;
+  availability_label: string;
+  queue_role: string;
+  queue_role_label: string;
+  note: string;
 };
 
 export type MonitoringTask = {
@@ -24,14 +40,82 @@ export type MonitoringDraft = {
   platforms: string[];
 };
 
-import { apiRequest } from "./http";
+export type MonitorQuestion = {
+  id: string;
+  merchant_id: string;
+  task_id: string | null;
+  question_type: string;
+  text: string;
+  include_brand_name: boolean;
+  audience: string;
+  product: string;
+  location: string;
+  version: number;
+};
+
+export type MonitorBatch = {
+  id: string;
+  merchant_id: string;
+  task_id: string | null;
+  experiment_id: string | null;
+  status: string;
+  status_label?: string;
+  current_step: string;
+  total: number;
+  done: number;
+  progress: number;
+  error_message: string;
+  cost?: { estimated_cny?: number; saved?: boolean; runs?: number };
+  created_at: string;
+  runs?: MonitorRun[];
+  metrics?: MonitorMetrics;
+};
+
+export type MonitorRun = {
+  id: string;
+  batch_id: string;
+  prompt_text: string;
+  platform: string;
+  model: string;
+  kind: string;
+  web_search: boolean;
+  web_search_label?: string;
+  status: string;
+  status_label?: string;
+  answer: string;
+  citations: unknown[];
+  evidence: Record<string, unknown>;
+  latency_ms: number;
+  error_message: string;
+  mention?: boolean;
+  positive?: boolean;
+  cited?: boolean;
+  rank?: number | null;
+};
+
+export type MonitorMetrics = {
+  total: number;
+  valid_n: number;
+  failed_n: number;
+  success_rate: number | null;
+  mention_rate: number | null;
+  recommend_rate: number | null;
+  first_place_rate: number | null;
+  citation_rate: number | null;
+  avg_rank: number | null;
+  competitor_mention_rate: number | null;
+  competitor_recommend_rate: number | null;
+  visibility_score: number | null;
+  empty?: boolean;
+  note?: string;
+};
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return apiRequest<T>(path, init, "监测请求没有完成。");
 }
 
-function jsonInit(method: string, draft: MonitoringDraft): RequestInit {
-  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) };
+function jsonInit(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
 export function listPlatforms() {
@@ -57,4 +141,90 @@ export function updateTask(id: string, draft: MonitoringDraft) {
 
 export function deleteTask(id: string) {
   return request<void>(`/api/monitoring/tasks/${id}`, { method: "DELETE" });
+}
+
+export function listQuestions(params: { merchantId?: string; taskId?: string }) {
+  const search = new URLSearchParams();
+  if (params.merchantId) search.set("merchant_id", params.merchantId);
+  if (params.taskId) search.set("task_id", params.taskId);
+  const query = search.toString();
+  return request<MonitorQuestion[]>(`/api/monitoring/questions${query ? `?${query}` : ""}`);
+}
+
+export function generateQuestions(body: {
+  merchant_id: string;
+  task_id?: string;
+  audience: string;
+  product: string;
+  location: string;
+  include_brand: boolean;
+  family?: string;
+  replace?: boolean;
+}) {
+  return request<MonitorQuestion[]>("/api/monitoring/questions/generate", jsonInit("POST", body));
+}
+
+export function updateQuestion(id: string, body: Partial<MonitorQuestion> & { merchant_id: string; question_type: string; text: string }) {
+  return request<MonitorQuestion>(`/api/monitoring/questions/${id}`, jsonInit("PUT", body));
+}
+
+export function deleteQuestion(id: string) {
+  return request<void>(`/api/monitoring/questions/${id}`, { method: "DELETE" });
+}
+
+export function clearQuestions(merchantId: string) {
+  return request<{ deleted: number }>(`/api/monitoring/questions/clear?merchant_id=${encodeURIComponent(merchantId)}`, { method: "POST" });
+}
+
+export function startBatch(body: {
+  merchant_id: string;
+  task_id?: string;
+  question_ids?: string[];
+  platforms: string[];
+  experiment_id?: string;
+  include_offline_control?: boolean;
+  start?: boolean;
+}) {
+  return request<MonitorBatch>("/api/monitoring/batches", jsonInit("POST", body));
+}
+
+export function runBatch(id: string) {
+  return request<MonitorBatch>(`/api/monitoring/batches/${id}/run`, { method: "POST" });
+}
+
+export function getBatch(id: string) {
+  return request<MonitorBatch>(`/api/monitoring/batches/${id}`);
+}
+
+export function listBatches(merchantId?: string) {
+  const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
+  return request<MonitorBatch[]>(`/api/monitoring/batches${query}`);
+}
+
+export function cancelBatch(id: string) {
+  return request<MonitorBatch>(`/api/monitoring/batches/${id}/cancel`, { method: "POST" });
+}
+
+export function retryBatch(id: string) {
+  return request<MonitorBatch>(`/api/monitoring/batches/${id}/retry`, { method: "POST" });
+}
+
+export function getMetrics(merchantId?: string) {
+  const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
+  return request<MonitorMetrics>(`/api/monitoring/metrics${query}`);
+}
+
+export function getOverview(merchantId?: string) {
+  const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
+  return request<{ metrics: MonitorMetrics; batches: MonitorBatch[]; platforms: MonitoringPlatform[] }>(`/api/monitoring/overview${query}`);
+}
+
+export function createExperiment(body: { merchant_id?: string; name: string; question_version: string; model: string; params: Record<string, unknown> }) {
+  return request<{ id: string; name: string }>("/api/monitoring/experiments", jsonInit("POST", body));
+}
+
+export function exportUrl(fmt: "json" | "csv", merchantId?: string) {
+  const search = new URLSearchParams({ fmt });
+  if (merchantId) search.set("merchant_id", merchantId);
+  return `/api/monitoring/export?${search.toString()}`;
 }

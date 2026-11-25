@@ -1,0 +1,61 @@
+"""Rough CNY estimates from tokens. Not a billing invoice."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+# per 1k prompt / completion tokens, CNY, public list prices rounded
+RATES = {
+    "deepseek-chat": (0.001, 0.002),
+    "openai-chat": (0.015, 0.06),
+    "openai-web-search": (0.015, 0.06),
+    "qwen-chat": (0.004, 0.012),
+    "qwen-web-search": (0.004, 0.012),
+    "perplexity-sonar": (0.007, 0.028),
+    "tavily-search": (0.05, 0.0),
+    "gemini-grounding": (0.0007, 0.002),
+}
+
+ASSUMED_PROMPT = 120
+ASSUMED_COMPLETION = 400
+
+
+def _pair(platform: str) -> tuple[float, float]:
+    return RATES.get(platform, (0.01, 0.03))
+
+
+def estimate_runs(platforms: list[str], question_count: int) -> dict:
+    n = max(0, question_count) * len(platforms)
+    cny = 0.0
+    for platform in platforms:
+        prompt_rate, completion_rate = _pair(platform)
+        cny += question_count * (ASSUMED_PROMPT / 1000 * prompt_rate + ASSUMED_COMPLETION / 1000 * completion_rate)
+    return {
+        "runs": n,
+        "assumed_prompt_tokens": ASSUMED_PROMPT,
+        "assumed_completion_tokens": ASSUMED_COMPLETION,
+        "estimated_cny": round(cny, 4),
+        "note": "预估，不是账单。",
+    }
+
+
+def actual_cost(runs: Iterable[dict]) -> dict:
+    prompt = 0
+    completion = 0
+    cny = 0.0
+    count = 0
+    for row in runs:
+        count += 1
+        p = int(row.get("prompt_tokens") or 0)
+        c = int(row.get("completion_tokens") or 0)
+        prompt += p
+        completion += c
+        prompt_rate, completion_rate = _pair(str(row.get("platform") or ""))
+        cny += p / 1000 * prompt_rate + c / 1000 * completion_rate
+    return {
+        "runs": count,
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "estimated_cny": round(cny, 4),
+        "note": "按实际 token 粗算。未返回用量则为 0。",
+    }
