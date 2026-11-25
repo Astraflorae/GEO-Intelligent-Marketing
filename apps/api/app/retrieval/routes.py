@@ -10,13 +10,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.knowledge.limits import KIND_KEYS
-from app.models import Merchant, RetrievalQuery
+from app.knowledge.limits import KIND_KEYS, RETRIEVAL_SNIPPET_CHARS
+from app.knowledge.credibility import make_snippet
+from app.models import KnowledgeItem, Merchant, PagePassage, RetrievalQuery
 from app.retrieval.evidence_builder import EvidenceHit
 from app.retrieval.hybrid import retrieve_hybrid, retrieve_vectors
 from app.retrieval.service import search
 
 router = APIRouter(prefix="/retrieval", tags=["retrieval"])
+
+CONFIRM_CLEAR = "确认清空"
 
 
 class SearchIn(BaseModel):
@@ -25,7 +28,9 @@ class SearchIn(BaseModel):
     kind: str = ""
     confirmed_only: bool = False
     limit: int = 20
-    mode: str = "keyword"
+    mode: str = "hybrid"
+    debug: bool = False
+    min_credibility: int | None = None
 
 
 class HitOut(BaseModel):
@@ -46,6 +51,10 @@ class HitOut(BaseModel):
     matched_terms: list[str]
     source_kind: str = "item"
     match_method: str = "keyword"
+    snippet: str = ""
+    source_class: str = ""
+    credibility_score: int = 0
+    freshness_status: str = ""
 
 
 class SearchOut(BaseModel):
@@ -58,6 +67,7 @@ class SearchOut(BaseModel):
     mode: str
     elapsed_ms: int
     hits: list[HitOut]
+    diagnostics: dict | None = None
 
 
 class HistoryOut(BaseModel):
@@ -68,9 +78,34 @@ class HistoryOut(BaseModel):
     confirmed_only: bool
     result_count: int
     created_at: datetime
+    mode: str = "keyword"
 
 
-def _hit(item: EvidenceHit) -> HitOut:
+class BatchHistoryIn(BaseModel):
+    query_ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class ClearHistoryIn(BaseModel):
+    merchant_id: UUID | None = None
+    confirm: str = ""
+
+
+class HitDetailOut(BaseModel):
+    item_id: str
+    source_kind: str
+    content: str
+    evidence: str
+    source_url: str
+    snippet: str
+    credibility_score: int
+    freshness_status: str
+    source_class: str
+    extracted_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+def _hit(item: EvidenceHit, debug: bool) -> HitOut:
+    snippet = item.snippet or make_snippet(item.content, RETRIEVAL_SNIPPET_CHARS)
     return HitOut(
         rank=item.rank,
         item_id=item.item_id,
@@ -78,17 +113,21 @@ def _hit(item: EvidenceHit) -> HitOut:
         merchant_name=item.merchant_name,
         kind=item.kind,
         kind_label=item.kind_label,
-        content=item.content,
+        content=item.content if debug else snippet,
         review_status=item.review_status,
         trust_status=item.trust_status,
         source_url=item.source_url,
-        evidence=item.evidence,
+        evidence=item.evidence if debug else make_snippet(item.evidence, 240),
         extracted_at=item.extracted_at,
         updated_at=item.updated_at,
         score=item.score,
         matched_terms=item.matched_terms,
         source_kind=item.source_kind,
         match_method=item.match_method,
+        snippet=snippet,
+        source_class=item.source_class,
+        credibility_score=item.credibility_score,
+        freshness_status=item.freshness_status,
     )
 
 
@@ -108,35 +147,83 @@ def run_search(payload: SearchIn, db: Session = Depends(get_db)) -> SearchOut:
             raise HTTPException(status_code=404, detail="没有找到这个商家。")
     mode = payload.mode if payload.mode in {"keyword", "vector", "hybrid"} else "hybrid"
     started = time.perf_counter()
+    diagnostics = None
     if mode == "keyword":
         outcome = search(db, question, merchant_id, payload.kind, payload.confirmed_only, payload.limit)
     elif mode == "vector":
         outcome = retrieve_vectors(db, question, merchant_id, payload.limit)
-        db.add(RetrievalQuery(question=question[:500], merchant_id=merchant_id or None, kind=payload.kind, confirmed_only=payload.confirmed_only, result_count=len(outcome.hits)))
+        db.add(RetrievalQuery(question=question[:500], merchant_id=merchant_id or None, kind=payload.kind, confirmed_only=payload.confirmed_only, result_count=len(outcome.hits), mode="vector", channel_stats=outcome.diagnostics or {}))
         db.commit()
+        diagnostics = outcome.diagnostics
     else:
         outcome = retrieve_hybrid(db, question, merchant_id, payload.kind, payload.confirmed_only, payload.limit)
-        db.add(RetrievalQuery(question=question[:500], merchant_id=merchant_id or None, kind=payload.kind, confirmed_only=payload.confirmed_only, result_count=len(outcome.hits)))
+        db.add(RetrievalQuery(question=question[:500], merchant_id=merchant_id or None, kind=payload.kind, confirmed_only=payload.confirmed_only, result_count=len(outcome.hits), mode="hybrid", channel_stats=outcome.diagnostics if payload.debug else {}))
         db.commit()
+        diagnostics = outcome.diagnostics
+    hits = outcome.hits
+    if payload.min_credibility is not None:
+        hits = [hit for hit in hits if hit.credibility_score >= payload.min_credibility]
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return SearchOut(
         question=question,
         merchant_hint=outcome.processed.merchant_hint,
         kind_hints=outcome.processed.kind_hints,
         keywords=outcome.processed.keywords,
-        result_count=len(outcome.hits),
+        result_count=len(hits),
         message=outcome.message,
         mode=mode,
         elapsed_ms=elapsed_ms,
-        hits=[_hit(item) for item in outcome.hits],
+        hits=[_hit(item, payload.debug) for item in hits],
+        diagnostics=diagnostics if payload.debug else None,
+    )
+
+
+@router.get("/hits/{item_id}", response_model=HitDetailOut)
+def hit_detail(item_id: UUID, source_kind: str = "item", db: Session = Depends(get_db)) -> HitDetailOut:
+    key = str(item_id)
+    if source_kind == "passage":
+        row = db.get(PagePassage, key)
+        if row is None:
+            raise HTTPException(status_code=404, detail="没有找到这条正文。")
+        return HitDetailOut(
+            item_id=row.id,
+            source_kind="passage",
+            content=row.content,
+            evidence=row.evidence,
+            source_url=row.source_url,
+            snippet=row.snippet or make_snippet(row.content),
+            credibility_score=int(row.credibility_score or 0),
+            freshness_status=row.freshness_status,
+            source_class=row.source_class,
+            extracted_at=row.crawled_at,
+            updated_at=row.crawled_at,
+        )
+    row = db.get(KnowledgeItem, key)
+    if row is None:
+        raise HTTPException(status_code=404, detail="没有找到这条知识。")
+    return HitDetailOut(
+        item_id=row.id,
+        source_kind="item",
+        content=row.content,
+        evidence=row.evidence,
+        source_url=row.source_url,
+        snippet=make_snippet(row.content),
+        credibility_score=int(row.credibility_score or 0),
+        freshness_status=row.freshness_status,
+        source_class=row.source_class,
+        extracted_at=row.extracted_at,
+        updated_at=row.updated_at,
     )
 
 
 @router.get("/history", response_model=list[HistoryOut])
-def history(limit: int = 20, db: Session = Depends(get_db)) -> list[HistoryOut]:
+def history(limit: int = 20, merchant_id: UUID | None = None, db: Session = Depends(get_db)) -> list[HistoryOut]:
     if limit < 1 or limit > 50:
         raise HTTPException(status_code=422, detail="一次最多查看 50 条检索记录。")
-    rows = db.scalars(select(RetrievalQuery).order_by(RetrievalQuery.created_at.desc()).limit(limit)).all()
+    statement = select(RetrievalQuery).order_by(RetrievalQuery.created_at.desc())
+    if merchant_id is not None:
+        statement = statement.where(RetrievalQuery.merchant_id == str(merchant_id))
+    rows = db.scalars(statement.limit(limit)).all()
     return [
         HistoryOut(
             id=row.id,
@@ -146,6 +233,7 @@ def history(limit: int = 20, db: Session = Depends(get_db)) -> list[HistoryOut]:
             confirmed_only=row.confirmed_only,
             result_count=row.result_count,
             created_at=row.created_at,
+            mode=row.mode,
         )
         for row in rows
     ]
@@ -161,9 +249,27 @@ def delete_history(query_id: UUID, db: Session = Depends(get_db)) -> Response:
     return Response(status_code=204)
 
 
+@router.post("/history/batch-delete")
+def batch_delete_history(payload: BatchHistoryIn, db: Session = Depends(get_db)) -> dict[str, int]:
+    ids = [str(item) for item in payload.query_ids]
+    rows = list(db.scalars(select(RetrievalQuery).where(RetrievalQuery.id.in_(ids))).all())
+    if not rows:
+        raise HTTPException(status_code=404, detail="没有找到要删除的检索记录。")
+    for row in rows:
+        db.delete(row)
+    db.commit()
+    return {"deleted": len(rows)}
+
+
 @router.post("/history/clear")
-def clear_history(db: Session = Depends(get_db)) -> dict[str, int]:
-    rows = list(db.scalars(select(RetrievalQuery)).all())
+def clear_history(payload: ClearHistoryIn | None = None, db: Session = Depends(get_db)) -> dict[str, int]:
+    body = payload or ClearHistoryIn()
+    if body.confirm != CONFIRM_CLEAR:
+        raise HTTPException(status_code=422, detail="请输入「确认清空」以确认。")
+    statement = select(RetrievalQuery)
+    if body.merchant_id is not None:
+        statement = statement.where(RetrievalQuery.merchant_id == str(body.merchant_id))
+    rows = list(db.scalars(statement).all())
     for row in rows:
         db.delete(row)
     db.commit()

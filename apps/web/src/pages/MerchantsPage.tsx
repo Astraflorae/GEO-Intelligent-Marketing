@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { createMerchant, deleteMerchant, getMerchantRelations, listMerchants, splitCompetitors, type Merchant, type MerchantRelations } from "../api/merchants";
+import { createMerchant, deleteMerchant, getMerchantRelations, listMerchants, splitCompetitors, updateMerchant, type Merchant, type MerchantRelations } from "../api/merchants";
 import { clearLibrary } from "../api/knowledge";
 import { Drawer } from "../components/Drawer";
 import { ease } from "../motion";
@@ -17,6 +17,7 @@ export function MerchantsPage() {
   const [selected, setSelected] = useState("");
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +70,7 @@ export function MerchantsPage() {
           onClick={() => {
             setNotice("");
             setError("");
+            setEditing(false);
             setOpen(true);
           }}
           className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine"
@@ -128,7 +130,10 @@ export function MerchantsPage() {
                 <div className="sm:col-span-2"><dt className="text-xs text-muted">主要竞品</dt><dd className="mt-1">{current.competitors.length ? current.competitors.join("、") : "尚未填写"}</dd></div>
               </dl>
               <p className="mt-10 max-w-md text-sm leading-6 text-pine">商家资料保存在数据库中。监测任务只保存配置，尚未执行 AI 监测。网站诊断会真实请求官网，得到的是技术评分，不是 AI 推荐率。知识库只保存官网摘录和手工录入。</p>
-              <Link to={`/knowledge?merchant=${current.id}`} className="mt-6 inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Link to={`/knowledge?merchant=${current.id}`} className="inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
+                <button type="button" onClick={() => { setEditing(true); setOpen(true); setError(""); }} className="rounded-full bg-white px-4 py-2 text-sm text-ink">修改商家</button>
+              </div>
               {relations && relations.merchant_id === current.id ? (
                 <div className="mt-8 border-t border-line/70 pt-6">
                   <h3 className="text-sm font-semibold text-ink">关联数据</h3>
@@ -139,7 +144,9 @@ export function MerchantsPage() {
                       type="button"
                       onClick={() => {
                         if (!window.confirm(`将清空「${current.name}」的结构化知识（含已确认）、网页正文和采集记录。商家本身、监测任务和诊断报告保留。`)) return;
-                        clearLibrary(current.id, "all")
+                        const typed = window.prompt("请输入「清空知识库」以确认", "");
+                        if (typed !== "清空知识库") return;
+                        clearLibrary(current.id, "all", typed)
                           .then((result) => {
                             setNotice(result.note);
                             setVersion((value) => value + 1);
@@ -181,7 +188,7 @@ export function MerchantsPage() {
           )}
         </AnimatePresence>
       </div>
-      <Drawer open={open} title="新增商家" kicker="目录" onClose={() => setOpen(false)}>
+      <Drawer open={open} title={editing ? "修改商家" : "新增商家"} kicker="目录" onClose={() => { setOpen(false); setEditing(false); }}>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -200,11 +207,14 @@ export function MerchantsPage() {
             const formElement = event.currentTarget;
             setSubmitting(true);
             setError("");
-            createMerchant({ name, site, industry: trade, city: city || "未填写", competitors })
+            const draft = { name, site, industry: trade, city: city || "未填写", competitors };
+            const task = editing && current ? updateMerchant(current.id, draft) : createMerchant(draft);
+            task
               .then((created) => {
                 formElement.reset();
                 setOpen(false);
-                setNotice("已写入商家目录。");
+                setEditing(false);
+                setNotice(editing ? "商家资料已更新。" : "已写入商家目录。");
                 setQuery("");
                 setIndustry("");
                 setSelected(created.id);

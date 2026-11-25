@@ -14,11 +14,19 @@ import {
   type Conversation,
   type ProviderStatus,
 } from "../api/qa";
-import { listRetrievalHistory, searchKnowledge, deleteRetrievalHistory, clearRetrievalHistory, type RetrievalHistory, type RetrievalResult } from "../api/retrieval";
+import {
+  clearRetrievalHistory,
+  deleteRetrievalHistory,
+  getRetrievalHit,
+  listRetrievalHistory,
+  searchKnowledge,
+  type HitDetail,
+  type RetrievalHistory,
+  type RetrievalResult,
+} from "../api/retrieval";
 import { Drawer } from "../components/Drawer";
 import { ease } from "../motion";
 
-const REVIEW = { pending: "待审核", confirmed: "已确认", rejected: "已拒绝", needs_review: "需要核实" } as const;
 const METHODS = { keyword: "关键词基线", vector: "向量", hybrid: "混合" } as const;
 const STATUS = { completed: "完成", failed: "调用失败", unconfigured: "尚未配置模型", no_knowledge: "知识库没有可靠资料" } as const;
 const KINDS = [
@@ -58,6 +66,7 @@ export function RetrievalPage() {
   const [asking, setAsking] = useState(false);
   const [evidenceFor, setEvidenceFor] = useState("");
   const [debug, setDebug] = useState(false);
+  const [expanded, setExpanded] = useState<HitDetail | null>(null);
 
   useEffect(() => {
     listMerchants({})
@@ -82,7 +91,7 @@ export function RetrievalPage() {
     setResult(null);
     setOpenId("");
     setPhase("loading");
-    searchKnowledge({ question: asked, merchant_id: merchantId || undefined, kind, confirmed_only: confirmedOnly, mode: method })
+    searchKnowledge({ question: asked, merchant_id: merchantId || undefined, kind, confirmed_only: debug ? confirmedOnly : false, mode: method, debug })
       .then((row) => {
         setResult(row);
         setPhase(row.hits.length ? "ready" : "empty");
@@ -117,7 +126,7 @@ export function RetrievalPage() {
       } else {
         setMessages((items) => [...items, userMessage, placeholder]);
       }
-      await askQuestion(activeId, { question: asked, kind, confirmed_only: confirmedOnly }, (event) => {
+      await askQuestion(activeId, { question: asked, kind, confirmed_only: debug ? confirmedOnly : false }, (event) => {
         if (event.event === "sources") {
           setMessages((items) => items.map((item) => (item.id === placeholderId ? { ...item, sources: event.sources } : item)));
         }
@@ -177,8 +186,10 @@ export function RetrievalPage() {
 
   async function removeAllConversations() {
     if (asking) return;
-    if (!window.confirm("将删除全部对话、消息和引用记录。商家知识库、采集记录和已经保存的知识不会改变。")) return;
-    await clearConversations();
+    if (!window.confirm("将删除当前范围的对话、消息和引用记录。商家知识库、采集记录和已经保存的知识不会改变。")) return;
+    const typed = window.prompt("请输入「确认清空」以清空问答历史", "");
+    if (typed !== "确认清空") return;
+    await clearConversations(typed, merchantId || undefined);
     setConversations([]);
     setConversationId("");
     setMessages([]);
@@ -200,9 +211,19 @@ export function RetrievalPage() {
   }
 
   async function removeAllHistory() {
-    if (!window.confirm("将清空全部检索记录。商家知识、采集记录和对话不会改变。")) return;
-    await clearRetrievalHistory();
+    if (!window.confirm("将清空检索记录。商家知识、采集记录和对话不会改变。")) return;
+    const typed = window.prompt("请输入「确认清空」以清空检索历史", "");
+    if (typed !== "确认清空") return;
+    await clearRetrievalHistory(typed, merchantId || undefined);
     setHistory([]);
+  }
+
+  function hostOf(url: string) {
+    try {
+      return url ? new URL(url).host : "无来源";
+    } catch {
+      return url || "无来源";
+    }
   }
 
   const lastUser = [...messages].reverse().find((item) => item.role === "user");
@@ -263,12 +284,14 @@ export function RetrievalPage() {
               <option value="vector">向量</option>
             </select>
           ) : null}
-          <button type="button" onClick={() => setConfirmedOnly((value) => !value)} className={`rounded-full px-3 py-1 text-xs ${confirmedOnly ? "bg-ink text-white" : "bg-jade text-ink"}`}>
-            {confirmedOnly ? "只看已确认" : "包含未确认"}
-          </button>
           <button type="button" onClick={() => setDebug((value) => !value)} className={`rounded-full px-3 py-1 text-xs ${debug ? "bg-ink text-white" : "bg-jade text-ink"}`}>
             {debug ? "调试信息已打开" : "调试信息"}
           </button>
+          {debug ? (
+            <button type="button" onClick={() => setConfirmedOnly((value) => !value)} className={`rounded-full px-3 py-1 text-xs ${confirmedOnly ? "bg-ink text-white" : "bg-jade text-ink"}`}>
+              {confirmedOnly ? "只看已确认" : "包含未确认"}
+            </button>
+          ) : null}
           {mode === "qa" ? (
             <>
               <button type="button" onClick={() => { setConversationId(""); setMessages([]); setEvidenceFor(""); setError(""); }} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">新对话</button>
@@ -288,7 +311,11 @@ export function RetrievalPage() {
         <>
           {phase === "loading" ? <p className="mt-4 text-sm text-pine">正在查询知识库。</p> : null}
           {result ? <p className="mt-4 text-sm text-pine" role="status">{result.message}</p> : null}
-          {result && debug ? <p className="mt-2 text-xs text-muted">模式 {METHODS[(result.mode as keyof typeof METHODS) || "hybrid"]} · {result.elapsed_ms ?? 0} 毫秒 · 检索词 {result.keywords.join("、") || "无"}</p> : null}
+          {result && debug ? (
+            <p className="mt-2 text-xs text-muted">
+              模式 {METHODS[(result.mode as keyof typeof METHODS) || "hybrid"]} · {result.elapsed_ms ?? 0} 毫秒 · 嵌入 {result.diagnostics?.embed_status ?? "—"} · 结构化 {result.diagnostics?.structured_after_filter ?? "—"} · 关键词正文 {result.diagnostics?.keyword_passages ?? "—"} · 向量 {result.diagnostics?.vector_passages ?? "—"}
+            </p>
+          ) : null}
           <ul className="mt-6 grid gap-3">
             <AnimatePresence initial={false}>
               {(result?.hits ?? []).map((item, index) => {
@@ -305,8 +332,8 @@ export function RetrievalPage() {
                   >
                     <button type="button" onClick={() => setOpenId(open ? "" : item.item_id)} className="flex w-full items-start justify-between gap-4 text-left">
                       <span>
-                        <span className="text-xs text-pine">{item.merchant_name} · {item.source_kind === "passage" ? "网页正文" : "结构化知识"} · {item.kind_label} · {REVIEW[item.review_status]} · 相关度 {Math.round(item.score * 100)}</span>
-                        <span className="mt-2 block text-base leading-7 text-ink">{excerpt(item.content)}</span>
+                        <span className="text-xs text-pine">{item.merchant_name} · {item.source_kind === "passage" ? "网页正文" : "结构化知识"} · {item.kind_label} · {hostOf(item.source_url)} · 可信度 {item.credibility_score ?? 0} · {item.freshness_status || "时效未知"} · {item.updated_at.slice(0, 16).replace("T", " ")}</span>
+                        <span className="mt-2 block text-base leading-7 text-ink">{excerpt(item.snippet || item.content, 160)}</span>
                       </span>
                       <span className="shrink-0 text-xs text-muted">{open ? "收起" : "查看"}</span>
                     </button>
@@ -314,13 +341,25 @@ export function RetrievalPage() {
                       {open ? (
                         <motion.div key="detail" initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease }} className="overflow-hidden">
                           <div className="mt-4 border-t border-line pt-4 text-sm leading-6">
-                            <p className="text-xs text-muted">完整原文</p>
-                            <p className="mt-1 whitespace-pre-wrap text-ink">{item.content}</p>
+                            <p className="text-xs text-muted">摘要</p>
+                            <p className="mt-1 text-ink">{item.snippet || excerpt(item.content, 160)}</p>
                             <p className="mt-3 text-xs text-muted">来源网页</p>
                             <p className="break-all text-ink">{item.source_url || "没有网页来源"}</p>
                             <p className="mt-3 text-xs text-muted">原始摘录</p>
                             <p className="text-pine">{item.evidence}</p>
-                            {debug ? <p className="mt-3 text-xs text-muted">匹配方式 {METHODS[(item.match_method as keyof typeof METHODS) || "keyword"]} · 匹配词 {item.matched_terms.join("、") || "语义相近"} · 提取 {item.extracted_at.slice(0, 16).replace("T", " ")} · 更新 {item.updated_at.slice(0, 16).replace("T", " ")}</p> : <p className="mt-3 text-xs text-muted">匹配依据 {item.matched_terms.join("、") || "语义相近"}</p>}
+                            <button
+                              type="button"
+                              className="mt-3 text-xs text-pine"
+                              onClick={() => {
+                                getRetrievalHit(item.item_id, item.source_kind || "item")
+                                  .then(setExpanded)
+                                  .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "原文没有打开。"));
+                              }}
+                            >
+                              展开原文
+                            </button>
+                            {expanded && expanded.item_id === item.item_id ? <p className="mt-3 whitespace-pre-wrap text-ink">{expanded.content}</p> : null}
+                            {debug ? <p className="mt-3 text-xs text-muted">匹配方式 {METHODS[(item.match_method as keyof typeof METHODS) || "keyword"]} · 匹配词 {item.matched_terms.join("、") || "语义相近"}</p> : null}
                           </div>
                         </motion.div>
                       ) : null}
@@ -390,10 +429,10 @@ export function RetrievalPage() {
   );
 }
 
-function excerpt(text: string) {
+function excerpt(text: string, limit = 160) {
   const flat = text.replace(/\s+/g, " ").trim();
-  if (flat.length <= 72) return flat;
-  return `${flat.slice(0, 72)}…`;
+  if (flat.length <= limit) return flat;
+  return `${flat.slice(0, limit)}…`;
 }
 
 function answerState(item: DraftMessage) {
@@ -402,13 +441,12 @@ function answerState(item: DraftMessage) {
   if (item.status === "unconfigured") return "尚未配置模型";
   if (item.status === "no_knowledge" || item.content.includes("当前知识库没有找到可靠资料")) return "证据不足";
   const cited = item.sources.filter((source) => source.cited);
-  const mentionsConflict = item.content.includes("存在冲突") && !item.content.includes("不存在冲突") && !item.content.includes("未发现冲突") && !item.content.includes("无冲突");
+  const mentionsConflict = item.content.includes("冲突") && !item.content.includes("不存在冲突") && !item.content.includes("未发现冲突") && !item.content.includes("无冲突");
   if (mentionsConflict) return "资料存在冲突";
-  if (cited.some((source) => source.review_status === "needs_review")) return "包含需要核实的资料";
-  if (item.content.includes("待审核") || cited.some((source) => source.review_status === "pending")) return "包含待审核资料";
-  if (item.content.includes("需要核实")) return "包含需要核实的资料";
-  if (item.trust === "unverified") return "未能关联证据，不能视为已证实";
-  if (cited.length > 0 && cited.every((source) => source.review_status === "confirmed")) return "已确认资料支持";
+  if (item.content.includes("资料已过期")) return "资料可能过期";
+  if (item.content.includes("可信度不足") || item.content.includes("不能当作已核实事实")) return "可信度不足";
+  if (item.trust === "unverified" || item.refuse_reason === "bad_citation") return "未能关联证据，不能视为已证实";
+  if (cited.some((source) => (source.source_class || "") === "official_site")) return "已引用官网资料";
   return item.status === "completed" ? "已生成回答" : STATUS[item.status as keyof typeof STATUS] ?? item.status;
 }
 
@@ -478,12 +516,13 @@ function EvidenceDrawer({ message, onClose }: { message: DraftMessage | null; on
           {message.sources.map((source, index) => {
             const key = `${source.item_id ?? "source"}-${index}`;
             const open = openId === key;
-            const review = REVIEW[source.review_status as keyof typeof REVIEW] ?? source.review_status;
             return (
               <article key={key} className="rounded-2xl bg-jade/60 px-4 py-3">
-                <p className="text-xs text-pine">{source.cited ? "本次回答引用" : "检索到，未被引用"} · {source.source_kind === "passage" || source.kind === "passage" ? "网页正文" : "结构化知识"} · {source.kind_label} · {review}</p>
+                <p className="text-xs text-pine">{source.cited ? "本次回答引用" : "检索到，未被引用"} · {source.source_kind === "passage" || source.kind === "passage" ? "网页正文" : "结构化知识"} · {source.kind_label} · 可信度 {source.credibility_score ?? 0} · {source.freshness_status || "时效未知"}</p>
                 <p className="mt-2 text-sm text-ink">{source.merchant_name}</p>
                 <p className="mt-1 break-all text-xs text-muted">{source.source_url || "没有网页来源"}</p>
+                <p className="mt-1 text-xs text-muted">采集/更新 {source.updated_at ? source.updated_at.slice(0, 16).replace("T", " ") : "未知"}</p>
+                <p className="mt-2 text-sm text-ink">{source.snippet || excerpt(source.content, 160)}</p>
                 <button type="button" onClick={() => setOpenId(open ? "" : key)} className="mt-3 text-xs text-pine">{open ? "收起原文" : "展开原文"}</button>
                 <AnimatePresence initial={false}>
                   {open ? (

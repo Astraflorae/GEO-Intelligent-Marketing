@@ -19,6 +19,7 @@ class RetrievalOutcome:
     processed: ProcessedQuery
     hits: list[EvidenceHit]
     message: str
+    diagnostics: dict | None = None
 
 
 def search(
@@ -44,6 +45,7 @@ def search(
                 kind=kind,
                 confirmed_only=confirmed_only,
                 result_count=len(hits),
+                mode="keyword",
             )
         )
         db.commit()

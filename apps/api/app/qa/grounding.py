@@ -6,29 +6,37 @@ import json
 import re
 from collections.abc import Iterator
 
-from app.knowledge.limits import CONFLICT_KINDS, KINDS
+from app.knowledge.limits import CONFLICT_KINDS, CONTEXT_SNIPPET_CHARS, KINDS, OPERATING_KINDS
 from app.retrieval.evidence_builder import EvidenceHit
 
 LABELS = {key: title for key, title in KINDS}
-REVIEW_LABELS = {"pending": "待审核", "confirmed": "已确认", "needs_review": "需要核实", "rejected": "已拒绝"}
 NO_KNOWLEDGE = "当前知识库没有找到可靠资料。"
 UNCONFIGURED = "尚未配置模型服务，没有生成回答。"
 UNVERIFIED_PREFIX = "以下文字没能关联到检索证据，不能视为已证实事实。"
+BAD_CITATION = "模型没有基于资料给出可用回答。"
+LOW_CRED_HINT = "这些资料可信度不足，不能当作已核实事实。"
 
 
-def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str]) -> list[dict[str, str]]:
+def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str], low_cred: bool = False) -> list[dict[str, str]]:
     blocks = []
     for hit in hits:
+        body = (hit.snippet or hit.content)[:CONTEXT_SNIPPET_CHARS]
+        evidence = (hit.evidence or "")[:240]
+        nature = "网页正文摘录。" if hit.source_kind == "passage" else "结构化知识。"
+        if hit.source_class == "official_site" and hit.credibility_score >= 40 and not hit.conflict_group_id:
+            nature += "官网高可信且无冲突的资料可以陈述，但仍需引用条目编号。"
         blocks.append(
             "\n".join(
                 [
                     f"条目 {hit.item_id}",
                     f"商家：{hit.merchant_name}",
                     f"类型：{hit.kind_label}",
-                    "资料性质：未经审核的网页正文。可以用来回答，但必须写明待审核，不能写成已确认事实。" if hit.source_kind == "passage" else "资料性质：结构化知识。",
-                    f"审核状态：{REVIEW_LABELS.get(hit.review_status, hit.review_status)}",
-                    f"内容：{hit.content}",
-                    f"摘录：{hit.evidence}",
+                    f"资料性质：{nature}",
+                    f"来源判定：{hit.source_class or 'unknown'}",
+                    f"机器可信度：{hit.credibility_score}",
+                    f"时效：{hit.freshness_status or 'unknown'}",
+                    f"内容：{body}",
+                    f"摘录：{evidence}",
                     f"来源：{hit.source_url or '没有网页来源'}",
                 ]
             )
@@ -37,18 +45,21 @@ def context_messages(question: str, hits: list[EvidenceHit], conflicts: list[str
     if conflicts:
         names = "、".join(LABELS.get(kind, kind) for kind in conflicts)
         conflict_line = f"这些类型存在互相冲突的资料：{names}。必须告诉用户冲突，不能自行选定一条当事实。\n"
+    stale_line = ""
+    if any(hit.kind in OPERATING_KINDS and hit.freshness_status == "stale" for hit in hits):
+        stale_line = "其中包含已过期的经营类资料，回答必须声明资料已过期，不得当作现行事实。\n"
+    low_line = f"{LOW_CRED_HINT}\n" if low_cred else ""
     system = (
         "你是商家知识问答助手。只能使用用户消息中的资料回答，不要补充资料里没有的营业时间、地址、价格、产品、数量或历史。"
-        "已确认的结构化知识可以直接作为事实。"
-        "待审核资料可以用来回答，但回答里必须写明待审核，并说明不能当作已核实事实。"
-        "需要核实的资料可以引用，但必须写明需要核实，不能写成确定事实。"
+        "不要要求人工确认；官网高可信且无冲突的资料可以陈述，但仍必须在 cited_item_ids 填写用到的条目编号。"
+        "仅在资料互相冲突、资料已过期、或整体可信度不足时提出警告。"
         "网页若把相关表述写成使命、愿景、理念或价值观，而问题问的是品牌理念，就依据原文回答，并保留原文用词。"
-        "资料里已经有能回答问题的语句时，不要因为审核状态或用词不完全相同就拒绝。"
+        "资料里已经有能回答问题的语句时，不要因为缺少人工确认或用词不完全相同就拒绝。"
         f"只有没有任何资料涉及这个问题时，才只回答：{NO_KNOWLEDGE}"
         "输出 JSON，对象包含 answer、cited_item_ids、conflict_note。"
         "cited_item_ids 只能填写这次回答实际用到的条目编号。"
     )
-    user = f"{conflict_line}问题：{question}\n\n资料：\n\n" + "\n\n".join(blocks)
+    user = f"{conflict_line}{stale_line}{low_line}问题：{question}\n\n资料：\n\n" + "\n\n".join(blocks)
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
@@ -85,37 +96,68 @@ def parse_output(raw: str) -> dict[str, object]:
     return {"answer": text, "cited_item_ids": [], "conflict_note": ""}
 
 
-def finalize(raw: str, hits: list[EvidenceHit]) -> tuple[str, str, list[str], str]:
+def _overlap_chars(answer: str, content: str) -> int:
+    left = "".join(answer.split())
+    right = "".join(content.split())
+    if not left or not right:
+        return 0
+    best = 0
+    for i in range(len(left)):
+        for j in range(i + 8, len(left) + 1):
+            piece = left[i:j]
+            if piece in right and len(piece) > best:
+                best = len(piece)
+    return best
+
+
+def _should_backfill(answer: str, hit: EvidenceHit) -> bool:
+    compact = "".join((hit.content or "").split())
+    if not compact:
+        return False
+    overlap = _overlap_chars(answer, hit.content)
+    if overlap >= 8:
+        return True
+    return overlap / max(len(compact), 1) >= 0.30
+
+
+def finalize(raw: str, hits: list[EvidenceHit]) -> tuple[str, str, list[str], str, str]:
     parsed = parse_output(raw)
     answer = str(parsed.get("answer") or "").strip()
     cited = [str(item) for item in parsed.get("cited_item_ids") or [] if str(item)]
     note = str(parsed.get("conflict_note") or "").strip()
     allowed = {hit.item_id for hit in hits}
     cited = [item_id for item_id in cited if item_id in allowed]
+    refuse_reason = ""
     conflicts = conflict_kinds(hits)
+    if not answer and hits:
+        answer = BAD_CITATION
+        refuse_reason = "bad_citation"
+        trust = "unverified"
+        return answer, trust, [], note, refuse_reason
+    if not answer:
+        return NO_KNOWLEDGE, "not_applicable", [], note, "no_knowledge"
+    refusal = NO_KNOWLEDGE in answer
+    if not refusal and not cited:
+        cited = [hit.item_id for hit in hits if _should_backfill(answer, hit)]
     if conflicts and "冲突" not in answer and "冲突" not in note:
         names = "、".join(LABELS.get(kind, kind) for kind in conflicts)
         note = f"这些资料存在冲突：{names}。没有自动选择其中一条作为事实。"
+    stale_hits = [hit for hit in hits if hit.kind in OPERATING_KINDS and hit.freshness_status == "stale"]
+    if stale_hits and "资料已过期" not in answer:
+        answer = f"{answer}\n资料已过期，不能当作现行事实。".strip()
     if note and note not in answer:
         answer = f"{answer}\n{note}".strip()
     cited_hits = [hit for hit in hits if hit.item_id in set(cited)]
-    reviews = {hit.review_status for hit in cited_hits}
-    refusal = NO_KNOWLEDGE in answer
-    if not refusal and "pending" in reviews and "待审核" not in answer:
-        answer = f"{answer}\n其中包含待审核资料，不能直接当作已核实事实。".strip()
-    if not refusal and "needs_review" in reviews and "需要核实" not in answer and "冲突" not in answer:
-        answer = f"{answer}\n其中包含需要核实的资料。".strip()
     if cited or refusal:
         trust = "grounded"
+        if refusal:
+            refuse_reason = refuse_reason or "no_knowledge"
     else:
         trust = "unverified"
-        if answer and not answer.startswith(UNVERIFIED_PREFIX):
+        refuse_reason = "bad_citation"
+        if answer and not answer.startswith(UNVERIFIED_PREFIX) and answer != BAD_CITATION:
             answer = f"{UNVERIFIED_PREFIX}\n{answer}"
-    if not answer:
-        answer = NO_KNOWLEDGE
-        trust = "grounded" if hits else "not_applicable"
-        cited = []
-    return answer, trust, cited, note
+    return answer, trust, cited, note, refuse_reason
 
 
 def _decode_partial(body: str) -> str:

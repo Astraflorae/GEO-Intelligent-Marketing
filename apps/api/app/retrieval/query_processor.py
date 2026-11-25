@@ -44,6 +44,16 @@ STOP_PHRASES = (
 PHILOSOPHY = ("品牌理念", "品牌使命", "品牌愿景", "价值观")
 PHILOSOPHY_TERMS = ("使命", "愿景", "理念", "价值观")
 
+# 问句用词与库内写法不一致时仍应检索到（同义词漏召回）。
+SYNONYM_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("创立", "成立", "创始", "创始于", "成立于", "创立于"),
+    ("门店", "分店", "店铺"),
+    ("电话", "客服", "热线"),
+    ("产品", "服务", "菜品"),
+    ("地址", "位置"),
+    ("使命", "愿景", "理念", "价值观", "品牌理念"),
+)
+
 # 触发词用于判断类型。检索词是知识库里更可能出现的写法。
 INTENTS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("history", ("创立", "成立", "创始", "创始于", "历史", "哪一年", "什么时候"), ("创始于", "成立于", "创立于", "创始", "创立", "历史")),
@@ -124,6 +134,11 @@ def process_query(question: str, merchant_names: list[str]) -> ProcessedQuery:
         if token in {phrase.casefold() for phrase in STOP_PHRASES}:
             continue
         add(token, "token")
+    present = [term.text for term in terms]
+    for group in SYNONYM_GROUPS:
+        if any(word in folded or word in present for word in group):
+            for word in group:
+                add(word, "synonym")
     return ProcessedQuery(question.strip(), normalized, merchant_hint, kind_hints, terms)
 
 

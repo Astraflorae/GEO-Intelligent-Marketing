@@ -65,6 +65,14 @@ export function createMerchant(draft: MerchantDraft) {
   });
 }
 
+export function updateMerchant(id: string, draft: MerchantDraft) {
+  return request<Merchant>(`/api/merchants/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(draft),
+  });
+}
+
 export function merchantCount() {
   return request<{ total: number }>("/api/merchants/count");
 }

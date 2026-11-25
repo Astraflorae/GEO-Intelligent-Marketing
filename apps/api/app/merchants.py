@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.knowledge.display import LABEL_OK
-from app.knowledge.credibility import item_display_label
+from app.knowledge.credibility import item_display_label, score_library
 from app.models import INDUSTRIES, Competitor, CrawlJob, DiagnosisReport, KnowledgeItem, KnowledgeLibrary, Merchant, MonitoringTask, PagePassage
 from app.schemas import MerchantIn, MerchantOut
 
@@ -105,6 +105,29 @@ def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
         "blockers": blockers,
         "detail": detail,
     }
+
+
+@router.put("/{merchant_id}", response_model=MerchantOut)
+def update_merchant(merchant_id: str, body: MerchantIn, db: Session = Depends(get_db)) -> MerchantOut:
+    merchant = db.scalar(select(Merchant).options(selectinload(Merchant.competitors)).where(Merchant.id == merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="没有找到这个商家。")
+    site_changed = merchant.site != body.site
+    merchant.name = body.name
+    merchant.site = body.site
+    merchant.industry = body.industry
+    merchant.city = body.city
+    merchant.competitors.clear()
+    db.flush()
+    merchant.competitors = [Competitor(name=name, sort_order=index) for index, name in enumerate(body.competitors)]
+    library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
+    if site_changed and library is not None:
+        score_library(db, library.id)
+    db.commit()
+    updated = db.scalar(select(Merchant).options(selectinload(Merchant.competitors)).where(Merchant.id == merchant.id))
+    if updated is None:
+        raise HTTPException(status_code=500, detail="商家已更新，但读取失败。")
+    return _to_out(updated)
 
 
 @router.get("/{merchant_id}/relations")

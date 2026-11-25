@@ -5,11 +5,16 @@ export type ChatSource = {
   kind_label: string;
   review_status: "pending" | "confirmed" | "rejected" | "needs_review" | string;
   content: string;
+  snippet?: string;
   evidence: string;
   source_url: string;
   score: number;
   cited: boolean;
   source_kind?: "item" | "passage" | string;
+  credibility_score?: number;
+  freshness_status?: string;
+  source_class?: string;
+  updated_at?: string | null;
 };
 
 export type ChatMessage = {
@@ -21,6 +26,8 @@ export type ChatMessage = {
   trust: "grounded" | "unverified" | "not_applicable" | string;
   model_name: string;
   error_message: string;
+  refuse_reason?: string;
+  provider?: string;
   created_at: string;
   sources: ChatSource[];
 };
@@ -39,6 +46,7 @@ export type ProviderStatus = {
   model_name: string;
   timeout_seconds: number;
   max_output_tokens: number;
+  provider?: string;
 };
 
 async function readError(response: Response) {
@@ -69,8 +77,9 @@ export function createConversation(merchantId: string | null) {
   });
 }
 
-export function listConversations() {
-  return request<Conversation[]>("/api/qa/conversations");
+export function listConversations(merchantId?: string) {
+  const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
+  return request<Conversation[]>(`/api/qa/conversations${query}`);
 }
 
 export function getConversation(id: string) {
@@ -81,8 +90,18 @@ export function deleteConversation(id: string) {
   return request<void>(`/api/qa/conversations/${id}`, { method: "DELETE" });
 }
 
-export function clearConversations() {
-  return request<{ deleted: number }>("/api/qa/conversations/clear", { method: "POST", body: "{}" });
+export function batchDeleteConversations(ids: string[]) {
+  return request<{ deleted: number }>("/api/qa/conversations/batch-delete", {
+    method: "POST",
+    body: JSON.stringify({ conversation_ids: ids }),
+  });
+}
+
+export function clearConversations(confirm: string, merchantId?: string) {
+  return request<{ deleted: number }>("/api/qa/conversations/clear", {
+    method: "POST",
+    body: JSON.stringify({ confirm, merchant_id: merchantId || undefined }),
+  });
 }
 
 export function deleteMessage(id: string) {

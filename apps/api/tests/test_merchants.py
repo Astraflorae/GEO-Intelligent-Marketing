@@ -62,6 +62,12 @@ def test_create_search_and_reject_bad_site() -> None:
         medical = client.get("/api/merchants", params={"industry": "医疗"})
         assert all(item["industry"] == "医疗" for item in medical.json())
         assert all(item["id"] != merchant_id for item in medical.json())
+        updated = client.put(
+            f"/api/merchants/{merchant_id}",
+            json={"name": "接口测试茶社改", "site": "https://api-test.example", "industry": "餐饮", "city": "宁波", "competitors": ["青石"]},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["city"] == "宁波"
         rejected = client.post(
             "/api/merchants",
             json={"name": "无效官网", "site": "notaurl", "industry": "餐饮", "city": "杭州", "competitors": []},

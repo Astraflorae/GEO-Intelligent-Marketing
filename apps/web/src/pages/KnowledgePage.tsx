@@ -200,7 +200,9 @@ export function KnowledgePage() {
     if (selected.length === 0) return;
     const confirmed = items.filter((item) => selected.includes(item.id) && item.review_status === "confirmed").length;
     if (!window.confirm(`将删除 ${selected.length} 条结构化知识，其中已确认 ${confirmed} 条。不会删除网页正文和采集记录。`)) return;
-    deleteItems(selected)
+    const phrase = confirmed ? window.prompt("所选包含已确认条目，请输入「确认清空」", "") : "";
+    if (confirmed && phrase !== "确认清空") return;
+    deleteItems(selected, phrase || "")
       .then((result) => {
         setItems((current) => current.filter((item) => !selected.includes(item.id)));
         setSelected([]);
@@ -220,7 +222,10 @@ export function KnowledgePage() {
       all: "将清空这个商家的整个知识库，包括结构化知识、网页正文和采集记录。商家本身保留。",
     };
     if (!window.confirm(prompts[scope])) return;
-    clearLibrary(merchantId, scope)
+    const expected = scope === "all" ? "清空知识库" : "确认清空";
+    const typed = window.prompt(`请输入「${expected}」以确认范围：${scope}`, "");
+    if (typed !== expected) return;
+    clearLibrary(merchantId, scope, typed)
       .then((result) => {
         setNotice(result.note);
         setSelected([]);

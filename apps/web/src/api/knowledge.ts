@@ -144,14 +144,14 @@ export function deleteItem(id: string) {
   return request<void>(`/api/knowledge/items/${id}`, { method: "DELETE" });
 }
 
-export function deleteItems(ids: string[]) {
+export function deleteItems(ids: string[], confirm = "") {
   return request<{ deleted: number; confirmed: number }>("/api/knowledge/items/batch-delete", {
     method: "POST",
-    body: JSON.stringify({ item_ids: ids }),
+    body: JSON.stringify({ item_ids: ids, confirm }),
   });
 }
 
-export function clearLibrary(merchantId: string, scope: "items" | "passages" | "crawls" | "all") {
+export function clearLibrary(merchantId: string, scope: "items" | "passages" | "crawls" | "all", confirm: string) {
   return request<{
     scope: string;
     deleted_items: number;
@@ -162,6 +162,6 @@ export function clearLibrary(merchantId: string, scope: "items" | "passages" | "
     note: string;
   }>("/api/knowledge/library/clear", {
     method: "POST",
-    body: JSON.stringify({ merchant_id: merchantId, scope }),
+    body: JSON.stringify({ merchant_id: merchantId, scope, confirm }),
   });
 }
