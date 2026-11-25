@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Merchant, RetrievalQuery
+from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, RetrievalQuery
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import ProcessedQuery, process_query
 from app.retrieval.ranker import rank
@@ -36,7 +36,7 @@ def search(
     candidates = retrieve(db, processed, merchant_id, kind, confirmed_only)
     scoped = bool(merchant_id or processed.merchant_hint)
     hits = build(rank(processed, candidates, scoped), limit)
-    message = "没有找到相关知识。没有生成答案。" if not hits else "这些结果来自知识库中的已有条目，不是生成的回答。"
+    message = _keyword_empty(db, merchant_id) if not hits else "这些结果来自知识库中的已有条目，不是生成的回答。"
     if record:
         db.add(
             RetrievalQuery(
@@ -50,3 +50,14 @@ def search(
         )
         db.commit()
     return RetrievalOutcome(processed, hits, message)
+
+
+def _keyword_empty(db: Session, merchant_id: str) -> str:
+    item_q = select(KnowledgeItem.id).join(KnowledgeLibrary, KnowledgeItem.library_id == KnowledgeLibrary.id).limit(1)
+    passage_q = select(PagePassage.id).limit(1)
+    if merchant_id:
+        item_q = item_q.where(KnowledgeLibrary.merchant_id == merchant_id)
+        passage_q = passage_q.where(PagePassage.merchant_id == merchant_id)
+    if db.scalar(item_q) is None and db.scalar(passage_q) is None:
+        return "当前知识库还没有收录可用知识。"
+    return "没有与这个问题匹配的知识。"

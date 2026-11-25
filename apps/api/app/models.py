@@ -348,6 +348,8 @@ class PagePassage(Base):
     credibility_reasons: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     freshness_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="unknown")
     snippet: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    image_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="", deferred=True)
+    ocr_confidence: Mapped[float | None] = mapped_column(Float, nullable=True, deferred=True)
 
 
 class KnowledgeConflict(Base):

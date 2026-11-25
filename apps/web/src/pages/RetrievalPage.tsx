@@ -206,7 +206,7 @@ export function RetrievalPage() {
           })}
         </AnimatePresence>
       </ul>
-      {phase === "empty" ? <p className="mt-4 text-sm text-muted">知识库里没有与这个问题对应的条目。</p> : null}
+      {phase === "empty" && !result?.message ? <p className="mt-4 text-sm text-muted">没有与这个问题匹配的知识。</p> : null}
       <section className="mt-10">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-ink">检索记录</h2>

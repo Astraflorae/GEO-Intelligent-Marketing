@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 from app.diagnosis.extract import content_units
@@ -44,6 +45,8 @@ PHONE_MARK = re.compile(r"(?<!\d)(?:1[3-9]\d{9}|0\d{2,3}-?\d{7,8})(?!\d)")
 EMAIL_MARK = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 FAQ_MARK = re.compile(r"问[:：]\s*([^\n？?]{2,40})[？?]\s*答[:：]\s*([^\n。]{2,120})")
 DETAIL_CLASS = re.compile(r"detail|intro|about|desc|content", re.I)
+PRODUCT_BOX = re.compile(r"best-selling|product-name|goods-name|sku-name|menu-name|spu-name|item-title|card-title|goods-title|product-title|selling-name", re.I)
+JSON_LD = re.compile(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
 
 
 @dataclass
@@ -70,6 +73,8 @@ class _Reader(HTMLParser):
         self.in_details = False
         self.faqs: list[tuple[str, str]] = []
         self.process: list[tuple[str, str]] = []
+        self.products: list[str] = []
+        self.box = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr = {key.lower(): value or "" for key, value in attrs}
@@ -87,9 +92,16 @@ class _Reader(HTMLParser):
                 self.site_name = _clean(attr.get("content", ""))
         if tag == "details":
             self.in_details = True
-        if tag in {"title", "h1", "h2", "h3", "h4", "p", "li", "summary", "td", "article"} or (tag == "div" and DETAIL_CLASS.search(attr.get("class", ""))):
+        if tag in {"title", "h1", "h2", "h3", "h4", "p", "li", "summary", "td", "article", "figcaption"} or (
+            tag == "div" and (DETAIL_CLASS.search(attr.get("class", "")) or PRODUCT_BOX.search(attr.get("class", "")))
+        ):
             self.capture = tag
             self.buffer = []
+            self.box = bool(tag == "div" and PRODUCT_BOX.search(attr.get("class", "")))
+        if tag == "img":
+            alt = _clean(attr.get("alt", "") or attr.get("title", ""))
+            if _product_label(alt):
+                self.products.append(alt)
 
     def handle_endtag(self, tag: str) -> None:
         if tag in {"script", "style", "noscript"}:
@@ -111,13 +123,18 @@ class _Reader(HTMLParser):
             self.heading = text[:80]
         elif tag == "summary":
             self.summary = text[:80]
-        elif tag in {"p", "div", "td", "article"}:
+        elif tag in {"p", "div", "td", "article", "figcaption"}:
             self.paragraphs.append(text[:500])
+            if self.box and _product_label(text):
+                self.products.append(text[:40])
+            if tag == "figcaption" and _product_label(text):
+                self.products.append(text[:40])
             if self.summary and self.in_details:
                 self.faqs.append((self.summary, text[:240]))
                 self.summary = ""
             if self.heading and JOIN_HEADING.search(self.heading):
                 self.process.append((self.heading, text[:240]))
+            self.box = False
         elif tag == "li" and self.heading:
             self.lists.append((self.heading, text[:80]))
             if FOUNDER_HEADING.search(self.heading) or PHILOSOPHY_HEADING.search(self.heading) or JOIN_HEADING.search(self.heading):
@@ -159,10 +176,16 @@ def extract_items(html: str) -> list[ItemDraft]:
         found.append(ItemDraft("history", history[:240], history[:240]))
     products = []
     for heading, text in reader.lists:
-        if PRODUCT_HEADING.search(heading) and 1 < len(text) <= 30 and text not in products and text.casefold() not in SOCIAL_PRODUCTS:
+        if PRODUCT_HEADING.search(heading) and _product_label(text) and text not in products:
             products.append(text)
             found.append(ItemDraft("products", text, f"{heading}：{text}"))
-        if len(products) >= 6:
+        if len(products) >= 8:
+            break
+    for name in [*reader.products, *_json_ld_products(html)]:
+        if name not in products and _product_label(name):
+            products.append(name)
+            found.append(ItemDraft("products", name[:40], name[:80]))
+        if len(products) >= 12:
             break
     stores = []
     for paragraph in reader.paragraphs:
@@ -249,6 +272,45 @@ def _window(text: str, needle: str) -> str:
 
 def _clean(value: str) -> str:
     return " ".join(value.split())
+
+
+def _product_label(text: str) -> bool:
+    value = _clean(text)
+    if not (1 < len(value) <= 30) or value.casefold() in SOCIAL_PRODUCTS:
+        return False
+    lowered = value.casefold()
+    if any(word in value or word in lowered for word in ("关于", "登录", "首页", "配料", "成分", "售价", "销量", "￥", "¥", "logo", "icon")):
+        return False
+    return bool(re.search(r"[\u4e00-\u9fffA-Za-z]", value))
+
+
+def _json_ld_products(html: str) -> list[str]:
+    names: list[str] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+            return
+        if not isinstance(node, dict):
+            return
+        types = node.get("@type") or node.get("type") or ""
+        label = types if isinstance(types, str) else " ".join(str(item) for item in types)
+        if re.search(r"Product|MenuItem|Offer", str(label), re.I):
+            name = _clean(str(node.get("name") or ""))
+            if _product_label(name):
+                names.append(name[:40])
+        for value in node.values():
+            if isinstance(value, (dict, list)):
+                walk(value)
+
+    for match in JSON_LD.finditer(html):
+        raw = match.group(1).strip()
+        try:
+            walk(json.loads(raw))
+        except json.JSONDecodeError:
+            continue
+    return names
 
 
 def _unique(items: list[ItemDraft]) -> list[ItemDraft]:

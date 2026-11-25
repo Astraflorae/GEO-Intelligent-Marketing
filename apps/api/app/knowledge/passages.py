@@ -10,7 +10,11 @@ from html.parser import HTMLParser
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from urllib.parse import urljoin
+
+from app.diagnosis.fetch import SafeFetcher
 from app.knowledge.credibility import make_snippet
+from app.knowledge.ocr import decorative_image, ocr_enabled, read_image
 from app.models import CrawlJob, CrawledPage, PagePassage
 from app.retrieval.embedder import embed_passages
 
@@ -144,10 +148,73 @@ def sync_passages(db: Session, job: CrawlJob, page: CrawledPage, text: str) -> N
     stale = [
         row
         for row in db.scalars(select(PagePassage).where(PagePassage.library_id == job.library_id, PagePassage.content_hash.not_in(fresh))).all()
-        if row.id and (row.page_id == page.id or (row.source_url or "").rstrip("/") == source)
+        if row.id and (row.page_id == page.id or (row.source_url or "").rstrip("/") == source) and not (row.image_url or "")
     ]
     for row in stale:
         db.delete(row)
+
+
+IMG_ATTR = re.compile(r"<img\b([^>]*)>", re.I)
+ATTR = re.compile(r'([a-zA-Z:-]+)=["\']([^"\']*)["\']')
+
+
+def sync_ocr_passages(db: Session, job: CrawlJob, page: CrawledPage, html: str, page_url: str, fetcher: SafeFetcher | None = None) -> None:
+    if not ocr_enabled() or not html:
+        return
+    active = fetcher or SafeFetcher()
+    now = datetime.now(UTC)
+    seen: set[str] = set()
+    used = 0
+    for raw in IMG_ATTR.finditer(html):
+        attrs = {key.lower(): value for key, value in ATTR.findall(raw.group(1))}
+        src = attrs.get("src") or attrs.get("data-src") or ""
+        if not src or src in seen:
+            continue
+        seen.add(src)
+        css = f"{attrs.get('class', '')} {attrs.get('id', '')}"
+        if decorative_image(src, attrs.get("alt", ""), css, attrs.get("width", ""), attrs.get("height", "")):
+            continue
+        absolute = urljoin(page_url, src)
+        if absolute.startswith("data:"):
+            continue
+        data = active.get_bytes(absolute)
+        lines = read_image(data)
+        if not lines:
+            continue
+        text = " ".join(line for line, _conf in lines if line)
+        if len(text) < 4:
+            continue
+        confidence = sum(conf for _line, conf in lines) / max(len(lines), 1)
+        digest = hashlib.sha256(f"ocr:{absolute}:{text}".encode("utf-8")).hexdigest()
+        evidence = f"OCR {absolute} confidence={confidence:.2f}"
+        vectors = embed_passages([text])
+        existing = db.scalar(select(PagePassage).where(PagePassage.library_id == job.library_id, PagePassage.content_hash == digest))
+        if existing is not None:
+            existing.crawled_at = now
+            existing.page_id = page.id
+            existing.image_url = absolute[:500]
+            existing.ocr_confidence = confidence
+            existing.evidence = evidence
+            continue
+        db.add(
+            PagePassage(
+                library_id=job.library_id,
+                merchant_id=job.merchant_id,
+                page_id=page.id,
+                source_url=(page.final_url or page.url or page_url)[:500],
+                image_url=absolute[:500],
+                ocr_confidence=confidence,
+                content=text[:500],
+                evidence=evidence[:500],
+                content_hash=digest,
+                embedding=vectors[0] if vectors else None,
+                crawled_at=now,
+                snippet=make_snippet(text),
+            )
+        )
+        used += 1
+        if used >= 6:
+            break
 
 
 def _prefer(new_url: str, old_url: str) -> bool:

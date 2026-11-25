@@ -90,6 +90,7 @@ class PageDraft:
     depth: int = 0
     redirects: list[str] = field(default_factory=list)
     text: str = ""
+    html: str = ""
     items: list[ItemDraft] = field(default_factory=list)
 
 
@@ -215,6 +216,7 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
         depth=depth,
         redirects=redirects,
         text=text,
+        html=html,
         items=items,
     )
 

@@ -121,6 +121,31 @@ class SafeFetcher:
                 return result
         return last_timeout or _finish(url, "", None, {}, "", "请求超时。", "timeout", started)
 
+    def get_bytes(self, url: str, limit: int = 800_000) -> bytes:
+        try:
+            target = ensure_public(url)
+        except (LookupFailed, UnsafeTarget):
+            return b""
+
+        def guard(request: httpx.Request) -> None:
+            ensure_public(str(request.url))
+
+        try:
+            with httpx.Client(timeout=TIMEOUT, follow_redirects=True, max_redirects=MAX_REDIRECTS, trust_env=False, event_hooks={"request": [guard]}, headers={"User-Agent": USER_AGENT}) as client:
+                with client.stream("GET", target) as response:
+                    if response.status_code != 200:
+                        return b""
+                    chunks: list[bytes] = []
+                    size = 0
+                    for chunk in response.iter_bytes():
+                        size += len(chunk)
+                        if size > limit:
+                            return b""
+                        chunks.append(chunk)
+                    return b"".join(chunks)
+        except Exception:
+            return b""
+
     def _download(self, url: str, target: str, guard, started: float, encoding: str) -> FetchResult:
         headers = {
             "User-Agent": USER_AGENT,

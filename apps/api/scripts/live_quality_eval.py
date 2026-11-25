@@ -47,6 +47,8 @@ def questions_for(name: str) -> list[dict[str, str]]:
         {"id": "history", "q": f"{name}是什么时候创立的？", "need": "history"},
         {"id": "founder", "q": f"{name}的创始人是谁？", "need": "founder"},
         {"id": "product", "q": f"{name}有哪些主要产品或服务？", "need": "product"},
+        {"id": "bestsellers", "q": f"{name}的畅销商品", "need": "product"},
+        {"id": "what_sells", "q": f"{name}都卖什么", "need": "product"},
         {"id": "philosophy", "q": f"{name}的品牌理念或使命是什么？", "need": "philosophy"},
         {"id": "timeline", "q": f"{name}发展历程里有哪些公开节点？", "need": "timeline"},
         {"id": "contact", "q": f"{name}的官方联系方式是什么？", "need": "contact"},
@@ -161,7 +163,7 @@ def _gold(question: dict, corpus: list[dict[str, str]]) -> tuple[str, str, str]:
     needles = {
         "history": ("创立", "成立", "创始", "始创", "创办", "年"),
         "founder": ("创始人", "创办人", "联合创始"),
-        "product": ("产品", "服务", "茶饮", "软欧包", "水果", "眼科", "门店"),
+        "product": ("产品", "服务", "商品", "饮品", "茶饮", "热销", "畅销", "软欧包", "水果", "眼科", "门店"),
         "philosophy": ("理念", "使命", "愿景", "价值观"),
         "timeline": ("年", "月", "历程"),
         "contact": ("@", "电话", "1", "0"),

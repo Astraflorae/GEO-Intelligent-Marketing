@@ -409,6 +409,65 @@ def test_store_query_links_are_skipped_for_about_pages() -> None:
     assert all("storeId" not in page.url for page in outcome.pages)
 
 
+def test_product_cards_are_extracted_and_bestsellers_are_recalled() -> None:
+    from app.knowledge.extract_info import extract_items
+    from app.knowledge.ocr import decorative_image
+    from app.retrieval.query_processor import process_query
+
+    html = """<!doctype html><html><head>
+    <script type="application/ld+json">{"@type":"Product","name":"示例季节限定"}</script>
+    </head><body>
+    <div class="best-selling-name">示例畅销绿瓶</div>
+    <img src="/logo.png" alt="brand logo" class="logo">
+    <img src="/best-pic.png" alt="示例软欧包">
+    </body></html>"""
+    names = [item.content for item in extract_items(html) if item.kind == "products"]
+    assert "示例畅销绿瓶" in names
+    assert "示例季节限定" in names
+    assert "示例软欧包" in names
+    assert decorative_image("/logo.png", "brand logo", "logo")
+    processed = process_query("示例茶饮的畅销商品", ["示例茶饮"])
+    assert processed.merchant_hint == "示例茶饮"
+    assert "products" in processed.kind_hints
+    assert "畅销商品" not in processed.content_terms
+    home = """<!doctype html><html><body><a href="/">首页</a>""" + html + "</body></html>"
+    fetcher = CountingFetcher(
+        {
+            f"{ROOT}/": _page(f"{ROOT}/", 200, home),
+            f"{ROOT}/robots.txt": _page(f"{ROOT}/robots.txt", 404, "", "text/plain"),
+        }
+    )
+    db = SessionLocal()
+    merchant = Merchant(name="示例茶饮", site=f"{ROOT}/", industry="餐饮", city="深圳")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        stored = SessionLocal()
+        row = stored.get(Merchant, merchant_id)
+        assert row is not None
+        from app.knowledge.routes import _library_for
+
+        shelf = _library_for(stored, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=row.site, status="running")
+        stored.add(job)
+        stored.commit()
+        job_id = job.id
+        stored.close()
+        execute_job(job_id, fetcher=fetcher, use_browser=False)
+        found = client.post("/api/retrieval/search", json={"question": "示例茶饮的畅销商品", "merchant_id": merchant_id, "mode": "hybrid"}).json()
+        blob = " ".join(item["content"] + item["evidence"] for item in found["hits"])
+        assert "绿瓶" in blob or "软欧包" in blob or "季节限定" in blob, found
+        assert "没有生成答案" not in found["message"]
+        assert found["message"].count("没有与这个问题匹配的知识") <= 1
+        again = client.post("/api/retrieval/search", json={"question": "都卖什么", "merchant_id": merchant_id, "mode": "keyword"}).json()
+        again_blob = " ".join(item["content"] for item in again["hits"])
+        assert "绿瓶" in again_blob or "软欧包" in again_blob or "季节限定" in again_blob, again
+    finally:
+        _drop(merchant_id)
+
+
 def test_join_process_is_extracted_chunked_and_recalled() -> None:
     from app.knowledge.extract_info import extract_items
     from app.knowledge.passages import chunk_text, clean_text
