@@ -154,7 +154,10 @@ def test_fixture_site_keeps_evidence_conflicts_and_confirmed_items() -> None:
         assert any(item["content"] == "0571-88881234" for item in by_kind["contact"])
         addresses = by_kind["address"]
         assert {item["content"] for item in addresses} == {"杭州市西湖区学院路18号", "杭州市西湖区学院路18-2号"}
-        assert all(item["review_status"] == "needs_review" and item["trust_status"] == "conflict" for item in addresses)
+        assert all(item["trust_status"] == "conflict" and item["review_status"] == "pending" for item in addresses)
+        assert all(item["display_label"] == "存在冲突" for item in addresses)
+        assert len({item["conflict_group_id"] for item in addresses}) == 1
+        assert all(item["conflict_group_id"] for item in addresses)
         assert any("可以预约" in item["content"] for item in by_kind["faq"])
         assert all("内部资料" not in item["content"] for item in items)
 

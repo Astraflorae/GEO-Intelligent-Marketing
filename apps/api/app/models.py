@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid, func, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -168,6 +168,7 @@ class KnowledgeLibrary(Base):
     merchant: Mapped[Merchant] = relationship(back_populates="library")
     jobs: Mapped[list["CrawlJob"]] = relationship(back_populates="library")
     items: Mapped[list["KnowledgeItem"]] = relationship(back_populates="library")
+    conflicts: Mapped[list["KnowledgeConflict"]] = relationship(back_populates="library")
 
 
 class CrawlJob(Base):
@@ -221,6 +222,14 @@ class KnowledgeItem(Base):
         ),
         CheckConstraint("review_status in ('pending', 'confirmed', 'rejected', 'needs_review')", name="ck_knowledge_items_review"),
         CheckConstraint("trust_status in ('extracted', 'conflict', 'manual')", name="ck_knowledge_items_trust"),
+        CheckConstraint(
+            "source_class in ('official_site', 'same_brand_host', 'manual', 'off_site', 'unknown')",
+            name="ck_knowledge_items_source_class",
+        ),
+        CheckConstraint("freshness_status in ('fresh', 'aging', 'stale', 'unknown')", name="ck_knowledge_items_freshness"),
+        CheckConstraint("credibility_score BETWEEN 0 AND 100", name="ck_knowledge_items_credibility"),
+        Index("ix_knowledge_items_library_cred", "library_id", "credibility_score"),
+        Index("ix_knowledge_items_library_fresh", "library_id", "freshness_status"),
     )
 
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
@@ -236,7 +245,17 @@ class KnowledgeItem(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    source_class: Mapped[str] = mapped_column(String(32), nullable=False, server_default="unknown")
+    credibility_score: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    credibility_reasons: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    freshness_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="unknown")
+    freshness_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    conflict_group_id: Mapped[str | None] = mapped_column(
+        ForeignKey("knowledge_conflicts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     library: Mapped[KnowledgeLibrary] = relationship(back_populates="items")
+    conflict_group: Mapped["KnowledgeConflict | None"] = relationship(foreign_keys=[conflict_group_id])
 
 
 class RetrievalQuery(Base):
@@ -249,6 +268,8 @@ class RetrievalQuery(Base):
     confirmed_only: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     result_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, server_default="keyword")
+    channel_stats: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
 
 
 class Conversation(Base):
@@ -279,6 +300,8 @@ class ChatMessage(Base):
     model_name: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
     error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    refuse_reason: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
     sources: Mapped[list["MessageSource"]] = relationship(back_populates="message", cascade="all, delete-orphan")
 
@@ -299,6 +322,10 @@ class MessageSource(Base):
     score: Mapped[float] = mapped_column(Float, nullable=False, server_default="0")
     cited: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     passage_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("page_passages.id", ondelete="SET NULL"), nullable=True, index=True)
+    credibility_score: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    freshness_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="")
+    source_class: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     message: Mapped[ChatMessage] = relationship(back_populates="sources")
 
 
@@ -316,3 +343,22 @@ class PagePassage(Base):
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     embedding: Mapped[list[float] | None] = mapped_column(JSONB, nullable=True)
     crawled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    source_class: Mapped[str] = mapped_column(String(32), nullable=False, server_default="unknown")
+    credibility_score: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    credibility_reasons: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    freshness_status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="unknown")
+    snippet: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+
+
+class KnowledgeConflict(Base):
+    __tablename__ = "knowledge_conflicts"
+    __table_args__ = (Index("ix_knowledge_conflicts_library", "library_id"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    library_id: Mapped[str] = mapped_column(ForeignKey("knowledge_libraries.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    item_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    normalized_values: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    library: Mapped[KnowledgeLibrary] = relationship(back_populates="conflicts")

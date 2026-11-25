@@ -4,6 +4,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
+from app.knowledge.display import LABEL_OK
+from app.knowledge.credibility import item_display_label
 from app.models import INDUSTRIES, Competitor, CrawlJob, DiagnosisReport, KnowledgeItem, KnowledgeLibrary, Merchant, MonitoringTask, PagePassage
 from app.schemas import MerchantIn, MerchantOut
 
@@ -61,16 +63,19 @@ def count_merchants(db: Session = Depends(get_db)) -> dict[str, int]:
 
 def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
     library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
-    items = int(db.scalar(select(func.count()).select_from(KnowledgeItem).where(KnowledgeItem.library_id == library.id)) or 0) if library else 0
-    confirmed = (
-        int(
-            db.scalar(
-                select(func.count()).select_from(KnowledgeItem).where(KnowledgeItem.library_id == library.id, KnowledgeItem.review_status == "confirmed")
-            )
-            or 0
+    stored = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)).all()) if library else []
+    items = len(stored)
+    confirmed = sum(item.review_status == "confirmed" for item in stored)
+    trusted = sum(item.review_status != "rejected" and item_display_label(item) == LABEL_OK for item in stored)
+    attention = sum(
+        item.review_status != "rejected"
+        and (
+            item.trust_status == "conflict"
+            or bool(item.conflict_group_id)
+            or int(item.credibility_score or 0) < 40
+            or item.freshness_status == "stale"
         )
-        if library
-        else 0
+        for item in stored
     )
     passages = int(db.scalar(select(func.count()).select_from(PagePassage).where(PagePassage.library_id == library.id)) or 0) if library else 0
     jobs = int(db.scalar(select(func.count()).select_from(CrawlJob).where(CrawlJob.merchant_id == merchant.id)) or 0)
@@ -91,6 +96,8 @@ def _relations(db: Session, merchant: Merchant) -> dict[str, object]:
         "library_id": library.id if library is not None else None,
         "knowledge_items": items,
         "confirmed_items": confirmed,
+        "trusted_items": trusted,
+        "attention_items": attention,
         "passages": passages,
         "crawl_jobs": jobs,
         "monitoring_tasks": tasks,

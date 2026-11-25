@@ -10,8 +10,9 @@ from app.diagnosis.fetch import Fetcher, SafeFetcher
 from app.diagnosis.render import PlaywrightRenderer, Renderer
 from app.knowledge.discover import PageDraft, crawl_site
 from app.knowledge.passages import sync_passages
+from app.knowledge.credibility import score_library
 from app.knowledge.limits import CONFLICT_KINDS
-from app.models import CrawledPage, CrawlJob, KnowledgeItem, KnowledgeLibrary
+from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary
 
 
 def execute_job(job_id: str, fetcher: Fetcher | None = None, renderer: Renderer | None = None, use_browser: bool = True) -> None:
@@ -42,6 +43,7 @@ def execute_job(job_id: str, fetcher: Fetcher | None = None, renderer: Renderer 
         if current is None:
             return
         refresh_conflicts(db, current.library_id)
+        score_library(db, current.library_id)
         library = db.get(KnowledgeLibrary, current.library_id)
         if library is not None:
             library.updated_at = datetime.now(UTC)
@@ -122,20 +124,36 @@ def refresh_conflicts(db: Session, library_id: str) -> None:
     for item in items:
         grouped.setdefault(item.kind, []).append(item)
     for kind, group in grouped.items():
-        conflicted = kind in CONFLICT_KINDS and len({_norm(item.content) for item in group}) > 1
-        for item in group:
-            if item.trust_status == "manual":
-                if conflicted and item.review_status == "pending":
-                    item.review_status = "needs_review"
-                continue
-            if conflicted:
-                item.trust_status = "conflict"
-                if item.review_status == "pending":
-                    item.review_status = "needs_review"
-            elif item.trust_status == "conflict":
-                item.trust_status = "extracted"
-                if item.review_status == "needs_review":
-                    item.review_status = "pending"
+        norms = {_norm(item.content) for item in group}
+        conflicted = kind in CONFLICT_KINDS and len(norms) > 1
+        open_row = db.scalar(
+            select(KnowledgeConflict).where(
+                KnowledgeConflict.library_id == library_id,
+                KnowledgeConflict.kind == kind,
+                KnowledgeConflict.resolved_at.is_(None),
+            )
+        )
+        if conflicted:
+            member_ids = [item.id for item in group]
+            values = sorted(norms)
+            if open_row is None:
+                open_row = KnowledgeConflict(library_id=library_id, kind=kind, item_ids=member_ids, normalized_values=values)
+                db.add(open_row)
+                db.flush()
+            else:
+                open_row.item_ids = member_ids
+                open_row.normalized_values = values
+            for item in group:
+                item.conflict_group_id = open_row.id
+                if item.trust_status != "manual":
+                    item.trust_status = "conflict"
+        else:
+            if open_row is not None:
+                open_row.resolved_at = datetime.now(UTC)
+            for item in group:
+                item.conflict_group_id = None
+                if item.trust_status == "conflict":
+                    item.trust_status = "extracted"
 
 
 def load_job(db: Session, job_id: str) -> CrawlJob | None:

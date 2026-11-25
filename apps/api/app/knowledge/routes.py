@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.diagnosis.fetch import LookupFailed, UnsafeTarget, ensure_public
-from app.knowledge.limits import KIND_KEYS, KINDS, REVIEW_STATES
+from app.knowledge.credibility import item_display_label, score_library
+from app.knowledge.limits import KIND_KEYS, KINDS, REVIEW_STATES, SOURCE_CLASSES, FRESHNESS_STATES
 from app.knowledge.service import execute_job, load_job, refresh_conflicts
-from app.models import CrawledPage, CrawlJob, KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage
+from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -93,6 +94,24 @@ class ItemOut(BaseModel):
     version: int
     extracted_at: datetime
     updated_at: datetime
+    source_class: str
+    credibility_score: int
+    credibility_reasons: list
+    freshness_status: str
+    freshness_days: int
+    conflict_group_id: str | None
+    display_label: str
+
+
+class ConflictOut(BaseModel):
+    id: str
+    library_id: str
+    kind: str
+    kind_label: str
+    item_ids: list
+    normalized_values: list
+    created_at: datetime
+    resolved_at: datetime | None
 
 
 class KindCount(BaseModel):
@@ -194,7 +213,19 @@ def _item_out(item: KnowledgeItem) -> ItemOut:
         version=item.version,
         extracted_at=item.extracted_at,
         updated_at=item.updated_at,
+        source_class=item.source_class,
+        credibility_score=int(item.credibility_score or 0),
+        credibility_reasons=list(item.credibility_reasons or []),
+        freshness_status=item.freshness_status,
+        freshness_days=int(item.freshness_days or 0),
+        conflict_group_id=item.conflict_group_id,
+        display_label=item_display_label(item),
     )
+
+
+def _refresh_and_score(db: Session, library_id: str) -> None:
+    refresh_conflicts(db, library_id)
+    score_library(db, library_id)
 
 
 @router.post("/jobs", response_model=JobOut, status_code=201)
@@ -256,7 +287,7 @@ def delete_job(job_id: UUID, db: Session = Depends(get_db)) -> Response:
 def library_view(merchant_id: UUID, db: Session = Depends(get_db)) -> LibraryOut:
     merchant = _merchant(db, merchant_id)
     library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
-    counts = {key: 0 for key in ("pending", "confirmed", "rejected", "needs_review")}
+    counts = {key: 0 for key in ("pending", "confirmed", "rejected", "needs_review", "attention", "stale", "conflict", "low_credibility")}
     kind_counts = {key: 0 for key, _title in KINDS}
     latest: CrawlJob | None = None
     if library is not None:
@@ -267,6 +298,20 @@ def library_view(merchant_id: UUID, db: Session = Depends(get_db)) -> LibraryOut
         ).all()
         for status, count in rows:
             counts[status] = int(count)
+        stored = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)).all())
+        counts["stale"] = sum(item.freshness_status == "stale" for item in stored)
+        counts["conflict"] = sum(item.trust_status == "conflict" or bool(item.conflict_group_id) for item in stored)
+        counts["low_credibility"] = sum(int(item.credibility_score or 0) < 40 for item in stored if item.review_status != "rejected")
+        counts["attention"] = sum(
+            item.review_status != "rejected"
+            and (
+                item.trust_status == "conflict"
+                or bool(item.conflict_group_id)
+                or int(item.credibility_score or 0) < 40
+                or item.freshness_status == "stale"
+            )
+            for item in stored
+        )
         kinds = db.execute(
             select(KnowledgeItem.kind, func.count())
             .where(KnowledgeItem.library_id == library.id, KnowledgeItem.review_status != "rejected")
@@ -302,6 +347,10 @@ def list_items(
     kind: str = "",
     status: str = "",
     q: str = "",
+    min_credibility: int = 0,
+    freshness: str = "",
+    source_class: str = "",
+    attention: bool = False,
     db: Session = Depends(get_db),
 ) -> list[ItemOut]:
     merchant = _merchant(db, merchant_id)
@@ -319,7 +368,51 @@ def list_items(
         statement = statement.where(KnowledgeItem.review_status == status)
     if q.strip():
         statement = statement.where(KnowledgeItem.content.contains(q.strip()))
+    if min_credibility:
+        statement = statement.where(KnowledgeItem.credibility_score >= min_credibility)
+    if freshness:
+        if freshness not in FRESHNESS_STATES:
+            raise HTTPException(status_code=422, detail="时效状态不正确。")
+        statement = statement.where(KnowledgeItem.freshness_status == freshness)
+    if source_class:
+        if source_class not in SOURCE_CLASSES:
+            raise HTTPException(status_code=422, detail="来源类型不正确。")
+        statement = statement.where(KnowledgeItem.source_class == source_class)
+    if attention:
+        statement = statement.where(
+            (KnowledgeItem.trust_status == "conflict")
+            | (KnowledgeItem.conflict_group_id.is_not(None))
+            | (KnowledgeItem.credibility_score < 40)
+            | (KnowledgeItem.freshness_status == "stale")
+        )
     return [_item_out(item) for item in db.scalars(statement.limit(200)).all()]
+
+
+@router.get("/conflicts", response_model=list[ConflictOut])
+def list_conflicts(merchant_id: UUID, db: Session = Depends(get_db)) -> list[ConflictOut]:
+    merchant = _merchant(db, merchant_id)
+    library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
+    if library is None:
+        return []
+    rows = db.scalars(
+        select(KnowledgeConflict)
+        .where(KnowledgeConflict.library_id == library.id, KnowledgeConflict.resolved_at.is_(None))
+        .order_by(KnowledgeConflict.created_at.desc())
+    ).all()
+    labels = _labels()
+    return [
+        ConflictOut(
+            id=row.id,
+            library_id=row.library_id,
+            kind=row.kind,
+            kind_label=labels.get(row.kind, row.kind),
+            item_ids=list(row.item_ids or []),
+            normalized_values=list(row.normalized_values or []),
+            created_at=row.created_at,
+            resolved_at=row.resolved_at,
+        )
+        for row in rows
+    ]
 
 
 @router.post("/items", response_model=ItemOut, status_code=201)
@@ -339,7 +432,7 @@ def create_item(payload: ItemIn, db: Session = Depends(get_db)) -> ItemOut:
     db.add(item)
     library.updated_at = datetime.now(UTC)
     db.flush()
-    refresh_conflicts(db, library.id)
+    _refresh_and_score(db, library.id)
     db.commit()
     db.refresh(item)
     return _item_out(item)
@@ -369,7 +462,7 @@ def update_item(item_id: UUID, payload: ItemUpdate, db: Session = Depends(get_db
     library = db.get(KnowledgeLibrary, item.library_id)
     if library is not None:
         library.updated_at = datetime.now(UTC)
-    refresh_conflicts(db, item.library_id)
+    _refresh_and_score(db, item.library_id)
     db.commit()
     db.refresh(item)
     return _item_out(item)
@@ -383,7 +476,7 @@ def delete_item(item_id: UUID, db: Session = Depends(get_db)) -> Response:
     library_id = item.library_id
     db.delete(item)
     db.flush()
-    refresh_conflicts(db, library_id)
+    _refresh_and_score(db, library_id)
     library = db.get(KnowledgeLibrary, library_id)
     if library is not None:
         library.updated_at = datetime.now(UTC)
@@ -422,7 +515,7 @@ def batch_delete_items(payload: BatchDeleteIn, db: Session = Depends(get_db)) ->
         db.delete(item)
     db.flush()
     for library_id in libraries:
-        refresh_conflicts(db, library_id)
+        _refresh_and_score(db, library_id)
         library = db.get(KnowledgeLibrary, library_id)
         if library is not None:
             library.updated_at = datetime.now(UTC)
@@ -479,7 +572,7 @@ def clear_library(payload: ClearIn, db: Session = Depends(get_db)) -> ClearOut:
             for item in items:
                 db.delete(item)
             db.flush()
-            refresh_conflicts(db, library.id)
+            _refresh_and_score(db, library.id)
         if payload.scope == "passages":
             deleted_passages = len(passages)
             for passage in passages:

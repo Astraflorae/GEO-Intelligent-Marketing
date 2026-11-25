@@ -9,11 +9,13 @@ import {
   deleteJob,
   getJob,
   getLibrary,
+  listConflicts,
   listItems,
   listJobs,
   startJob,
   updateItem,
   type CrawlJob,
+  type KnowledgeConflict,
   type KnowledgeItem,
   type KnowledgeLibrary,
 } from "../api/knowledge";
@@ -27,10 +29,12 @@ const REVIEW: Record<KnowledgeItem["review_status"], string> = {
   needs_review: "需要核实",
 };
 
-const TRUST: Record<KnowledgeItem["trust_status"], string> = {
-  extracted: "网页提取",
-  conflict: "来源不一致",
-  manual: "手工录入",
+const SOURCE: Record<string, string> = {
+  official_site: "官网",
+  same_brand_host: "同品牌主机",
+  manual: "手工",
+  off_site: "站外",
+  unknown: "未知来源",
 };
 
 function modeLabel(mode: string) {
@@ -51,7 +55,10 @@ export function KnowledgePage() {
   const [items, setItems] = useState<KnowledgeItem[]>([]);
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
+  const [attentionOnly, setAttentionOnly] = useState(true);
   const [query, setQuery] = useState("");
+  const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
+  const [humanOpen, setHumanOpen] = useState("");
   const [openId, setOpenId] = useState("");
   const [draft, setDraft] = useState("");
   const [manualKind, setManualKind] = useState("stores");
@@ -93,10 +100,13 @@ export function KnowledgePage() {
 
   useEffect(() => {
     if (!merchantId) return;
-    listItems(merchantId, { kind, status, q: query.trim() })
+    listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status })
       .then(setItems)
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识条目没有读到。"));
-  }, [merchantId, kind, status, query, library?.updated_at, job?.status, job?.pages_done]);
+    listConflicts(merchantId)
+      .then(setConflicts)
+      .catch(() => setConflicts([]));
+  }, [merchantId, kind, status, query, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
 
   const runningId = job?.status === "running" ? job.id : "";
   useEffect(() => {
@@ -215,7 +225,7 @@ export function KnowledgePage() {
         setNotice(result.note);
         setSelected([]);
         setJob(null);
-        return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, { kind, status, q: query.trim() })]);
+        return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status })]);
       })
       .then(([libraryRow, jobRows, itemRows]) => {
         setLibrary(libraryRow);
@@ -294,7 +304,7 @@ export function KnowledgePage() {
       <section className="mt-6 rounded-[24px] bg-white px-5 py-4">
         <h2 className="text-sm font-semibold text-ink">资料管理</h2>
         <p className="mt-2 text-xs leading-5 text-muted">四种操作范围不同。删除采集记录不会删除已确认知识。清空整个知识库才会同时删除结构化知识、网页正文和采集记录，商家本身仍保留。</p>
-        <p className="mt-2 text-xs text-pine">结构化知识 {Object.values(library?.counts ?? {}).reduce((sum, count) => sum + count, 0)} 条 · 已确认 {library?.counts.confirmed ?? 0} 条 · 网页正文 {library?.passage_count ?? 0} 块 · 采集 {library?.job_count ?? 0} 次</p>
+        <p className="mt-2 text-xs text-pine">结构化知识 {(library?.counts.pending ?? 0) + (library?.counts.confirmed ?? 0) + (library?.counts.rejected ?? 0) + (library?.counts.needs_review ?? 0)} 条 · 需关注 {library?.counts.attention ?? 0} 条 · 冲突 {library?.counts.conflict ?? 0} 条 · 人工已确认 {library?.counts.confirmed ?? 0} 条 · 网页正文 {library?.passage_count ?? 0} 块 · 采集 {library?.job_count ?? 0} 次</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={selected.length === 0} onClick={removeSelected} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除所选结构化知识</button>
           <button type="button" onClick={() => clearScope("items")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空结构化知识</button>
@@ -322,19 +332,14 @@ export function KnowledgePage() {
           ) : null}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {(
-            [
-              ["pending", "待审核"],
-              ["confirmed", "已确认"],
-              ["needs_review", "需要核实"],
-              ["rejected", "已拒绝"],
-            ] as const
-          ).map(([key, label]) => (
-            <button key={key} type="button" onClick={() => setStatus((current) => (current === key ? "" : key))} className={`rounded-[24px] px-4 py-4 text-left ${status === key ? "bg-ink text-white" : "bg-white text-ink"}`}>
-              <span className="block text-2xl font-semibold">{library?.counts[key] ?? 0}</span>
-              <span className="mt-1 block text-xs">{label}</span>
-            </button>
-          ))}
+          <button type="button" onClick={() => { setAttentionOnly(true); setStatus(""); }} className={`rounded-[24px] px-4 py-4 text-left ${attentionOnly && !status ? "bg-ink text-white" : "bg-white text-ink"}`}>
+            <span className="block text-2xl font-semibold">{library?.counts.attention ?? 0}</span>
+            <span className="mt-1 block text-xs">需关注</span>
+          </button>
+          <button type="button" onClick={() => { setAttentionOnly(false); setStatus(""); }} className={`rounded-[24px] px-4 py-4 text-left ${!attentionOnly && !status ? "bg-ink text-white" : "bg-white text-ink"}`}>
+            <span className="block text-2xl font-semibold">{(library?.counts.pending ?? 0) + (library?.counts.confirmed ?? 0) + (library?.counts.rejected ?? 0) + (library?.counts.needs_review ?? 0)}</span>
+            <span className="mt-1 block text-xs">全部</span>
+          </button>
         </div>
       </div>
 
@@ -384,6 +389,20 @@ export function KnowledgePage() {
         ) : null}
       </section>
 
+      {conflicts.length > 0 ? (
+        <section className="mt-10 rounded-[24px] bg-white px-5 py-4">
+          <h2 className="text-lg font-semibold text-ink">冲突</h2>
+          <ul className="mt-3 divide-y divide-line">
+            {conflicts.map((row) => (
+              <li key={row.id} className="py-3">
+                <p className="text-sm text-ink">{row.kind_label} · {row.item_ids.length} 条</p>
+                <p className="mt-1 text-xs text-pine">{row.normalized_values.join(" / ")}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="mt-10">
         <h2 className="text-lg font-semibold text-ink">知识条目</h2>
         <ul className="mt-4 grid gap-3">
@@ -402,7 +421,7 @@ export function KnowledgePage() {
                     />
                     <button type="button" onClick={() => { setOpenId(open ? "" : item.id); setDraft(item.content); }} className="flex w-full items-start justify-between gap-4 text-left">
                     <span>
-                      <span className="text-xs text-pine">{item.kind_label} · {REVIEW[item.review_status]} · {TRUST[item.trust_status]}</span>
+                      <span className="text-xs text-pine">{item.kind_label} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天</span>
                       <span className="mt-1 block text-sm leading-6 text-ink">{item.content}</span>
                     </span>
                     <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>
@@ -417,13 +436,29 @@ export function KnowledgePage() {
                           <p className="text-pine">{item.evidence}</p>
                           <label className="mt-4 block text-xs text-muted">修改内容</label>
                           <textarea value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-1 w-full rounded-2xl bg-jade px-3 py-2 text-sm text-ink outline-none" rows={3} />
+                          {item.credibility_reasons?.length ? (
+                            <div className="mt-3">
+                              <p className="text-xs text-muted">分数说明</p>
+                              <ul className="mt-1 text-xs text-pine">
+                                {item.credibility_reasons.map((row) => (
+                                  <li key={row.code}>{row.code} {row.delta > 0 ? "+" : ""}{row.delta}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
                           <div className="mt-3 flex flex-wrap gap-2">
                             <button type="button" onClick={() => saveContent(item)} className="rounded-full bg-ink px-3 py-1 text-xs text-white">保存修改</button>
-                            <button type="button" onClick={() => review(item, "confirmed")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">确认</button>
-                            <button type="button" onClick={() => review(item, "needs_review")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">需核实</button>
-                            <button type="button" onClick={() => review(item, "rejected")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">拒绝</button>
                             <button type="button" onClick={() => remove(item)} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">{confirmDelete === item.id ? "确认删除" : "删除"}</button>
+                            <button type="button" onClick={() => setHumanOpen((current) => (current === item.id ? "" : item.id))} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">{humanOpen === item.id ? "收起人工标记" : "人工标记"}</button>
                           </div>
+                          {humanOpen === item.id ? (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <button type="button" onClick={() => review(item, "confirmed")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">确认</button>
+                              <button type="button" onClick={() => review(item, "needs_review")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">需核实</button>
+                              <button type="button" onClick={() => review(item, "rejected")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">拒绝</button>
+                              <button type="button" onClick={() => review(item, "pending")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">待审核</button>
+                            </div>
+                          ) : null}
                         </div>
                       </motion.div>
                     ) : null}
