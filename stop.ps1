@@ -1,5 +1,8 @@
-﻿$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Continue"
 $ProgressPreference = "SilentlyContinue"
+if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+    $PSNativeCommandUseErrorActionPreference = $false
+}
 try {
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [Console]::InputEncoding = $utf8
@@ -108,8 +111,8 @@ if ($pgCode -eq 0) {
 
 Write-Host ""
 if ($failed) {
-    Write-Host "停止过程中有失败，上面是具体原因。"
-    exit 1
+    Write-Host "停止未完成。上面是前端、后端和数据库各自的结果。"
+    [Environment]::Exit(1)
 }
 Write-Host "本项目的服务已停止。"
-exit 0
+[Environment]::Exit(0)
