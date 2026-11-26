@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listItems, type KnowledgeGraphPayload, type KnowledgeItem } from "../../api/knowledge";
 import { useVisual } from "../VisualProvider";
 import { buildGraph, filterGraph, neighbors, wrapLabel } from "./buildGraph";
+import { buildMindGraph } from "./buildMind";
 import { drawGraph2d, focusCamera, hitNode, type Cam2 } from "./draw2d";
 import { mergePositions, relayout, startSim, type SimHandle } from "./forceSim";
-import { defaultCam3, focusCam3, type Cam3, type GraphKind, type KgNode } from "./types";
+import { layoutMind } from "./layoutMind";
+import { defaultCam3, focusCam3, type Cam3, type GraphKind, type KgNode, type OrgMode, type VizMode } from "./types";
 import type { View3Handle } from "./view3d";
 
 const KIND_LABEL: Record<GraphKind, string> = {
@@ -17,9 +19,10 @@ const KIND_LABEL: Record<GraphKind, string> = {
   processing: "处理中",
   manual: "无页面",
   bundle: "聚合",
+  category: "分类",
+  entity: "实体",
+  evidence: "证据",
 };
-
-type Mode = "2d" | "3d";
 
 type Props = {
   merchantId: string;
@@ -35,7 +38,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   const canvas2 = useRef<HTMLCanvasElement>(null);
   const canvas3 = useRef<HTMLCanvasElement>(null);
   const simRef = useRef<SimHandle | null>(null);
-  const cam2 = useRef<Cam2>({ x: 0, y: 0, k: 1 });
+  const cam2 = useRef<Cam2>({ x: 0, y: 0, k: 0.92 });
   const cam3 = useRef<Cam3>(defaultCam3());
   const view3 = useRef<View3Handle | null>(null);
   const sync3 = useRef<typeof import("./view3d").syncView3d | null>(null);
@@ -49,9 +52,10 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   const userTouched3d = useRef(false);
   const nodesRef = useRef<KgNode[]>([]);
   const lookupRef = useRef<Map<string, KgNode>>(new Map());
-  const linksRef = useRef<{ id: string; source: string; target: string; relation: "crawl" | "conflict" }[]>([]);
+  const linksRef = useRef<{ id: string; source: string; target: string; relation: "crawl" | "conflict" | "category" | "evidence" }[]>([]);
 
-  const [mode, setMode] = useState<Mode>("2d");
+  const [org, setOrg] = useState<OrgMode>("mind");
+  const [viz, setViz] = useState<VizMode>("mind");
   const [auto, setAuto] = useState(false);
   const [hover, setHover] = useState<KgNode | null>(null);
   const [selected, setSelected] = useState<KgNode | null>(null);
@@ -62,18 +66,38 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   const [hiddenKinds, setHiddenKinds] = useState<Set<GraphKind>>(new Set());
   const [expandedPages, setExpandedPages] = useState<Set<string>>(new Set());
   const [expandManual, setExpandManual] = useState(false);
+  const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set());
+  const [expandedEntities, setExpandedEntities] = useState<Set<string>>(new Set());
   const [itemsByPage, setItemsByPage] = useState<Record<string, KnowledgeItem[]>>({});
   const [orphans, setOrphans] = useState<KnowledgeItem[]>([]);
   const [drawerItem, setDrawerItem] = useState<KnowledgeItem | null>(null);
   const [notice, setNotice] = useState("");
   const [webglOk, setWebglOk] = useState(webgl);
 
-  const built = useMemo(
-    () => buildGraph(payload, { pages: expandedPages, manual: expandManual }, itemsByPage, orphans),
-    [payload, expandedPages, expandManual, itemsByPage, orphans],
+  const expanded = useMemo(
+    () => ({ pages: expandedPages, manual: expandManual, categories: expandedCats, entities: expandedEntities }),
+    [expandedPages, expandManual, expandedCats, expandedEntities],
   );
+
+  const built = useMemo(() => {
+    if (org === "mind") return buildMindGraph(payload, expanded);
+    return buildGraph(payload, expanded, itemsByPage, orphans);
+  }, [org, payload, expanded, itemsByPage, orphans]);
+
   const kindsFilter = useMemo(() => {
-    const all: GraphKind[] = ["merchant", "job", "page", "item", "conflict", "processing", "manual", "bundle"];
+    const all: GraphKind[] = [
+      "merchant",
+      "job",
+      "page",
+      "item",
+      "conflict",
+      "processing",
+      "manual",
+      "bundle",
+      "category",
+      "entity",
+      "evidence",
+    ];
     return new Set(all.filter((k) => !hiddenKinds.has(k)));
   }, [hiddenKinds]);
   const filtered = useMemo(
@@ -81,28 +105,42 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     [built, kindsFilter, category, minCred],
   );
 
-  const effectiveMode: Mode = mode === "3d" && webglOk ? "3d" : "2d";
+  const effectiveViz: VizMode = viz === "3d" && webglOk ? "3d" : viz === "3d" ? "2d" : viz;
+  const useForce = effectiveViz !== "mind";
 
   useEffect(() => {
-    if (mode === "3d" && !webglOk) setNotice("此环境没有可用 WebGL，已回退平面图。");
-  }, [mode, webglOk]);
+    if (viz === "3d" && !webglOk) setNotice("此环境没有可用 WebGL，已回退平面图。");
+  }, [viz, webglOk]);
 
   useEffect(() => {
-    autoRotate.current = auto && !reduced && effectiveMode === "3d";
-  }, [auto, reduced, effectiveMode]);
+    autoRotate.current = auto && !reduced && effectiveViz === "3d";
+  }, [auto, reduced, effectiveViz]);
 
   useEffect(() => {
     const prev = simRef.current?.nodes ?? [];
-    mergePositions(prev, filtered.nodes);
-    simRef.current?.sim.stop();
-    simRef.current = startSim(filtered.nodes, filtered.links, reduced);
+    if (effectiveViz === "mind") {
+      layoutMind(filtered.nodes, filtered.links);
+      simRef.current?.sim.stop();
+      simRef.current = null;
+    } else {
+      mergePositions(prev, filtered.nodes);
+      simRef.current?.sim.stop();
+      simRef.current = startSim(filtered.nodes, filtered.links, reduced);
+      if (org === "mind") {
+        const merchant = filtered.nodes.find((n) => n.kind === "merchant");
+        if (merchant) {
+          merchant.fx = 0;
+          merchant.fy = 0;
+        }
+      }
+    }
     nodesRef.current = filtered.nodes;
     linksRef.current = filtered.links;
     lookupRef.current = new Map(filtered.nodes.map((n) => [n.id, n]));
     return () => {
       simRef.current?.sim.stop();
     };
-  }, [filtered, reduced]);
+  }, [filtered, reduced, effectiveViz, org]);
 
   useEffect(() => {
     if (!focusId) {
@@ -114,12 +152,12 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
 
   const paint = useCallback(() => {
     const box = host.current;
-    const el = effectiveMode === "2d" ? canvas2.current : canvas3.current;
+    const el = effectiveViz === "3d" ? canvas3.current : canvas2.current;
     if (!el || !box) return;
     const w = box.clientWidth;
     const h = box.clientHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (effectiveMode === "2d") {
+    if (effectiveViz !== "3d") {
       if (el.width !== Math.floor(w * dpr) || el.height !== Math.floor(h * dpr)) {
         el.width = Math.floor(w * dpr);
         el.height = Math.floor(h * dpr);
@@ -153,7 +191,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       sync3.current?.(view3.current, nodesRef.current, linksRef.current, lookupRef.current, focusRef.current, hoverId.current);
       renderer.render(view3.current.scene, view3.current.camera);
     }
-  }, [effectiveMode, fx, reduced]);
+  }, [effectiveViz, fx, reduced]);
 
   useEffect(() => {
     let raf = 0;
@@ -167,7 +205,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   }, [paint, fx, reduced]);
 
   useEffect(() => {
-    if (effectiveMode !== "3d") {
+    if (effectiveViz !== "3d") {
       view3.current?.dispose();
       view3.current = null;
       sync3.current = null;
@@ -181,7 +219,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       const handle = mod.createView3d(canvas3.current);
       if (!handle) {
         setWebglOk(false);
-        setMode("2d");
+        setViz("2d");
         return;
       }
       view3.current = handle;
@@ -193,7 +231,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       view3.current = null;
       sync3.current = null;
     };
-  }, [effectiveMode]);
+  }, [effectiveViz]);
 
   useEffect(() => {
     const nodes = [canvas2.current, canvas3.current].filter(Boolean) as HTMLCanvasElement[];
@@ -203,16 +241,17 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     };
     nodes.forEach((el) => el.addEventListener("wheel", onWheel, { passive: false }));
     return () => nodes.forEach((el) => el.removeEventListener("wheel", onWheel));
-  }, [effectiveMode]);
+  }, [effectiveViz]);
 
   function resetCam() {
-    cam2.current = { x: 0, y: 0, k: 1 };
+    cam2.current = { x: 0, y: 0, k: 0.92 };
     cam3.current = defaultCam3();
     userTouched3d.current = false;
   }
 
   function onRelayout() {
-    if (simRef.current) relayout(simRef.current);
+    if (effectiveViz === "mind") layoutMind(nodesRef.current, linksRef.current);
+    else if (simRef.current) relayout(simRef.current);
   }
 
   function locate() {
@@ -225,12 +264,49 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     }
     setFocusId(hit.id);
     setSelected(hit);
-    cam2.current = focusCamera(cam2.current, hit, 1.7);
+    cam2.current = focusCamera(cam2.current, hit, 1.5);
     cam3.current = focusCam3(hit);
     setNotice(`已定位「${wrapLabel(hit.label, 16)}」`);
   }
 
+  function expandAll() {
+    const keys = new Set((payload?.categories ?? []).map((c) => c.key));
+    setExpandedCats(keys);
+    setExpandedEntities(new Set());
+    setNotice("已展开到实体层。点实体可看证据。");
+  }
+
+  function collapseAll() {
+    setExpandedCats(new Set());
+    setExpandedEntities(new Set());
+    setExpandedPages(new Set());
+    setExpandManual(false);
+  }
+
   async function toggleExpand(node: KgNode) {
+    if (node.kind === "category") {
+      const key = node.id.replace(/^category:/, "");
+      const next = new Set(expandedCats);
+      if (next.has(key)) {
+        next.delete(key);
+        setExpandedEntities((cur) => {
+          const keep = new Set(cur);
+          (payload?.entities ?? []).forEach((entity) => {
+            if (entity.category_key === key) keep.delete(entity.id);
+          });
+          return keep;
+        });
+      } else next.add(key);
+      setExpandedCats(next);
+      return;
+    }
+    if (node.kind === "entity" && node.entityId) {
+      const next = new Set(expandedEntities);
+      if (next.has(node.entityId)) next.delete(node.entityId);
+      else next.add(node.entityId);
+      setExpandedEntities(next);
+      return;
+    }
     if (node.kind === "page" && node.pageId) {
       const next = new Set(expandedPages);
       if (next.has(node.pageId)) {
@@ -261,12 +337,45 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   function openDetail(node: KgNode) {
     setSelected(node);
     setFocusId(node.id);
-    if (node.kind === "item" && node.itemId) {
-      const all = [...Object.values(itemsByPage).flat(), ...orphans];
-      setDrawerItem(all.find((item) => item.id === node.itemId) ?? null);
-    } else {
-      setDrawerItem(null);
+    if (node.itemId) {
+      const fromPages = [...Object.values(itemsByPage).flat(), ...orphans];
+      const hit = fromPages.find((item) => item.id === node.itemId);
+      if (hit) {
+        setDrawerItem(hit);
+        return;
+      }
+      const entity = (payload?.entities ?? []).find((row) => row.id === node.entityId);
+      const ev = entity?.evidence.find((row) => row.item_id === node.itemId) ?? entity?.evidence[0];
+      if (ev) {
+        setDrawerItem({
+          id: ev.item_id,
+          library_id: payload?.library_id ?? "",
+          job_id: payload?.job_id ?? null,
+          page_id: null,
+          kind: node.category,
+          kind_label: entity?.kind_label ?? node.category,
+          content: ev.content || ev.snippet,
+          source_url: ev.source_url,
+          evidence: ev.snippet,
+          review_status: "pending",
+          trust_status: "extracted",
+          version: 1,
+          extracted_at: "",
+          updated_at: "",
+          source_class: "official_site",
+          credibility_score: ev.credibility,
+          credibility_reasons: [],
+          freshness_status: "unknown",
+          freshness_days: 0,
+          conflict_group_id: null,
+          display_label: entity?.label ?? node.label,
+          section_title: ev.section_title,
+          entity_key: entity?.entity_key,
+        });
+        return;
+      }
     }
+    setDrawerItem(null);
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -275,19 +384,16 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     if (!el || !box) return;
     el.setPointerCapture(event.pointerId);
     downAt.current = { x: event.clientX, y: event.clientY };
-    if (effectiveMode === "3d" && (event.shiftKey || event.button === 1 || event.button === 2)) {
+    if (effectiveViz === "3d" && (event.shiftKey || event.button === 1 || event.button === 2)) {
       pan.current = { x: event.clientX, y: event.clientY, cx: cam3.current.target.x, cy: cam3.current.target.z, rotating: false, lastX: event.clientX, lastY: event.clientY };
       autoRotate.current = false;
       setAuto(false);
       userTouched3d.current = true;
       return;
     }
-    if (effectiveMode === "3d" && event.button === 0) {
+    if (effectiveViz === "3d" && event.button === 0) {
       const id = view3.current?.pick(event.clientX, event.clientY);
       const node = id ? lookupRef.current.get(id) : null;
-      if (node && event.detail >= 1) {
-        /* click handled on up */
-      }
       pan.current = { x: event.clientX, y: event.clientY, cx: 0, cy: 0, rotating: !id, lastX: event.clientX, lastY: event.clientY };
       if (!id) {
         autoRotate.current = false;
@@ -315,14 +421,14 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     const box = host.current;
     if (!box) return;
     const rect = box.getBoundingClientRect();
-    if (effectiveMode === "3d" && pan.current && !pan.current.rotating && !drag.current) {
+    if (effectiveViz === "3d" && pan.current && !pan.current.rotating && !drag.current) {
       const dx = event.clientX - pan.current.x;
       const dy = event.clientY - pan.current.y;
       cam3.current.target.x = pan.current.cx - dx * 0.6;
       cam3.current.target.z = pan.current.cy - dy * 0.6;
       return;
     }
-    if (effectiveMode === "3d" && pan.current?.rotating) {
+    if (effectiveViz === "3d" && pan.current?.rotating) {
       const dx = event.clientX - (pan.current.lastX ?? event.clientX);
       const dy = event.clientY - (pan.current.lastY ?? event.clientY);
       cam3.current.theta -= dx * 0.01;
@@ -334,10 +440,8 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       userTouched3d.current = true;
       return;
     }
-    if (effectiveMode === "3d" && drag.current) {
-      return;
-    }
-    if (drag.current && effectiveMode === "2d") {
+    if (effectiveViz === "3d" && drag.current) return;
+    if (drag.current && effectiveViz !== "3d") {
       const cam = cam2.current;
       const wx = (event.clientX - rect.left - box.clientWidth / 2) / cam.k + cam.x;
       const wy = (event.clientY - rect.top - box.clientHeight / 2) / cam.k + cam.y;
@@ -350,12 +454,12 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       }
       return;
     }
-    if (pan.current && effectiveMode === "2d") {
+    if (pan.current && effectiveViz !== "3d") {
       cam2.current.x = pan.current.cx - (event.clientX - pan.current.x) / cam2.current.k;
       cam2.current.y = pan.current.cy - (event.clientY - pan.current.y) / cam2.current.k;
       return;
     }
-    if (effectiveMode === "2d") {
+    if (effectiveViz !== "3d") {
       const node = hitNode(nodesRef.current, cam2.current, event.clientX - rect.left, event.clientY - rect.top, box.clientWidth, box.clientHeight);
       hoverId.current = node?.id ?? null;
       setHover(node);
@@ -369,23 +473,24 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     const moved = Math.hypot(event.clientX - downAt.current.x, event.clientY - downAt.current.y);
     const dragged = drag.current;
+    const expandable = (kind: GraphKind) => kind === "page" || kind === "manual" || kind === "bundle" || kind === "category" || kind === "entity";
     if (dragged) {
       const node = lookupRef.current.get(dragged.id);
-      if (node) {
+      if (node && useForce && node.kind !== "merchant") {
         node.fx = null;
         node.fy = null;
       }
       simRef.current?.sim.alphaTarget(0);
-      if (moved < 6) {
-        openDetail(node ?? lookupRef.current.get(dragged.id)!);
-        if (node && (node.kind === "page" || node.kind === "manual" || node.kind === "bundle")) void toggleExpand(node);
+      if (moved < 6 && node) {
+        openDetail(node);
+        if (expandable(node.kind)) void toggleExpand(node);
       }
-    } else if (moved < 6 && effectiveMode === "3d") {
+    } else if (moved < 6 && effectiveViz === "3d") {
       const id = view3.current?.pick(event.clientX, event.clientY);
       const node = id ? lookupRef.current.get(id) : null;
       if (node) {
         openDetail(node);
-        if (node.kind === "page" || node.kind === "manual") void toggleExpand(node);
+        if (expandable(node.kind)) void toggleExpand(node);
       }
     }
     drag.current = null;
@@ -395,7 +500,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
   function onWheel(event: React.WheelEvent<HTMLCanvasElement>) {
     event.preventDefault();
     event.stopPropagation();
-    if (effectiveMode === "3d") {
+    if (effectiveViz === "3d") {
       cam3.current.radius = Math.min(1600, Math.max(140, cam3.current.radius * (event.deltaY > 0 ? 1.08 : 0.92)));
       autoRotate.current = false;
       setAuto(false);
@@ -405,8 +510,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     const box = host.current;
     if (!box) return;
     const factor = event.deltaY > 0 ? 0.92 : 1.08;
-    const next = Math.min(4, Math.max(0.28, cam2.current.k * factor));
-    cam2.current.k = next;
+    cam2.current.k = Math.min(4, Math.max(0.28, cam2.current.k * factor));
   }
 
   async function enterFullscreen() {
@@ -418,7 +522,11 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
 
   const counts = filtered.counts;
   const crawlN = filtered.links.filter((l) => l.relation === "crawl").length;
+  const categoryN = filtered.links.filter((l) => l.relation === "category").length;
+  const evidenceN = filtered.links.filter((l) => l.relation === "evidence").length;
   const conflictN = filtered.links.filter((l) => l.relation === "conflict").length;
+  const legendKinds: GraphKind[] =
+    org === "mind" ? ["merchant", "category", "entity", "evidence"] : ["merchant", "job", "page", "item", "conflict", "processing", "manual", "bundle"];
 
   if (!payload) {
     return <p className="text-sm text-muted">没有商家资料，不绘制关系图。</p>;
@@ -428,13 +536,24 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
     <div className="kg-shell">
       <div className="kg-toolbar">
         <div className="flex flex-wrap gap-1">
-          <button type="button" className={chip(effectiveMode === "2d")} onClick={() => setMode("2d")}>
+          <button type="button" className={chip(org === "mind")} onClick={() => { setOrg("mind"); setViz("mind"); }}>
+            知识思维导图
+          </button>
+          <button type="button" className={chip(org === "crawl")} onClick={() => { setOrg("crawl"); setViz("2d"); }}>
+            采集来源
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <button type="button" className={chip(effectiveViz === "mind")} disabled={org !== "mind"} onClick={() => setViz("mind")}>
+            导图
+          </button>
+          <button type="button" className={chip(effectiveViz === "2d")} onClick={() => setViz("2d")}>
             平面
           </button>
-          <button type="button" className={chip(mode === "3d")} onClick={() => setMode("3d")}>
+          <button type="button" className={chip(viz === "3d")} onClick={() => setViz("3d")}>
             立体
           </button>
-          <button type="button" className={chip(auto)} disabled={effectiveMode !== "3d" || reduced} onClick={() => { userTouched3d.current = false; setAuto((v) => !v); }}>
+          <button type="button" className={chip(auto)} disabled={effectiveViz !== "3d" || reduced} onClick={() => { userTouched3d.current = false; setAuto((v) => !v); }}>
             自动旋转
           </button>
           <button type="button" className={chip(false)} onClick={onRelayout}>
@@ -446,6 +565,16 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
           <button type="button" className={chip(false)} onClick={() => void enterFullscreen()}>
             全屏
           </button>
+          {org === "mind" ? (
+            <>
+              <button type="button" className={chip(false)} onClick={expandAll}>
+                全部展开
+              </button>
+              <button type="button" className={chip(false)} onClick={collapseAll}>
+                全部收起
+              </button>
+            </>
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <input
@@ -476,7 +605,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
         </div>
       </div>
       <div className="kg-legend">
-        {(Object.keys(KIND_LABEL) as GraphKind[]).map((kind) => (
+        {legendKinds.map((kind) => (
           <button
             key={kind}
             type="button"
@@ -494,7 +623,9 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
             {KIND_LABEL[kind]} {counts[kind] ?? 0}
           </button>
         ))}
+        <span className="text-xs text-pine">分类边 {categoryN}</span>
         <span className="text-xs text-pine">采集边 {crawlN}</span>
+        <span className="text-xs text-muted">证据边 {evidenceN}</span>
         <span className="text-xs text-muted">冲突边 {conflictN}</span>
         <span className="text-xs text-muted">语义边 {payload.semantic_edges}（库中无实体关系，不编造）</span>
       </div>
@@ -508,7 +639,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       >
         <canvas
           ref={canvas2}
-          className={`kg-canvas ${effectiveMode === "2d" ? "is-active" : "is-idle"}`}
+          className={`kg-canvas ${effectiveViz !== "3d" ? "is-active" : "is-idle"}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -518,11 +649,11 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
           }}
           onWheel={onWheel}
           role="img"
-          aria-label="知识采集平面关系"
+          aria-label={org === "mind" ? "知识思维导图" : "知识采集平面关系"}
         />
         <canvas
           ref={canvas3}
-          className={`kg-canvas ${effectiveMode === "3d" ? "is-active" : "is-idle"}`}
+          className={`kg-canvas ${effectiveViz === "3d" ? "is-active" : "is-idle"}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -532,7 +663,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
           }}
           onWheel={onWheel}
           role="img"
-          aria-label="知识采集立体关系"
+          aria-label="知识立体关系"
         />
         {hover ? (
           <div className="kg-tip">
@@ -565,9 +696,9 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
           ) : (
             <p className="mt-3 text-sm leading-6 text-pine">{selected.summary || "没有更多字段。"}</p>
           )}
-          {selected.kind === "page" ? (
+          {selected.kind === "category" || selected.kind === "entity" || selected.kind === "page" ? (
             <button type="button" className="mt-3 text-xs text-pine" onClick={() => void toggleExpand(selected)}>
-              {selected.pageId && expandedPages.has(selected.pageId) ? "收起本页知识" : `展开本页知识（${selected.childCount}）`}
+              展开或收起子节点
             </button>
           ) : null}
         </aside>

@@ -36,13 +36,13 @@ export function startSim(nodes: KgNode[], links: KgLink[], reduced: boolean): Si
       "link",
       forceLink<KgNode, KgLink>(simLinks)
         .id((d) => d.id)
-        .distance((d) => (d.relation === "conflict" ? 70 : 92))
+        .distance((d) => (d.relation === "conflict" ? 70 : d.relation === "category" ? 120 : 92))
         .strength(0.55),
     )
     .force("charge", forceManyBody().strength(reduced ? -140 : -220))
     .force(
       "collide",
-      forceCollide<KgNode>().radius((d) => d.r + 14).iterations(2),
+      forceCollide<KgNode>().radius((d) => d.r + (d.kind === "category" || d.kind === "merchant" ? 28 : 18)).iterations(2),
     )
     .force("x", forceX(0).strength(0.03))
     .force("y", forceY(0).strength(0.03))

@@ -12,6 +12,9 @@ const FILL: Record<string, [string, string]> = {
   processing: ["#efe8d8", "#c6b184"],
   manual: ["#d5e4d8", "#fffaf0"],
   bundle: ["#e4ddd0", "#efe8d8"],
+  category: ["#8daf98", "#d5e4d8"],
+  entity: ["#fffaf0", "#efe8d8"],
+  evidence: ["#d5e4d8", "#fffaf0"],
 };
 
 const STROKE: Record<string, string> = {
@@ -23,6 +26,9 @@ const STROKE: Record<string, string> = {
   processing: "#8a7348",
   manual: "#3f5f4d",
   bundle: "#6d7b72",
+  category: "#3f5f4d",
+  entity: "#6f927c",
+  evidence: "#8a7348",
 };
 
 function hash(id: string) {
@@ -40,7 +46,7 @@ export function hitNode(nodes: KgNode[], cam: Cam2, sx: number, sy: number, w: n
     const dx = node.x - wx;
     const dy = node.y - wy;
     const d = Math.hypot(dx, dy);
-    if (d <= node.r + 6 && d < bestD) {
+    if (d <= node.r + 22 && d < bestD) {
       best = node;
       bestD = d;
     }
@@ -92,7 +98,15 @@ export function drawGraph2d(opts: {
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.quadraticCurveTo(mx + ox, my + oy, b.x, b.y);
-    ctx.strokeStyle = dim ? "rgba(111, 146, 124, 0.12)" : link.relation === "conflict" ? "rgba(154, 90, 74, 0.55)" : "rgba(63, 95, 77, 0.42)";
+    const relColor =
+      link.relation === "conflict"
+        ? "rgba(154, 90, 74, 0.55)"
+        : link.relation === "evidence"
+          ? "rgba(138, 115, 72, 0.4)"
+          : link.relation === "category"
+            ? "rgba(63, 95, 77, 0.5)"
+            : "rgba(63, 95, 77, 0.42)";
+    ctx.strokeStyle = dim ? "rgba(111, 146, 124, 0.12)" : relColor;
     ctx.lineWidth = dim ? 1 : 1.6;
     ctx.lineCap = "round";
     if (fx && !reduced && !dim) {
@@ -136,13 +150,16 @@ export function drawGraph2d(opts: {
       ctx.lineWidth = 1.4;
       ctx.stroke();
     }
-    const hideLabel = (node.kind === "item" && !showItemLabel && !active) || dim || cam.k < 0.55;
+    const hideLabel = ((node.kind === "item" || node.kind === "evidence") && !showItemLabel && !active) || dim || cam.k < 0.55;
     if (!hideLabel) {
-      ctx.font = `${node.kind === "merchant" ? 12 : 10}px Manrope, "Noto Sans SC", sans-serif`;
+      ctx.font = `${node.kind === "merchant" ? 13 : node.kind === "category" ? 11 : 10}px Manrope, "Noto Sans SC", sans-serif`;
       ctx.fillStyle = dim ? "rgba(31, 51, 41, 0.28)" : "#1f3329";
-      ctx.textBaseline = "middle";
-      const text = wrapLabel(node.label, node.kind === "item" ? 14 : 18);
-      ctx.fillText(text, node.x + node.r + 6, node.y);
+      ctx.textBaseline = "top";
+      const max = node.kind === "merchant" ? 16 : node.kind === "category" ? 14 : 12;
+      const lines = wrapLines(node.label, max, node.kind === "evidence" ? 2 : 3);
+      const ox = node.x + node.r + 7;
+      const oy = node.y - (lines.length * 12) / 2;
+      lines.forEach((line, i) => ctx.fillText(line, ox, oy + i * 13));
     }
   });
 
@@ -151,4 +168,21 @@ export function drawGraph2d(opts: {
 
 export function focusCamera(_cam: Cam2, node: KgNode, k = 1.6): Cam2 {
   return { x: node.x, y: node.y, k };
+}
+
+function wrapLines(text: string, max: number, rows: number) {
+  const t = text.replace(/\s+/g, " ").trim();
+  const parts: string[] = [];
+  let rest = t;
+  while (rest && parts.length < rows) {
+    if (rest.length <= max) {
+      parts.push(rest);
+      rest = "";
+      break;
+    }
+    parts.push(rest.slice(0, max));
+    rest = rest.slice(max);
+  }
+  if (rest && parts.length) parts[parts.length - 1] = wrapLabel(parts[parts.length - 1], max);
+  return parts;
 }

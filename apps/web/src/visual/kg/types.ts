@@ -1,8 +1,22 @@
 import type { KnowledgeConflict, KnowledgeGraphPayload, KnowledgeItem } from "../../api/knowledge";
 
-export type GraphKind = "merchant" | "job" | "page" | "item" | "conflict" | "processing" | "manual" | "bundle";
+export type GraphKind =
+  | "merchant"
+  | "job"
+  | "page"
+  | "item"
+  | "conflict"
+  | "processing"
+  | "manual"
+  | "bundle"
+  | "category"
+  | "entity"
+  | "evidence";
 
-export type GraphRelation = "crawl" | "conflict";
+export type GraphRelation = "crawl" | "conflict" | "category" | "evidence";
+
+export type OrgMode = "mind" | "crawl";
+export type VizMode = "mind" | "2d" | "3d";
 
 export type KgNode = {
   id: string;
@@ -15,6 +29,8 @@ export type KgNode = {
   childCount: number;
   pageId?: string;
   itemId?: string;
+  entityId?: string;
+  sourceUrl?: string;
   r: number;
   x: number;
   y: number;
@@ -43,6 +59,8 @@ export type GraphFilters = {
 export type ExpandedSets = {
   pages: Set<string>;
   manual: boolean;
+  categories: Set<string>;
+  entities: Set<string>;
 };
 
 export type GraphBuild = {

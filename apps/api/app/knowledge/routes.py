@@ -7,11 +7,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, undefer
 
 from app.db import get_db
 from app.diagnosis.fetch import LookupFailed, UnsafeTarget, ensure_public
 from app.knowledge.credibility import item_display_label, score_library
+from app.knowledge.graph_org import aggregate_entities, page_display_label
 from app.knowledge.limits import KIND_KEYS, KINDS, REVIEW_STATES, SOURCE_CLASSES, FRESHNESS_STATES
 from app.knowledge.concurrency import DEFAULT_CONCURRENCY, clamp_crawl_concurrency
 from app.knowledge.service import execute_job, load_job, refresh_conflicts, request_cancel
@@ -434,12 +435,41 @@ class GraphPageOut(BaseModel):
     url: str
     final_url: str
     title: str
+    display_title: str = ""
     summary: str
     status: str
     error_message: str
     extract_mode: str
     item_count: int
     kinds: dict[str, int]
+
+
+class GraphCategoryOut(BaseModel):
+    key: str
+    title: str
+    count: int
+    kind: str = ""
+
+
+class GraphEvidenceOut(BaseModel):
+    item_id: str
+    snippet: str
+    source_url: str
+    credibility: int
+    section_title: str = ""
+    content: str = ""
+
+
+class GraphEntityOut(BaseModel):
+    id: str
+    category_key: str
+    kind: str
+    kind_label: str
+    label: str
+    entity_key: str
+    count: int
+    credibility: int
+    evidence: list[GraphEvidenceOut]
 
 
 class GraphOut(BaseModel):
@@ -467,6 +497,9 @@ class GraphOut(BaseModel):
     processing: bool = False
     semantic_edges: int = 0
     crawl_edges: int = 0
+    category_edges: int = 0
+    categories: list[GraphCategoryOut] = []
+    entities: list[GraphEntityOut] = []
 
 
 @router.get("/graph", response_model=GraphOut)
@@ -481,6 +514,8 @@ def knowledge_graph(merchant_id: UUID, job_id: UUID | None = None, db: Session =
         job_id=None,
         pages=[],
         conflicts=[],
+        categories=[],
+        entities=[],
     )
     if library is None:
         return empty
@@ -518,15 +553,18 @@ def knowledge_graph(merchant_id: UUID, job_id: UUID | None = None, db: Session =
         bucket[str(kind)] = int(count)
     pages_out: list[GraphPageOut] = []
     page_urls: set[str] = set()
+    used_titles: dict[str, int] = {}
     if job is not None:
         for page in job.pages:
             kinds = by_page.get(page.id, {})
+            label = page_display_label(page.final_url or page.url, page.title, merchant.name, used_titles)
             pages_out.append(
                 GraphPageOut(
                     id=page.id,
                     url=page.url,
                     final_url=page.final_url,
                     title=page.title,
+                    display_title=label,
                     summary=page.summary,
                     status=page.status,
                     error_message=page.error_message,
@@ -541,6 +579,16 @@ def knowledge_graph(merchant_id: UUID, job_id: UUID | None = None, db: Session =
     conflicts = list_conflicts(merchant_id, db)
     processing = bool(job and job.status == "running" and (job.current_url or "") and job.current_url not in page_urls)
     crawl_edges = (1 if job is not None else 0) + len(pages_out) + (1 if processing else 0)
+    stored_items = list(
+        db.scalars(
+            select(KnowledgeItem)
+            .options(undefer(KnowledgeItem.section_title), undefer(KnowledgeItem.entity_key), undefer(KnowledgeItem.section_path))
+            .where(KnowledgeItem.library_id == library.id)
+            .limit(2500)
+        ).all()
+    )
+    categories, entities = aggregate_entities(stored_items)
+    category_edges = len(categories) + len(entities) + sum(len(item["evidence"]) for item in entities)
     return GraphOut(
         merchant_id=merchant.id,
         merchant_name=merchant.name,
@@ -566,6 +614,9 @@ def knowledge_graph(merchant_id: UUID, job_id: UUID | None = None, db: Session =
         processing=processing,
         semantic_edges=0,
         crawl_edges=crawl_edges,
+        category_edges=category_edges,
+        categories=[GraphCategoryOut(**row) for row in categories],
+        entities=[GraphEntityOut(**row) for row in entities],
     )
 
 

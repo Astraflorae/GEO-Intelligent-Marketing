@@ -319,6 +319,9 @@ textarea {
 .kg-dot-processing { background: #efe8d8; box-shadow: inset 0 0 0 1px #c6b184; }
 .kg-dot-manual { background: #8daf98; }
 .kg-dot-bundle { background: #b7c4b8; }
+.kg-dot-category { background: #8daf98; }
+.kg-dot-entity { background: #fffaf0; }
+.kg-dot-evidence { background: #c6b184; }
 
 .kg-stage {
   position: relative;

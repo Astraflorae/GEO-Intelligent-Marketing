@@ -12,6 +12,9 @@ const RADIUS: Record<GraphKind, number> = {
   processing: 11,
   manual: 12,
   bundle: 10,
+  category: 14,
+  entity: 9,
+  evidence: 6,
 };
 
 function ellipsize(text: string, n: number) {
@@ -31,6 +34,9 @@ function zFor(kind: GraphKind, salt: string) {
     item: 88,
     bundle: 72,
     conflict: 110,
+    category: 36,
+    entity: 70,
+    evidence: 96,
   };
   return lift[kind] + (h % 17);
 }
@@ -93,7 +99,7 @@ export function buildGraph(
       push({
         id,
         kind: "page",
-        label: page.title || page.url,
+        label: page.display_title || page.title || page.url,
         summary: page.status === "failed" ? page.error_message || "失败" : page.summary || page.url,
         status: page.status,
         category: "page",
@@ -112,7 +118,7 @@ export function buildGraph(
           push({
             id: itemId,
             kind: "item",
-            label: item.display_label || item.kind_label,
+            label: ellipsize(item.content || item.section_title || item.kind_label, 22),
             summary: item.content,
             status: item.review_status,
             category: item.kind,
@@ -186,7 +192,7 @@ export function buildGraph(
         push({
           id: itemId,
           kind: "item",
-          label: item.display_label || item.kind_label,
+          label: ellipsize(item.content || item.section_title || item.kind_label, 22),
           summary: item.content,
           status: item.review_status,
           category: item.kind,
@@ -243,8 +249,14 @@ export function filterGraph(
 ): GraphBuild {
   const nodes = built.nodes.filter((node) => {
     if (opts.kinds.size && !opts.kinds.has(node.kind)) return false;
-    if (opts.category && node.kind === "item" && node.category !== opts.category) return false;
-    if (node.kind === "item" && node.credibility < opts.minCredibility) return false;
+    if (
+      opts.category &&
+      (node.kind === "item" || node.kind === "entity" || node.kind === "evidence" || node.kind === "category") &&
+      node.category !== opts.category
+    ) {
+      return false;
+    }
+    if ((node.kind === "item" || node.kind === "entity" || node.kind === "evidence") && node.credibility < opts.minCredibility) return false;
     return true;
   });
   const ids = new Set(nodes.map((n) => n.id));

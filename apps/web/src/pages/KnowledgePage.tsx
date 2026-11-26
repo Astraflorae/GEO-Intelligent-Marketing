@@ -373,7 +373,7 @@ export function KnowledgePage() {
 
       <section className="jade-glass mt-6 p-5 kg-frame">
         <h2 className="font-display text-lg text-ink">知识关系</h2>
-        <p className="mt-1 text-xs text-muted">默认商家与页面。点页面展开该页真实条目。采集边与冲突边分开计数，语义边为零则不画。</p>
+        <p className="mt-1 text-xs text-muted">默认知识思维导图：商家 → 真实分类 → 实体 → 证据。采集来源图可切换。分类边与采集边分开计数，语义边为零则不画。</p>
         <div className="mt-3">
           <KnowledgeGraph merchantId={merchantId} payload={graph} categories={(library?.kinds ?? []).map((item) => ({ key: item.key, title: item.title }))} />
         </div>

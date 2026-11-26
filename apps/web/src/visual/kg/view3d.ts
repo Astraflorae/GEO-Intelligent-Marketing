@@ -21,6 +21,9 @@ const COLOR: Record<string, number> = {
   processing: 0xc6b184,
   manual: 0x8daf98,
   bundle: 0xb7c4b8,
+  category: 0x8daf98,
+  entity: 0xfff6e8,
+  evidence: 0xd5e4d8,
 };
 
 function hash(id: string) {

@@ -84,12 +84,41 @@ export type KnowledgeGraphPage = {
   url: string;
   final_url: string;
   title: string;
+  display_title?: string;
   summary: string;
   status: string;
   error_message: string;
   extract_mode: string;
   item_count: number;
   kinds: Record<string, number>;
+};
+
+export type KnowledgeGraphEvidence = {
+  item_id: string;
+  snippet: string;
+  source_url: string;
+  credibility: number;
+  section_title: string;
+  content: string;
+};
+
+export type KnowledgeGraphEntity = {
+  id: string;
+  category_key: string;
+  kind: string;
+  kind_label: string;
+  label: string;
+  entity_key: string;
+  count: number;
+  credibility: number;
+  evidence: KnowledgeGraphEvidence[];
+};
+
+export type KnowledgeGraphCategory = {
+  key: string;
+  title: string;
+  count: number;
+  kind: string;
 };
 
 export type KnowledgeGraphPayload = {
@@ -117,6 +146,9 @@ export type KnowledgeGraphPayload = {
   processing: boolean;
   semantic_edges: number;
   crawl_edges: number;
+  category_edges?: number;
+  categories?: KnowledgeGraphCategory[];
+  entities?: KnowledgeGraphEntity[];
 };
 
 export type KnowledgeLibrary = {
