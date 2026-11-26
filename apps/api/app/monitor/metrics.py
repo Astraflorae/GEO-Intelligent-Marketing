@@ -188,9 +188,80 @@ def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
         "brand_direct_valid_n": web.get("brand_direct_valid_n"),
         "note": "顶层指标只计 web_search=true。离线对照在 offline，从不与联网混算。检索来源≠引用。历史累计与最新批次分开展示。",
     }
+    by_platform: dict[str, list] = defaultdict(list)
+    for row in rows:
+        by_platform[str(row.get("platform") or "unknown")].append(row)
+    payload["platforms"] = {key: summarize_slice(value) for key, value in by_platform.items()}
     if scope:
         payload["scope"] = scope
     return payload
+
+
+def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: str = "doubao-web-search") -> dict:
+    rows = list(runs)
+    buckets: dict[str, dict[str, dict]] = defaultdict(dict)
+    for row in rows:
+        key = str(row.get("question_id") or row.get("prompt_text") or "")
+        if not key:
+            continue
+        buckets[key][str(row.get("platform") or "")] = row
+    pairs = []
+    for key, plats in buckets.items():
+        a = plats.get(left)
+        b = plats.get(right)
+        if not a or not b:
+            continue
+        if a.get("status") != SUCCESS or b.get("status") != SUCCESS:
+            continue
+        pairs.append(
+            {
+                "question_id": a.get("question_id") or b.get("question_id"),
+                "prompt_text": a.get("prompt_text") or b.get("prompt_text"),
+                "family": a.get("family") or b.get("family"),
+                left: {
+                    "answer": a.get("answer"),
+                    "mention": a.get("mention"),
+                    "positive": a.get("positive"),
+                    "first_recommend": a.get("first_recommend"),
+                    "official_cite": a.get("official_cite"),
+                    "rank": a.get("rank"),
+                    "search_executed": a.get("search_executed"),
+                    "search_call_count": a.get("search_call_count"),
+                    "cited_urls": a.get("cited_urls") or [],
+                    "search_sources": a.get("search_sources") or [],
+                    "latency_ms": a.get("latency_ms"),
+                    "cost_cny": a.get("cost_cny"),
+                    "model": a.get("model"),
+                },
+                right: {
+                    "answer": b.get("answer"),
+                    "mention": b.get("mention"),
+                    "positive": b.get("positive"),
+                    "first_recommend": b.get("first_recommend"),
+                    "official_cite": b.get("official_cite"),
+                    "rank": b.get("rank"),
+                    "search_executed": b.get("search_executed"),
+                    "search_call_count": b.get("search_call_count"),
+                    "cited_urls": b.get("cited_urls") or [],
+                    "search_sources": b.get("search_sources") or [],
+                    "latency_ms": b.get("latency_ms"),
+                    "cost_cny": b.get("cost_cny"),
+                    "model": b.get("model"),
+                },
+            }
+        )
+    left_rows = [row for row in rows if row.get("platform") == left]
+    right_rows = [row for row in rows if row.get("platform") == right]
+    return {
+        "left": left,
+        "right": right,
+        "paired_n": len(pairs),
+        "pairs": pairs,
+        "left_metrics": summarize_slice(left_rows),
+        "right_metrics": summarize_slice(right_rows),
+        "empty": len(pairs) == 0,
+        "note": "只比较同一问题在两边都 succeeded 的成对样本。失败不配对。检索来源≠引用。",
+    }
 
 
 def _day(row: dict) -> str:
@@ -237,11 +308,17 @@ def chart_payload(runs: Iterable[dict]) -> dict:
         platforms[str(row.get("platform") or "unknown")].append(row)
         families[str(row.get("family") or "unspecified")].append(row)
     domains = Counter()
+    source_domains = Counter()
     for row in succeeded:
         for url in row.get("cited_urls") or []:
             host = _domain(str(url))
             if host:
                 domains[host] += 1
+        for item in row.get("search_sources") or []:
+            url = item.get("url") if isinstance(item, dict) else item
+            host = _domain(str(url or ""))
+            if host:
+                source_domains[host] += 1
     web_n = sum(1 for row in succeeded if row.get("web_search"))
     offline_n = sum(1 for row in succeeded if not row.get("web_search"))
     status_counts = Counter(str(row.get("status") or "") for row in rows)
@@ -253,6 +330,7 @@ def chart_payload(runs: Iterable[dict]) -> dict:
         "platforms": {key: summarize_slice(value) for key, value in platforms.items()},
         "question_families": {key: summarize_slice(value) for key, value in families.items()},
         "citation_domains": [{"domain": key, "n": n} for key, n in domains.most_common(12)],
+        "source_domains": [{"domain": key, "n": n} for key, n in source_domains.most_common(12)],
         "web_vs_offline": {"web_valid_n": web_n, "offline_valid_n": offline_n},
         "funnel": {
             "valid_n": funnel_web["valid_n"],

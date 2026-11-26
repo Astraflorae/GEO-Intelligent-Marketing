@@ -9,12 +9,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.monitor.ark import key_configured as ark_key
 from app.monitor.dashscope import key_configured
 from app.config import settings
 
 
 def main() -> int:
-    if not key_configured() and not settings.llm_configured:
+    if not key_configured() and not ark_key() and not settings.llm_configured:
         print("no_keys: skipped live ping")
         return 0
     print("keys_present_locally: refusing automatic paid call in this script")

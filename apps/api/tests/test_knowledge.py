@@ -103,6 +103,62 @@ def test_reserved_interfaces_are_not_implemented() -> None:
     raise AssertionError("generation returned a result")
 
 
+def test_knowledge_graph_uses_real_pages_and_zero_semantic_edges() -> None:
+    db = SessionLocal()
+    merchant = Merchant(name="图谱商家", site=f"{ROOT}/", industry="零售", city="杭州")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        empty = client.get("/api/knowledge/graph", params={"merchant_id": merchant_id})
+        assert empty.status_code == 200
+        body = empty.json()
+        assert body["semantic_edges"] == 0
+        assert body["merchant_name"] == "图谱商家"
+        assert body["pages"] == []
+        db = SessionLocal()
+        from app.knowledge.routes import _library_for
+        from app.models import CrawledPage
+
+        row = db.get(Merchant, merchant_id)
+        assert row is not None
+        shelf = _library_for(db, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=row.site, status="running", current_url=f"{ROOT}/live")
+        db.add(job)
+        db.flush()
+        page = CrawledPage(job_id=job.id, url=f"{ROOT}/about", title="关于", status="ok", summary="简介")
+        db.add(page)
+        db.flush()
+        db.add(
+            KnowledgeItem(
+                library_id=shelf.id,
+                job_id=job.id,
+                page_id=page.id,
+                kind="introduction",
+                content="图谱商家是一家零售品牌的简介说明。",
+                source_url=f"{ROOT}/about",
+                evidence="图谱商家是一家零售品牌的简介说明。",
+            )
+        )
+        db.commit()
+        db.close()
+        graph = client.get("/api/knowledge/graph", params={"merchant_id": merchant_id}).json()
+        assert graph["job_status"] == "running"
+        assert graph["processing"] is True
+        assert graph["pages"][0]["item_count"] == 1
+        assert graph["semantic_edges"] == 0
+        assert graph["crawl_edges"] >= 2
+        assert graph["pages"][0]["display_title"]
+        assert graph["pages"][0]["display_title"] != "图谱商家"
+        assert any(cat["count"] >= 1 for cat in graph["categories"])
+        assert graph["entities"]
+        items = client.get("/api/knowledge/items", params={"merchant_id": merchant_id, "page_id": graph["pages"][0]["id"]}).json()
+        assert items[0]["content"] == "图谱商家是一家零售品牌的简介说明。"
+    finally:
+        _drop(merchant_id)
+
+
 def test_fixture_site_keeps_evidence_conflicts_and_confirmed_items() -> None:
     db = SessionLocal()
     merchant = Merchant(name="知识库测试诊所", site=f"{ROOT}/", industry="医疗", city="杭州")
@@ -551,6 +607,52 @@ def test_looks_like_document_rejects_brotli_garbage() -> None:
     assert _looks_like_document("<!DOCTYPE html><html></html>")
     assert _looks_like_document("User-agent: *\nDisallow: /secret\n")
     assert not _looks_like_document("\x1b\x01PUUU compressed-bytes")
+
+
+def test_nav_chrome_is_not_extracted_as_products() -> None:
+    from app.knowledge.extract_info import extract_items
+    from app.knowledge.graph_org import aggregate_entities, page_display_label
+
+    html = """<!doctype html><html><body>
+    <header><nav><h2>产品</h2><ul>
+      <li>产品中心</li><li>解决方案</li><li>关于我们</li><li>联系我们</li>
+    </ul></nav></header>
+    <h2>产品</h2>
+    <ul><li>GN-8623K 插座</li><li>GN-406D 插线板</li></ul>
+    <div class="product-name">GN-8623K 插座</div>
+    </body></html>"""
+    names = [item.content for item in extract_items(html) if item.kind == "products"]
+    assert "产品中心" not in names
+    assert "解决方案" not in names
+    assert "关于我们" not in names
+    assert "GN-8623K 插座" in names
+    assert names.count("GN-8623K 插座") == 1
+
+    class Row:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    cats, ents = aggregate_entities(
+        [
+            Row(id="1", kind="products", content="产品中心", section_title="", entity_key="", evidence="", source_url="https://a/p", credibility_score=10),
+            Row(id="2", kind="products", content="GN-8623K 插座", section_title="插座", entity_key="gn8623k插座", evidence="插座：GN-8623K", source_url="https://a/p", credibility_score=80),
+            Row(id="3", kind="products", content="GN-8623K 插座", section_title="热销", entity_key="gn8623k插座", evidence="热销：GN-8623K", source_url="https://a/q", credibility_score=70),
+            Row(id="4", kind="history", content="1995年创立", section_title="品牌历史", entity_key="1995", evidence="1995年创立", source_url="https://a/about", credibility_score=90),
+        ]
+    )
+    titles = {c["title"] for c in cats}
+    assert "产品中心" not in titles
+    assert "插座" in titles or "产品及服务" in titles
+    assert "品牌历史" in titles
+    socket = next(e for e in ents if "8623" in e["label"])
+    assert socket["count"] == 2
+    assert len(socket["evidence"]) == 2
+    used: dict[str, int] = {}
+    a = page_display_label("https://www.nayuki.cn/about", "奈雪的茶", "奈雪的茶", used)
+    b = page_display_label("https://www.nayuki.cn/join", "奈雪的茶", "奈雪的茶", used)
+    assert a != "奈雪的茶"
+    assert "about" in a.lower() or a != b
+    assert "join" in b.lower() or a != b
 
 
 def test_haidilao_history_comes_from_the_rendered_page() -> None:

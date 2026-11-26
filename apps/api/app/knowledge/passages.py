@@ -14,7 +14,7 @@ from urllib.parse import urljoin
 
 from app.diagnosis.fetch import SafeFetcher
 from app.knowledge.credibility import make_snippet
-from app.knowledge.ocr import decorative_image, ocr_enabled, read_image
+from app.knowledge.ocr import ocr_enabled, read_image, valuable_image
 from app.models import CrawlJob, CrawledPage, PagePassage
 from app.retrieval.embedder import embed_passages
 
@@ -192,7 +192,7 @@ def sync_ocr_passages(db: Session, job: CrawlJob, page: CrawledPage, html: str, 
             continue
         seen.add(src)
         css = f"{attrs.get('class', '')} {attrs.get('id', '')}"
-        if decorative_image(src, attrs.get("alt", ""), css, attrs.get("width", ""), attrs.get("height", "")):
+        if not valuable_image(src, attrs.get("alt", ""), css, attrs.get("width", ""), attrs.get("height", "")):
             continue
         absolute = urljoin(page_url, src)
         if absolute.startswith("data:"):

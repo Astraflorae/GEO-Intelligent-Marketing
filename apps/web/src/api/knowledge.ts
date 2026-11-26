@@ -17,10 +17,23 @@ export type CrawlJob = {
   library_id: string;
   merchant_id: string;
   requested_url: string;
-  status: "running" | "completed" | "failed";
+  status: "running" | "completed" | "failed" | "cancelled";
   current_step: string;
   pages_found: number;
   pages_done: number;
+  pages_wait?: number;
+  pages_running?: number;
+  pages_ok?: number;
+  pages_fail?: number;
+  pages_skipped?: number;
+  current_url?: string;
+  current_stage?: string;
+  concurrency_mode?: string;
+  concurrency_limit?: number;
+  elapsed_ms?: number;
+  eta_ms?: number;
+  items_written?: number;
+  timings?: Record<string, number>;
   error_message: string;
   created_at: string;
   started_at: string | null;
@@ -66,6 +79,78 @@ export type KnowledgeConflict = {
   resolved_at: string | null;
 };
 
+export type KnowledgeGraphPage = {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string;
+  display_title?: string;
+  summary: string;
+  status: string;
+  error_message: string;
+  extract_mode: string;
+  item_count: number;
+  kinds: Record<string, number>;
+};
+
+export type KnowledgeGraphEvidence = {
+  item_id: string;
+  snippet: string;
+  source_url: string;
+  credibility: number;
+  section_title: string;
+  content: string;
+};
+
+export type KnowledgeGraphEntity = {
+  id: string;
+  category_key: string;
+  kind: string;
+  kind_label: string;
+  label: string;
+  entity_key: string;
+  count: number;
+  credibility: number;
+  evidence: KnowledgeGraphEvidence[];
+};
+
+export type KnowledgeGraphCategory = {
+  key: string;
+  title: string;
+  count: number;
+  kind: string;
+};
+
+export type KnowledgeGraphPayload = {
+  merchant_id: string;
+  merchant_name: string;
+  site: string;
+  library_id: string | null;
+  job_id: string | null;
+  job_status: string;
+  job_step: string;
+  requested_url: string;
+  current_url: string;
+  current_stage: string;
+  pages_found: number;
+  pages_done: number;
+  pages_running: number;
+  pages_ok: number;
+  pages_fail: number;
+  items_written: number;
+  item_total: number;
+  manual_count: number;
+  orphan_count: number;
+  pages: KnowledgeGraphPage[];
+  conflicts: KnowledgeConflict[];
+  processing: boolean;
+  semantic_edges: number;
+  crawl_edges: number;
+  category_edges?: number;
+  categories?: KnowledgeGraphCategory[];
+  entities?: KnowledgeGraphEntity[];
+};
+
 export type KnowledgeLibrary = {
   merchant_id: string;
   merchant_name: string;
@@ -97,17 +182,49 @@ export function getJob(id: string) {
   return request<CrawlJob>(`/api/knowledge/jobs/${id}`);
 }
 
-export function startJob(merchantId: string) {
-  return request<CrawlJob>("/api/knowledge/jobs", { method: "POST", body: JSON.stringify({ merchant_id: merchantId }) });
+export function startJob(merchantId: string, options?: { concurrency_mode?: string; concurrency_target?: number }) {
+  return request<CrawlJob>("/api/knowledge/jobs", {
+    method: "POST",
+    body: JSON.stringify({
+      merchant_id: merchantId,
+      concurrency_mode: options?.concurrency_mode ?? "adaptive",
+      concurrency_target: options?.concurrency_target ?? 4,
+    }),
+  });
+}
+
+export function cancelJob(id: string) {
+  return request<CrawlJob>(`/api/knowledge/jobs/${id}/cancel`, { method: "POST" });
+}
+
+export function retryFailedJob(id: string) {
+  return request<CrawlJob>(`/api/knowledge/jobs/${id}/retry-failed`, { method: "POST" });
 }
 
 export function deleteJob(id: string) {
   return request<void>(`/api/knowledge/jobs/${id}`, { method: "DELETE" });
 }
 
+export function getKnowledgeGraph(merchantId: string, jobId?: string) {
+  const search = new URLSearchParams({ merchant_id: merchantId });
+  if (jobId) search.set("job_id", jobId);
+  return request<KnowledgeGraphPayload>(`/api/knowledge/graph?${search.toString()}`);
+}
+
 export function listItems(
   merchantId: string,
-  filters: { kind?: string; status?: string; q?: string; attention?: boolean; freshness?: string; source_class?: string; min_credibility?: number; section?: string },
+  filters: {
+    kind?: string;
+    status?: string;
+    q?: string;
+    attention?: boolean;
+    freshness?: string;
+    source_class?: string;
+    min_credibility?: number;
+    section?: string;
+    page_id?: string;
+    orphans?: boolean;
+  },
 ) {
   const search = new URLSearchParams({ merchant_id: merchantId });
   if (filters.kind) search.set("kind", filters.kind);
@@ -118,6 +235,8 @@ export function listItems(
   if (filters.freshness) search.set("freshness", filters.freshness);
   if (filters.source_class) search.set("source_class", filters.source_class);
   if (filters.min_credibility) search.set("min_credibility", String(filters.min_credibility));
+  if (filters.page_id) search.set("page_id", filters.page_id);
+  if (filters.orphans) search.set("orphans", "true");
   return request<KnowledgeItem[]>(`/api/knowledge/items?${search.toString()}`);
 }
 

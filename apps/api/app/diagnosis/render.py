@@ -15,6 +15,7 @@ MAX_CONCURRENT_RENDERS = 1
 NAVIGATION_TIMEOUT_MS = 15_000
 CONTENT_WAIT_MS = 12_000
 SETTLE_MS = 2_000
+REUSE_SETTLE_MS = 250
 MAX_REQUESTS = 80
 MAX_REDIRECTS = 5
 THIN_UNITS = 80
@@ -102,8 +103,33 @@ def _honest(message: str) -> str:
 
 
 class PlaywrightRenderer:
-    def __init__(self, slot_wait: float = 30.0) -> None:
+    def __init__(self, slot_wait: float = 30.0, reuse_browser: bool = False, settle_ms: int | None = None) -> None:
         self.slot_wait = slot_wait
+        self.reuse_browser = reuse_browser
+        self.settle_ms = SETTLE_MS if settle_ms is None else max(0, int(settle_ms))
+        self._lock = threading.Lock()
+        self._playwright_cm = None
+        self._playwright = None
+        self._browser = None
+        self._browser_name = ""
+
+    def close(self) -> None:
+        with self._lock:
+            browser = self._browser
+            self._browser = None
+            cm = self._playwright_cm
+            self._playwright_cm = None
+            self._playwright = None
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
+        if cm is not None:
+            try:
+                cm.__exit__(None, None, None)
+            except Exception:
+                pass
 
     def render(self, url: str) -> RenderResult:
         try:
@@ -129,84 +155,113 @@ class PlaywrightRenderer:
             return RenderResult(ok=False, error=_honest("运行环境没有安装 Playwright，动态渲染没有执行"), elapsed_ms=_elapsed(started))
 
         state: dict[str, object] = {"continued": 0, "blocked": []}
-        browser = None
         used = ""
+        context = None
+        own_session = not self.reuse_browser
         try:
-            with sync_playwright() as playwright:
-                for channel in ("chrome", "msedge", ""):
-                    try:
-                        if channel:
-                            browser = playwright.chromium.launch(channel=channel, headless=True, timeout=NAVIGATION_TIMEOUT_MS)
-                        else:
-                            browser = playwright.chromium.launch(headless=True, timeout=NAVIGATION_TIMEOUT_MS)
-                        used = channel or "chromium"
-                        break
-                    except Exception:
-                        browser = None
-                if browser is None:
-                    return RenderResult(ok=False, error=_honest("没有启动 Chrome、Edge 或 Chromium"), elapsed_ms=_elapsed(started))
-                context = browser.new_context(locale="zh-CN")
-                context.set_default_navigation_timeout(NAVIGATION_TIMEOUT_MS)
-                context.set_default_timeout(CONTENT_WAIT_MS)
-                page = context.new_page()
-                page.route("**/*", lambda route: _route(route, state))
-                if hasattr(page, "route_web_socket"):
-                    try:
-                        page.route_web_socket("**/*", lambda socket: _socket(socket, state))
-                    except Exception:
-                        pass
+            browser, used = self._browser_session()
+            if browser is None:
+                return RenderResult(ok=False, error=_honest("没有启动 Chrome、Edge 或 Chromium"), elapsed_ms=_elapsed(started))
+            context = browser.new_context(locale="zh-CN")
+            context.set_default_navigation_timeout(NAVIGATION_TIMEOUT_MS)
+            context.set_default_timeout(CONTENT_WAIT_MS)
+            page = context.new_page()
+            page.route("**/*", lambda route: _route(route, state))
+            if hasattr(page, "route_web_socket"):
                 try:
-                    page.goto(url, wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT_MS)
-                except PlaywrightTimeout:
-                    return RenderResult(ok=False, browser=used, blocked=_blocked(state), error=_honest("打开页面超过 15 秒，没有改为等待网络空闲"), elapsed_ms=_elapsed(started))
-                except Exception:
-                    return RenderResult(ok=False, browser=used, blocked=_blocked(state), error=_honest("浏览器没有完成页面导航"), elapsed_ms=_elapsed(started))
-                try:
-                    page.wait_for_function(
-                        r"""() => {
-                            const root = document.querySelector('#app, #root, #__next') || document.body;
-                            const text = ((root && root.innerText) || '').replace(/\s+/g, ' ').trim();
-                            return text.length >= 20;
-                        }""",
-                        timeout=CONTENT_WAIT_MS,
-                    )
-                except PlaywrightTimeout:
-                    pass
-                page.wait_for_timeout(SETTLE_MS)
-                try:
-                    page.evaluate(
-                        """() => {
-                            document.querySelectorAll('details').forEach((node) => { node.open = true; });
-                            const locked = document.querySelectorAll('[aria-expanded="false"]');
-                            locked.forEach((node, index) => {
-                                if (index < 12) {
-                                    try { node.click(); } catch (error) {}
-                                }
-                            });
-                        }"""
-                    )
-                    page.wait_for_timeout(800)
+                    page.route_web_socket("**/*", lambda socket: _socket(socket, state))
                 except Exception:
                     pass
-                html = page.content()
-                final_url = page.url
-                return RenderResult(
-                    ok=True,
-                    html=html,
-                    final_url=final_url,
-                    elapsed_ms=_elapsed(started),
-                    browser=used,
-                    blocked=_blocked(state),
-                    request_count=int(state["continued"]),
+            try:
+                page.goto(url, wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT_MS)
+            except PlaywrightTimeout:
+                return RenderResult(ok=False, browser=used, blocked=_blocked(state), error=_honest("打开页面超过 15 秒，没有改为等待网络空闲"), elapsed_ms=_elapsed(started))
+            except Exception:
+                return RenderResult(ok=False, browser=used, blocked=_blocked(state), error=_honest("浏览器没有完成页面导航"), elapsed_ms=_elapsed(started))
+            ready = False
+            try:
+                page.wait_for_function(
+                    r"""() => {
+                        const root = document.querySelector('#app, #root, #__next') || document.body;
+                        const text = ((root && root.innerText) || '').replace(/\s+/g, ' ').trim();
+                        return text.length >= 20;
+                    }""",
+                    timeout=CONTENT_WAIT_MS,
                 )
+                ready = True
+            except PlaywrightTimeout:
+                pass
+            if self.reuse_browser:
+                if not ready:
+                    page.wait_for_timeout(self.settle_ms or REUSE_SETTLE_MS)
+            else:
+                page.wait_for_timeout(self.settle_ms)
+            try:
+                page.evaluate(
+                    """() => {
+                        document.querySelectorAll('details').forEach((node) => { node.open = true; });
+                        const locked = document.querySelectorAll('[aria-expanded="false"]');
+                        locked.forEach((node, index) => {
+                            if (index < 12) {
+                                try { node.click(); } catch (error) {}
+                            }
+                        });
+                    }"""
+                )
+                if not self.reuse_browser:
+                    page.wait_for_timeout(800)
+            except Exception:
+                pass
+            html = page.content()
+            final_url = page.url
+            return RenderResult(
+                ok=True,
+                html=html,
+                final_url=final_url,
+                elapsed_ms=_elapsed(started),
+                browser=used,
+                blocked=_blocked(state),
+                request_count=int(state["continued"]),
+            )
         except Exception:
             return RenderResult(ok=False, browser=used, error=_honest("动态渲染过程中断"), elapsed_ms=_elapsed(started))
         finally:
-            if browser is not None:
+            if context is not None:
                 try:
-                    browser.close()
+                    context.close()
                 except Exception:
                     pass
+            if own_session:
+                self.close()
+
+    def _browser_session(self):
+        from playwright.sync_api import sync_playwright
+
+        with self._lock:
+            if self.reuse_browser and self._browser is not None:
+                return self._browser, self._browser_name
+            if self._playwright is None:
+                cm = sync_playwright()
+                playwright = cm.__enter__()
+                self._playwright_cm = cm
+                self._playwright = playwright
+            else:
+                playwright = self._playwright
+            browser = None
+            used = ""
+            for channel in ("chrome", "msedge", ""):
+                try:
+                    if channel:
+                        browser = playwright.chromium.launch(channel=channel, headless=True, timeout=NAVIGATION_TIMEOUT_MS)
+                    else:
+                        browser = playwright.chromium.launch(headless=True, timeout=NAVIGATION_TIMEOUT_MS)
+                    used = channel or "chromium"
+                    break
+                except Exception:
+                    browser = None
+            self._browser = browser
+            self._browser_name = used
+            return browser, used
 
 
 def _elapsed(started: float) -> int:

@@ -104,6 +104,7 @@ export type MonitorRun = {
   cited_urls?: string[];
   search_requested?: boolean;
   search_executed?: boolean;
+  search_call_count?: number;
   request_params?: Record<string, unknown>;
   model_version?: string;
   evidence: Record<string, unknown>;
@@ -168,6 +169,7 @@ export type MonitorMetrics = MonitorMetricSlice & {
   empty?: boolean;
   official_cite_rate?: number | null;
   label?: string;
+  platforms?: Record<string, MonitorMetricSlice>;
 };
 
 export type MonitorCharts = {
@@ -178,6 +180,7 @@ export type MonitorCharts = {
   platforms: Record<string, MonitorMetricSlice>;
   question_families: Record<string, MonitorMetricSlice>;
   citation_domains: { domain: string; n: number }[];
+  source_domains?: { domain: string; n: number }[];
   web_vs_offline: { web_valid_n: number; offline_valid_n: number };
   funnel: { valid_n: number; mention_n: number; recommend_n: number; first_recommend_n: number; official_cite_n: number };
   outcomes: Record<string, number>;
@@ -354,6 +357,32 @@ export function recomputeMetrics(merchantId: string) {
 
 export function createExperiment(body: { merchant_id?: string; name: string; question_version: string; model: string; params: Record<string, unknown> }) {
   return request<{ id: string; name: string }>("/api/monitoring/experiments", jsonInit("POST", body));
+}
+
+export type PlatformCompare = {
+  left: string;
+  right: string;
+  paired_n: number;
+  empty: boolean;
+  note: string;
+  left_metrics: MonitorMetricSlice;
+  right_metrics: MonitorMetricSlice;
+  pairs: {
+    question_id?: string;
+    prompt_text: string;
+    family?: string;
+    [platform: string]: unknown;
+  }[];
+};
+
+export function getCompare(params: { merchantId?: string; batchId?: string; left?: string; right?: string }) {
+  const search = new URLSearchParams();
+  if (params.merchantId) search.set("merchant_id", params.merchantId);
+  if (params.batchId) search.set("batch_id", params.batchId);
+  if (params.left) search.set("left", params.left);
+  if (params.right) search.set("right", params.right);
+  const query = search.toString();
+  return request<PlatformCompare>(`/api/monitoring/compare${query ? `?${query}` : ""}`);
 }
 
 export function exportUrl(fmt: "json" | "csv", merchantId?: string) {

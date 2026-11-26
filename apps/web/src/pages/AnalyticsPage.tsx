@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { listMerchants, type Merchant } from "../api/merchants";
-import { createExperiment, exportUrl, getCharts, getMetrics, type MonitorCharts, type MonitorMetrics } from "../api/monitoring";
+import { ComparePanel } from "../components/ComparePanel";
+import { createExperiment, exportUrl, getCharts, getCompare, getMetrics, type MonitorCharts, type MonitorMetrics, type PlatformCompare } from "../api/monitoring";
 import { EmptyState, pct, Toast } from "../components/EmptyState";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
@@ -16,6 +17,7 @@ export function AnalyticsPage() {
   const [family, setFamily] = useState("");
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
   const [charts, setCharts] = useState<MonitorCharts | null>(null);
+  const [compare, setCompare] = useState<PlatformCompare | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -37,6 +39,9 @@ export function AnalyticsPage() {
     getCharts({ merchantId: merchantId || undefined, platform: platform || undefined, family: family || undefined })
       .then(setCharts)
       .catch(() => setCharts(null));
+    getCompare({ merchantId: merchantId || undefined })
+      .then(setCompare)
+      .catch(() => setCompare(null));
   }, [merchantId, platform, family]);
 
   const empty = !metrics || metrics.valid_n === 0;
@@ -60,7 +65,9 @@ export function AnalyticsPage() {
           <select value={platform} onChange={(event) => setPlatform(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
             <option value="">全部平台</option>
             <option value="qwen-web-search">千问联网</option>
+            <option value="doubao-web-search">豆包联网</option>
             <option value="qwen-chat">千问离线</option>
+            <option value="doubao-chat">豆包离线</option>
             <option value="deepseek-chat">DeepSeek 离线</option>
           </select>
           <select value={family} onChange={(event) => setFamily(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
@@ -97,6 +104,13 @@ export function AnalyticsPage() {
           <MetricExplain metrics={metrics} />
           <section className="mt-8">
             <MonitorChartsPanel charts={charts} />
+          </section>
+          <section className="mt-10">
+            <h2 className="text-sm font-semibold">跨平台对照</h2>
+            <p className="mt-1 text-xs text-muted">同一问题、通义联网与豆包联网都成功才并排。平台指标分列，不混算。</p>
+            <div className="mt-4">
+              <ComparePanel compare={compare} />
+            </div>
           </section>
         </>
       )}

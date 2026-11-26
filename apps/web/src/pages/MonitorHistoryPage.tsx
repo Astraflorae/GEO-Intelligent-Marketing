@@ -2,7 +2,8 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { listMerchants, type Merchant } from "../api/merchants";
-import { cancelBatch, getBatch, listBatches, retryBatch, type MonitorBatch } from "../api/monitoring";
+import { ComparePanel } from "../components/ComparePanel";
+import { cancelBatch, getBatch, getCompare, listBatches, retryBatch, type MonitorBatch, type PlatformCompare } from "../api/monitoring";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 import { rise } from "../motion";
 
@@ -13,6 +14,7 @@ export function MonitorHistoryPage() {
   const [active, setActive] = useState<MonitorBatch | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
+  const [compare, setCompare] = useState<PlatformCompare | null>(null);
 
   useEffect(() => {
     listMerchants({})
@@ -70,10 +72,15 @@ export function MonitorHistoryPage() {
             <li key={item.id}>
               <button
                 type="button"
-                onClick={() => getBatch(item.id).then((row) => {
-                  if (merchantId && row.merchant_id !== merchantId) return;
-                  setActive(row);
-                })}
+                onClick={() => {
+                  getBatch(item.id).then((row) => {
+                    if (merchantId && row.merchant_id !== merchantId) return;
+                    setActive(row);
+                  });
+                  getCompare({ merchantId: merchantId || undefined, batchId: item.id })
+                    .then(setCompare)
+                    .catch(() => setCompare(null));
+                }}
                 className="pressable flex w-full justify-between border-t border-line py-3 text-left text-sm first:border-t-0"
               >
                 <span>{item.status_label}</span>
@@ -114,6 +121,9 @@ export function MonitorHistoryPage() {
                 placeholder="筛选问题"
                 className="mt-4 w-full border-b border-white/15 bg-transparent py-2 text-sm outline-none"
               />
+              <div className="mt-4">
+                <ComparePanel compare={compare} />
+              </div>
               <ul className="mt-4 max-h-[32rem] space-y-3 overflow-auto text-xs">
                 {runs.map((run) => (
                   <MonitorRunPanel key={run.id} run={run} />

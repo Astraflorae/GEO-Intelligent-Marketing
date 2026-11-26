@@ -86,6 +86,7 @@ def apply_extraction(
     run.cited_urls = result.cited_urls
     run.search_requested = result.search_requested
     run.search_executed = result.search_executed
+    run.search_call_count = int(result.search_call_count or 0)
     run.request_params = result.request_params
     run.latency_ms = result.latency_ms
     run.prompt_tokens = result.prompt_tokens
@@ -113,6 +114,7 @@ def apply_extraction(
         "web_search": result.web_search,
         "search_requested": result.search_requested,
         "search_executed": result.search_executed,
+        "search_call_count": result.search_call_count,
         "protocol": result.protocol,
     }
     evidence["search_sources"] = result.search_sources

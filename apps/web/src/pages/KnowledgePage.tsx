@@ -7,22 +7,26 @@ import {
   deleteItem,
   deleteItems,
   deleteJob,
+  cancelJob,
   getJob,
+  getKnowledgeGraph,
   getLibrary,
   listConflicts,
   listItems,
   listJobs,
+  retryFailedJob,
   startJob,
   updateItem,
   type CrawlJob,
   type KnowledgeConflict,
   type KnowledgeItem,
+  type KnowledgeGraphPayload,
   type KnowledgeLibrary,
 } from "../api/knowledge";
 import { listMerchants, type Merchant } from "../api/merchants";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ease, knowledgeMotion } from "../motion";
-import { CrawlGraph } from "../visual/CrawlGraph";
+import { KnowledgeGraph } from "../visual/kg/KnowledgeGraph";
 import { PageFrame } from "../visual/PageFrame";
 
 type KnowledgeDialog =
@@ -68,6 +72,7 @@ export function KnowledgePage() {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
   const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
+  const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [humanOpen, setHumanOpen] = useState("");
   const [openId, setOpenId] = useState("");
   const [draft, setDraft] = useState("");
@@ -108,6 +113,9 @@ export function KnowledgePage() {
     listJobs(merchantId)
       .then(setJobs)
       .catch(() => setJobs([]));
+    getKnowledgeGraph(merchantId)
+      .then(setGraph)
+      .catch(() => setGraph(null));
   }, [merchantId]);
 
   useEffect(() => {
@@ -120,6 +128,13 @@ export function KnowledgePage() {
       .catch(() => setConflicts([]));
   }, [merchantId, kind, status, query, section, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
 
+  useEffect(() => {
+    if (!merchantId) return;
+    getKnowledgeGraph(merchantId, job?.id)
+      .then(setGraph)
+      .catch(() => setGraph(null));
+  }, [merchantId, job?.id, job?.pages_done, job?.status, job?.pages_running, library?.updated_at]);
+
   const runningId = job?.status === "running" ? job.id : "";
   useEffect(() => {
     if (!runningId) return;
@@ -129,10 +144,16 @@ export function KnowledgePage() {
           setJob(row);
           setJobs((current) => current.map((item) => (item.id === row.id ? row : item)));
           if (row.status !== "running") {
-            setNotice(row.status === "failed" ? row.error_message || "采集没有完成。" : "采集已结束。");
+            setNotice(row.status === "failed" ? row.error_message || "采集没有完成。" : row.status === "cancelled" ? "采集已停止。" : "采集已结束。");
             getLibrary(merchantId)
               .then(setLibrary)
               .catch(() => setError("采集结束后没有读到知识库。"));
+            getKnowledgeGraph(merchantId, runningId).then(setGraph).catch(() => undefined);
+          } else {
+            getLibrary(merchantId)
+              .then(setLibrary)
+              .catch(() => undefined);
+            getKnowledgeGraph(merchantId, runningId).then(setGraph).catch(() => undefined);
           }
         })
         .catch(() => setError("采集进度暂时没有读到。"));
@@ -145,11 +166,12 @@ export function KnowledgePage() {
     setError("");
     setNotice("");
     setSubmitting(true);
-    startJob(merchantId)
+    startJob(merchantId, { concurrency_mode: "adaptive", concurrency_target: 4 })
         .then((row) => {
         setJob(row);
         setJobs((current) => [row, ...current.filter((item) => item.id !== row.id)]);
         setNotice(row.status === "running" ? "采集已开始。进度来自后端已经处理的页面，不是预估进度。" : row.status === "failed" ? row.error_message || "采集没有完成。" : "采集已结束。");
+        getKnowledgeGraph(merchantId, row.id).then(setGraph).catch(() => undefined);
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "采集没有开始。"))
       .finally(() => setSubmitting(false));
@@ -220,18 +242,46 @@ export function KnowledgePage() {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "手工条目没有保存。"));
   }
 
+  function stopCrawl() {
+    if (!job || job.status !== "running") return;
+    cancelJob(job.id)
+      .then((row) => {
+        setJob(row);
+        setNotice("已请求停止采集。");
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "停止没有发出。"));
+  }
+
+  function retryFailed() {
+    if (!job || submitting) return;
+    setSubmitting(true);
+    retryFailedJob(job.id)
+      .then((row) => {
+        setJob(row);
+        setJobs((current) => [row, ...current.filter((item) => item.id !== row.id)]);
+        setNotice("正在重试失败页面。");
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "失败页重试没有开始。"))
+      .finally(() => setSubmitting(false));
+  }
+
   const found = job?.pages_found ?? 0;
   const done = job?.pages_done ?? 0;
+  const waiting = job?.pages_wait ?? Math.max(0, found - done);
+  const runningCount = job?.pages_running ?? 0;
+  const okCount = job?.pages_ok ?? job?.pages.filter((page) => page.status === "ok").length ?? 0;
+  const failCount = job?.pages_fail ?? job?.pages.filter((page) => page.status === "failed").length ?? 0;
   const width = found > 0 ? Math.round((done / found) * 100) : 0;
-  const discovered = job?.pages.filter((page) => page.status === "ok").length ?? 0;
   const running = job?.status === "running";
+  const elapsedSec = Math.round((job?.elapsed_ms ?? 0) / 1000);
+  const etaSec = Math.round((job?.eta_ms ?? 0) / 1000);
 
   return (
     <motion.div variants={knowledgeMotion} initial="hidden" animate="show">
       <PageFrame
         kicker="KNOWLEDGE"
         title="商家知识库"
-        lede="条目只来自官网摘录或手工录入。关系图只连接采集任务、真实页面、带 page_id 的条目和冲突组，不生成虚构图谱。"
+        lede="条目只来自官网摘录或手工录入。关系图默认商家与页面；知识条目按真实 page_id 展开。只画采集边与冲突组，不编造语义实体边。"
       >
 
       <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
@@ -248,8 +298,13 @@ export function KnowledgePage() {
         </select>
         <p className="min-w-0 flex-1 truncate text-sm text-muted">{library?.site || "选择商家后读取官网"}</p>
         <button type="button" disabled={!merchantId || submitting || running} onClick={begin} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine disabled:opacity-60">
-          {running ? "采集中" : job ? "重新采集" : "开始采集"}
+          {running ? `采集中 ${done}/${found || "?"}` : job ? "重新采集" : "开始采集"}
         </button>
+        {running ? (
+          <button type="button" onClick={stopCrawl} className="rounded-full px-4 py-2 text-sm text-[#9a5a4a]">
+            停止
+          </button>
+        ) : null}
       </div>
       {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
       {notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
@@ -270,17 +325,37 @@ export function KnowledgePage() {
       <div className="mt-6 grid gap-4 md:grid-cols-[1.4fr_0.8fr]">
         <div className="jade-glass p-6">
           <div className="flex items-baseline justify-between gap-4">
-            <p className="text-sm text-ink">{running ? job?.current_step || "正在等待后端返回页面" : job?.status === "failed" ? "采集没有完成" : job?.status === "completed" ? (job.current_step && job.current_step !== "采集完成" ? job.current_step : "采集已结束") : "还没有采集"}</p>
-            <p className="text-sm text-pine">已发现 {discovered} 页</p>
+            <p className="text-sm text-ink">{running ? job?.current_step || "正在等待后端返回页面" : job?.status === "failed" ? "采集没有完成" : job?.status === "cancelled" ? "采集已停止" : job?.status === "completed" ? (job.current_step && job.current_step !== "采集完成" ? job.current_step : "采集已结束") : "还没有采集"}</p>
+            <p className="text-sm text-pine">发现 {found} · 完成 {okCount}</p>
           </div>
           <div className="mt-4 h-1 overflow-hidden bg-jade">
             <motion.div className="h-full bg-pine" animate={{ width: `${width}%` }} transition={{ duration: reduce ? 0 : 0.45, ease }} />
           </div>
-          <p className="mt-3 text-xs text-muted">{found > 0 ? `已处理 ${done} / ${found}` : "页面数量会在后端发现页面后增加。"}</p>
-          {job?.status === "failed" ? (
+          <p className="mt-3 text-xs text-muted">
+            发现 {found} · 等待 {waiting} · 进行中 {runningCount} · 完成 {okCount} · 失败 {failCount}
+            {job?.pages_skipped ? ` · 跳过 ${job.pages_skipped}` : ""}
+          </p>
+          {running && job?.current_url ? (
+            <p className="mt-2 truncate text-xs text-pine">
+              {job.current_stage || "http"} · {job.current_url}
+            </p>
+          ) : null}
+          <p className="mt-2 text-xs text-muted">
+            并发 {job?.concurrency_limit ?? 4}
+            {job?.concurrency_mode ? ` · ${job.concurrency_mode === "serial" ? "串行基线" : job.concurrency_mode === "fixed" ? "固定" : "自适应"}` : ""}
+            {job?.elapsed_ms ? ` · 已用 ${elapsedSec}s` : ""}
+            {running && etaSec > 0 ? ` · 预计剩余 ${etaSec}s` : ""}
+            {typeof job?.items_written === "number" ? ` · 已写入知识 ${job.items_written}` : ""}
+          </p>
+          {job?.status === "failed" || job?.status === "cancelled" ? (
             <div className="mt-4 rounded-2xl bg-jade px-4 py-3 text-sm text-ink">
               <p>{job.error_message || "采集中断。"}</p>
-              <button type="button" onClick={begin} className="mt-3 text-sm text-pine">重试采集</button>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button type="button" onClick={begin} className="text-sm text-pine">重新采集</button>
+                {failCount > 0 ? (
+                  <button type="button" onClick={retryFailed} className="text-sm text-pine">重试失败页</button>
+                ) : null}
+              </div>
             </div>
           ) : null}
         </div>
@@ -296,11 +371,11 @@ export function KnowledgePage() {
         </div>
       </div>
 
-      <section className="jade-glass mt-6 p-5">
-        <h2 className="font-display text-lg text-ink">采集关系</h2>
-        <p className="mt-1 text-xs text-muted">仅任务→页面、页面→带 page_id 的条目、冲突组→真实条目 ID。</p>
+      <section className="jade-glass mt-6 p-5 kg-frame">
+        <h2 className="font-display text-lg text-ink">知识关系</h2>
+        <p className="mt-1 text-xs text-muted">默认知识思维导图：商家 → 真实分类 → 实体 → 证据。采集来源图可切换。分类边与采集边分开计数，语义边为零则不画。</p>
         <div className="mt-3">
-          <CrawlGraph job={job} items={items} conflicts={conflicts} />
+          <KnowledgeGraph merchantId={merchantId} payload={graph} categories={(library?.kinds ?? []).map((item) => ({ key: item.key, title: item.title }))} />
         </div>
       </section>
 

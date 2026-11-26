@@ -26,10 +26,11 @@ from app.models import (
 )
 from app.monitor.adapters import admit_platforms, describe_platforms, key_present, platform_by_id
 from app.monitor.cost import estimate_runs
-from app.monitor.dashscope import dashscope_settings, mask_key
+from app.monitor.ark import ark_settings, mask_key as mask_ark
+from app.monitor.dashscope import dashscope_settings, mask_key as mask_dashscope
 from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
 from app.monitor.limits import DEFAULT_TARGET, clamp_target
-from app.monitor.metrics import chart_payload, summarize
+from app.monitor.metrics import chart_payload, paired_compare, summarize
 from app.monitor.questions import (
     contains_placeholder,
     dedupe,
@@ -118,34 +119,48 @@ def connection_test(body: ConnectionTestIn) -> dict:
     spec = platform_by_id(body.platform)
     if spec is None:
         raise HTTPException(status_code=422, detail="未知平台。")
-    cfg = dashscope_settings() if body.platform.startswith("qwen") else {}
+    qwen = body.platform.startswith("qwen")
+    doubao = body.platform.startswith("doubao")
+    cfg = dashscope_settings() if qwen else ark_settings() if doubao else {}
     configured = key_present(spec)
+    protocol = "dashscope-native" if qwen else "ark-responses" if doubao else spec.kind
     payload = {
         "platform": body.platform,
         "configured": configured,
         "live": False,
         "called": False,
-        "protocol": "dashscope-native" if body.platform.startswith("qwen") else spec.kind,
+        "protocol": protocol,
         "not_consumer_qwen_app": True,
-        "note": "默认只检查服务端是否已配置通义密钥，不会调用付费接口。",
+        "not_consumer_doubao_app": True,
+        "note": "默认只检查服务端是否已配置对应密钥，不会调用付费接口。",
     }
-    if body.debug and cfg:
+    if body.debug and cfg and qwen:
         payload["dashscope"] = {
             "key_present": bool(cfg.get("api_key")),
-            "key_masked": mask_key(str(cfg.get("api_key") or "")),
+            "key_masked": mask_dashscope(str(cfg.get("api_key") or "")),
             "region": cfg.get("region"),
             "base_url": cfg.get("base_url"),
             "model": cfg.get("model"),
             "search_strategy": cfg.get("search_strategy"),
         }
         payload["note"] = "调试：检查服务端环境变量，默认不调用付费接口。live=true 才会发请求。"
+    if body.debug and cfg and doubao:
+        payload["ark"] = {
+            "key_present": bool(cfg.get("api_key")),
+            "key_masked": mask_ark(str(cfg.get("api_key") or "")),
+            "region": cfg.get("region"),
+            "base_url": cfg.get("base_url"),
+            "model": cfg.get("model"),
+            "reasoning_effort": cfg.get("reasoning_effort"),
+        }
+        payload["note"] = "调试：检查服务端 ARK 环境变量，默认不调用付费接口。live=true 才会发请求。"
     if not body.live:
         payload["ok"] = configured
         return payload
-    if body.platform not in {"qwen-web-search", "qwen-chat"}:
-        raise HTTPException(status_code=422, detail="连接测试目前只覆盖通义千问官方接口。")
+    if body.platform not in {"qwen-web-search", "qwen-chat", "doubao-web-search", "doubao-chat"}:
+        raise HTTPException(status_code=422, detail="连接测试目前只覆盖通义与豆包官方接口。")
     if not configured:
-        raise HTTPException(status_code=422, detail="尚未配置通义密钥，未发起请求。")
+        raise HTTPException(status_code=422, detail="尚未配置对应平台密钥，未发起请求。")
     from app.monitor.adapters import build_adapter
 
     result = build_adapter(body.platform).search("连接测试：回复一个字「好」。")
@@ -490,6 +505,7 @@ def _run_out(run: MonitorRun) -> dict:
         "cited_urls": run.cited_urls,
         "search_requested": run.search_requested,
         "search_executed": run.search_executed,
+        "search_call_count": run.search_call_count,
         "request_params": run.request_params,
         "model_version": run.model_version,
         "evidence": evidence,
@@ -927,6 +943,9 @@ def export_runs(fmt: str = "json", merchant_id: str = "", experiment_id: str = "
                 "cited",
                 "rank",
                 "latency_ms",
+                "search_requested",
+                "search_executed",
+                "search_call_count",
                 "created_at",
             ],
         )
@@ -934,4 +953,18 @@ def export_runs(fmt: str = "json", merchant_id: str = "", experiment_id: str = "
         for row in rows:
             writer.writerow({key: row.get(key) for key in writer.fieldnames})
         return PlainTextResponse(buffer.getvalue(), media_type="text/csv")
-    return {"runs": rows, "metrics": summarize(rows)}
+    return {"runs": rows, "metrics": summarize(rows), "compare": paired_compare(rows)}
+
+
+@router.get("/compare")
+def compare_platforms(
+    merchant_id: str = "",
+    batch_id: str = "",
+    left: str = "qwen-web-search",
+    right: str = "doubao-web-search",
+    db: Session = Depends(get_db),
+) -> dict:
+    runs = _filter_runs(db, merchant_id=merchant_id, batch_id=batch_id)
+    payload = paired_compare(runs, left=left, right=right)
+    payload["scope"] = {"merchant_id": merchant_id or None, "batch_id": batch_id or None}
+    return payload
