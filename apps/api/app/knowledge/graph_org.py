@@ -81,7 +81,7 @@ def GENERIC_HEADING(section: str) -> bool:
 
 def aggregate_entities(rows: list[object]) -> tuple[list[dict], list[dict]]:
     """从真实条目汇总分类与实体。同实体保留全部证据，不编造关系。"""
-    buckets: dict[tuple[str, str, str], list[object]] = defaultdict(list)
+    buckets: dict[tuple[str, str], list[object]] = defaultdict(list)
     cat_counts: dict[str, dict[str, int | str]] = {}
     for row in rows:
         kind = str(getattr(row, "kind", "") or "")
@@ -91,7 +91,7 @@ def aggregate_entities(rows: list[object]) -> tuple[list[dict], list[dict]]:
             continue
         cat_key, cat_title = category_for(kind, section)
         key = str(getattr(row, "entity_key", "") or "") or _entity_key(content)
-        buckets[(cat_key, kind, key)].append(row)
+        buckets[(kind, key)].append(row)
         slot = cat_counts.setdefault(cat_key, {"key": cat_key, "title": cat_title, "count": 0, "kind": kind})
         slot["count"] = int(slot["count"]) + 1
     categories = sorted(
@@ -99,9 +99,10 @@ def aggregate_entities(rows: list[object]) -> tuple[list[dict], list[dict]]:
         key=lambda item: (-item["count"], item["title"]),
     )
     entities: list[dict] = []
-    for (cat_key, kind, key), group in buckets.items():
+    for (kind, key), group in buckets.items():
         group = sorted(group, key=lambda item: int(getattr(item, "credibility_score", 0) or 0), reverse=True)
         primary = group[0]
+        cat_key, _cat_title = category_for(kind, str(getattr(primary, "section_title", "") or ""))
         label = summarize_content(str(getattr(primary, "content", "") or ""), kind)
         evidence = []
         seen_ev: set[str] = set()

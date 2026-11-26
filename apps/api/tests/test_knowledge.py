@@ -105,7 +105,7 @@ def test_reserved_interfaces_are_not_implemented() -> None:
 
 def test_knowledge_graph_uses_real_pages_and_zero_semantic_edges() -> None:
     db = SessionLocal()
-    merchant = Merchant(name="图谱商家", site=f"{ROOT}/", industry="制造", city="杭州")
+    merchant = Merchant(name="图谱商家", site=f"{ROOT}/", industry="零售", city="杭州")
     db.add(merchant)
     db.commit()
     merchant_id = merchant.id
@@ -129,15 +129,16 @@ def test_knowledge_graph_uses_real_pages_and_zero_semantic_edges() -> None:
         db.flush()
         page = CrawledPage(job_id=job.id, url=f"{ROOT}/about", title="关于", status="ok", summary="简介")
         db.add(page)
+        db.flush()
         db.add(
             KnowledgeItem(
                 library_id=shelf.id,
                 job_id=job.id,
                 page_id=page.id,
                 kind="introduction",
-                content="图谱商家简介",
+                content="图谱商家是一家零售品牌的简介说明。",
                 source_url=f"{ROOT}/about",
-                evidence="简介",
+                evidence="图谱商家是一家零售品牌的简介说明。",
             )
         )
         db.commit()
@@ -153,7 +154,7 @@ def test_knowledge_graph_uses_real_pages_and_zero_semantic_edges() -> None:
         assert any(cat["count"] >= 1 for cat in graph["categories"])
         assert graph["entities"]
         items = client.get("/api/knowledge/items", params={"merchant_id": merchant_id, "page_id": graph["pages"][0]["id"]}).json()
-        assert items[0]["content"] == "图谱商家简介"
+        assert items[0]["content"] == "图谱商家是一家零售品牌的简介说明。"
     finally:
         _drop(merchant_id)
 
