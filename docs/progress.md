@@ -9,7 +9,7 @@
 
 ## V7.1（已关闭）
 
-- 分支 `feature/v7.1`，PR #5 合入 `main`（merge commit）。标签 `v7.1`。
+- 分支 `feature/v7.1`，PR #5 合入 `main`（merge `1770cc1`）。标签 `v7.1` @ `1770cc1`。
 - DashScope 原生通义联网（search_info / 来源 / 角标），与 DeepSeek 环境分离。自适应并发、指标重算、监测 UI、见引视觉系统。
 - 不调用、不充值付费千问。不做 V7.2 / V8。
 - 环境变量见 `docs/env.md` 与 `apps/api/.env.example`。
