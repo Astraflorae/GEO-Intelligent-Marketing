@@ -181,7 +181,7 @@ export function MonitorTasks() {
                 <div>
                   <p className="text-xs text-muted">目标平台</p>
                   <p className="mt-2 text-sm">{current.platforms.join("、")}</p>
-                  <p className="mt-2 text-xs text-pine">保存配置后请到上方批量跑。未配置密钥的平台会记 unconfigured。</p>
+                  <p className="mt-2 text-xs text-pine">保存配置不等于已经开始监测。请到「新建监测」向导开跑。</p>
                 </div>
               </div>
               <div className="mt-10 flex flex-wrap items-center gap-4">

@@ -240,11 +240,11 @@ def llm_organic(merchant: Merchant, context: dict[str, list[str]], location: str
     if model is None:
         return None
     prompt = (
-        "根据商家知识生成监测用「自然搜索问句」。只输出 JSON 数组。"
+        "生成监测用「普通消费者会搜的问句」。只输出 JSON 数组。"
         "每项含 question_type（industry_rec/geo_rec/product_rec/competitor/decision）和 text。"
-        "不要出现商家名或品牌别名。不要出现「未填写」「主力产品」。类型尽量多样。"
+        "不要出现商家名、品牌别名或知识库原文。不要出现「未填写」「主力产品」。"
         f"行业:{merchant.industry} 城市候选:{usable(location) or usable(merchant.city)} "
-        f"人群候选:{usable(audience)} 产品知识:{context.get('products', [])[:5]} 简介:{context.get('intro', [])[:2]}"
+        f"人群候选:{usable(audience)} 品类候选:{usable(product)}"
     )
     try:
         raw = model.complete([{"role": "user", "content": prompt}])
@@ -284,7 +284,9 @@ def generate_questions(
     if target == "brand_direct":
         rows = rule_brand_direct(brand=brand, location=location, audience=audience)
         return _finish(dedupe(rows, existing))
-    extras = [item for item in (kb_products or []) if usable(item) and brand not in item]
+    # Consumer questions only: no merchant KB snippets, no target brand injection.
+    extras: list[str] = []
+    _ = kb_products
     rules = rule_organic(industry=industry, location=location, audience=audience, product=product, extras=extras)
     merged = dedupe((llm_rows or []) + rules, existing)
     # diversity: keep first of each organic type, then extras

@@ -24,4 +24,5 @@ coverage/
 
 # Logs and system files
 *.log
+apps/api/scripts/bench_concurrency_last.json
 .DS_Store

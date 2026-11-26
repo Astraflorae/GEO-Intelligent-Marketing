@@ -45,8 +45,8 @@ export function OptimizePage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">OPTIMIZE</p>
-          <h1 className="mt-2 text-4xl font-semibold text-ink">智能优化</h1>
-          <p className="mt-2 text-sm text-muted">生成过程是示意步骤。通过之后才会写入本次会话的优化记录。</p>
+          <h1 className="font-display mt-2 text-4xl text-ink">智能优化</h1>
+          <p className="mt-2 text-sm text-muted">未接入监测重写引擎。下方文案是界面示意，不是商家监测数据。</p>
         </div>
         <button type="button" disabled={running} onClick={run} className="rounded-full bg-ink px-4 py-2 text-sm text-white hover:bg-pine disabled:opacity-50">
           生成建议稿

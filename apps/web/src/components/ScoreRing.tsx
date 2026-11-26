@@ -17,7 +17,7 @@ export function ScoreRing({ score }: { score: number }) {
           cy="70"
           r={radius}
           fill="none"
-          stroke="#557B66"
+          stroke="#C6B184"
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={circumference}

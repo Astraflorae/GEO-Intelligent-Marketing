@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { compareReports, createReport, diagnosisRules, getReport, listReports, type DiagnosisCheck, type DiagnosisCompare, type DiagnosisReport, type DiagnosisRules } from "../api/diagnosis";
 import { listMerchants, type Merchant } from "../api/merchants";
 import { ScoreRing } from "../components/ScoreRing";
-import { ease } from "../motion";
+import { diagnosisMotion, ease } from "../motion";
+import { PageFrame } from "../visual/PageFrame";
 
 const STATUS_LABEL = { pass: "通过", warn: "警告", fail: "失败", unable: "无法检测" };
 
@@ -143,11 +144,8 @@ export function DiagnosisPage() {
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_260px]">
-      <div>
-        <p className="text-[11px] tracking-[0.22em] text-pine">DIAGNOSIS</p>
-        <h1 className="mt-2 text-4xl font-semibold text-ink">网站诊断</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">{rules?.disclaimer ?? "这是 GEO 技术诊断评分，不等于真实 AI 推荐率。"}规则版本 {rules?.version ?? "jianyin-geo-tech-v1"}。</p>
+    <motion.div variants={diagnosisMotion} initial="hidden" animate="show" className="grid gap-10 lg:grid-cols-[1fr_260px]">
+      <PageFrame kicker="DIAGNOSIS" title="网站诊断" lede={`${rules?.disclaimer ?? "这是 GEO 技术诊断评分，不等于真实 AI 推荐率。"}规则版本 ${rules?.version ?? "jianyin-geo-tech-v1"}。`}>
         <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
           <select value={merchantId} onChange={(event) => { setMerchantId(event.target.value); setUrlEdited(false); }} className="border-b border-line bg-transparent py-2 text-sm text-ink outline-none">
             <option value="">不关联商家</option>
@@ -174,7 +172,7 @@ export function DiagnosisPage() {
         </div>
 
         <div className="mt-8 grid items-center gap-8 md:grid-cols-[180px_1fr]">
-          <div className="rounded-[28px] bg-jade p-4">
+          <div className="jade-glass p-4">
             {finished ? <ScoreRing score={report.score ?? 0} /> : <p className="py-8 text-center text-5xl font-semibold text-ink">—</p>}
             <p className="mt-2 text-center text-xs tracking-[0.16em] text-pine">{finished ? `${report?.band_label} · 技术分` : "等待真实结果"}</p>
           </div>
@@ -227,8 +225,8 @@ export function DiagnosisPage() {
           </div>
         ) : null}
         <p className="mt-8 text-xs leading-5 text-muted">{rules?.source}</p>
-      </div>
-      <aside>
+      </PageFrame>
+      <aside className="jade-glass h-fit p-5">
         <h2 className="text-sm font-semibold text-ink">历史</h2>
         {listError ? <p className="mt-3 text-sm text-[#9a5a4a]">{listError}</p> : null}
         <ul className="mt-4 space-y-4">
@@ -258,14 +256,14 @@ export function DiagnosisPage() {
           </div>
         ) : null}
       </aside>
-    </div>
+    </motion.div>
   );
 }
 
 function CheckRow({ item, open, reduce, onToggle }: { item: DiagnosisCheck; open: boolean; reduce: boolean | null; onToggle: () => void }) {
   const tone = item.status === "fail" ? "text-[#9a5a4a]" : item.status === "warn" ? "text-[#8a7048]" : item.status === "unable" ? "text-muted" : "text-pine";
   return (
-    <motion.li initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease }} className="border-b border-line py-3">
+    <motion.li initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease }} className="diagnosis-row border-b border-line py-3">
       <button type="button" onClick={onToggle} className="flex w-full items-start justify-between gap-4 text-left">
         <span>
           <span className="block text-sm text-ink">{item.title}</span>

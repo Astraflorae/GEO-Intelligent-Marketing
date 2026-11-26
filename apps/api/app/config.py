@@ -15,6 +15,17 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = Field(default=4096, validation_alias=AliasChoices("LLM_MAX_OUTPUT_TOKENS"))
     llm_provider: str = Field(default="", validation_alias=AliasChoices("LLM_PROVIDER"))
 
+    dashscope_api_key: str = Field(default="", validation_alias=AliasChoices("DASHSCOPE_API_KEY"))
+    dashscope_region: str = Field(default="cn-beijing", validation_alias=AliasChoices("DASHSCOPE_REGION"))
+    dashscope_base_url: str = Field(default="", validation_alias=AliasChoices("DASHSCOPE_BASE_URL"))
+    dashscope_model: str = Field(default="qwen-plus", validation_alias=AliasChoices("DASHSCOPE_MODEL"))
+    dashscope_search_strategy: str = Field(default="turbo", validation_alias=AliasChoices("DASHSCOPE_SEARCH_STRATEGY"))
+    dashscope_workspace: str = Field(default="", validation_alias=AliasChoices("DASHSCOPE_WORKSPACE"))
+    monitor_max_runs_per_batch: int = Field(default=40, validation_alias=AliasChoices("MONITOR_MAX_RUNS_PER_BATCH"))
+    monitor_budget_cny: float = Field(default=5.0, validation_alias=AliasChoices("MONITOR_BUDGET_CNY"))
+    monitor_concurrency_default: int = Field(default=8, validation_alias=AliasChoices("MONITOR_CONCURRENCY_DEFAULT"))
+    monitor_concurrency_max: int = Field(default=16, validation_alias=AliasChoices("MONITOR_CONCURRENCY_MAX"))
+
     model_config = SettingsConfigDict(env_file=str(API_ROOT / ".env"), extra="ignore")
 
     @property

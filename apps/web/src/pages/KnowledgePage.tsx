@@ -21,7 +21,9 @@ import {
 } from "../api/knowledge";
 import { listMerchants, type Merchant } from "../api/merchants";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { ease } from "../motion";
+import { ease, knowledgeMotion } from "../motion";
+import { CrawlGraph } from "../visual/CrawlGraph";
+import { PageFrame } from "../visual/PageFrame";
 
 type KnowledgeDialog =
   | { kind: "item"; item: KnowledgeItem }
@@ -225,10 +227,12 @@ export function KnowledgePage() {
   const running = job?.status === "running";
 
   return (
-    <div>
-      <p className="text-[11px] tracking-[0.22em] text-pine">KNOWLEDGE</p>
-      <h1 className="mt-2 text-4xl font-semibold text-ink">商家知识库</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">条目只来自官网摘录或手工录入。没有找到的字段保持未发现。知识检索只返回这里保存的条目。问答只在配置了模型服务后生成，并且必须关联这些条目。知识图谱尚未实现。</p>
+    <motion.div variants={knowledgeMotion} initial="hidden" animate="show">
+      <PageFrame
+        kicker="KNOWLEDGE"
+        title="商家知识库"
+        lede="条目只来自官网摘录或手工录入。关系图只连接采集任务、真实页面、带 page_id 的条目和冲突组，不生成虚构图谱。"
+      >
 
       <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
         <select
@@ -250,7 +254,7 @@ export function KnowledgePage() {
       {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
       {notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
 
-      <section className="mt-6 rounded-[24px] bg-white px-5 py-4">
+      <section className="jade-glass mt-6 px-5 py-4">
         <h2 className="text-sm font-semibold text-ink">资料管理</h2>
         <p className="mt-2 text-xs leading-5 text-muted">四种操作范围不同。删除采集记录不会删除已确认知识。清空整个知识库才会同时删除结构化知识、网页正文和采集记录，商家本身仍保留。</p>
         <p className="mt-2 text-xs text-pine">结构化知识 {(library?.counts.pending ?? 0) + (library?.counts.confirmed ?? 0) + (library?.counts.rejected ?? 0) + (library?.counts.needs_review ?? 0)} 条 · 需关注 {library?.counts.attention ?? 0} 条 · 冲突 {library?.counts.conflict ?? 0} 条 · 人工已确认 {library?.counts.confirmed ?? 0} 条 · 网页正文 {library?.passage_count ?? 0} 块 · 采集 {library?.job_count ?? 0} 次</p>
@@ -264,7 +268,7 @@ export function KnowledgePage() {
       </section>
 
       <div className="mt-6 grid gap-4 md:grid-cols-[1.4fr_0.8fr]">
-        <div className="rounded-[28px] bg-white p-6">
+        <div className="jade-glass p-6">
           <div className="flex items-baseline justify-between gap-4">
             <p className="text-sm text-ink">{running ? job?.current_step || "正在等待后端返回页面" : job?.status === "failed" ? "采集没有完成" : job?.status === "completed" ? (job.current_step && job.current_step !== "采集完成" ? job.current_step : "采集已结束") : "还没有采集"}</p>
             <p className="text-sm text-pine">已发现 {discovered} 页</p>
@@ -291,6 +295,14 @@ export function KnowledgePage() {
           </button>
         </div>
       </div>
+
+      <section className="jade-glass mt-6 p-5">
+        <h2 className="font-display text-lg text-ink">采集关系</h2>
+        <p className="mt-1 text-xs text-muted">仅任务→页面、页面→带 page_id 的条目、冲突组→真实条目 ID。</p>
+        <div className="mt-3">
+          <CrawlGraph job={job} items={items} conflicts={conflicts} />
+        </div>
+      </section>
 
       <div className="mt-8 flex gap-2 overflow-x-auto pb-2">
         <button type="button" onClick={() => setKind("")} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
@@ -563,6 +575,7 @@ export function KnowledgePage() {
             .finally(() => setDialogBusy(false));
         }}
       />
-    </div>
+      </PageFrame>
+    </motion.div>
   );
 }

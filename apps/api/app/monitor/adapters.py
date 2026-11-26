@@ -11,6 +11,18 @@ import httpx
 
 from app.config import settings
 from app.monitor.catalog import KIND_CONSUMER, KIND_PLAIN, KIND_WEB_API, PLATFORMS, PlatformSpec, platform_by_id
+from app.monitor.dashscope import (
+    cited_from_answer,
+    dashscope_settings,
+    estimate_search_fee,
+    generation_url,
+    key_configured,
+    parse_answer,
+    parse_search_info,
+    parse_usage,
+    search_executed,
+)
+from app.monitor.errors import official_code, request_id_of, user_message
 
 
 @dataclass
@@ -20,13 +32,24 @@ class AdapterResult:
     kind: str
     web_search: bool
     model: str = ""
+    model_version: str = ""
     answer: str = ""
     citations: list[dict] = field(default_factory=list)
+    search_sources: list[dict] = field(default_factory=list)
+    cited_urls: list[str] = field(default_factory=list)
+    search_requested: bool = False
+    search_executed: bool = False
+    request_params: dict = field(default_factory=dict)
     latency_ms: int = 0
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    cost_cny: float | None = None
     error: str = ""
     raw: dict = field(default_factory=dict)
+    protocol: str = ""
+    http_status: int | None = None
+    error_code: str = ""
+    request_id: str = ""
 
 
 class SearchAdapter(Protocol):
@@ -47,9 +70,9 @@ def _env_value(names: tuple[str, ...]) -> str:
 
 def key_present(spec: PlatformSpec) -> bool:
     if spec.id == "deepseek-chat":
-        return bool(_env_value(spec.env_keys) or (settings.llm_configured and (settings.llm_provider or "deepseek") == "deepseek"))
-    if spec.id == "qwen-chat" or spec.id == "qwen-web-search":
-        return bool(_env_value(spec.env_keys) or (settings.llm_configured and settings.llm_provider == "qwen"))
+        return bool(_env_value(("DEEPSEEK_API_KEY", "LLM_API_KEY", "API_KEY")) or (settings.llm_configured and (settings.llm_provider or "deepseek") == "deepseek"))
+    if spec.id in {"qwen-chat", "qwen-web-search"}:
+        return key_configured()
     return bool(_env_value(spec.env_keys))
 
 
@@ -117,6 +140,7 @@ class OpenAICompatAdapter:
                 model=self.model,
                 error=f"请求失败：{exc}",
                 latency_ms=int((time.perf_counter() - started) * 1000),
+                error_code="Timeout" if "timeout" in str(exc).lower() else "HTTPError",
             )
         latency = int((time.perf_counter() - started) * 1000)
         try:
@@ -130,9 +154,12 @@ class OpenAICompatAdapter:
                 kind=self.spec.kind,
                 web_search=self.spec.web_search,
                 model=self.model,
-                error=f"HTTP {response.status_code}",
+                error=user_message(code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}), http_status=response.status_code, vendor_message=str((body or {}).get("error") or f"HTTP {response.status_code}"), web_search=self.spec.web_search),
                 latency_ms=latency,
                 raw=body if isinstance(body, dict) else {},
+                http_status=response.status_code,
+                error_code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
+                request_id=request_id_of(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
             )
         choices = body.get("choices") or []
         message = (choices[0].get("message") or {}) if choices else {}
@@ -196,9 +223,12 @@ class OfficialJsonAdapter:
                 platform=self.spec.id,
                 kind=self.spec.kind,
                 web_search=self.spec.web_search,
-                error=f"HTTP {response.status_code}",
+                error=user_message(code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}), http_status=response.status_code, vendor_message=str((body or {}).get("error") or f"HTTP {response.status_code}"), web_search=self.spec.web_search),
                 latency_ms=latency,
                 raw=body if isinstance(body, dict) else {},
+                http_status=response.status_code,
+                error_code=official_code(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
+                request_id=request_id_of(body if isinstance(body, dict) else {}, body if isinstance(body, dict) else {}),
             )
         answer, citations, model, prompt_tokens, completion_tokens = _parse_vendor(self.spec.id, body)
         return AdapterResult(
@@ -213,6 +243,146 @@ class OfficialJsonAdapter:
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             raw={"keys": list(body)[:12] if isinstance(body, dict) else []},
+        )
+
+
+class DashScopeNativeAdapter:
+    """Native text-generation endpoint. Required for search_info / sources / citations."""
+
+    def __init__(self, spec: PlatformSpec, *, enable_search: bool) -> None:
+        self.spec = spec
+        self.enable_search = enable_search
+        self.cfg = dashscope_settings()
+
+    def search(self, prompt: str) -> AdapterResult:
+        started = time.perf_counter()
+        cfg = self.cfg
+        headers = {
+            "Authorization": f"Bearer {cfg['api_key']}",
+            "Content-Type": "application/json",
+        }
+        if cfg["workspace"]:
+            headers["X-DashScope-WorkSpace"] = cfg["workspace"]
+        parameters: dict = {"result_format": "message"}
+        if self.enable_search:
+            parameters["enable_search"] = True
+            parameters["search_options"] = {
+                "enable_source": True,
+                "enable_citation": True,
+                "citation_format": "[]",
+                "search_strategy": cfg["search_strategy"],
+                "forced_search": True,
+            }
+        payload = {
+            "model": cfg["model"],
+            "input": {"messages": [{"role": "user", "content": prompt}]},
+            "parameters": parameters,
+        }
+        params_meta = {
+            "protocol": "dashscope-native",
+            "region": cfg["region"],
+            "base_url": cfg["base_url"],
+            "model": cfg["model"],
+            "enable_search": self.enable_search,
+            "search_strategy": cfg["search_strategy"] if self.enable_search else None,
+            "enable_source": True if self.enable_search else False,
+            "enable_citation": True if self.enable_search else False,
+            "forced_search": True if self.enable_search else False,
+            "not_consumer_app": True,
+            "not_openai_compatible": True,
+        }
+        try:
+            response = httpx.post(
+                generation_url(cfg["base_url"]),
+                headers=headers,
+                json=payload,
+                timeout=settings.llm_timeout_seconds,
+                trust_env=False,
+            )
+        except httpx.HTTPError as exc:
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                model=cfg["model"],
+                search_requested=self.enable_search,
+                request_params=params_meta,
+                protocol="dashscope-native",
+                error=user_message(code="", http_status=None, vendor_message=str(exc), web_search=self.enable_search),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+        latency = int((time.perf_counter() - started) * 1000)
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        if response.status_code >= 400 or body.get("code"):
+            code = official_code(body, body)
+            req_id = request_id_of(body, body)
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                model=str(body.get("model") or cfg["model"]),
+                search_requested=self.enable_search,
+                request_params=params_meta,
+                protocol="dashscope-native",
+                error=user_message(
+                    code=code,
+                    http_status=response.status_code,
+                    vendor_message=str(body.get("message") or ""),
+                    web_search=self.enable_search,
+                ),
+                latency_ms=latency,
+                http_status=response.status_code,
+                error_code=code,
+                request_id=req_id,
+                raw={"code": code, "request_id": req_id, "http_status": response.status_code, "message": body.get("message")},
+            )
+        answer = parse_answer(body)
+        sources = parse_search_info(body) if self.enable_search else []
+        cited_urls = cited_from_answer(answer, sources)
+        citations = [{"url": item["url"], "title": item.get("title") or "", "index": item.get("index")} for item in sources]
+        prompt_tokens, completion_tokens, intent_count = parse_usage(body)
+        executed = search_executed(sources, intent_count) if self.enable_search else False
+        fee = estimate_search_fee(cfg["search_strategy"], self.enable_search and executed)
+        model_version = str(body.get("model") or cfg["model"])
+        return AdapterResult(
+            status="succeeded",
+            platform=self.spec.id,
+            kind=self.spec.kind,
+            web_search=self.spec.web_search,
+            model=cfg["model"],
+            model_version=model_version,
+            answer=answer,
+            citations=citations,
+            search_sources=sources,
+            cited_urls=cited_urls,
+            search_requested=self.enable_search,
+            search_executed=executed,
+            request_params={**params_meta, "search_intent_count": intent_count},
+            latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_cny=round(fee, 6) if fee else None,
+            protocol="dashscope-native",
+            http_status=response.status_code,
+            request_id=str(body.get("request_id") or ""),
+            raw={
+                "request_id": body.get("request_id"),
+                "model": model_version,
+                "search_info": (body.get("output") or {}).get("search_info") if isinstance(body.get("output"), dict) else None,
+                "usage": body.get("usage"),
+                "enable_search": self.enable_search,
+                "search_executed": executed,
+                "search_requested": self.enable_search,
+                "not_consumer_qwen_app": True,
+                "http_status": response.status_code,
+            },
         )
 
 
@@ -267,11 +437,9 @@ def build_adapter(platform_id: str) -> SearchAdapter:
         model = settings.llm_model_name.strip() or "deepseek-chat"
         return OpenAICompatAdapter(spec, base, key, model, enable_search=False)
     if spec.id == "qwen-chat":
-        key = _env_value(spec.env_keys)
-        return OpenAICompatAdapter(spec, "https://dashscope.aliyuncs.com/compatible-mode/v1", key, "qwen-plus", False)
+        return DashScopeNativeAdapter(spec, enable_search=False)
     if spec.id == "qwen-web-search":
-        key = _env_value(spec.env_keys)
-        return OpenAICompatAdapter(spec, "https://dashscope.aliyuncs.com/compatible-mode/v1", key, "qwen-plus", True)
+        return DashScopeNativeAdapter(spec, enable_search=True)
     if spec.id == "openai-chat":
         key = _env_value(spec.env_keys)
         return OpenAICompatAdapter(spec, "https://api.openai.com/v1", key, "gpt-4o-mini", False)
@@ -335,35 +503,38 @@ def queue_role_of(spec: PlatformSpec) -> str:
     return "none"
 
 
-def describe_platforms() -> list[dict]:
+def describe_platforms(*, debug: bool = False) -> list[dict]:
     rows = []
     for spec in PLATFORMS:
         availability = availability_of(spec)
         role = queue_role_of(spec)
-        rows.append(
-            {
-                "id": spec.id,
-                "name": spec.name,
-                "kind": spec.kind,
-                "kind_label": {
-                    KIND_PLAIN: "普通大模型（离线对照）",
-                    KIND_WEB_API: "官方联网 API",
-                    KIND_CONSUMER: "消费级 AI 搜索",
-                }[spec.kind],
-                "web_search": spec.web_search,
-                "paid": spec.paid,
-                "connected": availability == "connected",
-                "stub": availability != "connected",
-                "implemented": spec.implemented,
-                "live_eligible": spec.live_eligible,
-                "offline_control": spec.offline_control,
-                "availability": availability,
-                "availability_label": AVAIL_LABEL[availability],
-                "queue_role": role,
-                "queue_role_label": ROLE_LABEL[role],
-                "note": spec.note,
-            }
-        )
+        row = {
+            "id": spec.id,
+            "name": spec.name,
+            "kind": spec.kind,
+            "kind_label": {
+                KIND_PLAIN: "普通大模型（离线对照）",
+                KIND_WEB_API: "官方联网 API",
+                KIND_CONSUMER: "消费级 AI 搜索",
+            }[spec.kind],
+            "web_search": spec.web_search,
+            "paid": spec.paid,
+            "connected": availability == "connected",
+            "stub": availability != "connected",
+            "implemented": spec.implemented,
+            "live_eligible": spec.live_eligible,
+            "offline_control": spec.offline_control,
+            "availability": availability,
+            "availability_label": AVAIL_LABEL[availability],
+            "queue_role": role,
+            "queue_role_label": ROLE_LABEL[role],
+            "note": spec.note,
+            "same_model_control": spec.id in {"qwen-chat", "qwen-web-search"},
+            "protocol": "dashscope-native" if spec.id in {"qwen-chat", "qwen-web-search"} else "",
+        }
+        if debug:
+            row["env_keys"] = list(spec.env_keys)
+        rows.append(row)
     return rows
 
 

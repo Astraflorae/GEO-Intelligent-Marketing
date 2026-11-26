@@ -108,7 +108,7 @@ export function MerchantsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">MERCHANTS</p>
-          <h1 className="mt-2 text-4xl font-semibold text-ink">商家目录</h1>
+          <h1 className="font-display merchant-seal mt-2 text-4xl text-ink">商家目录</h1>
         </div>
         <button
           type="button"

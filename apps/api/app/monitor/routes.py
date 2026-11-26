@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import settings
 from app.db import get_db
 from app.models import (
     BrandAlias,
@@ -23,18 +24,20 @@ from app.models import (
     MonitoringPrompt,
     MonitoringTask,
 )
-from app.monitor.adapters import admit_platforms, describe_platforms
+from app.monitor.adapters import admit_platforms, describe_platforms, key_present, platform_by_id
 from app.monitor.cost import estimate_runs
-from app.monitor.metrics import summarize
+from app.monitor.dashscope import dashscope_settings, mask_key
+from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
+from app.monitor.limits import DEFAULT_TARGET, clamp_target
+from app.monitor.metrics import chart_payload, summarize
 from app.monitor.questions import (
     contains_placeholder,
     dedupe,
     generate_questions,
-    kb_context,
     llm_organic,
     usable,
 )
-from app.monitor.service import create_runs, request_cancel, spawn_batch
+from app.monitor.service import create_runs, recompute_merchant_runs, request_cancel, spawn_batch
 from app.schemas import TaskIn, TaskOut
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
@@ -100,8 +103,62 @@ def _replace_children(task: MonitoringTask, body: TaskIn, merchant: Merchant, db
 
 
 @router.get("/platforms")
-def list_platforms() -> list[dict]:
-    return describe_platforms()
+def list_platforms(debug: bool = False) -> list[dict]:
+    return describe_platforms(debug=debug)
+
+
+class ConnectionTestIn(BaseModel):
+    platform: str = "qwen-web-search"
+    live: bool = False
+    debug: bool = False
+
+
+@router.post("/connection-test")
+def connection_test(body: ConnectionTestIn) -> dict:
+    spec = platform_by_id(body.platform)
+    if spec is None:
+        raise HTTPException(status_code=422, detail="未知平台。")
+    cfg = dashscope_settings() if body.platform.startswith("qwen") else {}
+    configured = key_present(spec)
+    payload = {
+        "platform": body.platform,
+        "configured": configured,
+        "live": False,
+        "called": False,
+        "protocol": "dashscope-native" if body.platform.startswith("qwen") else spec.kind,
+        "not_consumer_qwen_app": True,
+        "note": "默认只检查服务端是否已配置通义密钥，不会调用付费接口。",
+    }
+    if body.debug and cfg:
+        payload["dashscope"] = {
+            "key_present": bool(cfg.get("api_key")),
+            "key_masked": mask_key(str(cfg.get("api_key") or "")),
+            "region": cfg.get("region"),
+            "base_url": cfg.get("base_url"),
+            "model": cfg.get("model"),
+            "search_strategy": cfg.get("search_strategy"),
+        }
+        payload["note"] = "调试：检查服务端环境变量，默认不调用付费接口。live=true 才会发请求。"
+    if not body.live:
+        payload["ok"] = configured
+        return payload
+    if body.platform not in {"qwen-web-search", "qwen-chat"}:
+        raise HTTPException(status_code=422, detail="连接测试目前只覆盖通义千问官方接口。")
+    if not configured:
+        raise HTTPException(status_code=422, detail="尚未配置通义密钥，未发起请求。")
+    from app.monitor.adapters import build_adapter
+
+    result = build_adapter(body.platform).search("连接测试：回复一个字「好」。")
+    payload["live"] = True
+    payload["called"] = True
+    payload["ok"] = result.status == "succeeded"
+    payload["status"] = result.status
+    payload["error"] = result.error
+    payload["search_requested"] = result.search_requested
+    payload["search_executed"] = result.search_executed
+    payload["latency_ms"] = result.latency_ms
+    payload["model_version"] = result.model_version
+    return payload
 
 
 @router.get("/tasks", response_model=list[TaskOut])
@@ -324,14 +381,13 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
         db.commit()
     existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     existing_texts = [row.text for row in existing]
-    context = kb_context(db, merchant)
     location = usable(body.location) or usable(merchant.city)
     audience = usable(body.audience)
     product = usable(body.product)
     family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
     llm_rows = None
-    if family == "organic" and body.source != "rules":
-        llm_rows = llm_organic(merchant, context, location, audience, product)
+    if family == "organic" and body.source == "llm":
+        llm_rows = llm_organic(merchant, {}, location, audience, product)
     drafts = generate_questions(
         industry=merchant.industry,
         location=location,
@@ -340,7 +396,7 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
         brand=merchant.name,
         include_brand=family == "brand_direct",
         family=family,
-        kb_products=context.get("products") or [],
+        kb_products=[],
         llm_rows=llm_rows,
         existing=existing_texts,
     )
@@ -399,10 +455,24 @@ class BatchIn(BaseModel):
     experiment_id: UUID | None = None
     include_offline_control: bool = False
     start: bool = True
+    concurrency_mode: str = "adaptive"
+    concurrency_target: int = DEFAULT_TARGET
 
 
 def _run_out(run: MonitorRun) -> dict:
     evidence = run.evidence or {}
+    outcome = run_outcome(
+        status=run.status,
+        web_search=run.web_search,
+        search_executed=run.search_executed,
+        search_requested=run.search_requested,
+    )
+    search_label = web_search_label(
+        web_search=run.web_search,
+        search_requested=run.search_requested,
+        search_executed=run.search_executed,
+        status=run.status,
+    )
     return {
         "id": run.id,
         "batch_id": run.batch_id,
@@ -416,35 +486,50 @@ def _run_out(run: MonitorRun) -> dict:
         "status": run.status,
         "answer": run.answer,
         "citations": run.citations,
+        "search_sources": run.search_sources,
+        "cited_urls": run.cited_urls,
+        "search_requested": run.search_requested,
+        "search_executed": run.search_executed,
+        "request_params": run.request_params,
+        "model_version": run.model_version,
         "evidence": evidence,
         "latency_ms": run.latency_ms,
         "prompt_tokens": run.prompt_tokens,
         "completion_tokens": run.completion_tokens,
+        "cost_cny": run.cost_cny,
+        "http_status": run.http_status,
+        "error_code": run.error_code,
+        "request_id": run.request_id,
         "error_message": run.error_message,
-        "status_label": {
-            "queued": "排队中",
-            "running": "运行中",
-            "succeeded": "成功",
-            "failed": "失败",
-            "unconfigured": "未配置",
-            "cancelled": "已取消",
-        }.get(run.status, run.status),
-        "web_search_label": "已开启联网" if run.web_search else "未开启联网（离线对照）",
+        "outcome": outcome,
+        "outcome_label": OUTCOME_LABEL.get(outcome, outcome),
+        "status_label": OUTCOME_LABEL.get(outcome, run.status),
+        "web_search_label": search_label,
         "created_at": run.created_at.isoformat() if run.created_at else "",
         "finished_at": run.finished_at.isoformat() if run.finished_at else "",
         "mention": evidence.get("mention"),
         "positive": evidence.get("positive"),
         "negative": evidence.get("negative"),
         "cited": evidence.get("cited"),
-        "first_place": evidence.get("first_place"),
+        "first_place": evidence.get("first_recommend") if evidence.get("first_recommend") is not None else evidence.get("first_place"),
+        "first_recommend": evidence.get("first_recommend") if evidence.get("first_recommend") is not None else (bool(evidence.get("first_place")) and bool(evidence.get("positive"))),
         "rank": evidence.get("rank"),
+        "mention_rank": evidence.get("mention_rank", evidence.get("rank")),
+        "recommend_rank": evidence.get("recommend_rank"),
         "competitor_mention": evidence.get("competitor_mention"),
         "competitor_recommend": evidence.get("competitor_recommend"),
+        "official_cite": evidence.get("official_cite"),
+        "family": evidence.get("family"),
+        "timing": evidence.get("timing") or {},
+        "scoring_version": evidence.get("scoring_version"),
+        "brands": evidence.get("brands") or [],
     }
 
 
 def _batch_out(batch: MonitorBatch) -> dict:
     progress = 0 if batch.total == 0 else int(round(100 * batch.done / batch.total))
+    runtime = (batch.cost or {}).get("runtime") or {}
+    elapsed = runtime.get("elapsed_s")
     return {
         "id": batch.id,
         "merchant_id": batch.merchant_id,
@@ -454,8 +539,19 @@ def _batch_out(batch: MonitorBatch) -> dict:
         "current_step": batch.current_step,
         "total": batch.total,
         "done": batch.done,
+        "waiting": runtime.get("waiting"),
+        "running": runtime.get("running"),
+        "success": runtime.get("success"),
+        "fail": runtime.get("fail"),
+        "actual_concurrency": runtime.get("actual_concurrency") or 0,
+        "concurrency_limit": runtime.get("limit"),
+        "concurrency_mode": getattr(batch, "concurrency_mode", None) or runtime.get("mode") or "adaptive",
+        "concurrency_target": getattr(batch, "concurrency_target", None) or runtime.get("target") or DEFAULT_TARGET,
+        "elapsed_s": elapsed,
+        "eta_s": runtime.get("eta_s"),
         "progress": progress,
         "error_message": batch.error_message,
+        "cancel_warning": runtime.get("cancel_billing_warning") or "",
         "cost": batch.cost or {},
         "status_label": {"queued": "排队中", "running": "运行中", "completed": "已完成", "cancelled": "已取消", "failed": "失败"}.get(
             batch.status, batch.status
@@ -494,9 +590,30 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     admitted = live + control
     if not questions or not admitted:
         raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。未配置或未实现的适配器不能进入监测队列。")
-    experiment_id = str(body.experiment_id) if body.experiment_id else None
-    batch = create_runs(db, merchant_id=merchant.id, task=task, questions=questions, platforms=admitted, experiment_id=experiment_id)
     cost = estimate_runs(admitted, len(questions))
+    if cost["runs"] > settings.monitor_max_runs_per_batch:
+        raise HTTPException(
+            status_code=422,
+            detail=f"本批 {cost['runs']} 次调用超过上限（{settings.monitor_max_runs_per_batch} 次）。请减少问题或平台。",
+        )
+    if cost["estimated_cny"] > settings.monitor_budget_cny:
+        raise HTTPException(
+            status_code=422,
+            detail=f"预估 {cost['estimated_cny']} 元超过预算上限（{settings.monitor_budget_cny} 元）。未发起调用。",
+        )
+    experiment_id = str(body.experiment_id) if body.experiment_id else None
+    mode = "fixed" if body.concurrency_mode == "fixed" else "adaptive"
+    target = clamp_target(body.concurrency_target)
+    batch = create_runs(
+        db,
+        merchant_id=merchant.id,
+        task=task,
+        questions=questions,
+        platforms=admitted,
+        experiment_id=experiment_id,
+        concurrency_mode=mode,
+        concurrency_target=target,
+    )
     cost["saved"] = True
     cost["offline_control"] = control
     cost["live"] = live
@@ -507,6 +624,30 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     if body.start:
         spawn_batch(batch.id)
     return _batch_out(db.get(MonitorBatch, batch.id))
+
+
+@router.post("/batches/estimate")
+def estimate_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    if body.question_ids:
+        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.id.in_([str(item) for item in body.question_ids]))))
+    else:
+        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+    live, control, error = admit_platforms(body.platforms, include_offline_control=body.include_offline_control)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    admitted = live + control
+    if not questions or not admitted:
+        raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。")
+    cost = estimate_runs(admitted, len(questions))
+    cost["live"] = live
+    cost["offline_control"] = control
+    cost["question_count"] = len(questions)
+    cost["over_budget"] = cost["estimated_cny"] > settings.monitor_budget_cny
+    cost["over_runs"] = cost["runs"] > settings.monitor_max_runs_per_batch
+    return cost
 
 
 @router.post("/batches/{batch_id}/run")
@@ -536,7 +677,11 @@ def get_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at))]
     payload = _batch_out(batch)
     payload["runs"] = runs
-    payload["metrics"] = summarize(runs)
+    payload["label"] = "批次监测"
+    payload["metrics"] = summarize(
+        runs,
+        scope={"label": "批次监测", "merchant_id": batch.merchant_id, "batch_id": batch.id, "merchant_scope": "single"},
+    )
     return payload
 
 
@@ -548,8 +693,15 @@ def cancel_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     request_cancel(batch_id)
     if batch.status in {"queued", "running"}:
         batch.current_step = "正在取消"
+        cost = dict(batch.cost or {})
+        runtime = dict(cost.get("runtime") or {})
+        runtime["cancel_billing_warning"] = "已停止派发。进行中的请求会尽量中止；已经发出的调用可能仍计费。"
+        cost["runtime"] = runtime
+        batch.cost = cost
         db.commit()
-    return _batch_out(batch)
+    payload = _batch_out(batch)
+    payload["cancel_warning"] = "已停止派发。进行中的请求会尽量中止；已经发出的调用可能仍计费。"
+    return payload
 
 
 @router.post("/batches/{batch_id}/retry")
@@ -560,14 +712,21 @@ def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
     reset = 0
     for run in runs:
-        if run.status in {"failed", "unconfigured", "cancelled"}:
-            run.status = "queued"
-            run.answer = ""
-            run.error_message = ""
-            run.evidence = {}
-            reset += 1
+        if run.status != "failed":
+            continue
+        run.status = "queued"
+        run.answer = ""
+        run.error_message = ""
+        run.error_code = ""
+        run.request_id = ""
+        run.http_status = None
+        run.evidence = {}
+        reset += 1
+    if reset == 0:
+        raise HTTPException(status_code=409, detail="没有失败项可重试。成功结果不会重新调用。")
     batch.status = "queued"
     batch.done = sum(1 for run in runs if run.status == "succeeded")
+    batch.error_message = ""
     batch.current_step = "排队中"
     batch.finished_at = None
     db.commit()
@@ -587,22 +746,107 @@ def list_runs(merchant_id: str = "", batch_id: str = "", db: Session = Depends(g
     return [_run_out(row) for row in db.scalars(statement).all()]
 
 
-@router.get("/metrics")
-def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
+def _filter_runs(
+    db: Session,
+    *,
+    merchant_id: str = "",
+    batch_id: str = "",
+    platform: str = "",
+    family: str = "",
+    since: str = "",
+):
     statement = select(MonitorRun)
     if merchant_id:
         statement = statement.where(MonitorRun.merchant_id == merchant_id)
-    runs = [_run_out(row) for row in db.scalars(statement).all()]
-    payload = summarize(runs)
-    payload["empty"] = payload["valid_n"] == 0
+    if batch_id:
+        statement = statement.where(MonitorRun.batch_id == batch_id)
+    if platform:
+        statement = statement.where(MonitorRun.platform == platform)
+    if since:
+        try:
+            stamp = datetime.fromisoformat(since.replace("Z", "+00:00"))
+            statement = statement.where(MonitorRun.created_at >= stamp)
+        except ValueError:
+            pass
+    rows = [_run_out(row) for row in db.scalars(statement).all()]
+    if family:
+        rows = [row for row in rows if row.get("family") == family]
+    return rows
+
+
+@router.get("/metrics")
+def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
+    runs = _filter_runs(db, merchant_id=merchant_id)
+    scope = {
+        "label": "历史累计监测",
+        "merchant_id": merchant_id or None,
+        "merchant_scope": "single" if merchant_id else "all",
+        "valid_n_note": "valid_n 仅 succeeded 且 web_search=true",
+    }
+    payload = summarize(runs, scope=scope)
+    payload["empty"] = payload.get("empty", payload["valid_n"] == 0)
+    payload["label"] = "历史累计监测"
     return payload
+
+
+@router.get("/charts")
+def charts(
+    merchant_id: str = "",
+    batch_id: str = "",
+    platform: str = "",
+    family: str = "",
+    since: str = "",
+    db: Session = Depends(get_db),
+) -> dict:
+    runs = _filter_runs(db, merchant_id=merchant_id, batch_id=batch_id, platform=platform, family=family, since=since)
+    payload = chart_payload(runs)
+    payload["scope"] = {
+        "label": "历史累计监测" if not batch_id else "指定批次",
+        "merchant_id": merchant_id or None,
+        "batch_id": batch_id or None,
+        "platform": platform or None,
+        "family": family or None,
+    }
+    return payload
+
+
+@router.post("/recompute")
+def recompute(merchant_id: str, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, merchant_id)
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    result = recompute_merchant_runs(db, merchant)
+    runs = _filter_runs(db, merchant_id=merchant_id)
+    result["metrics"] = summarize(runs, scope={"label": "历史累计监测", "merchant_id": merchant_id, "merchant_scope": "single"})
+    return result
 
 
 @router.get("/overview")
 def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
     metrics_body = metrics(merchant_id, db)
     batches = list_batches(merchant_id, db)[:8]
-    return {"metrics": metrics_body, "batches": batches, "platforms": describe_platforms()}
+    latest = None
+    if batches:
+        latest_row = db.get(MonitorBatch, batches[0]["id"])
+        if latest_row is not None and (not merchant_id or latest_row.merchant_id == merchant_id):
+            latest_runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == latest_row.id))]
+            latest_metrics = summarize(
+                latest_runs,
+                scope={
+                    "label": "最新批次监测",
+                    "merchant_id": latest_row.merchant_id,
+                    "batch_id": latest_row.id,
+                    "merchant_scope": "single",
+                },
+            )
+            latest = {**_batch_out(latest_row), "runs": latest_runs, "metrics": latest_metrics, "label": "最新批次监测"}
+    return {
+        "metrics": metrics_body,
+        "historical": {"label": "历史累计监测", "metrics": metrics_body, "valid_n": metrics_body.get("valid_n")},
+        "latest_batch": latest,
+        "batches": batches,
+        "platforms": describe_platforms(),
+    }
 
 
 class ExperimentIn(BaseModel):

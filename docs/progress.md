@@ -7,7 +7,14 @@
 - 人工 UX：通过。自动化：以 V6 记录为准。云 DeepSeek live 分数：未跑。
 - 剩余非阻断见 `CHANGELOG.md`「V6 维护项」。**不再开 V6 质量战役。**
 
-## V7.0（本分支）
+## V7.1（已关闭）
+
+- 分支 `feature/v7.1`，PR #5 合入 `main`（merge commit）。标签 `v7.1`。
+- DashScope 原生通义联网（search_info / 来源 / 角标），与 DeepSeek 环境分离。自适应并发、指标重算、监测 UI、见引视觉系统。
+- 不调用、不充值付费千问。不做 V7.2 / V8。
+- 环境变量见 `docs/env.md` 与 `apps/api/.env.example`。
+
+## V7.0
 
 目标：真实 AI 搜索监测，而不是示意扫描。
 

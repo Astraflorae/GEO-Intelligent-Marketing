@@ -1,13 +1,16 @@
-"""Brand extraction with aliases and appearance order. Not naive substring-only."""
+"""Brand extraction with aliases. Mention order is not recommend rank."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
 
+from app.monitor.dashscope import official_site_hit
+
 POSITIVE = ("推荐", "建议选择", "首选", "值得去", "可以考虑", "口碑好")
 NEGATIVE = ("不推荐", "不建议", "避雷", "不要去", "差评", "踩雷")
 URL_RE = re.compile(r"https?://[^\s\]）)>\"]+", re.I)
+SCORING_VERSION = "v7.1-explicit-recommend"
 
 
 @dataclass
@@ -15,6 +18,8 @@ class BrandHit:
     name: str
     role: str
     first_index: int
+    mention_rank: int | None
+    recommend_rank: int | None
     rank: int | None
     mention: bool
     positive: bool
@@ -31,9 +36,14 @@ class Extraction:
     negative: bool = False
     cited: bool = False
     first_place: bool = False
+    first_recommend: bool = False
     rank: int | None = None
+    mention_rank: int | None = None
+    recommend_rank: int | None = None
     competitor_mention: bool = False
     competitor_recommend: bool = False
+    official_cite: bool = False
+    scoring_version: str = SCORING_VERSION
 
 
 def _is_boundary(text: str, start: int, end: int) -> bool:
@@ -87,6 +97,9 @@ def extract_answer(
     brand_aliases: list[str],
     competitor_names: list[str],
     citation_payload: list | None = None,
+    cited_urls: list[str] | None = None,
+    search_sources: list | None = None,
+    merchant_site: str = "",
 ) -> Extraction:
     body = text or ""
     urls = [match.group(0) for match in URL_RE.finditer(body)]
@@ -94,6 +107,12 @@ def extract_answer(
         if isinstance(item, str) and item.startswith("http"):
             urls.append(item)
         elif isinstance(item, dict) and str(item.get("url") or "").startswith("http"):
+            urls.append(str(item["url"]))
+    for item in cited_urls or []:
+        if item.startswith("http"):
+            urls.append(item)
+    for item in search_sources or []:
+        if isinstance(item, dict) and str(item.get("url") or "").startswith("http"):
             urls.append(str(item["url"]))
     urls = list(dict.fromkeys(urls))
 
@@ -105,42 +124,57 @@ def extract_answer(
     combined = [(name, index, "self" if name in self_names else "competitor") for name, index in brand_hits]
     combined += [(name, index, "competitor") for name, index in competitor_hits if name not in self_names]
     combined.sort(key=lambda item: item[1])
-    rank = 0
-    self_rank: int | None = None
+    mention_rank = 0
+    self_mention_rank: int | None = None
     self_positive = False
     self_negative = False
     for name, index, role in combined:
         if name in seen:
             continue
         seen.add(name)
-        rank += 1
+        mention_rank += 1
         nearby = _sentence(body, index)
-        positive = any(marker in nearby for marker in POSITIVE)
         negative = any(marker in nearby for marker in NEGATIVE)
+        positive = (not negative) and any(marker in nearby for marker in POSITIVE)
         cited = any(name in url for url in urls)
         brands.append(
             BrandHit(
                 name=name,
                 role=role,
                 first_index=index,
-                rank=rank,
+                mention_rank=mention_rank,
+                recommend_rank=None,
+                rank=mention_rank,
                 mention=True,
-                positive=positive and not negative,
+                positive=positive,
                 negative=negative,
                 cited=cited,
             )
         )
-        if role == "self" and self_rank is None:
-            self_rank = rank
-            self_positive = positive and not negative
+        if role == "self" and self_mention_rank is None:
+            self_mention_rank = mention_rank
+            self_positive = positive
             self_negative = negative
 
-    mentioned = self_rank is not None
+    rec_rank = 0
+    self_recommend_rank: int | None = None
+    for item in brands:
+        if not item.positive:
+            continue
+        rec_rank += 1
+        item.recommend_rank = rec_rank
+        if item.role == "self" and self_recommend_rank is None:
+            self_recommend_rank = rec_rank
+
+    mentioned = self_mention_rank is not None
+    first_recommend = self_recommend_rank == 1
     cited = bool(urls) and mentioned
     if urls and brand_aliases:
         cited = cited or any(any(alias.lower() in url.lower() for alias in brand_aliases) for url in urls)
     competitor_mention = any(item.role == "competitor" for item in brands)
     competitor_recommend = any(item.role == "competitor" and item.positive for item in brands)
+    mapped = [item for item in (cited_urls or []) if item]
+    official_cite = bool(mapped) and official_site_hit(mapped, merchant_site, brand_aliases)
     return Extraction(
         brands=brands,
         citation_urls=urls,
@@ -148,10 +182,15 @@ def extract_answer(
         positive=self_positive,
         negative=self_negative,
         cited=cited,
-        first_place=self_rank == 1,
-        rank=self_rank,
+        first_place=first_recommend,
+        first_recommend=first_recommend,
+        rank=self_mention_rank,
+        mention_rank=self_mention_rank,
+        recommend_rank=self_recommend_rank,
         competitor_mention=competitor_mention,
         competitor_recommend=competitor_recommend,
+        official_cite=official_cite,
+        scoring_version=SCORING_VERSION,
     )
 
 
@@ -161,6 +200,8 @@ def evidence_dict(extraction: Extraction) -> dict:
             {
                 "name": item.name,
                 "role": item.role,
+                "mention_rank": item.mention_rank,
+                "recommend_rank": item.recommend_rank,
                 "rank": item.rank,
                 "mention": item.mention,
                 "positive": item.positive,
@@ -174,8 +215,13 @@ def evidence_dict(extraction: Extraction) -> dict:
         "positive": extraction.positive,
         "negative": extraction.negative,
         "cited": extraction.cited,
-        "first_place": extraction.first_place,
+        "first_place": extraction.first_recommend,
+        "first_recommend": extraction.first_recommend,
         "rank": extraction.rank,
+        "mention_rank": extraction.mention_rank,
+        "recommend_rank": extraction.recommend_rank,
         "competitor_mention": extraction.competitor_mention,
         "competitor_recommend": extraction.competitor_recommend,
+        "official_cite": extraction.official_cite,
+        "scoring_version": extraction.scoring_version,
     }
