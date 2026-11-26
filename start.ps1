@@ -1,4 +1,14 @@
 ﻿$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+try {
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [Console]::InputEncoding = $utf8
+    [Console]::OutputEncoding = $utf8
+    $OutputEncoding = $utf8
+    cmd.exe /c "chcp 65001 >nul"
+} catch {
+}
+
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PgBin = Join-Path $Root ".local\pgsql\bin"
 $PgData = Join-Path $Root ".local\pgdata"
@@ -40,16 +50,65 @@ function Test-Ours($Listener, [string]$Marker) {
     return ($Listener.Text -match [regex]::Escape("GEO-Intelligent-Marketing") -and $Listener.Text -match $Marker)
 }
 
-function Wait-Url([string]$Url) {
-    for ($i = 0; $i -lt 40; $i++) {
+function Wait-Url([string]$Url, [int]$Seconds = 40, [switch]$Quiet) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    $attempt = 0
+    while ((Get-Date) -lt $deadline) {
+        $attempt++
         try {
-            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
-            if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) { return $true }
+            $request = [System.Net.HttpWebRequest]::Create($Url)
+            $request.Method = "GET"
+            $request.Timeout = 2000
+            $request.ReadWriteTimeout = 2000
+            $request.KeepAlive = $false
+            $request.AllowAutoRedirect = $true
+            $request.Proxy = [System.Net.GlobalProxySelection]::GetEmptyWebProxy()
+            $response = $request.GetResponse()
+            $code = [int]$response.StatusCode
+            $response.Close()
+            if ($code -ge 200 -and $code -lt 500) { return $true }
+        } catch [System.Net.WebException] {
+            $httpResponse = $_.Exception.Response
+            if ($httpResponse) {
+                $code = [int]$httpResponse.StatusCode
+                $httpResponse.Close()
+                if ($code -ge 200 -and $code -lt 500) { return $true }
+            }
         } catch {
         }
-        Start-Sleep -Seconds 1
+        if (-not $Quiet -and ($attempt % 5) -eq 0) {
+            Write-Host "仍在等待 $Url ..."
+        }
+        Start-Sleep -Milliseconds 500
     }
     return $false
+}
+
+function Start-HiddenCmd([string]$LaunchFile, [string]$LogFile, [string]$WorkingDirectory) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = "cmd.exe"
+    $info.Arguments = "/c `"$LaunchFile`" >> `"$LogFile`" 2>&1"
+    $info.WorkingDirectory = $WorkingDirectory
+    $info.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    $info.CreateNoWindow = $true
+    $info.UseShellExecute = $true
+    [void][System.Diagnostics.Process]::Start($info)
+}
+
+function Wait-AnyUrl([string[]]$Urls, [int]$Seconds = 40) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    $attempt = 0
+    Write-Host ("探测 " + ($Urls -join " 或 "))
+    while ((Get-Date) -lt $deadline) {
+        foreach ($url in $Urls) {
+            if (Wait-Url $url -Seconds 1 -Quiet) { return $url }
+        }
+        $attempt++
+        if (($attempt % 5) -eq 0) {
+            Write-Host "仍在等待后端就绪 ..."
+        }
+    }
+    return $null
 }
 
 Write-Host "见引 GEO 启动"
@@ -76,10 +135,9 @@ if ($pgCode -eq 0) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host "失败：PostgreSQL 没有启动。pg_ctl 输出："
         Get-Content -LiteralPath $pgStart -ErrorAction SilentlyContinue
-        $log = $pgLog
-        if (Test-Path -LiteralPath $log) {
+        if (Test-Path -LiteralPath $pgLog) {
             Write-Host "数据库日志："
-            Get-Content -LiteralPath $log -Tail 40
+            Get-Content -LiteralPath $pgLog -Tail 40
         }
         exit 1
     }
@@ -118,12 +176,14 @@ if ($apiListener) {
     $launch = Join-Path $Run "api-launch.cmd"
     @(
         "@echo off",
+        "chcp 65001 >nul",
+        "set PYTHONIOENCODING=utf-8",
+        "set PYTHONUTF8=1",
         "cd /d `"$Api`"",
         "call `"$Venv\Scripts\activate.bat`"",
         "`"$Venv\Scripts\python.exe`" -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
     ) | Set-Content -LiteralPath $launch -Encoding ascii
-    $log = Join-Path $Run "api.log"
-    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "call `"$launch`" >> `"$log`" 2>&1" -WorkingDirectory $Api -WindowStyle Minimized
+    Start-HiddenCmd $launch (Join-Path $Run "api.log") $Api
 }
 
 Write-Host "[4/5] 检查 React 前端"
@@ -141,31 +201,33 @@ if ($webListener) {
     $launch = Join-Path $Run "web-launch.cmd"
     @(
         "@echo off",
+        "chcp 65001 >nul",
         "cd /d `"$Web`"",
         "npm run dev"
     ) | Set-Content -LiteralPath $launch -Encoding ascii
-    $log = Join-Path $Run "web.log"
-    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "call `"$launch`" >> `"$log`" 2>&1" -WorkingDirectory $Web -WindowStyle Minimized
+    Start-HiddenCmd $launch (Join-Path $Run "web.log") $Web
 }
 
 Write-Host "[5/5] 等待服务就绪"
-if (-not (Wait-Url "http://127.0.0.1:8000/api/qa/provider")) {
-    Write-Host "失败：FastAPI 在 40 秒内没有就绪。最近的后端日志："
+$readyApi = Wait-AnyUrl @("http://127.0.0.1:8000/api/health", "http://127.0.0.1:8000/docs") 40
+if (-not $readyApi) {
+    Write-Host "失败：FastAPI 在 40 秒内没有就绪（已探测 /api/health 与 /docs）。最近的后端日志："
     $log = Join-Path $Run "api.log"
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 } else { Write-Host "没有生成 $log。" }
     exit 1
 }
-if (-not (Wait-Url "http://localhost:5173/")) {
-    Write-Host "失败：前端在 40 秒内没有就绪。最近的前端日志："
+Write-Host "后端就绪：$readyApi"
+
+$webUrl = "http://127.0.0.1:5173/"
+Write-Host "探测 $webUrl"
+if (-not (Wait-Url $webUrl 40)) {
+    Write-Host "失败：前端在 40 秒内没有就绪（http://127.0.0.1:5173/）。最近的前端日志："
     $log = Join-Path $Run "web.log"
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 } else { Write-Host "没有生成 $log。" }
     exit 1
 }
 
 Write-Host ""
-Write-Host "服务已就绪。正在打开浏览器：http://localhost:5173/"
-Start-Process "http://localhost:5173/"
-Write-Host ""
-Write-Host "此窗口可以关闭，数据库、后端和前端会继续运行。"
-Write-Host "停止时请双击 stop.bat。"
+Write-Host "服务已就绪。正在打开浏览器：$webUrl"
+Start-Process $webUrl
 exit 0

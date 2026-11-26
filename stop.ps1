@@ -1,4 +1,14 @@
 ﻿$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+try {
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [Console]::InputEncoding = $utf8
+    [Console]::OutputEncoding = $utf8
+    $OutputEncoding = $utf8
+    cmd.exe /c "chcp 65001 >nul"
+} catch {
+}
+
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PgBin = Join-Path $Root ".local\pgsql\bin"
 $PgData = Join-Path $Root ".local\pgdata"
