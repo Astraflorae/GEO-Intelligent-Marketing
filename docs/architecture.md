@@ -38,6 +38,14 @@
 
 品牌抽取：商家别名 + 竞品名最长匹配与出现顺序，不是裸 `in` 子串。
 
+## V7.2
+
+- **豆包联网**：`ArkResponsesAdapter` 走方舟 Responses API，只挂官方 `web_search`。`doubao-chat` 为同一模型不挂工具。密钥 `ARK_*`，与 DeepSeek / DashScope 分离。
+- **对照**：`paired_compare` 要求两侧 `status=succeeded` 才计入 `paired_n`。导出仍走 `/api/monitoring/export`。
+- **采集并发**：`PageGate` / `clamp_crawl_concurrency`（1–8，默认 4）；job 记 wait/running/ok/fail、stage、timings、cancel。
+- **知识图**：`graph_org.aggregate_entities` 按 `entity_key` 合并证据；分类来自实有 `section_title` 或 kind，不发明空类。`semantic_edges` 恒 0。前端默认 mind，可选 crawl 源图、2D、3D。
+- 迁移：`202611260018_monitor_v72_doubao`、`202611260019_crawl_job_progress`。加法，无破坏性 wipe。
+
 ## V7.1
 
 - **通义联网**：`DashScopeNativeAdapter` 走 DashScope 原生 `/api/v1`（`enable_search` + `search_info`）。OpenAI compatible-mode 不算本线联网。
@@ -47,6 +55,6 @@
 
 ## 数据与密钥
 
-- Alembic 加法迁移：`202611250013_monitor_v7` … `202611250017_monitor_batch_concurrency`（V7.1：qwen 字段、HTTP 错误列、并发列）。
+- Alembic 加法迁移：`202611250013_monitor_v7` … `202611260019_crawl_job_progress`（V7.2：豆包 `search_call_count`、crawl 进度列）。
 - Pytest：进程环境里的 `database_url`（独立 `geo` 库）。
 - `**/.env` gitignore；`.env.example` 只列变量名。详见 `docs/env.md`。

@@ -7,8 +7,9 @@
 | `DATABASE_URL` | Postgres。自动化测试默认独立库 `geo`，不要指向操作员 `.local/pgdata` 现网监测库 |
 | `API_BASE_URL` / `API_KEY` / `MODEL_NAME` | V6 问答与 V7 离线 DeepSeek 对照。不是联网搜索 |
 | `DASHSCOPE_API_KEY` 及 `DASHSCOPE_*` | V7.1 通义 DashScope 原生联网。与 DeepSeek 密钥分离。空则不得入队联网任务 |
+| `ARK_API_KEY` 及 `ARK_*` | V7.2 火山方舟豆包 Responses + 官方 web_search。与 DeepSeek / DashScope 分离。空则不得入队联网任务。须开通模型与「豆包搜索 Custom 版」 |
 | `OPENAI_API_KEY` / `PERPLEXITY_API_KEY` / `TAVILY_API_KEY` / `GEMINI_API_KEY` | 其它官方搜索适配器。空则 stub |
 | `MONITOR_MAX_RUNS_PER_BATCH` | 默认 40 |
 | `MONITOR_BUDGET_CNY` | 默认 5 |
 
-DashScope API 联网 ≠ 通义千问消费端 App。无密钥时不得伪造 `search_info`。
+DashScope API 联网 ≠ 通义千问消费端 App。方舟 API 联网 ≠ 豆包 App。无密钥时不得伪造 `search_info` 或 web_search 结果。
