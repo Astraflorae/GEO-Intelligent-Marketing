@@ -38,8 +38,15 @@
 
 品牌抽取：商家别名 + 竞品名最长匹配与出现顺序，不是裸 `in` 子串。
 
+## V7.1
+
+- **通义联网**：`DashScopeNativeAdapter` 走 DashScope 原生 `/api/v1`（`enable_search` + `search_info`）。OpenAI compatible-mode 不算本线联网。
+- **并发**：`scheduler.py` 自适应批次派发；全局上限 16；429/超时退避；预算预留；成功 job 不重跑。
+- **指标**：`metrics.py` 版本 `v7.1-explicit-recommend`。`first_recommend_rate` 来自明确推荐语位次。`POST /api/monitoring/recompute` 只读已保存 answer，不打适配器。
+- **视觉**：`apps/web/src/visual/` Canvas 山水 + WebGL 薄雾（`WEBGL_lose_context` 离开时释放）+ `prefers-reduced-motion` / 用户 FX 开关。
+
 ## 数据与密钥
 
-- Alembic 加法迁移 `202611250013_monitor_v7`。
+- Alembic 加法迁移：`202611250013_monitor_v7` … `202611250017_monitor_batch_concurrency`（V7.1：qwen 字段、HTTP 错误列、并发列）。
 - Pytest：进程环境里的 `database_url`（独立 `geo` 库）。
-- `**/.env` gitignore；`.env.example` 只列变量名。
+- `**/.env` gitignore；`.env.example` 只列变量名。详见 `docs/env.md`。

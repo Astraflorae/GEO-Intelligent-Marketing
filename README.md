@@ -2,7 +2,7 @@
 
 本地可运行的 GEO（生成式引擎优化）工作台：商家档案、官网诊断与知识库、检索/问答，以及 **V7 真实 AI 搜索可见性监测**。
 
-当前产品线版本：**v7.1**（本分支）。V7.0 已在 `main`：PR #4，标签 `v7.0` @ `55606db`。请勿覆盖历史标签。
+当前产品线版本：**v7.1**。V7.0 已在 `main`：PR #4，标签 `v7.0` @ `55606db`。请勿覆盖历史标签。
 
 ## 诚实边界
 
@@ -21,7 +21,7 @@
 
 ## 本地启动
 
-见 `docs/progress.md` 与仓库外 `docs/v7.1-local-test-guide.md`。API：`apps/api`；前端：`apps/web`。
+见 `docs/progress.md`、`docs/env.md`。API：`apps/api`；前端：`apps/web`。
 
 ## V6 维护（非阻断，不再开质量战役）
 

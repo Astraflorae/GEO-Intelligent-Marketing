@@ -1,0 +1,14 @@
+# 环境变量
+
+复制 `apps/api/.env.example` 为 `apps/api/.env`。**不要提交 `.env`。** 密钥只放服务端。
+
+| 变量 | 用途 |
+| --- | --- |
+| `DATABASE_URL` | Postgres。自动化测试默认独立库 `geo`，不要指向操作员 `.local/pgdata` 现网监测库 |
+| `API_BASE_URL` / `API_KEY` / `MODEL_NAME` | V6 问答与 V7 离线 DeepSeek 对照。不是联网搜索 |
+| `DASHSCOPE_API_KEY` 及 `DASHSCOPE_*` | V7.1 通义 DashScope 原生联网。与 DeepSeek 密钥分离。空则不得入队联网任务 |
+| `OPENAI_API_KEY` / `PERPLEXITY_API_KEY` / `TAVILY_API_KEY` / `GEMINI_API_KEY` | 其它官方搜索适配器。空则 stub |
+| `MONITOR_MAX_RUNS_PER_BATCH` | 默认 40 |
+| `MONITOR_BUDGET_CNY` | 默认 5 |
+
+DashScope API 联网 ≠ 通义千问消费端 App。无密钥时不得伪造 `search_info`。
