@@ -16,7 +16,8 @@ import {
 } from "../api/qa";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Drawer } from "../components/Drawer";
-import { ease } from "../motion";
+import { ease, qaMotion } from "../motion";
+import { PageFrame } from "../visual/PageFrame";
 
 type QaDialog = "conversation" | "conversations" | "message" | null;
 
@@ -146,19 +147,19 @@ export function QaPage() {
   const lastUser = [...messages].reverse().find((item) => item.role === "user");
 
   return (
-    <div>
-      <p className="text-[11px] tracking-[0.22em] text-pine">ASSISTANT</p>
-      <h1 className="mt-2 text-4xl font-semibold text-ink">智能问答</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
-        先走同一套知识检索，再生成自然语言回答。可追问。来源默认收起。有部分证据时只答已覆盖的内容；没有任何证据才拒答。检索原文请到知识检索。
-      </p>
+    <motion.div variants={qaMotion} initial="hidden" animate="show">
+      <PageFrame
+        kicker="ASSISTANT"
+        title="智能问答"
+        lede="先走同一套知识检索，再生成自然语言回答。可追问。来源默认收起。有部分证据时只答已覆盖的内容；没有任何证据才拒答。检索原文请到知识检索。"
+      >
       {provider && !provider.configured ? (
         <p className="mt-4 rounded-[20px] bg-jade px-4 py-3 text-sm leading-6 text-ink">尚未配置模型服务。请在服务端设置 API_BASE_URL、API_KEY 和 MODEL_NAME 后重启接口。当前不会返回伪造的回答。</p>
       ) : null}
       {provider?.configured ? <p className="mt-4 text-sm text-pine">当前模型 {provider.model_name}</p> : null}
 
       <form
-        className="mt-8 rounded-[28px] bg-white p-4"
+        className="jade-glass mt-8 p-4"
         onSubmit={(event) => {
           event.preventDefault();
           void ask();
@@ -226,7 +227,7 @@ export function QaPage() {
                 initial={reduce ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease }}
-                className={item.role === "user" ? "ml-auto max-w-[78%] rounded-[22px] bg-ink px-4 py-3 text-sm leading-6 text-white" : "rounded-[28px] bg-white px-6 py-6"}
+                className={item.role === "user" ? "ml-auto max-w-[78%] rounded-[22px] bg-ink px-4 py-3 text-sm leading-6 text-white" : "qa-ink jade-glass px-6 py-6"}
               >
                 {item.role === "assistant" ? (
                   <AssistantBody item={item} onOpen={() => setEvidenceFor(item.id)} onDelete={() => { setPendingMessage(item.id); setDialog("message"); }} onRetry={lastUser ? () => void ask(lastUser.content) : undefined} asking={asking} />
@@ -310,7 +311,8 @@ export function QaPage() {
             .finally(() => setDialogBusy(false));
         }}
       />
-    </div>
+      </PageFrame>
+    </motion.div>
   );
 }
 

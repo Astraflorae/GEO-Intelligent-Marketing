@@ -39,10 +39,10 @@ export function Drawer({ open, title, kicker, onClose, children }: DrawerProps) 
             role="dialog"
             aria-modal="true"
             aria-labelledby="drawer-title"
-            className="absolute top-0 right-0 flex h-full w-full max-w-[440px] flex-col bg-card"
-            initial={reduce ? false : { x: 36, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={reduce ? { opacity: 0 } : { x: 24, opacity: 0 }}
+            className="absolute top-0 right-0 flex h-full w-full max-w-[440px] flex-col bg-[#f3efe4]/92 backdrop-blur-xl"
+            initial={reduce ? false : { x: 48, opacity: 0, clipPath: "inset(0 0 0 40%)" }}
+            animate={{ x: 0, opacity: 1, clipPath: "inset(0 0 0 0)" }}
+            exit={reduce ? { opacity: 0 } : { x: 28, opacity: 0, clipPath: "inset(0 0 0 30%)" }}
             transition={{ duration: 0.38, ease }}
           >
             <header className="border-b border-line px-6 py-5">

@@ -6,7 +6,8 @@ import { getBatch, getCharts, getOverview, recomputeMetrics, type MonitorBatch, 
 import { Skeleton, Toast } from "../components/EmptyState";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel, VisibilityCard } from "../components/MonitorRunPanel";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
-import { rise } from "../motion";
+import { monitorMotion } from "../motion";
+import { PageFrame } from "../visual/PageFrame";
 
 export function MonitorsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -70,13 +71,12 @@ export function MonitorsPage() {
   const runs = (active?.runs ?? []).filter((run) => !filter || run.prompt_text.includes(filter) || run.platform.includes(filter));
 
   return (
-    <motion.div variants={rise} initial="hidden" animate="show">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] tracking-[0.22em] text-pine">MONITOR</p>
-          <h1 className="mt-2 text-4xl font-semibold text-ink">监测</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted">历史累计与最新批次分开。切换商家会清空上一商家的指标与报告。</p>
-        </div>
+    <motion.div variants={monitorMotion} initial="hidden" animate="show">
+      <PageFrame
+        kicker="MONITOR"
+        title="监测"
+        lede="历史累计与最新批次分开。切换商家会清空上一商家的指标与报告。联网检索与并发调度保持原逻辑。"
+        actions={
         <div className="flex flex-wrap items-center gap-3">
           <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
             <option value="">全部商家</option>
@@ -106,7 +106,8 @@ export function MonitorsPage() {
             新建监测
           </Link>
         </div>
-      </div>
+        }
+      >
       {error ? <p className="mt-4 text-sm text-[#9a5a4a]">{error}</p> : null}
       <Toast text={notice} />
 
@@ -135,7 +136,7 @@ export function MonitorsPage() {
         <MonitorChartsPanel charts={charts} />
       </section>
 
-      <section className="mt-8 rounded-[28px] bg-ink p-6 text-[#e7f0ea]">
+      <section className="mt-8 rounded-[28px] bg-ink/88 p-6 text-[#e7f0ea] backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] tracking-[0.18em] text-gold">最新批次监测</p>
           <Link to="/monitors/history" className="text-xs text-[#b7c9be]">
@@ -167,7 +168,7 @@ export function MonitorsPage() {
         )}
       </section>
 
-      <section className="mt-8 rounded-[28px] bg-jade p-6">
+      <section className="jade-glass mt-8 p-6">
         <p className="text-[11px] tracking-[0.18em] text-pine">历史报告</p>
         {batches.length === 0 ? <p className="mt-4 text-sm text-muted">暂无历史批次。</p> : null}
         <ul className="mt-3">
@@ -190,6 +191,7 @@ export function MonitorsPage() {
           ))}
         </ul>
       </section>
+      </PageFrame>
     </motion.div>
   );
 }

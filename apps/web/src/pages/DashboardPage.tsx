@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { merchantCount } from "../api/merchants";
 import { getCharts, getOverview, type MonitorBatch, type MonitorCharts, type MonitorMetrics } from "../api/monitoring";
@@ -7,7 +6,8 @@ import { EmptyState, Skeleton } from "../components/EmptyState";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { ScoreRing } from "../components/ScoreRing";
-import { rise } from "../motion";
+import { MagnetCard } from "../visual/MagnetCard";
+import { PageFrame } from "../visual/PageFrame";
 
 export function DashboardPage() {
   const [directory, setDirectory] = useState<"loading" | "error" | number>("loading");
@@ -36,15 +36,14 @@ export function DashboardPage() {
   const empty = !metrics || metrics.valid_n === 0;
 
   return (
-    <motion.div variants={rise} initial="hidden" animate="show">
-      <div className="mb-8">
-        <p className="text-[11px] tracking-[0.22em] text-pine">GEO INTELLIGENCE</p>
-        <h1 className="mt-2 text-4xl font-semibold tracking-tight text-ink">经营总览</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-          {(directory === "loading" ? "正在读取商家目录。" : directory === "error" ? "商家目录暂时无法读取。" : `在管 ${directory} 家商家。`) +
-            " 历史累计与最新批次分开标注。没有成功样本时保持空态。"}
-        </p>
-      </div>
+    <PageFrame
+      kicker="GEO INTELLIGENCE"
+      title="经营总览"
+      lede={
+        (directory === "loading" ? "正在读取商家目录。" : directory === "error" ? "商家目录暂时无法读取。" : `在管 ${directory} 家商家。`) +
+        " 历史累计与最新批次分开标注。没有成功样本时保持空态。"
+      }
+    >
       {error ? <p className="mb-4 text-sm text-[#9a5a4a]">{error}</p> : null}
       {loading ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -56,7 +55,7 @@ export function DashboardPage() {
       ) : (
         <>
           <section className="grid gap-6 lg:grid-cols-3">
-            <article className="lift rounded-[28px] bg-jade p-6 lg:col-span-2">
+            <MagnetCard className="p-6 lg:col-span-2">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-xs tracking-[0.18em] text-muted">历史累计监测</p>
@@ -77,8 +76,8 @@ export function DashboardPage() {
                 {metrics.success_rate == null ? "—" : `${(metrics.success_rate * 100).toFixed(1)}%`}
               </p>
               <MetricExplain metrics={metrics} />
-            </article>
-            <article className="lift rounded-[28px] bg-card p-6">
+            </MagnetCard>
+            <MagnetCard delay={0.1} className="p-6">
               <p className="text-xs tracking-[0.18em] text-muted">最新批次监测</p>
               {latest ? (
                 <>
@@ -98,14 +97,14 @@ export function DashboardPage() {
                   </li>
                 ))}
               </ol>
-            </article>
+            </MagnetCard>
           </section>
           <section className="mt-8">
             <MonitorChartsPanel charts={charts} />
           </section>
         </>
       )}
-    </motion.div>
+    </PageFrame>
   );
 }
 

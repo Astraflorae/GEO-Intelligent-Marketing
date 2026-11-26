@@ -1,8 +1,7 @@
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { useState, type ReactNode } from "react";
+import { MotionConfig } from "motion/react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BrowserRouter, useLocation } from "react-router";
 import { AppShell } from "./components/AppShell";
-import { ease } from "./motion";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DiagnosisPage } from "./pages/DiagnosisPage";
@@ -17,6 +16,10 @@ import { OptimizePage } from "./pages/OptimizePage";
 import { QaPage } from "./pages/QaPage";
 import { RetrievalPage } from "./pages/RetrievalPage";
 import { StoreProvider } from "./store";
+import { ArtPlayground } from "./visual/ArtPlayground";
+import { InkStage } from "./visual/InkStage";
+import type { LandscapeTone } from "./visual/prefs";
+import { VisualProvider } from "./visual/VisualProvider";
 
 const pages: Record<string, ReactNode> = {
   "/": <DashboardPage />,
@@ -32,36 +35,40 @@ const pages: Record<string, ReactNode> = {
   "/qa": <QaPage />,
   "/optimize": <OptimizePage />,
   "/analytics": <AnalyticsPage />,
+  "/art": <ArtPlayground />,
 };
+
+function toneFor(path: string): LandscapeTone {
+  if (path === "/" || path === "/art") return "immersive";
+  return "light";
+}
 
 function Stage() {
   const location = useLocation();
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -10 }}
-        transition={{ duration: 0.4, ease }}
-      >
-        {pages[location.pathname] ?? <DashboardPage />}
-      </motion.div>
-    </AnimatePresence>
-  );
+  return <InkStage>{pages[location.pathname] ?? <DashboardPage />}</InkStage>;
 }
 
 export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   return (
     <MotionConfig reducedMotion="user">
-      <StoreProvider>
-        <BrowserRouter>
-          <AppShell collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)}>
-            <Stage />
-          </AppShell>
-        </BrowserRouter>
-      </StoreProvider>
+      <VisualProvider>
+        <StoreProvider>
+          <BrowserRouter>
+            <Shell collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
+          </BrowserRouter>
+        </StoreProvider>
+      </VisualProvider>
     </MotionConfig>
+  );
+}
+
+function Shell({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const location = useLocation();
+  const tone = useMemo(() => toneFor(location.pathname), [location.pathname]);
+  return (
+    <AppShell collapsed={collapsed} onToggle={onToggle} tone={tone}>
+      <Stage />
+    </AppShell>
   );
 }

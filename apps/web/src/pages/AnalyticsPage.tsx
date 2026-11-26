@@ -5,7 +5,9 @@ import { createExperiment, exportUrl, getCharts, getMetrics, type MonitorCharts,
 import { EmptyState, pct, Toast } from "../components/EmptyState";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
-import { rise } from "../motion";
+import { analyticsMotion } from "../motion";
+import { MagnetCard } from "../visual/MagnetCard";
+import { PageFrame } from "../visual/PageFrame";
 
 export function AnalyticsPage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -40,13 +42,12 @@ export function AnalyticsPage() {
   const empty = !metrics || metrics.valid_n === 0;
 
   return (
-    <motion.div variants={rise} initial="hidden" animate="show">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] tracking-[0.22em] text-pine">ANALYTICS</p>
-          <h1 className="mt-2 text-4xl font-semibold text-ink">数据分析</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">历史累计监测。筛选商家、平台、问句族。图表只来自数据库。</p>
-        </div>
+    <motion.div variants={analyticsMotion} initial="hidden" animate="show">
+      <PageFrame
+        kicker="ANALYTICS"
+        title="数据分析"
+        lede="历史累计监测。筛选商家、平台、问句族。图表只来自数据库。"
+        actions={
         <div className="flex flex-wrap gap-3">
           <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
             <option value="">全部商家</option>
@@ -71,7 +72,8 @@ export function AnalyticsPage() {
             导出 CSV
           </a>
         </div>
-      </div>
+        }
+      >
       {error ? <p className="mt-4 text-sm text-[#9a5a4a]">{error}</p> : null}
       <Toast text={notice} />
 
@@ -100,7 +102,7 @@ export function AnalyticsPage() {
       )}
 
       <form
-        className="mt-10 rounded-[28px] bg-card p-6"
+        className="jade-glass mt-10 p-6"
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -127,16 +129,17 @@ export function AnalyticsPage() {
           保存实验元数据
         </button>
       </form>
+      </PageFrame>
     </motion.div>
   );
 }
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <article className="lift rounded-[28px] bg-jade p-5">
+    <MagnetCard className="p-5">
       <p className="text-[11px] tracking-[0.14em] text-pine">{label}</p>
       <p className="mt-2 text-3xl font-semibold text-ink">{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
-    </article>
+    </MagnetCard>
   );
 }

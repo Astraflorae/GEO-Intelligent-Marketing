@@ -5,6 +5,7 @@ import { HighlightAnswer } from "./HighlightAnswer";
 import { MetricExplain } from "./MetricExplain";
 import { pct } from "./EmptyState";
 import { CountUp } from "./CountUp";
+import { DataFlow } from "../visual/DataFlow";
 
 function Metric({ label, on, pending }: { label: string; on?: boolean | null; pending?: boolean }) {
   const text = pending || on == null ? "待检测" : on ? "是" : "否";
@@ -109,9 +110,7 @@ export function BatchLiveBar({ batch }: { batch: MonitorBatch }) {
   const fail = batch.fail;
   return (
     <div className="mt-4">
-      <div className="h-2 overflow-hidden rounded-full bg-white/10">
-        <div className="monitor-progress-fill h-full rounded-full bg-gold" style={{ width: `${batch.progress}%` }} />
-      </div>
+      <DataFlow progress={batch.progress} label={batch.current_step || "批次进度"} />
       <p className="mt-3 text-xs text-[#b7c9be]">
         完成 {batch.done}/{batch.total} · 进行中 {running} · 等待 {waiting}
         {success != null ? ` · 成功 ${success}` : ""}
@@ -175,7 +174,7 @@ export function VisibilityCard({
     return <article className="skeleton min-h-[180px] rounded-[28px] bg-jade p-6" />;
   }
   return (
-    <article className="lift rounded-[28px] bg-jade p-6">
+    <article className="jade-glass p-6">
       <p className="text-[11px] tracking-[0.18em] text-pine">{title}</p>
       <p className="mt-3 text-6xl font-semibold text-ink">
         {web?.visibility_score == null ? "—" : <CountUp value={web.visibility_score} digits={1} />}

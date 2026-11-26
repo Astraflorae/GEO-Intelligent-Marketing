@@ -1,6 +1,6 @@
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <article className="lift rounded-[28px] bg-jade p-8">
+    <article className="jade-glass p-8">
       <p className="text-sm text-pine">{title}</p>
       <p className="mt-2 text-sm leading-6 text-muted">{body}</p>
     </article>
