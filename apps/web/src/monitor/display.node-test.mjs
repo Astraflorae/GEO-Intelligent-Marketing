@@ -10,4 +10,5 @@ assert.equal(metricLabel(false, false), "否");
 assert.equal(metricLabel(true, false), "是");
 assert.equal(ratesConsistent(0.429, 0, 0.429), false);
 assert.equal(ratesConsistent(0.429, 0.429, 0.143), true);
+assert.equal(asSources([{ url: "https://nanshancha.com", site_name: "官网" }])[0].site_name, "官网");
 console.log("display.node-test ok");

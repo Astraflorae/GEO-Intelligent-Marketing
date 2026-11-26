@@ -9,6 +9,8 @@ PERMISSION_CODES = {
     "Forbidden.Unpurchased",
     "InvalidApiKey",
     "InvalidApiKey.Disable",
+    "AuthenticationError",
+    "InvalidEndpointOrModel.NotFound",
     "Arrearage",
     "Throttling.AllocationQuota",
 }
@@ -18,7 +20,9 @@ CODE_COPY = {
     "Forbidden.Unpurchased": "账号尚未开通该服务。请在控制台开通后再试。这不是接口协议错误。",
     "AccessDenied": "账号没有调用该能力的权限。请检查开通状态与业务空间。",
     "Forbidden": "账号被拒绝访问该能力。请检查权限与开通状态。",
-    "InvalidApiKey": "通义密钥无效或已失效。请在服务端更换密钥。",
+    "InvalidApiKey": "密钥无效或已失效。请在服务端更换对应平台密钥。",
+    "AuthenticationError": "方舟密钥无效。请检查 ARK_API_KEY，不要和百炼或 DeepSeek 密钥混用。",
+    "InvalidEndpointOrModel.NotFound": "方舟模型未开通或名称不正确。请在控制台开通模型后再试。这不是接口协议错误。",
     "InvalidApiKey.Disable": "通义密钥已停用。请在服务端更换密钥。",
     "Arrearage": "账号欠费，服务已暂停。请充值后再试。",
     "Throttling.AllocationQuota": "调用额度已用尽。请稍后再试或提升配额。",
@@ -86,7 +90,7 @@ def user_message(*, code: str, http_status: int | None, vendor_message: str, web
 
 
 def _looks_like_env_jargon(text: str) -> bool:
-    markers = ("DASHSCOPE_", "MONITOR_BUDGET", "MONITOR_MAX", "API_KEY", "enable_search")
+    markers = ("DASHSCOPE_", "ARK_", "MONITOR_BUDGET", "MONITOR_MAX", "API_KEY", "enable_search")
     return any(item in text for item in markers)
 
 

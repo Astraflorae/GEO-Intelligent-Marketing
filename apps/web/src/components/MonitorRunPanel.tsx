@@ -87,6 +87,7 @@ export function MonitorRunPanel({ run, debug = false }: { run: MonitorRun; debug
           <p className="text-[11px] text-[#8aa292]">
             时延 {run.latency_ms || "—"} ms
             {run.cost_cny != null ? ` · 费用 ${run.cost_cny} 元` : ""}
+            {run.search_call_count != null ? ` · 搜索次数 ${run.search_call_count}` : ""}
             {run.scoring_version ? ` · 算法 ${run.scoring_version}` : ""}
           </p>
           {run.error_message ? <p className="text-[#e8b4a8]">{run.error_message}</p> : null}

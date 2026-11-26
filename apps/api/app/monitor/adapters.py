@@ -11,6 +11,7 @@ import httpx
 
 from app.config import settings
 from app.monitor.catalog import KIND_CONSUMER, KIND_PLAIN, KIND_WEB_API, PLATFORMS, PlatformSpec, platform_by_id
+from app.monitor import ark as ark_mod
 from app.monitor.dashscope import (
     cited_from_answer,
     dashscope_settings,
@@ -39,6 +40,7 @@ class AdapterResult:
     cited_urls: list[str] = field(default_factory=list)
     search_requested: bool = False
     search_executed: bool = False
+    search_call_count: int = 0
     request_params: dict = field(default_factory=dict)
     latency_ms: int = 0
     prompt_tokens: int | None = None
@@ -73,6 +75,8 @@ def key_present(spec: PlatformSpec) -> bool:
         return bool(_env_value(("DEEPSEEK_API_KEY", "LLM_API_KEY", "API_KEY")) or (settings.llm_configured and (settings.llm_provider or "deepseek") == "deepseek"))
     if spec.id in {"qwen-chat", "qwen-web-search"}:
         return key_configured()
+    if spec.id in {"doubao-chat", "doubao-web-search"}:
+        return ark_mod.key_configured()
     return bool(_env_value(spec.env_keys))
 
 
@@ -350,6 +354,7 @@ class DashScopeNativeAdapter:
         prompt_tokens, completion_tokens, intent_count = parse_usage(body)
         executed = search_executed(sources, intent_count) if self.enable_search else False
         fee = estimate_search_fee(cfg["search_strategy"], self.enable_search and executed)
+        search_calls = int(intent_count or 0) if self.enable_search and executed else 0
         model_version = str(body.get("model") or cfg["model"])
         return AdapterResult(
             status="succeeded",
@@ -364,6 +369,7 @@ class DashScopeNativeAdapter:
             cited_urls=cited_urls,
             search_requested=self.enable_search,
             search_executed=executed,
+            search_call_count=search_calls,
             request_params={**params_meta, "search_intent_count": intent_count},
             latency_ms=latency,
             prompt_tokens=prompt_tokens,
@@ -381,6 +387,131 @@ class DashScopeNativeAdapter:
                 "search_executed": executed,
                 "search_requested": self.enable_search,
                 "not_consumer_qwen_app": True,
+                "http_status": response.status_code,
+            },
+        )
+
+
+class ArkResponsesAdapter:
+    """Official Ark Responses API. Web search uses tools.type=web_search sources=[doubao]."""
+
+    def __init__(self, spec: PlatformSpec, *, enable_search: bool) -> None:
+        self.spec = spec
+        self.enable_search = enable_search
+        self.cfg = ark_mod.ark_settings()
+
+    def search(self, prompt: str) -> AdapterResult:
+        started = time.perf_counter()
+        cfg = self.cfg
+        payload = ark_mod.build_payload(prompt, enable_search=self.enable_search)
+        params_meta = {
+            "protocol": "ark-responses",
+            "region": cfg["region"],
+            "base_url": cfg["base_url"],
+            "model": cfg["model"],
+            "enable_search": self.enable_search,
+            "tool": "web_search" if self.enable_search else None,
+            "sources": ["doubao"] if self.enable_search else [],
+            "reasoning_effort": cfg["reasoning_effort"],
+            "not_consumer_app": True,
+            "not_chat_as_search": True,
+        }
+        try:
+            response = httpx.post(
+                ark_mod.responses_url(cfg["base_url"]),
+                headers={"Authorization": f"Bearer {cfg['api_key']}", "Content-Type": "application/json"},
+                json=payload,
+                timeout=settings.llm_timeout_seconds,
+                trust_env=False,
+            )
+        except httpx.HTTPError as exc:
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                model=cfg["model"],
+                search_requested=self.enable_search,
+                request_params=params_meta,
+                protocol="ark-responses",
+                error=user_message(code="", http_status=None, vendor_message=str(exc), web_search=self.enable_search),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+        latency = int((time.perf_counter() - started) * 1000)
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        code = ark_mod.official_code(body) or official_code(body, body)
+        req_id = ark_mod.request_id_of(body) or request_id_of(body, body)
+        if response.status_code >= 400 or body.get("error"):
+            return AdapterResult(
+                status="failed",
+                platform=self.spec.id,
+                kind=self.spec.kind,
+                web_search=self.spec.web_search,
+                model=str(body.get("model") or cfg["model"]),
+                search_requested=self.enable_search,
+                request_params=params_meta,
+                protocol="ark-responses",
+                error=user_message(
+                    code=code,
+                    http_status=response.status_code,
+                    vendor_message=str((body.get("error") or {}).get("message") if isinstance(body.get("error"), dict) else body.get("message") or ""),
+                    web_search=self.enable_search,
+                ),
+                latency_ms=latency,
+                http_status=response.status_code,
+                error_code=code,
+                request_id=req_id,
+                raw={"code": code, "request_id": req_id, "http_status": response.status_code, "error": body.get("error")},
+            )
+        answer = ark_mod.parse_answer(body)
+        citations = ark_mod.parse_citations(body)
+        sources = ark_mod.parse_search_sources(body)
+        calls = ark_mod.parse_web_search_calls(body)
+        prompt_tokens, completion_tokens, search_calls = ark_mod.parse_usage(body)
+        executed = ark_mod.search_executed(calls=calls, sources=sources, search_call_count=search_calls) if self.enable_search else False
+        if self.enable_search and executed and search_calls == 0:
+            search_calls = max(1, len(calls))
+        if not self.enable_search:
+            search_calls = 0
+        cited = ark_mod.cited_urls(citations)
+        fee = ark_mod.estimate_search_fee(enable_search=self.enable_search, executed=executed, search_call_count=search_calls)
+        model_version = str(body.get("model") or cfg["model"])
+        return AdapterResult(
+            status="succeeded",
+            platform=self.spec.id,
+            kind=self.spec.kind,
+            web_search=self.spec.web_search,
+            model=cfg["model"],
+            model_version=model_version,
+            answer=answer,
+            citations=citations,
+            search_sources=sources,
+            cited_urls=cited,
+            search_requested=self.enable_search,
+            search_executed=executed,
+            search_call_count=search_calls,
+            request_params={**params_meta, "web_search_calls": calls, "tool_usage_web_search": search_calls},
+            latency_ms=latency,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_cny=round(fee, 6) if fee else None,
+            protocol="ark-responses",
+            http_status=response.status_code,
+            request_id=req_id,
+            raw={
+                "id": body.get("id"),
+                "model": model_version,
+                "usage": body.get("usage"),
+                "output_types": [item.get("type") for item in (body.get("output") or []) if isinstance(item, dict)],
+                "search_executed": executed,
+                "search_requested": self.enable_search,
+                "search_call_count": search_calls,
+                "not_consumer_doubao_app": True,
                 "http_status": response.status_code,
             },
         )
@@ -440,6 +571,10 @@ def build_adapter(platform_id: str) -> SearchAdapter:
         return DashScopeNativeAdapter(spec, enable_search=False)
     if spec.id == "qwen-web-search":
         return DashScopeNativeAdapter(spec, enable_search=True)
+    if spec.id == "doubao-chat":
+        return ArkResponsesAdapter(spec, enable_search=False)
+    if spec.id == "doubao-web-search":
+        return ArkResponsesAdapter(spec, enable_search=True)
     if spec.id == "openai-chat":
         key = _env_value(spec.env_keys)
         return OpenAICompatAdapter(spec, "https://api.openai.com/v1", key, "gpt-4o-mini", False)
@@ -529,8 +664,14 @@ def describe_platforms(*, debug: bool = False) -> list[dict]:
             "queue_role": role,
             "queue_role_label": ROLE_LABEL[role],
             "note": spec.note,
-            "same_model_control": spec.id in {"qwen-chat", "qwen-web-search"},
-            "protocol": "dashscope-native" if spec.id in {"qwen-chat", "qwen-web-search"} else "",
+            "same_model_control": spec.id in {"qwen-chat", "qwen-web-search", "doubao-chat", "doubao-web-search"},
+            "protocol": (
+                "dashscope-native"
+                if spec.id in {"qwen-chat", "qwen-web-search"}
+                else "ark-responses"
+                if spec.id in {"doubao-chat", "doubao-web-search"}
+                else ""
+            ),
         }
         if debug:
             row["env_keys"] = list(spec.env_keys)

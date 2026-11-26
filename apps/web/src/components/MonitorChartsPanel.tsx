@@ -81,6 +81,11 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
       <article className="lift rounded-[28px] bg-card p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">引用域名</p>
         {domains.length ? <JadeChart option={domainOption} label="引用域名" /> : <p className="mt-6 text-sm text-muted">尚无角标引用。</p>}
+        {(charts.source_domains ?? []).length ? (
+          <p className="mt-3 text-xs text-muted">检索来源域名 {charts.source_domains?.length} 个（与引用分开计数）。</p>
+        ) : (
+          <p className="mt-3 text-xs text-muted">尚无检索来源域名。</p>
+        )}
       </article>
       <article className="lift rounded-[28px] bg-jade p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">联网 / 离线</p>

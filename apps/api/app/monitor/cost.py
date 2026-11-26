@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from app.config import settings
+from app.monitor.ark import SEARCH_FEE_CNY as ARK_SEARCH_FEE
 from app.monitor.dashscope import SEARCH_FEE_CNY, dashscope_settings
 
 # per 1k prompt / completion tokens, CNY, public list prices rounded
@@ -14,6 +15,8 @@ RATES = {
     "openai-web-search": (0.015, 0.06),
     "qwen-chat": (0.0008, 0.002),
     "qwen-web-search": (0.0008, 0.002),
+    "doubao-chat": (0.0008, 0.0027),
+    "doubao-web-search": (0.0008, 0.0027),
     "perplexity-sonar": (0.007, 0.028),
     "tavily-search": (0.05, 0.0),
     "gemini-grounding": (0.0007, 0.002),
@@ -32,14 +35,18 @@ def estimate_runs(platforms: list[str], question_count: int) -> dict:
     n = max(0, question_count) * len(platforms)
     cny = 0.0
     search_calls = 0
+    doubao_search_calls = 0
     strategy = dashscope_settings()["search_strategy"]
     for platform in platforms:
         prompt_rate, completion_rate = _pair(platform)
-        prompt = ASSUMED_WEB_PROMPT if platform == "qwen-web-search" else ASSUMED_PROMPT
+        prompt = ASSUMED_WEB_PROMPT if platform in {"qwen-web-search", "doubao-web-search"} else ASSUMED_PROMPT
         cny += question_count * (prompt / 1000 * prompt_rate + ASSUMED_COMPLETION / 1000 * completion_rate)
         if platform == "qwen-web-search":
             search_calls += question_count
             cny += question_count * SEARCH_FEE_CNY.get(strategy, SEARCH_FEE_CNY["turbo"])
+        if platform == "doubao-web-search":
+            doubao_search_calls += question_count
+            cny += question_count * ARK_SEARCH_FEE
     return {
         "runs": n,
         "assumed_prompt_tokens": ASSUMED_PROMPT,
@@ -47,10 +54,11 @@ def estimate_runs(platforms: list[str], question_count: int) -> dict:
         "assumed_completion_tokens": ASSUMED_COMPLETION,
         "qwen_search_calls": search_calls,
         "qwen_search_strategy": strategy if search_calls else None,
+        "doubao_search_calls": doubao_search_calls,
         "estimated_cny": round(cny, 4),
         "budget_cny": settings.monitor_budget_cny,
         "max_runs": settings.monitor_max_runs_per_batch,
-        "note": "预估，不是账单。turbo 搜索策略按每调用约 0.003 元另计。",
+        "note": "预估，不是账单。DashScope turbo 约 0.003 元/次；豆包搜索 Custom 按量约 0.02 元/次，另加模型 token。",
     }
 
 
@@ -71,10 +79,13 @@ def actual_cost(runs: Iterable[dict]) -> dict:
             cny += float(row["cost_cny"])
         elif row.get("platform") == "qwen-web-search" and row.get("search_executed"):
             cny += SEARCH_FEE_CNY.get(str(row.get("search_strategy") or "turbo"), SEARCH_FEE_CNY["turbo"])
+        elif row.get("platform") == "doubao-web-search" and row.get("search_executed") and row.get("cost_cny") is None:
+            n = int(row.get("search_call_count") or 1)
+            cny += ARK_SEARCH_FEE * max(1, n)
     return {
         "runs": count,
         "prompt_tokens": prompt,
         "completion_tokens": completion,
         "estimated_cny": round(cny, 4),
-        "note": "按实际 token 粗算，含 DashScope 搜索策略费（若已执行检索）。未返回用量则为 0。",
+        "note": "按实际 token 粗算，含已执行的官方搜索次数费。未返回用量则为 0。",
     }

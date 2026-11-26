@@ -211,6 +211,7 @@ class MonitorRun(Base):
     cited_urls: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     search_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     search_executed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    search_call_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     request_params: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     model_version: Mapped[str] = mapped_column(String(120), nullable=False, server_default="")
     evidence: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))

@@ -9,6 +9,8 @@ import time
 PLATFORM_QUOTAS: dict[str, dict[str, int]] = {
     "qwen-web-search": {"rpm": 60, "tpm": 300_000, "max_inflight": 8},
     "qwen-chat": {"rpm": 60, "tpm": 300_000, "max_inflight": 8},
+    "doubao-web-search": {"rpm": 60, "tpm": 300_000, "max_inflight": 8},
+    "doubao-chat": {"rpm": 60, "tpm": 300_000, "max_inflight": 8},
     "deepseek-chat": {"rpm": 60, "tpm": 80_000, "max_inflight": 8},
     "openai-chat": {"rpm": 60, "tpm": 60_000, "max_inflight": 8},
     "openai-web-search": {"rpm": 60, "tpm": 60_000, "max_inflight": 4},
@@ -29,6 +31,8 @@ PAUSE_CODES = {
     "InvalidApiKey.Disable",
     "Arrearage",
     "ModelNotExist",
+    "AuthenticationError",
+    "InvalidEndpointOrModel.NotFound",
 }
 
 GLOBAL_MAX = 16
