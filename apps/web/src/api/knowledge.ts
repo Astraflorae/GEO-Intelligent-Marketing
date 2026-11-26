@@ -17,10 +17,23 @@ export type CrawlJob = {
   library_id: string;
   merchant_id: string;
   requested_url: string;
-  status: "running" | "completed" | "failed";
+  status: "running" | "completed" | "failed" | "cancelled";
   current_step: string;
   pages_found: number;
   pages_done: number;
+  pages_wait?: number;
+  pages_running?: number;
+  pages_ok?: number;
+  pages_fail?: number;
+  pages_skipped?: number;
+  current_url?: string;
+  current_stage?: string;
+  concurrency_mode?: string;
+  concurrency_limit?: number;
+  elapsed_ms?: number;
+  eta_ms?: number;
+  items_written?: number;
+  timings?: Record<string, number>;
   error_message: string;
   created_at: string;
   started_at: string | null;
@@ -97,8 +110,23 @@ export function getJob(id: string) {
   return request<CrawlJob>(`/api/knowledge/jobs/${id}`);
 }
 
-export function startJob(merchantId: string) {
-  return request<CrawlJob>("/api/knowledge/jobs", { method: "POST", body: JSON.stringify({ merchant_id: merchantId }) });
+export function startJob(merchantId: string, options?: { concurrency_mode?: string; concurrency_target?: number }) {
+  return request<CrawlJob>("/api/knowledge/jobs", {
+    method: "POST",
+    body: JSON.stringify({
+      merchant_id: merchantId,
+      concurrency_mode: options?.concurrency_mode ?? "adaptive",
+      concurrency_target: options?.concurrency_target ?? 4,
+    }),
+  });
+}
+
+export function cancelJob(id: string) {
+  return request<CrawlJob>(`/api/knowledge/jobs/${id}/cancel`, { method: "POST" });
+}
+
+export function retryFailedJob(id: string) {
+  return request<CrawlJob>(`/api/knowledge/jobs/${id}/retry-failed`, { method: "POST" });
 }
 
 export function deleteJob(id: string) {

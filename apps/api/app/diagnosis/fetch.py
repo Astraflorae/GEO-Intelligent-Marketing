@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -86,6 +87,54 @@ def ensure_public(url: str) -> str:
 
 
 class SafeFetcher:
+    def __init__(self, min_host_interval: float = 0.05) -> None:
+        self.min_host_interval = max(0.0, float(min_host_interval))
+        self._local = threading.local()
+        self._host_lock = threading.Lock()
+        self._last_host: dict[str, float] = {}
+
+    def close(self) -> None:
+        client = getattr(self._local, "client", None)
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+            self._local.client = None
+
+    def _client(self) -> httpx.Client:
+        client = getattr(self._local, "client", None)
+        if client is None:
+            def guard(request: httpx.Request) -> None:
+                ensure_public(str(request.url))
+
+            client = httpx.Client(
+                timeout=TIMEOUT,
+                follow_redirects=True,
+                max_redirects=MAX_REDIRECTS,
+                trust_env=False,
+                event_hooks={"request": [guard]},
+                headers={"User-Agent": USER_AGENT},
+            )
+            self._local.client = client
+        return client
+
+    def _pace(self, url: str) -> None:
+        host = (urlsplit(url).netloc or "").lower()
+        if not host or self.min_host_interval <= 0:
+            return
+        delay = 0.0
+        with self._host_lock:
+            now = time.monotonic()
+            ready = self._last_host.get(host, 0.0) + self.min_host_interval
+            if ready > now:
+                delay = min(ready - now, 2.0)
+                self._last_host[host] = ready
+            else:
+                self._last_host[host] = now
+        if delay > 0:
+            time.sleep(delay)
+
     def get(self, url: str) -> FetchResult:
         started = time.perf_counter()
         try:
@@ -99,7 +148,9 @@ class SafeFetcher:
             ensure_public(str(request.url))
 
         last_timeout: FetchResult | None = None
+        retried_429 = False
         for encoding in ("gzip, deflate", "identity"):
+            self._pace(target)
             try:
                 result = self._download(url, target, guard, started, encoding)
             except UnsafeTarget as exc:
@@ -113,6 +164,10 @@ class SafeFetcher:
                 continue
             except httpx.HTTPError as exc:
                 return _finish(url, "", None, {}, "", f"请求没有完成：{exc.__class__.__name__}", "network", started)
+            if result.status_code == 429 and not retried_429:
+                retried_429 = True
+                time.sleep(1.0)
+                continue
             if result.error_kind == "too_large":
                 return result
             if result.error_kind or result.status_code != 200:
@@ -127,22 +182,19 @@ class SafeFetcher:
         except (LookupFailed, UnsafeTarget):
             return b""
 
-        def guard(request: httpx.Request) -> None:
-            ensure_public(str(request.url))
-
+        self._pace(target)
         try:
-            with httpx.Client(timeout=TIMEOUT, follow_redirects=True, max_redirects=MAX_REDIRECTS, trust_env=False, event_hooks={"request": [guard]}, headers={"User-Agent": USER_AGENT}) as client:
-                with client.stream("GET", target) as response:
-                    if response.status_code != 200:
+            with self._client().stream("GET", target, headers={"User-Agent": USER_AGENT}) as response:
+                if response.status_code != 200:
+                    return b""
+                chunks: list[bytes] = []
+                size = 0
+                for chunk in response.iter_bytes():
+                    size += len(chunk)
+                    if size > limit:
                         return b""
-                    chunks: list[bytes] = []
-                    size = 0
-                    for chunk in response.iter_bytes():
-                        size += len(chunk)
-                        if size > limit:
-                            return b""
-                        chunks.append(chunk)
-                    return b"".join(chunks)
+                    chunks.append(chunk)
+                return b"".join(chunks)
         except Exception:
             return b""
 
@@ -152,34 +204,26 @@ class SafeFetcher:
             "Accept": ACCEPT_HTML,
             "Accept-Encoding": encoding,
         }
-        with httpx.Client(
-            timeout=TIMEOUT,
-            follow_redirects=True,
-            max_redirects=MAX_REDIRECTS,
-            trust_env=False,
-            event_hooks={"request": [guard]},
-            headers=headers,
-        ) as client:
-            with client.stream("GET", target) as response:
-                chunks: list[bytes] = []
-                size = 0
-                for chunk in response.iter_bytes():
-                    size += len(chunk)
-                    if size > MAX_BYTES:
-                        return _finish(
-                            url,
-                            str(response.url),
-                            response.status_code,
-                            _headers(response),
-                            "",
-                            "响应超过 1.5 MB，已停止读取。",
-                            "too_large",
-                            started,
-                            _redirects(response),
-                        )
-                    chunks.append(chunk)
-                body = b"".join(chunks).decode("utf-8", errors="replace")
-                return _finish(url, str(response.url), response.status_code, _headers(response), body, "", "", started, _redirects(response))
+        with self._client().stream("GET", target, headers=headers) as response:
+            chunks: list[bytes] = []
+            size = 0
+            for chunk in response.iter_bytes():
+                size += len(chunk)
+                if size > MAX_BYTES:
+                    return _finish(
+                        url,
+                        str(response.url),
+                        response.status_code,
+                        _headers(response),
+                        "",
+                        "响应超过 1.5 MB，已停止读取。",
+                        "too_large",
+                        started,
+                        _redirects(response),
+                    )
+                chunks.append(chunk)
+            body = b"".join(chunks).decode("utf-8", errors="replace")
+            return _finish(url, str(response.url), response.status_code, _headers(response), body, "", "", started, _redirects(response))
 
 
 def _looks_like_document(body: str) -> bool:

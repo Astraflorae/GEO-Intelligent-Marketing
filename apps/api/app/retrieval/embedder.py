@@ -19,6 +19,14 @@ def embedding_status() -> str:
     return _last_status
 
 
+def warmup() -> str:
+    """Load BGE once. Safe to call from a crawl job start."""
+    if os.environ.get("GEO_SKIP_EMBED") == "1":
+        return "skip"
+    _load()
+    return embedding_status()
+
+
 def embed_passages(texts: list[str]) -> list[list[float] | None]:
     global _last_status
     model = _load()

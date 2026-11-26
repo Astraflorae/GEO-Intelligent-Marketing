@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+import threading
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -15,6 +19,7 @@ from app.diagnosis.render import Renderer, needs_dynamic_render, render_added_co
 from app.knowledge.domains import accepted_destination, same_host
 from app.knowledge.passages import clean_text
 from app.knowledge.extract_info import ItemDraft, extract_items
+from app.knowledge.concurrency import DEFAULT_CONCURRENCY, PageGate, clamp_crawl_concurrency
 from app.knowledge.limits import MAX_DEPTH, MAX_PAGES, MAX_RENDERS
 
 INTEREST = (
@@ -76,6 +81,7 @@ SKIP_QUERY = ("storeid=", "categoryid=", "productid=", "skuid=", "utm_", "from="
 class CrawlOutcome:
     pages: list["PageDraft"]
     note: str = ""
+    timings: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -92,18 +98,68 @@ class PageDraft:
     text: str = ""
     html: str = ""
     items: list[ItemDraft] = field(default_factory=list)
+    content_hash: str = ""
+    skipped: bool = False
+    stage: str = ""
+    timings: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class CrawlProgress:
+    found: int = 0
+    wait: int = 0
+    running: int = 0
+    done: int = 0
+    fail: int = 0
+    skipped: int = 0
+    current_url: str = ""
+    current_stage: str = ""
+    concurrency: int = 1
+    timings: dict[str, int] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def add_timing(self, key: str, ms: int) -> None:
+        with self._lock:
+            self.timings[key] = int(self.timings.get(key, 0)) + int(ms)
 
 
 Progress = Callable[[str, int, int, PageDraft | None], None]
 
 
-def crawl_site(start_url: str, fetcher: Fetcher, renderer: Renderer | None = None, on_progress: Progress | None = None) -> CrawlOutcome:
+def crawl_site(
+    start_url: str,
+    fetcher: Fetcher,
+    renderer: Renderer | None = None,
+    on_progress: Progress | None = None,
+    *,
+    mode: str = "adaptive",
+    concurrency: int = DEFAULT_CONCURRENCY,
+    cancel: threading.Event | None = None,
+    fingerprints: dict[str, str] | None = None,
+    progress_state: CrawlProgress | None = None,
+    force_urls: list[str] | None = None,
+) -> CrawlOutcome:
+    state = progress_state or CrawlProgress()
+    gate = PageGate(mode, concurrency)
+    state.concurrency = gate.limit
+    known = fingerprints or {}
+    renders = {"used": 0}
+    render_lock = threading.Lock()
+
     def progress(step: str, found: int, done: int, page: PageDraft | None = None) -> None:
+        state.found = found
+        state.done = done
         if on_progress is not None:
             on_progress(step, found, done, page)
 
+    def cancelled() -> bool:
+        return cancel is not None and cancel.is_set()
+
     progress("正在读取首页和 robots.txt", 1, 0, None)
+    state.current_stage = "http"
+    state.current_url = start_url
     home = fetcher.get(start_url)
+    state.add_timing("http_ms", home.elapsed_ms)
     landed = home.final_url or start_url
     on_site = accepted_destination(start_url, landed)
     if not on_site:
@@ -113,34 +169,51 @@ def crawl_site(start_url: str, fetcher: Fetcher, renderer: Renderer | None = Non
             status="failed",
             error="页面重定向离开了商家网站。没有保存站外内容。",
             redirects=list(home.redirects),
+            stage="http",
+            timings={"http_ms": home.elapsed_ms},
         )
         progress("页面重定向离开了商家网站", 1, 1, page)
-        return CrawlOutcome([page])
+        return CrawlOutcome([page], timings=dict(state.timings))
+    if cancelled():
+        return CrawlOutcome([], "采集已停止", dict(state.timings))
     scope = landed
     robots = fetcher.get(_root(scope) + "/robots.txt")
+    state.add_timing("http_ms", robots.elapsed_ms)
     robots_text = _robots_document(robots)
     robots_note = "" if robots_text or robots.status_code == 404 else "没有读到可用的 robots.txt。只继续采集首页上的本站链接。"
-    home_html, home_mode = _document(home, renderer, renders := {"used": 0})
+    home_html, home_mode, home_render_ms = _document(home, renderer, renders, render_lock)
+    state.add_timing("playwright_ms", home_render_ms)
     links = _links(home_html, landed) if home_html else []
     sitemap_links: list[str] = []
     if robots_text:
         declared = _sitemap_urls(robots_text)
         if declared and _allowed(robots_text, declared[0]):
             sitemap = fetcher.get(declared[0])
+            state.add_timing("http_ms", sitemap.elapsed_ms)
             if sitemap.status_code == 200 and not sitemap.error_kind:
                 sitemap_links = _locs(sitemap.body)
-    chosen, blocked = _choose(scope, links, sitemap_links, robots_text or None, True)
-    planned = len(chosen) + len(blocked[:3])
+    if force_urls:
+        chosen = [( _normalize(scope) or scope, 0)]
+        blocked = []
+        seen = {chosen[0][0]}
+        for raw in force_urls:
+            url = _normalize(raw)
+            if not url or url in seen or not same_host(scope, url):
+                continue
+            seen.add(url)
+            chosen.append((url, 1))
+            if len(chosen) >= MAX_PAGES:
+                break
+    else:
+        chosen, blocked = _choose(scope, links, sitemap_links, robots_text or None, True)
+    ordered = _render_first(chosen)
+    planned = len(ordered) + len(blocked[:3])
+    state.found = planned
+    state.wait = max(0, len(ordered) - 1)
     progress(robots_note or "正在采集页面", planned, 0, None)
     pages: list[PageDraft] = []
-    for index, (url, depth) in enumerate(_render_first(chosen), start=1):
-        progress(f"正在采集第 {index} 页", planned, index - 1, None)
-        if index == 1 or url == landed or url.rstrip("/") == start_url.rstrip("/"):
-            page = _page_from(start_url if index == 1 else url, depth, home, home_html, home_mode)
-        else:
-            fetched = fetcher.get(url)
-            html, mode = _document(fetched, renderer, renders)
-            page = _page_from(url, depth, fetched, html, mode)
+
+    def finish_page(page: PageDraft) -> None:
         if page.final_url and not accepted_destination(page.url, page.final_url):
             page.status = "failed"
             page.error = "页面重定向离开了商家网站。没有保存站外内容。"
@@ -148,44 +221,124 @@ def crawl_site(start_url: str, fetcher: Fetcher, renderer: Renderer | None = Non
             page.text = ""
             page.items = []
         pages.append(page)
-        progress(f"已处理 {url}", planned, index, page)
+        state.done = len(pages)
+        state.fail = sum(1 for item in pages if item.status != "ok")
+        state.skipped = sum(1 for item in pages if item.skipped)
+        state.wait = max(0, planned - state.done - state.running)
+        state.current_url = page.url
+        state.current_stage = page.stage or "done"
+        for key, value in page.timings.items():
+            state.add_timing(key, value)
+        progress(f"已处理 {page.url}", planned, len(pages), page)
+
+    first_url, first_depth = ordered[0]
+    state.current_stage = "extract"
+    first = _page_from(start_url if first_url == ordered[0][0] else first_url, first_depth, home, home_html, home_mode, known)
+    first.timings.setdefault("http_ms", home.elapsed_ms)
+    first.timings.setdefault("playwright_ms", home_render_ms)
+    finish_page(first)
+    rest = ordered[1:]
+    if cancelled():
+        return CrawlOutcome(pages, "采集已停止", dict(state.timings))
+
+    def work(pair: tuple[str, int]) -> PageDraft:
+        url, depth = pair
+        if cancelled():
+            return PageDraft(url=url, status="failed", error="采集已停止。", depth=depth, stage="cancelled")
+        gate.acquire()
+        state.running += 1
+        state.current_url = url
+        state.current_stage = "http"
+        state.concurrency = gate.limit
+        try:
+            fetched = fetcher.get(url)
+            html, mode, render_ms = _document(fetched, renderer, renders, render_lock)
+            page = _page_from(url, depth, fetched, html, mode, known)
+            page.timings["http_ms"] = fetched.elapsed_ms
+            page.timings["playwright_ms"] = render_ms
+            total = fetched.elapsed_ms + render_ms
+            gate.release(ok=page.status == "ok", elapsed_ms=total, rate_limited=fetched.status_code == 429)
+            return page
+        except Exception:
+            gate.release(ok=False, elapsed_ms=0)
+            return PageDraft(url=url, status="failed", error="这一页没有取回。没有生成内容。", depth=depth, stage="http")
+        finally:
+            state.running = max(0, state.running - 1)
+
+    if rest and gate.mode == "serial":
+        for url, depth in rest:
+            if cancelled():
+                break
+            progress(f"正在采集 {url}", planned, len(pages), None)
+            finish_page(work((url, depth)))
+    elif rest:
+        workers = clamp_crawl_concurrency(gate.target)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(work, item) for item in rest]
+            for future in as_completed(futures):
+                if cancelled():
+                    for pending in futures:
+                        pending.cancel()
+                    break
+                finish_page(future.result())
     for blocked_url in blocked[:3]:
-        skipped = PageDraft(url=blocked_url, status="failed", error="robots.txt 不允许抓取这个路径。没有生成该页内容。", depth=1)
-        pages.append(skipped)
-        progress("已跳过不允许抓取的页面", planned, len(pages), skipped)
+        skipped = PageDraft(url=blocked_url, status="failed", error="robots.txt 不允许抓取这个路径。没有生成该页内容。", depth=1, stage="robots")
+        finish_page(skipped)
     if robots_note:
         progress(robots_note, planned, len(pages), None)
-    return CrawlOutcome(pages, robots_note)
+    return CrawlOutcome(pages, robots_note, dict(state.timings))
 
 
-def _document(page: FetchResult, renderer: Renderer | None, renders: dict[str, int]) -> tuple[str, str]:
+def _document(page: FetchResult, renderer: Renderer | None, renders: dict[str, int], render_lock: threading.Lock | None = None) -> tuple[str, str, int]:
     if page.error_kind or not page.body or not (page.status_code and 200 <= page.status_code < 300):
-        return "", ""
+        return "", "", 0
     facts = extract_page(page)
     if facts is None or not needs_dynamic_render(page, facts):
-        return page.body, "static"
-    if renderer is None or renders["used"] >= MAX_RENDERS:
-        return page.body, "static"
-    renders["used"] += 1
+        return page.body, "static", 0
+    lock = render_lock or threading.Lock()
+    with lock:
+        if renderer is None or renders["used"] >= MAX_RENDERS:
+            return page.body, "static", 0
+        renders["used"] += 1
+    started = time.perf_counter()
     try:
         rendered = renderer.render(page.final_url or page.url)
     except Exception:
-        return page.body, "render_failed"
+        return page.body, "render_failed", int((time.perf_counter() - started) * 1000)
+    render_ms = int(getattr(rendered, "elapsed_ms", 0) or (time.perf_counter() - started) * 1000)
     if not rendered.ok or not rendered.html:
-        return page.body, "render_failed"
+        return page.body, "render_failed", render_ms
     rendered_facts = extract_page(FetchResult(url=page.url, final_url=rendered.final_url, status_code=200, headers={"content-type": "text/html"}, body=rendered.html))
     if render_added_content(facts, rendered_facts):
-        return rendered.html, "rendered"
-    return page.body, "render_failed"
+        return rendered.html, "rendered", render_ms
+    return page.body, "render_failed", render_ms
 
 
-def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str) -> PageDraft:
+def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str, fingerprints: dict[str, str] | None = None) -> PageDraft:
     redirects = list(fetched.redirects)
+    digest = hashlib.sha256((html or "").encode("utf-8", errors="ignore")).hexdigest() if html else ""
+    known = fingerprints or {}
+    if digest and (known.get(url) == digest or known.get(fetched.final_url or "") == digest):
+        return PageDraft(
+            url=url,
+            final_url=fetched.final_url or url,
+            title="",
+            summary="内容指纹未变，跳过重复抽取。",
+            status="ok",
+            extract_mode="unchanged",
+            depth=depth,
+            redirects=redirects,
+            content_hash=digest,
+            skipped=True,
+            stage="skip",
+        )
+    extract_at = time.perf_counter()
     text = clean_text(html) if html else ""
+    extra = {"content_hash": digest, "stage": "extract"}
     if fetched.error_kind or not fetched.status_code or not (200 <= fetched.status_code < 300):
-        return PageDraft(url=url, final_url=fetched.final_url, status="failed", error=fetched.error or "页面没有取回。没有生成内容。", depth=depth, extract_mode=mode, redirects=redirects)
+        return PageDraft(url=url, final_url=fetched.final_url, status="failed", error=fetched.error or "页面没有取回。没有生成内容。", depth=depth, extract_mode=mode, redirects=redirects, timings={"extract_ms": int((time.perf_counter() - extract_at) * 1000)}, **extra)
     if not html:
-        return PageDraft(url=url, final_url=fetched.final_url, status="failed", error="没有可解析的 HTML。没有生成内容。", depth=depth, redirects=redirects)
+        return PageDraft(url=url, final_url=fetched.final_url, status="failed", error="没有可解析的 HTML。没有生成内容。", depth=depth, redirects=redirects, timings={"extract_ms": int((time.perf_counter() - extract_at) * 1000)}, **extra)
     facts = extract_page(FetchResult(url=url, final_url=fetched.final_url, status_code=200, headers={"content-type": "text/html"}, body=html))
     title = (facts.title if facts else "")[:200]
     summary = readable_excerpt(facts.text, 180) if facts else ""
@@ -193,6 +346,8 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
     note = ""
     if mode == "render_failed":
         note = "动态渲染没有增加可见正文。以下内容只来自已取回的 HTML，不能说明页面没有其他信息。"
+    extract_ms = int((time.perf_counter() - extract_at) * 1000)
+    extra["timings"] = {"extract_ms": extract_ms}
     if _image_only(html, text, items):
         return PageDraft(
             url=url,
@@ -204,7 +359,9 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
             extract_mode=mode or "static",
             depth=depth,
             redirects=redirects,
+            **extra,
         )
+    extra["stage"] = "done"
     return PageDraft(
         url=url,
         final_url=fetched.final_url or url,
@@ -218,6 +375,7 @@ def _page_from(url: str, depth: int, fetched: FetchResult, html: str, mode: str)
         text=text,
         html=html,
         items=items,
+        **extra,
     )
 
 

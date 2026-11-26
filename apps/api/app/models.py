@@ -298,7 +298,7 @@ class KnowledgeLibrary(Base):
 
 class CrawlJob(Base):
     __tablename__ = "crawl_jobs"
-    __table_args__ = (CheckConstraint("status in ('running', 'completed', 'failed')", name="ck_crawl_jobs_status"),)
+    __table_args__ = (CheckConstraint("status in ('running', 'completed', 'failed', 'cancelled')", name="ck_crawl_jobs_status"),)
 
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
     library_id: Mapped[str] = mapped_column(ForeignKey("knowledge_libraries.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -308,6 +308,19 @@ class CrawlJob(Base):
     current_step: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
     pages_found: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     pages_done: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    pages_wait: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    pages_running: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    pages_ok: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    pages_fail: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    pages_skipped: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    current_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    current_stage: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    concurrency_mode: Mapped[str] = mapped_column(String(20), nullable=False, server_default="adaptive")
+    concurrency_limit: Mapped[int] = mapped_column(Integer, nullable=False, server_default="4")
+    elapsed_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    eta_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    items_written: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    timings: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -334,6 +347,8 @@ class CrawledPage(Base):
     error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     extract_mode: Mapped[str] = mapped_column(String(20), nullable=False, server_default="")
     depth: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, server_default="")
+    stage: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     job: Mapped[CrawlJob] = relationship(back_populates="pages")
 

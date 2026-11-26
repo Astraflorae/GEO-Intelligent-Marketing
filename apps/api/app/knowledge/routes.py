@@ -13,7 +13,8 @@ from app.db import get_db
 from app.diagnosis.fetch import LookupFailed, UnsafeTarget, ensure_public
 from app.knowledge.credibility import item_display_label, score_library
 from app.knowledge.limits import KIND_KEYS, KINDS, REVIEW_STATES, SOURCE_CLASSES, FRESHNESS_STATES
-from app.knowledge.service import execute_job, load_job, refresh_conflicts
+from app.knowledge.concurrency import DEFAULT_CONCURRENCY, clamp_crawl_concurrency
+from app.knowledge.service import execute_job, load_job, refresh_conflicts, request_cancel
 from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
@@ -21,6 +22,8 @@ router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
 class JobIn(BaseModel):
     merchant_id: UUID
+    concurrency_mode: str = "adaptive"
+    concurrency_target: int = DEFAULT_CONCURRENCY
 
 
 class ItemIn(BaseModel):
@@ -72,6 +75,19 @@ class JobOut(BaseModel):
     current_step: str
     pages_found: int
     pages_done: int
+    pages_wait: int = 0
+    pages_running: int = 0
+    pages_ok: int = 0
+    pages_fail: int = 0
+    pages_skipped: int = 0
+    current_url: str = ""
+    current_stage: str = ""
+    concurrency_mode: str = "adaptive"
+    concurrency_limit: int = DEFAULT_CONCURRENCY
+    elapsed_ms: int = 0
+    eta_ms: int = 0
+    items_written: int = 0
+    timings: dict = Field(default_factory=dict)
     error_message: str
     created_at: datetime
     started_at: datetime | None
@@ -192,6 +208,19 @@ def _job_out(job: CrawlJob) -> JobOut:
         current_step=job.current_step,
         pages_found=job.pages_found,
         pages_done=job.pages_done,
+        pages_wait=int(getattr(job, "pages_wait", 0) or 0),
+        pages_running=int(getattr(job, "pages_running", 0) or 0),
+        pages_ok=int(getattr(job, "pages_ok", 0) or 0),
+        pages_fail=int(getattr(job, "pages_fail", 0) or 0),
+        pages_skipped=int(getattr(job, "pages_skipped", 0) or 0),
+        current_url=getattr(job, "current_url", "") or "",
+        current_stage=getattr(job, "current_stage", "") or "",
+        concurrency_mode=getattr(job, "concurrency_mode", None) or "adaptive",
+        concurrency_limit=int(getattr(job, "concurrency_limit", None) or DEFAULT_CONCURRENCY),
+        elapsed_ms=int(getattr(job, "elapsed_ms", 0) or 0),
+        eta_ms=int(getattr(job, "eta_ms", 0) or 0),
+        items_written=int(getattr(job, "items_written", 0) or 0),
+        timings=dict(getattr(job, "timings", None) or {}),
         error_message=job.error_message,
         created_at=job.created_at,
         started_at=job.started_at,
@@ -242,12 +271,65 @@ def start_job(payload: JobIn, db: Session = Depends(get_db)) -> JobOut:
     if running is not None:
         raise HTTPException(status_code=409, detail="这个商家已有进行中的采集。")
     library = _library_for(db, merchant)
-    job = CrawlJob(library_id=library.id, merchant_id=merchant.id, requested_url=merchant.site[:500], status="running", current_step="等待开始")
+    mode = "serial" if payload.concurrency_mode == "serial" else "fixed" if payload.concurrency_mode == "fixed" else "adaptive"
+    target = 1 if mode == "serial" else clamp_crawl_concurrency(payload.concurrency_target)
+    job = CrawlJob(
+        library_id=library.id,
+        merchant_id=merchant.id,
+        requested_url=merchant.site[:500],
+        status="running",
+        current_step="等待开始",
+        concurrency_mode=mode,
+        concurrency_limit=target,
+    )
     db.add(job)
     db.commit()
     db.refresh(job)
     threading.Thread(target=execute_job, args=(job.id,), daemon=True).start()
     return _job_out(load_job(db, job.id) or job)
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=JobOut)
+def cancel_job(job_id: UUID, db: Session = Depends(get_db)) -> JobOut:
+    job = db.get(CrawlJob, str(job_id))
+    if job is None:
+        raise HTTPException(status_code=404, detail="没有找到这次采集。")
+    if job.status != "running":
+        return _job_out(load_job(db, job.id) or job)
+    request_cancel(job.id)
+    job.current_step = "正在停止"
+    job.current_stage = "cancel"
+    db.commit()
+    return _job_out(load_job(db, job.id) or job)
+
+
+@router.post("/jobs/{job_id}/retry-failed", response_model=JobOut, status_code=201)
+def retry_failed_job(job_id: UUID, db: Session = Depends(get_db)) -> JobOut:
+    job = load_job(db, str(job_id))
+    if job is None:
+        raise HTTPException(status_code=404, detail="没有找到这次采集。")
+    if job.status == "running":
+        raise HTTPException(status_code=409, detail="采集还在进行。")
+    failed = [page.url for page in job.pages if page.status != "ok"]
+    if not failed:
+        raise HTTPException(status_code=422, detail="这次采集没有失败页面可重试。")
+    running = db.scalar(select(CrawlJob.id).where(CrawlJob.merchant_id == job.merchant_id, CrawlJob.status == "running"))
+    if running is not None:
+        raise HTTPException(status_code=409, detail="这个商家已有进行中的采集。")
+    retry = CrawlJob(
+        library_id=job.library_id,
+        merchant_id=job.merchant_id,
+        requested_url=job.requested_url,
+        status="running",
+        current_step="重试失败页面",
+        concurrency_mode=getattr(job, "concurrency_mode", None) or "adaptive",
+        concurrency_limit=int(getattr(job, "concurrency_limit", None) or DEFAULT_CONCURRENCY),
+    )
+    db.add(retry)
+    db.commit()
+    db.refresh(retry)
+    threading.Thread(target=execute_job, kwargs={"job_id": retry.id, "only_urls": failed}, daemon=True).start()
+    return _job_out(load_job(db, retry.id) or retry)
 
 
 @router.get("/jobs", response_model=list[JobOut])
