@@ -61,6 +61,7 @@ export type MonitorBatch = {
   experiment_id: string | null;
   status: string;
   status_label?: string;
+  label?: string;
   current_step: string;
   total: number;
   done: number;
@@ -118,10 +119,16 @@ export type MonitorRun = {
   error_message: string;
   mention?: boolean;
   positive?: boolean;
+  negative?: boolean;
   cited?: boolean;
   rank?: number | null;
+  mention_rank?: number | null;
+  recommend_rank?: number | null;
+  first_recommend?: boolean;
   family?: string;
   timing?: { api_ms?: number; extract_ms?: number };
+  scoring_version?: string;
+  brands?: { name: string; role?: string; mention_rank?: number | null; recommend_rank?: number | null; positive?: boolean; negative?: boolean }[];
 };
 
 export type MonitorMetricSlice = {
@@ -132,6 +139,7 @@ export type MonitorMetricSlice = {
   mention_rate: number | null;
   recommend_rate: number | null;
   first_place_rate: number | null;
+  first_recommend_rate?: number | null;
   citation_rate: number | null;
   official_cite_rate: number | null;
   avg_rank: number | null;
@@ -141,6 +149,16 @@ export type MonitorMetricSlice = {
   visibility_explain?: string | null;
   incomplete_n?: number;
   note?: string;
+  avg_latency_ms?: number | null;
+  actual_cost_cny?: number | null;
+  estimated_cost_cny?: number | null;
+  web_search_success_rate?: number | null;
+  mention_n?: number;
+  recommend_n?: number;
+  first_recommend_n?: number;
+  weights?: Record<string, number>;
+  scoring_version?: string;
+  scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null; merchant_scope?: string };
 };
 
 export type MonitorMetrics = MonitorMetricSlice & {
@@ -149,6 +167,22 @@ export type MonitorMetrics = MonitorMetricSlice & {
   mixed?: boolean;
   empty?: boolean;
   official_cite_rate?: number | null;
+  label?: string;
+};
+
+export type MonitorCharts = {
+  sparse: boolean;
+  sparse_note: string;
+  empty: boolean;
+  trends: { date: string; valid_n: number; mention: number | null; recommend: number | null; first_recommend: number | null; official_cite: number | null; visibility: number | null }[];
+  platforms: Record<string, MonitorMetricSlice>;
+  question_families: Record<string, MonitorMetricSlice>;
+  citation_domains: { domain: string; n: number }[];
+  web_vs_offline: { web_valid_n: number; offline_valid_n: number };
+  funnel: { valid_n: number; mention_n: number; recommend_n: number; first_recommend_n: number; official_cite_n: number };
+  outcomes: Record<string, number>;
+  latency: { avg_ms: number | null; actual_cost_cny: number | null };
+  scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null };
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -291,7 +325,31 @@ export function getMetrics(merchantId?: string) {
 
 export function getOverview(merchantId?: string) {
   const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
-  return request<{ metrics: MonitorMetrics; batches: MonitorBatch[]; platforms: MonitoringPlatform[] }>(`/api/monitoring/overview${query}`);
+  return request<{
+    metrics: MonitorMetrics;
+    historical: { label: string; metrics: MonitorMetrics; valid_n?: number };
+    latest_batch: MonitorBatch | null;
+    batches: MonitorBatch[];
+    platforms: MonitoringPlatform[];
+  }>(`/api/monitoring/overview${query}`);
+}
+
+export function getCharts(params: { merchantId?: string; batchId?: string; platform?: string; family?: string; since?: string }) {
+  const search = new URLSearchParams();
+  if (params.merchantId) search.set("merchant_id", params.merchantId);
+  if (params.batchId) search.set("batch_id", params.batchId);
+  if (params.platform) search.set("platform", params.platform);
+  if (params.family) search.set("family", params.family);
+  if (params.since) search.set("since", params.since);
+  const query = search.toString();
+  return request<MonitorCharts>(`/api/monitoring/charts${query ? `?${query}` : ""}`);
+}
+
+export function recomputeMetrics(merchantId: string) {
+  return request<{ updated: number; skipped: number; called_api: boolean; scoring_version: string; metrics: MonitorMetrics }>(
+    `/api/monitoring/recompute?merchant_id=${encodeURIComponent(merchantId)}`,
+    { method: "POST" },
+  );
 }
 
 export function createExperiment(body: { merchant_id?: string; name: string; question_version: string; model: string; params: Record<string, unknown> }) {

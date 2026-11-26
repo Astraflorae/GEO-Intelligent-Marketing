@@ -1,0 +1,99 @@
+import type { EChartsOption } from "echarts";
+import type { MonitorCharts } from "../api/monitoring";
+import { EmptyState } from "./EmptyState";
+import { JadeChart } from "./JadeChart";
+
+function rate(value: number | null | undefined) {
+  return value == null ? null : Math.round(value * 1000) / 10;
+}
+
+export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null }) {
+  if (!charts || charts.empty) {
+    return <EmptyState title="还没有可绘图的成功样本。" body="图表只读数据库里的真实 run，不会填示意数字。" />;
+  }
+  const dates = charts.trends.map((row) => row.date);
+  const trendOption: EChartsOption = {
+    grid: { left: 40, right: 12, top: 28, bottom: 28 },
+    tooltip: { trigger: "axis" },
+    legend: { right: 0, top: 0, textStyle: { color: "#7A877D", fontSize: 12 } },
+    xAxis: { type: "category", data: dates, axisLine: { lineStyle: { color: "#E3EAE1" } }, axisLabel: { color: "#7A877D" } },
+    yAxis: { type: "value", axisLabel: { color: "#7A877D", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#EEF3EE" } } },
+    series: [
+      { name: "提及", type: "line", smooth: 0.3, showSymbol: false, data: charts.trends.map((row) => rate(row.mention)), lineStyle: { color: "#557B66" } },
+      { name: "推荐", type: "line", smooth: 0.3, showSymbol: false, data: charts.trends.map((row) => rate(row.recommend)), lineStyle: { color: "#C6B184" } },
+      { name: "首位推荐", type: "line", smooth: 0.3, showSymbol: false, data: charts.trends.map((row) => rate(row.first_recommend)), lineStyle: { color: "#304A3C" } },
+    ],
+  };
+  const funnel = charts.funnel;
+  const funnelOption: EChartsOption = {
+    tooltip: { trigger: "item" },
+    series: [
+      {
+        type: "funnel",
+        left: "8%",
+        width: "84%",
+        label: { color: "#304A3C" },
+        data: [
+          { name: "有效", value: funnel.valid_n },
+          { name: "提及", value: funnel.mention_n },
+          { name: "推荐", value: funnel.recommend_n },
+          { name: "首位推荐", value: funnel.first_recommend_n },
+          { name: "官方引用", value: funnel.official_cite_n },
+        ],
+        color: ["#557B66", "#8DAF98", "#C6B184", "#304A3C", "#E1ECE2"],
+      },
+    ],
+  };
+  const outcomes = Object.entries(charts.outcomes);
+  const outcomeOption: EChartsOption = {
+    tooltip: { trigger: "item" },
+    series: [
+      {
+        type: "pie",
+        radius: ["42%", "68%"],
+        data: outcomes.map(([name, value]) => ({ name, value })),
+        color: ["#557B66", "#C6B184", "#9a5a4a", "#8DAF98", "#304A3C"],
+      },
+    ],
+  };
+  const domains = charts.citation_domains;
+  const domainOption: EChartsOption = {
+    grid: { left: 96, right: 16, top: 8, bottom: 24 },
+    xAxis: { type: "value", splitLine: { lineStyle: { color: "#EEF3EE" } } },
+    yAxis: { type: "category", data: domains.map((row) => row.domain).reverse(), axisLabel: { color: "#7A877D" } },
+    series: [{ type: "bar", data: domains.map((row) => row.n).reverse(), itemStyle: { color: "#557B66" } }],
+  };
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <article className="lift rounded-[28px] bg-card p-5">
+        <p className="text-[11px] tracking-[0.16em] text-pine">趋势</p>
+        {charts.sparse ? <p className="mt-2 text-xs text-muted">{charts.sparse_note || "天数不足，不把折线当成趋势结论。"}</p> : null}
+        {dates.length ? <JadeChart option={trendOption} label="提及推荐趋势" /> : <p className="mt-6 text-sm text-muted">没有按日样本。</p>}
+      </article>
+      <article className="lift rounded-[28px] bg-card p-5">
+        <p className="text-[11px] tracking-[0.16em] text-pine">曝光漏斗</p>
+        <JadeChart option={funnelOption} label="曝光漏斗" />
+      </article>
+      <article className="lift rounded-[28px] bg-card p-5">
+        <p className="text-[11px] tracking-[0.16em] text-pine">结果分布</p>
+        {outcomes.length ? <JadeChart option={outcomeOption} label="成功失败取消" /> : <p className="mt-6 text-sm text-muted">无结果。</p>}
+      </article>
+      <article className="lift rounded-[28px] bg-card p-5">
+        <p className="text-[11px] tracking-[0.16em] text-pine">引用域名</p>
+        {domains.length ? <JadeChart option={domainOption} label="引用域名" /> : <p className="mt-6 text-sm text-muted">尚无角标引用。</p>}
+      </article>
+      <article className="lift rounded-[28px] bg-jade p-5">
+        <p className="text-[11px] tracking-[0.16em] text-pine">联网 / 离线</p>
+        <p className="mt-3 text-2xl text-ink">
+          {charts.web_vs_offline.web_valid_n} / {charts.web_vs_offline.offline_valid_n}
+        </p>
+        <p className="mt-2 text-xs text-muted">只统计 succeeded，不混算。</p>
+      </article>
+      <article className="lift rounded-[28px] bg-jade p-5">
+        <p className="text-[11px] tracking-[0.16em] text-pine">时延与费用</p>
+        <p className="mt-3 text-2xl text-ink">{charts.latency.avg_ms ?? "—"} ms</p>
+        <p className="mt-2 text-xs text-muted">实际费用 {charts.latency.actual_cost_cny ?? 0} 元（库内记录，非估算）。</p>
+      </article>
+    </div>
+  );
+}

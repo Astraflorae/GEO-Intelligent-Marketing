@@ -29,7 +29,7 @@ from app.monitor.cost import estimate_runs
 from app.monitor.dashscope import dashscope_settings, mask_key
 from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
 from app.monitor.limits import DEFAULT_TARGET, clamp_target
-from app.monitor.metrics import summarize
+from app.monitor.metrics import chart_payload, summarize
 from app.monitor.questions import (
     contains_placeholder,
     dedupe,
@@ -37,7 +37,7 @@ from app.monitor.questions import (
     llm_organic,
     usable,
 )
-from app.monitor.service import create_runs, request_cancel, spawn_batch
+from app.monitor.service import create_runs, recompute_merchant_runs, request_cancel, spawn_batch
 from app.schemas import TaskIn, TaskOut
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
@@ -511,13 +511,18 @@ def _run_out(run: MonitorRun) -> dict:
         "positive": evidence.get("positive"),
         "negative": evidence.get("negative"),
         "cited": evidence.get("cited"),
-        "first_place": evidence.get("first_place"),
+        "first_place": evidence.get("first_recommend") if evidence.get("first_recommend") is not None else evidence.get("first_place"),
+        "first_recommend": evidence.get("first_recommend") if evidence.get("first_recommend") is not None else (bool(evidence.get("first_place")) and bool(evidence.get("positive"))),
         "rank": evidence.get("rank"),
+        "mention_rank": evidence.get("mention_rank", evidence.get("rank")),
+        "recommend_rank": evidence.get("recommend_rank"),
         "competitor_mention": evidence.get("competitor_mention"),
         "competitor_recommend": evidence.get("competitor_recommend"),
         "official_cite": evidence.get("official_cite"),
         "family": evidence.get("family"),
         "timing": evidence.get("timing") or {},
+        "scoring_version": evidence.get("scoring_version"),
+        "brands": evidence.get("brands") or [],
     }
 
 
@@ -672,7 +677,11 @@ def get_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at))]
     payload = _batch_out(batch)
     payload["runs"] = runs
-    payload["metrics"] = summarize(runs)
+    payload["label"] = "批次监测"
+    payload["metrics"] = summarize(
+        runs,
+        scope={"label": "批次监测", "merchant_id": batch.merchant_id, "batch_id": batch.id, "merchant_scope": "single"},
+    )
     return payload
 
 
@@ -737,22 +746,107 @@ def list_runs(merchant_id: str = "", batch_id: str = "", db: Session = Depends(g
     return [_run_out(row) for row in db.scalars(statement).all()]
 
 
-@router.get("/metrics")
-def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
+def _filter_runs(
+    db: Session,
+    *,
+    merchant_id: str = "",
+    batch_id: str = "",
+    platform: str = "",
+    family: str = "",
+    since: str = "",
+):
     statement = select(MonitorRun)
     if merchant_id:
         statement = statement.where(MonitorRun.merchant_id == merchant_id)
-    runs = [_run_out(row) for row in db.scalars(statement).all()]
-    payload = summarize(runs)
+    if batch_id:
+        statement = statement.where(MonitorRun.batch_id == batch_id)
+    if platform:
+        statement = statement.where(MonitorRun.platform == platform)
+    if since:
+        try:
+            stamp = datetime.fromisoformat(since.replace("Z", "+00:00"))
+            statement = statement.where(MonitorRun.created_at >= stamp)
+        except ValueError:
+            pass
+    rows = [_run_out(row) for row in db.scalars(statement).all()]
+    if family:
+        rows = [row for row in rows if row.get("family") == family]
+    return rows
+
+
+@router.get("/metrics")
+def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
+    runs = _filter_runs(db, merchant_id=merchant_id)
+    scope = {
+        "label": "历史累计监测",
+        "merchant_id": merchant_id or None,
+        "merchant_scope": "single" if merchant_id else "all",
+        "valid_n_note": "valid_n 仅 succeeded 且 web_search=true",
+    }
+    payload = summarize(runs, scope=scope)
     payload["empty"] = payload.get("empty", payload["valid_n"] == 0)
+    payload["label"] = "历史累计监测"
     return payload
+
+
+@router.get("/charts")
+def charts(
+    merchant_id: str = "",
+    batch_id: str = "",
+    platform: str = "",
+    family: str = "",
+    since: str = "",
+    db: Session = Depends(get_db),
+) -> dict:
+    runs = _filter_runs(db, merchant_id=merchant_id, batch_id=batch_id, platform=platform, family=family, since=since)
+    payload = chart_payload(runs)
+    payload["scope"] = {
+        "label": "历史累计监测" if not batch_id else "指定批次",
+        "merchant_id": merchant_id or None,
+        "batch_id": batch_id or None,
+        "platform": platform or None,
+        "family": family or None,
+    }
+    return payload
+
+
+@router.post("/recompute")
+def recompute(merchant_id: str, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, merchant_id)
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    result = recompute_merchant_runs(db, merchant)
+    runs = _filter_runs(db, merchant_id=merchant_id)
+    result["metrics"] = summarize(runs, scope={"label": "历史累计监测", "merchant_id": merchant_id, "merchant_scope": "single"})
+    return result
 
 
 @router.get("/overview")
 def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
     metrics_body = metrics(merchant_id, db)
     batches = list_batches(merchant_id, db)[:8]
-    return {"metrics": metrics_body, "batches": batches, "platforms": describe_platforms()}
+    latest = None
+    if batches:
+        latest_row = db.get(MonitorBatch, batches[0]["id"])
+        if latest_row is not None and (not merchant_id or latest_row.merchant_id == merchant_id):
+            latest_runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == latest_row.id))]
+            latest_metrics = summarize(
+                latest_runs,
+                scope={
+                    "label": "最新批次监测",
+                    "merchant_id": latest_row.merchant_id,
+                    "batch_id": latest_row.id,
+                    "merchant_scope": "single",
+                },
+            )
+            latest = {**_batch_out(latest_row), "runs": latest_runs, "metrics": latest_metrics, "label": "最新批次监测"}
+    return {
+        "metrics": metrics_body,
+        "historical": {"label": "历史累计监测", "metrics": metrics_body, "valid_n": metrics_body.get("valid_n")},
+        "latest_batch": latest,
+        "batches": batches,
+        "platforms": describe_platforms(),
+    }
 
 
 class ExperimentIn(BaseModel):

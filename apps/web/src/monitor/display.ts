@@ -20,3 +20,7 @@ export function metricLabel(on: boolean | null | undefined, pending: boolean) {
   if (pending || on == null) return "待检测";
   return on ? "是" : "否";
 }
+
+export function ratesConsistent(mention: number, recommend: number, firstRecommend: number) {
+  return firstRecommend <= recommend + 1e-9 && recommend <= mention + 1e-9;
+}

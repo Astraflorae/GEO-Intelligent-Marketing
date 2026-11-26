@@ -17,7 +17,7 @@ from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, Moni
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
 from app.monitor.cost import actual_cost
 from app.monitor.errors import CODE_COPY, is_account_permission
-from app.monitor.extract import evidence_dict, extract_answer
+from app.monitor.extract import SCORING_VERSION, evidence_dict, extract_answer
 from app.monitor.limits import (
     DEFAULT_TARGET,
     MAX_ATTEMPTS,
@@ -117,11 +117,71 @@ def apply_extraction(
     }
     evidence["search_sources"] = result.search_sources
     evidence["cited_urls"] = result.cited_urls
+    evidence["scoring_version"] = SCORING_VERSION
     if family:
         evidence["family"] = family
     if timing:
         evidence["timing"] = timing
     run.evidence = evidence
+
+
+def recompute_run_from_saved(
+    run: MonitorRun,
+    brand_aliases: list[str],
+    competitors: list[str],
+    merchant_site: str = "",
+) -> bool:
+    """Re-score from stored answer. Never calls a paid API. Keeps raw answer."""
+    if run.status != "succeeded" or not (run.answer or "").strip():
+        return False
+    previous = dict(run.evidence or {})
+    extracted = extract_answer(
+        run.answer,
+        brand_aliases=brand_aliases,
+        competitor_names=competitors,
+        citation_payload=run.citations,
+        cited_urls=run.cited_urls,
+        search_sources=run.search_sources,
+        merchant_site=merchant_site,
+    )
+    evidence = evidence_dict(extracted)
+    for key in ("adapter", "timing", "family", "search_sources", "cited_urls"):
+        if key in previous:
+            evidence[key] = previous[key]
+    evidence["scoring_version"] = SCORING_VERSION
+    evidence["audit"] = {
+        "raw_answer_kept": True,
+        "previous_scoring_version": previous.get("scoring_version"),
+        "previous_flags": {
+            "mention": previous.get("mention"),
+            "positive": previous.get("positive"),
+            "first_place": previous.get("first_place"),
+            "first_recommend": previous.get("first_recommend"),
+            "rank": previous.get("rank"),
+        },
+    }
+    run.evidence = evidence
+    return True
+
+
+def recompute_merchant_runs(db: Session, merchant: Merchant) -> dict:
+    aliases, competitors = catalog_for_merchant(db, merchant)
+    runs = list(db.scalars(select(MonitorRun).where(MonitorRun.merchant_id == merchant.id)))
+    updated = 0
+    skipped = 0
+    for run in runs:
+        if recompute_run_from_saved(run, aliases, competitors, merchant.site or ""):
+            updated += 1
+        else:
+            skipped += 1
+    db.commit()
+    return {
+        "merchant_id": merchant.id,
+        "updated": updated,
+        "skipped": skipped,
+        "scoring_version": SCORING_VERSION,
+        "called_api": False,
+    }
 
 
 def spawn_batch(batch_id: str) -> None:

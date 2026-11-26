@@ -2,20 +2,27 @@
 
 from __future__ import annotations
 
+from collections import Counter, defaultdict
 from collections.abc import Iterable
+from urllib.parse import urlparse
+
+from app.monitor.extract import SCORING_VERSION
 
 # visibility_score = 100 * (
 #   0.25 * mention_rate
 # + 0.30 * recommend_rate
-# + 0.20 * first_place_rate
+# + 0.20 * first_recommend_rate
 # + 0.15 * official_cite_rate
-# + 0.10 * (1 - competitor_recommend_rate)
+# + 0.10 * competitor_gap
 # )
+# competitor_gap = (1 - competitor_recommend_rate) only when mention_n > 0.
+# Zero target exposure (mention_n=0) must not get free gap points from competitor_recommend=0.
 # All rates use valid_n = count(status == succeeded) only, within one slice.
+# first_recommend_rate ≤ recommend_rate ≤ mention_rate (same denominator).
 WEIGHTS = {
     "mention": 0.25,
     "recommend": 0.30,
-    "first_place": 0.20,
+    "first_recommend": 0.20,
     "official_cite": 0.15,
     "competitor_gap": 0.10,
 }
@@ -35,6 +42,18 @@ def _slice(rows: list[dict], *, web_search: bool | None) -> list[dict]:
     return [row for row in rows if bool(row.get("web_search")) is web_search]
 
 
+def _is_recommend(row: dict) -> bool:
+    return bool(row.get("positive"))
+
+
+def _is_first_recommend(row: dict) -> bool:
+    if row.get("first_recommend") is True:
+        return True
+    if row.get("first_recommend") is False:
+        return False
+    return bool(row.get("first_place")) and bool(row.get("positive"))
+
+
 def summarize_slice(runs: Iterable[dict]) -> dict:
     rows = list(runs)
     total = len(rows)
@@ -43,9 +62,12 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     failed_n = sum(1 for row in rows if row.get("status") in {"failed", "unconfigured", "cancelled"})
     incomplete_n = sum(1 for row in rows if row.get("status") in {"queued", "running"})
     mention_n = sum(1 for row in succeeded if row.get("mention"))
-    recommend_n = sum(1 for row in succeeded if row.get("positive"))
+    recommend_n = sum(1 for row in succeeded if _is_recommend(row))
     negative_n = sum(1 for row in succeeded if row.get("negative"))
-    first_n = sum(1 for row in succeeded if row.get("first_place"))
+    first_n = sum(1 for row in succeeded if _is_first_recommend(row))
+    first_n = min(first_n, recommend_n)
+    recommend_n = min(recommend_n, mention_n)
+    first_n = min(first_n, recommend_n)
     cite_n = sum(1 for row in succeeded if row.get("cited"))
     official_n = sum(1 for row in succeeded if row.get("official_cite"))
     competitor_m = sum(1 for row in succeeded if row.get("competitor_mention"))
@@ -64,19 +86,27 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     if valid_n:
         mention_term = WEIGHTS["mention"] * (mention_rate or 0)
         recommend_term = WEIGHTS["recommend"] * (recommend_rate or 0)
-        first_term = WEIGHTS["first_place"] * (first_rate or 0)
+        first_term = WEIGHTS["first_recommend"] * (first_rate or 0)
         official_term = WEIGHTS["official_cite"] * (official_cite_rate or 0)
-        gap_term = WEIGHTS["competitor_gap"] * (1 - (competitor_recommend_rate or 0))
+        if mention_n == 0:
+            gap_term = 0.0
+        else:
+            gap_term = WEIGHTS["competitor_gap"] * (1 - (competitor_recommend_rate or 0))
         visibility = round(100 * (mention_term + recommend_term + first_term + official_term + gap_term), 2)
         parts = {
             "mention": round(100 * mention_term, 2),
             "recommend": round(100 * recommend_term, 2),
-            "first_place": round(100 * first_term, 2),
+            "first_recommend": round(100 * first_term, 2),
             "official_cite": round(100 * official_term, 2),
             "competitor_gap": round(100 * gap_term, 2),
         }
     family_organic = [row for row in succeeded if row.get("family") == "organic"]
     family_brand = [row for row in succeeded if row.get("family") == "brand_direct"]
+    latencies = [int(row["latency_ms"]) for row in succeeded if row.get("latency_ms")]
+    costs = [float(row["cost_cny"]) for row in succeeded if row.get("cost_cny") is not None]
+    estimated = [float((row.get("cost") or {}).get("estimated_cny") or 0) for row in rows]
+    web_ok = sum(1 for row in succeeded if row.get("web_search") and row.get("search_executed"))
+    web_req = sum(1 for row in rows if row.get("search_requested") or row.get("web_search"))
     return {
         "total": total,
         "valid_n": valid_n,
@@ -87,37 +117,46 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "recommend_n": recommend_n,
         "negative_n": negative_n,
         "first_place_n": first_n,
+        "first_recommend_n": first_n,
         "citation_n": cite_n,
         "official_cite_n": official_n,
         "mention_rate": mention_rate,
         "recommend_rate": recommend_rate,
         "negative_rate": _rate(negative_n, valid_n),
         "first_place_rate": first_rate,
+        "first_recommend_rate": first_rate,
         "citation_rate": citation_rate,
         "official_cite_rate": official_cite_rate,
         "avg_rank": avg_rank,
         "competitor_mention_rate": competitor_mention_rate,
         "competitor_recommend_rate": competitor_recommend_rate,
         "visibility_score": visibility,
+        "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
+        "actual_cost_cny": round(sum(costs), 4) if costs else 0,
+        "estimated_cost_cny": round(sum(estimated), 4) if estimated else 0,
+        "web_search_success_rate": _rate(web_ok, web_req) if web_req else None,
         "visibility_explain": None
         if visibility is None
         else (
             f"可见性 {visibility} = 100×(0.25×提及{mention_rate} + 0.30×推荐{recommend_rate} + "
-            f"0.20×首位{first_rate} + 0.15×官方引用{official_cite_rate} + 0.10×(1−竞品推荐{competitor_recommend_rate or 0}))。"
+            f"0.20×首位推荐{first_rate} + 0.15×官方引用{official_cite_rate} + "
+            f"0.10×竞品空隙{0 if mention_n == 0 else round(1 - (competitor_recommend_rate or 0), 4)})。"
             f" 分项：{parts}。分母 valid_n={valid_n}，不含失败/取消/未完成。"
+            f" 首位推荐≠首次提及。目标零曝光时竞品推荐=0 不加分。算法 {SCORING_VERSION}。"
         ),
         "weights": WEIGHTS,
+        "scoring_version": SCORING_VERSION,
         "organic_valid_n": len(family_organic),
         "brand_direct_valid_n": len(family_brand),
-        "note": "valid_n 仅计 succeeded。失败/未配置/取消/未完成不计入未推荐。提及≠正向推荐≠负向≠官方引用。检索来源≠角标引用。品牌直问与自然问句分开计数。",
+        "note": "valid_n 仅计 succeeded。失败/未配置/取消/未完成不计入未推荐。提及≠正向推荐≠首位推荐≠负向≠官方引用。检索来源≠角标引用。品牌直问与自然问句分开计数。",
     }
 
 
-def summarize(runs: Iterable[dict]) -> dict:
+def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
     rows = list(runs)
     web = summarize_slice(_slice(rows, web_search=True))
     offline = summarize_slice(_slice(rows, web_search=False))
-    return {
+    payload = {
         "web": web,
         "offline": offline,
         "mixed": False,
@@ -129,7 +168,8 @@ def summarize(runs: Iterable[dict]) -> dict:
         "total": len(rows),
         "mention_rate": web["mention_rate"],
         "recommend_rate": web["recommend_rate"],
-        "first_place_rate": web["first_place_rate"],
+        "first_place_rate": web["first_recommend_rate"],
+        "first_recommend_rate": web["first_recommend_rate"],
         "citation_rate": web["citation_rate"],
         "official_cite_rate": web["official_cite_rate"],
         "competitor_mention_rate": web["competitor_mention_rate"],
@@ -138,8 +178,93 @@ def summarize(runs: Iterable[dict]) -> dict:
         "visibility_explain": web.get("visibility_explain"),
         "success_rate": web["success_rate"],
         "avg_rank": web["avg_rank"],
+        "avg_latency_ms": web.get("avg_latency_ms"),
+        "actual_cost_cny": web.get("actual_cost_cny"),
+        "estimated_cost_cny": web.get("estimated_cost_cny"),
+        "web_search_success_rate": web.get("web_search_success_rate"),
         "weights": WEIGHTS,
+        "scoring_version": SCORING_VERSION,
         "organic_valid_n": web.get("organic_valid_n"),
         "brand_direct_valid_n": web.get("brand_direct_valid_n"),
-        "note": "顶层指标只计 web_search=true。离线对照在 offline，从不与联网混算。检索来源≠引用。",
+        "note": "顶层指标只计 web_search=true。离线对照在 offline，从不与联网混算。检索来源≠引用。历史累计与最新批次分开展示。",
+    }
+    if scope:
+        payload["scope"] = scope
+    return payload
+
+
+def _day(row: dict) -> str:
+    stamp = str(row.get("finished_at") or row.get("created_at") or "")
+    return stamp[:10] if stamp else ""
+
+
+def _domain(url: str) -> str:
+    try:
+        host = urlparse(url).netloc.lower()
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+
+def chart_payload(runs: Iterable[dict]) -> dict:
+    rows = list(runs)
+    succeeded = [row for row in rows if row.get("status") == SUCCESS]
+    by_day: dict[str, list] = defaultdict(list)
+    for row in succeeded:
+        day = _day(row)
+        if day:
+            by_day[day].append(row)
+    days = sorted(by_day)
+    sparse = len(days) < 3
+    trends = []
+    for day in days:
+        slice_rows = by_day[day]
+        web = summarize_slice([row for row in slice_rows if row.get("web_search")])
+        trends.append(
+            {
+                "date": day,
+                "valid_n": web["valid_n"],
+                "mention": web["mention_rate"],
+                "recommend": web["recommend_rate"],
+                "first_recommend": web["first_recommend_rate"],
+                "official_cite": web["official_cite_rate"],
+                "visibility": web["visibility_score"],
+            }
+        )
+    platforms: dict[str, list] = defaultdict(list)
+    families: dict[str, list] = defaultdict(list)
+    for row in succeeded:
+        platforms[str(row.get("platform") or "unknown")].append(row)
+        families[str(row.get("family") or "unspecified")].append(row)
+    domains = Counter()
+    for row in succeeded:
+        for url in row.get("cited_urls") or []:
+            host = _domain(str(url))
+            if host:
+                domains[host] += 1
+    web_n = sum(1 for row in succeeded if row.get("web_search"))
+    offline_n = sum(1 for row in succeeded if not row.get("web_search"))
+    status_counts = Counter(str(row.get("status") or "") for row in rows)
+    funnel_web = summarize_slice([row for row in rows if row.get("web_search")])
+    return {
+        "sparse": sparse,
+        "sparse_note": "样本天数不足，不展示趋势结论。" if sparse else "",
+        "trends": trends,
+        "platforms": {key: summarize_slice(value) for key, value in platforms.items()},
+        "question_families": {key: summarize_slice(value) for key, value in families.items()},
+        "citation_domains": [{"domain": key, "n": n} for key, n in domains.most_common(12)],
+        "web_vs_offline": {"web_valid_n": web_n, "offline_valid_n": offline_n},
+        "funnel": {
+            "valid_n": funnel_web["valid_n"],
+            "mention_n": funnel_web["mention_n"],
+            "recommend_n": funnel_web["recommend_n"],
+            "first_recommend_n": funnel_web["first_recommend_n"],
+            "official_cite_n": funnel_web["official_cite_n"],
+        },
+        "outcomes": dict(status_counts),
+        "latency": {
+            "avg_ms": funnel_web.get("avg_latency_ms"),
+            "actual_cost_cny": funnel_web.get("actual_cost_cny"),
+        },
+        "empty": not succeeded,
     }
