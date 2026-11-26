@@ -9,6 +9,7 @@ import {
   deleteJob,
   cancelJob,
   getJob,
+  getKnowledgeGraph,
   getLibrary,
   listConflicts,
   listItems,
@@ -19,12 +20,13 @@ import {
   type CrawlJob,
   type KnowledgeConflict,
   type KnowledgeItem,
+  type KnowledgeGraphPayload,
   type KnowledgeLibrary,
 } from "../api/knowledge";
 import { listMerchants, type Merchant } from "../api/merchants";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ease, knowledgeMotion } from "../motion";
-import { CrawlGraph } from "../visual/CrawlGraph";
+import { KnowledgeGraph } from "../visual/kg/KnowledgeGraph";
 import { PageFrame } from "../visual/PageFrame";
 
 type KnowledgeDialog =
@@ -70,6 +72,7 @@ export function KnowledgePage() {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
   const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
+  const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [humanOpen, setHumanOpen] = useState("");
   const [openId, setOpenId] = useState("");
   const [draft, setDraft] = useState("");
@@ -110,6 +113,9 @@ export function KnowledgePage() {
     listJobs(merchantId)
       .then(setJobs)
       .catch(() => setJobs([]));
+    getKnowledgeGraph(merchantId)
+      .then(setGraph)
+      .catch(() => setGraph(null));
   }, [merchantId]);
 
   useEffect(() => {
@@ -121,6 +127,13 @@ export function KnowledgePage() {
       .then(setConflicts)
       .catch(() => setConflicts([]));
   }, [merchantId, kind, status, query, section, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
+
+  useEffect(() => {
+    if (!merchantId) return;
+    getKnowledgeGraph(merchantId, job?.id)
+      .then(setGraph)
+      .catch(() => setGraph(null));
+  }, [merchantId, job?.id, job?.pages_done, job?.status, job?.pages_running, library?.updated_at]);
 
   const runningId = job?.status === "running" ? job.id : "";
   useEffect(() => {
@@ -135,10 +148,12 @@ export function KnowledgePage() {
             getLibrary(merchantId)
               .then(setLibrary)
               .catch(() => setError("采集结束后没有读到知识库。"));
+            getKnowledgeGraph(merchantId, runningId).then(setGraph).catch(() => undefined);
           } else {
             getLibrary(merchantId)
               .then(setLibrary)
               .catch(() => undefined);
+            getKnowledgeGraph(merchantId, runningId).then(setGraph).catch(() => undefined);
           }
         })
         .catch(() => setError("采集进度暂时没有读到。"));
@@ -156,6 +171,7 @@ export function KnowledgePage() {
         setJob(row);
         setJobs((current) => [row, ...current.filter((item) => item.id !== row.id)]);
         setNotice(row.status === "running" ? "采集已开始。进度来自后端已经处理的页面，不是预估进度。" : row.status === "failed" ? row.error_message || "采集没有完成。" : "采集已结束。");
+        getKnowledgeGraph(merchantId, row.id).then(setGraph).catch(() => undefined);
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "采集没有开始。"))
       .finally(() => setSubmitting(false));
@@ -265,7 +281,7 @@ export function KnowledgePage() {
       <PageFrame
         kicker="KNOWLEDGE"
         title="商家知识库"
-        lede="条目只来自官网摘录或手工录入。关系图只连接采集任务、真实页面、带 page_id 的条目和冲突组，不生成虚构图谱。"
+        lede="条目只来自官网摘录或手工录入。关系图默认商家与页面；知识条目按真实 page_id 展开。只画采集边与冲突组，不编造语义实体边。"
       >
 
       <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
@@ -355,11 +371,11 @@ export function KnowledgePage() {
         </div>
       </div>
 
-      <section className="jade-glass mt-6 p-5">
-        <h2 className="font-display text-lg text-ink">采集关系</h2>
-        <p className="mt-1 text-xs text-muted">仅任务→页面、页面→带 page_id 的条目、冲突组→真实条目 ID。</p>
+      <section className="jade-glass mt-6 p-5 kg-frame">
+        <h2 className="font-display text-lg text-ink">知识关系</h2>
+        <p className="mt-1 text-xs text-muted">默认商家与页面。点页面展开该页真实条目。采集边与冲突边分开计数，语义边为零则不画。</p>
         <div className="mt-3">
-          <CrawlGraph job={job} items={items} conflicts={conflicts} />
+          <KnowledgeGraph merchantId={merchantId} payload={graph} categories={(library?.kinds ?? []).map((item) => ({ key: item.key, title: item.title }))} />
         </div>
       </section>
 

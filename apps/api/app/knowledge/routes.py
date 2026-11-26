@@ -429,6 +429,146 @@ def library_view(merchant_id: UUID, db: Session = Depends(get_db)) -> LibraryOut
     )
 
 
+class GraphPageOut(BaseModel):
+    id: str
+    url: str
+    final_url: str
+    title: str
+    summary: str
+    status: str
+    error_message: str
+    extract_mode: str
+    item_count: int
+    kinds: dict[str, int]
+
+
+class GraphOut(BaseModel):
+    merchant_id: str
+    merchant_name: str
+    site: str
+    library_id: str | None
+    job_id: str | None
+    job_status: str = ""
+    job_step: str = ""
+    requested_url: str = ""
+    current_url: str = ""
+    current_stage: str = ""
+    pages_found: int = 0
+    pages_done: int = 0
+    pages_running: int = 0
+    pages_ok: int = 0
+    pages_fail: int = 0
+    items_written: int = 0
+    item_total: int = 0
+    manual_count: int = 0
+    orphan_count: int = 0
+    pages: list[GraphPageOut]
+    conflicts: list[ConflictOut]
+    processing: bool = False
+    semantic_edges: int = 0
+    crawl_edges: int = 0
+
+
+@router.get("/graph", response_model=GraphOut)
+def knowledge_graph(merchant_id: UUID, job_id: UUID | None = None, db: Session = Depends(get_db)) -> GraphOut:
+    merchant = _merchant(db, merchant_id)
+    library = db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant.id))
+    empty = GraphOut(
+        merchant_id=merchant.id,
+        merchant_name=merchant.name,
+        site=merchant.site,
+        library_id=library.id if library is not None else None,
+        job_id=None,
+        pages=[],
+        conflicts=[],
+    )
+    if library is None:
+        return empty
+    job: CrawlJob | None
+    if job_id is not None:
+        job = db.scalar(
+            select(CrawlJob).options(selectinload(CrawlJob.pages)).where(CrawlJob.id == str(job_id), CrawlJob.library_id == library.id)
+        )
+    else:
+        job = db.scalars(
+            select(CrawlJob).options(selectinload(CrawlJob.pages)).where(CrawlJob.library_id == library.id).order_by(CrawlJob.created_at.desc()).limit(1)
+        ).first()
+    item_total = int(db.scalar(select(func.count()).select_from(KnowledgeItem).where(KnowledgeItem.library_id == library.id)) or 0)
+    manual_count = int(
+        db.scalar(
+            select(func.count()).select_from(KnowledgeItem).where(
+                KnowledgeItem.library_id == library.id, KnowledgeItem.source_class == "manual"
+            )
+        )
+        or 0
+    )
+    orphan_count = int(
+        db.scalar(
+            select(func.count()).select_from(KnowledgeItem).where(KnowledgeItem.library_id == library.id, KnowledgeItem.page_id.is_(None))
+        )
+        or 0
+    )
+    by_page: dict[str, dict[str, int]] = {}
+    for page_id, kind, count in db.execute(
+        select(KnowledgeItem.page_id, KnowledgeItem.kind, func.count())
+        .where(KnowledgeItem.library_id == library.id, KnowledgeItem.page_id.is_not(None))
+        .group_by(KnowledgeItem.page_id, KnowledgeItem.kind)
+    ).all():
+        bucket = by_page.setdefault(str(page_id), {})
+        bucket[str(kind)] = int(count)
+    pages_out: list[GraphPageOut] = []
+    page_urls: set[str] = set()
+    if job is not None:
+        for page in job.pages:
+            kinds = by_page.get(page.id, {})
+            pages_out.append(
+                GraphPageOut(
+                    id=page.id,
+                    url=page.url,
+                    final_url=page.final_url,
+                    title=page.title,
+                    summary=page.summary,
+                    status=page.status,
+                    error_message=page.error_message,
+                    extract_mode=page.extract_mode,
+                    item_count=sum(kinds.values()),
+                    kinds=kinds,
+                )
+            )
+            page_urls.add(page.url)
+            if page.final_url:
+                page_urls.add(page.final_url)
+    conflicts = list_conflicts(merchant_id, db)
+    processing = bool(job and job.status == "running" and (job.current_url or "") and job.current_url not in page_urls)
+    crawl_edges = (1 if job is not None else 0) + len(pages_out) + (1 if processing else 0)
+    return GraphOut(
+        merchant_id=merchant.id,
+        merchant_name=merchant.name,
+        site=merchant.site,
+        library_id=library.id,
+        job_id=job.id if job is not None else None,
+        job_status=job.status if job is not None else "",
+        job_step=job.current_step if job is not None else "",
+        requested_url=job.requested_url if job is not None else merchant.site,
+        current_url=job.current_url if job is not None else "",
+        current_stage=job.current_stage if job is not None else "",
+        pages_found=int(job.pages_found) if job is not None else 0,
+        pages_done=int(job.pages_done) if job is not None else 0,
+        pages_running=int(getattr(job, "pages_running", 0) or 0) if job is not None else 0,
+        pages_ok=int(getattr(job, "pages_ok", 0) or 0) if job is not None else 0,
+        pages_fail=int(getattr(job, "pages_fail", 0) or 0) if job is not None else 0,
+        items_written=int(getattr(job, "items_written", 0) or 0) if job is not None else 0,
+        item_total=item_total,
+        manual_count=manual_count,
+        orphan_count=orphan_count,
+        pages=pages_out,
+        conflicts=conflicts,
+        processing=processing,
+        semantic_edges=0,
+        crawl_edges=crawl_edges,
+    )
+
+
 @router.get("/items", response_model=list[ItemOut])
 def list_items(
     merchant_id: UUID,
@@ -440,6 +580,8 @@ def list_items(
     source_class: str = "",
     attention: bool = False,
     section: str = "",
+    page_id: UUID | None = None,
+    orphans: bool = False,
     db: Session = Depends(get_db),
 ) -> list[ItemOut]:
     merchant = _merchant(db, merchant_id)
@@ -469,6 +611,10 @@ def list_items(
         statement = statement.where(KnowledgeItem.source_class == source_class)
     if section.strip():
         statement = statement.where(KnowledgeItem.section_title.contains(section.strip()))
+    if page_id is not None:
+        statement = statement.where(KnowledgeItem.page_id == str(page_id))
+    if orphans:
+        statement = statement.where(KnowledgeItem.page_id.is_(None))
     if attention:
         statement = statement.where(
             (KnowledgeItem.trust_status == "conflict")
@@ -476,7 +622,8 @@ def list_items(
             | (KnowledgeItem.credibility_score < 40)
             | (KnowledgeItem.freshness_status == "stale")
         )
-    return [_item_out(item) for item in db.scalars(statement.limit(200)).all()]
+    cap = 400 if page_id is not None or orphans else 200
+    return [_item_out(item) for item in db.scalars(statement.limit(cap)).all()]
 
 
 @router.get("/conflicts", response_model=list[ConflictOut])

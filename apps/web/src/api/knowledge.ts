@@ -79,6 +79,46 @@ export type KnowledgeConflict = {
   resolved_at: string | null;
 };
 
+export type KnowledgeGraphPage = {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string;
+  summary: string;
+  status: string;
+  error_message: string;
+  extract_mode: string;
+  item_count: number;
+  kinds: Record<string, number>;
+};
+
+export type KnowledgeGraphPayload = {
+  merchant_id: string;
+  merchant_name: string;
+  site: string;
+  library_id: string | null;
+  job_id: string | null;
+  job_status: string;
+  job_step: string;
+  requested_url: string;
+  current_url: string;
+  current_stage: string;
+  pages_found: number;
+  pages_done: number;
+  pages_running: number;
+  pages_ok: number;
+  pages_fail: number;
+  items_written: number;
+  item_total: number;
+  manual_count: number;
+  orphan_count: number;
+  pages: KnowledgeGraphPage[];
+  conflicts: KnowledgeConflict[];
+  processing: boolean;
+  semantic_edges: number;
+  crawl_edges: number;
+};
+
 export type KnowledgeLibrary = {
   merchant_id: string;
   merchant_name: string;
@@ -133,9 +173,26 @@ export function deleteJob(id: string) {
   return request<void>(`/api/knowledge/jobs/${id}`, { method: "DELETE" });
 }
 
+export function getKnowledgeGraph(merchantId: string, jobId?: string) {
+  const search = new URLSearchParams({ merchant_id: merchantId });
+  if (jobId) search.set("job_id", jobId);
+  return request<KnowledgeGraphPayload>(`/api/knowledge/graph?${search.toString()}`);
+}
+
 export function listItems(
   merchantId: string,
-  filters: { kind?: string; status?: string; q?: string; attention?: boolean; freshness?: string; source_class?: string; min_credibility?: number; section?: string },
+  filters: {
+    kind?: string;
+    status?: string;
+    q?: string;
+    attention?: boolean;
+    freshness?: string;
+    source_class?: string;
+    min_credibility?: number;
+    section?: string;
+    page_id?: string;
+    orphans?: boolean;
+  },
 ) {
   const search = new URLSearchParams({ merchant_id: merchantId });
   if (filters.kind) search.set("kind", filters.kind);
@@ -146,6 +203,8 @@ export function listItems(
   if (filters.freshness) search.set("freshness", filters.freshness);
   if (filters.source_class) search.set("source_class", filters.source_class);
   if (filters.min_credibility) search.set("min_credibility", String(filters.min_credibility));
+  if (filters.page_id) search.set("page_id", filters.page_id);
+  if (filters.orphans) search.set("orphans", "true");
   return request<KnowledgeItem[]>(`/api/knowledge/items?${search.toString()}`);
 }
 

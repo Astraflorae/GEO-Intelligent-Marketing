@@ -270,6 +270,108 @@ textarea {
   }
 }
 
+.kg-frame:fullscreen,
+.kg-frame:-webkit-full-screen,
+.kg-shell:fullscreen,
+.kg-shell:-webkit-full-screen {
+  background: #efe8d8;
+  padding: 24px;
+  overflow: auto;
+  color: #1f3329;
+}
+
+.kg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.kg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  align-items: center;
+}
+
+.kg-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #3f5f4d;
+}
+
+.kg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(48, 74, 60, 0.35);
+  background: #d5e4d8;
+}
+
+.kg-dot-merchant { background: #c6b184; }
+.kg-dot-job { background: #6f927c; }
+.kg-dot-page { background: #d5e4d8; }
+.kg-dot-item { background: #fffaf0; }
+.kg-dot-conflict { background: #c9897c; }
+.kg-dot-processing { background: #efe8d8; box-shadow: inset 0 0 0 1px #c6b184; }
+.kg-dot-manual { background: #8daf98; }
+.kg-dot-bundle { background: #b7c4b8; }
+
+.kg-stage {
+  position: relative;
+  margin-top: 12px;
+  height: min(68vh, 640px);
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.55), rgba(213, 228, 216, 0.28));
+  border: 1px solid rgba(198, 177, 132, 0.28);
+}
+
+.kg-frame:fullscreen .kg-stage,
+.kg-frame:-webkit-full-screen .kg-stage,
+.kg-shell:fullscreen .kg-stage,
+.kg-shell:-webkit-full-screen .kg-stage {
+  height: calc(100vh - 168px);
+}
+
+.kg-canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+
+.kg-canvas.is-idle {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.kg-tip {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(360px, 70%);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(255, 252, 245, 0.9), rgba(213, 228, 216, 0.72));
+  border: 1px solid rgba(198, 177, 132, 0.4);
+  backdrop-filter: blur(12px) saturate(1.1);
+  pointer-events: none;
+}
+
+.kg-drawer {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(255, 252, 245, 0.88), rgba(213, 228, 216, 0.5));
+  border: 1px solid rgba(198, 177, 132, 0.35);
+}
+
 .fx-off .data-flow-fill,
 .fx-off .jianyin-icon .icon-draw,
 .fx-off .crawl-link,

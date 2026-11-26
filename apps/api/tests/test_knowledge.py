@@ -103,6 +103,57 @@ def test_reserved_interfaces_are_not_implemented() -> None:
     raise AssertionError("generation returned a result")
 
 
+def test_knowledge_graph_uses_real_pages_and_zero_semantic_edges() -> None:
+    db = SessionLocal()
+    merchant = Merchant(name="图谱商家", site=f"{ROOT}/", industry="制造", city="杭州")
+    db.add(merchant)
+    db.commit()
+    merchant_id = merchant.id
+    db.close()
+    try:
+        empty = client.get("/api/knowledge/graph", params={"merchant_id": merchant_id})
+        assert empty.status_code == 200
+        body = empty.json()
+        assert body["semantic_edges"] == 0
+        assert body["merchant_name"] == "图谱商家"
+        assert body["pages"] == []
+        db = SessionLocal()
+        from app.knowledge.routes import _library_for
+        from app.models import CrawledPage
+
+        row = db.get(Merchant, merchant_id)
+        assert row is not None
+        shelf = _library_for(db, row)
+        job = CrawlJob(library_id=shelf.id, merchant_id=merchant_id, requested_url=row.site, status="running", current_url=f"{ROOT}/live")
+        db.add(job)
+        db.flush()
+        page = CrawledPage(job_id=job.id, url=f"{ROOT}/about", title="关于", status="ok", summary="简介")
+        db.add(page)
+        db.add(
+            KnowledgeItem(
+                library_id=shelf.id,
+                job_id=job.id,
+                page_id=page.id,
+                kind="introduction",
+                content="图谱商家简介",
+                source_url=f"{ROOT}/about",
+                evidence="简介",
+            )
+        )
+        db.commit()
+        db.close()
+        graph = client.get("/api/knowledge/graph", params={"merchant_id": merchant_id}).json()
+        assert graph["job_status"] == "running"
+        assert graph["processing"] is True
+        assert graph["pages"][0]["item_count"] == 1
+        assert graph["semantic_edges"] == 0
+        assert graph["crawl_edges"] >= 2
+        items = client.get("/api/knowledge/items", params={"merchant_id": merchant_id, "page_id": graph["pages"][0]["id"]}).json()
+        assert items[0]["content"] == "图谱商家简介"
+    finally:
+        _drop(merchant_id)
+
+
 def test_fixture_site_keeps_evidence_conflicts_and_confirmed_items() -> None:
     db = SessionLocal()
     merchant = Merchant(name="知识库测试诊所", site=f"{ROOT}/", industry="医疗", city="杭州")
