@@ -35,3 +35,8 @@ export const analyticsMotion = {
   hidden: { opacity: 0, y: 32 },
   show: { opacity: 1, y: 0, transition: { duration: 0.65, ease: inkEase } },
 };
+
+export const optimizeMotion = {
+  hidden: { opacity: 0, y: 16, filter: "blur(6px)" },
+  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.55, ease: inkEase } },
+};

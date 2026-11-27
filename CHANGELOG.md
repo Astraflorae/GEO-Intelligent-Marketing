@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.0.0
+
+DE-GEO：独立实现 Diagnose-then-Repair 思想（AgentGEO 论文思路，不复制无 LICENSE 仓库），接到见引已存诊断 / 双层供给 / 监测。S2G 风格规则 judge（sufficient、gaps、evidence_ids、uncertainty、next_action），有界缺口检索，结构化动作与 traces。IntentGEO P/Q 只作评测轴。`/optimize` 从示意改为工作台。加法迁移 `202611270020`。
+
+- 诊断 `jianyin-geo-tech-v1` 只读，不改权重。
+- 严格标签：`missing_site` / `crawl_gap` / `extract_gap` / `retrieve_gap` / `insufficient` / `unknown`。有限采集 ≠ 整站缺失。
+- 不训练大模型；特征行可导出。`GEO_SKIP_EMBED=1` 仍跳过 BGE。
+- 无密钥适配器保持 stub。DeepSeek 仍为离线对照。不自动改站。`semantic_edges` 仍为 0。
+- 实验夹具与 synthetic 故障；指标分 real_labeled / synthetic。禁止用同批重算冒充 GEO 提升。
+- **不是** AgentGEO CR=79.52 / MIMIQ / HTML 工具复现，也不是 S2G-RAG LoRA 复现。
+
+DK-Gap / keyword / BGE / 单层缺口 / AgentGEO-style 诊断基线保留为实验对照。
+
 ## 7.2.0
 
 关闭：PR #7 `cursor/feature-v7.2-3d01` 合入 `main`（merge `4f4ca12`，非 squash）。标签 `v7.2` = `4f4ca12`。勿覆盖历史标签 `v7.1` / `v7.0` / `v6.4.2` / `v6.4.2-final`。

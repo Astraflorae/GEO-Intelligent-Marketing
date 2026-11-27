@@ -1,0 +1,48 @@
+export const GAP_LABEL: Record<string, string> = {
+  missing_site: "已爬子集未覆盖",
+  crawl_gap: "采集缺口",
+  extract_gap: "抽取缺口",
+  retrieve_gap: "检索缺口",
+  insufficient: "证据不足",
+  unknown: "无法判定",
+};
+
+export const ACTION_LABEL: Record<string, string> = {
+  fix_reachability: "修复可访问性",
+  add_https: "启用 HTTPS",
+  add_robots: "补充 robots.txt",
+  allow_ai_crawlers: "放行 AI 爬虫",
+  add_llms_txt: "补充 llms.txt",
+  add_sitemap: "补充 Sitemap",
+  fix_meta: "补充标题描述",
+  fix_structure: "整理标题层级",
+  add_schema: "补充 Schema",
+  add_citability_block: "补充可引用段落",
+  recrawl: "重新采集",
+  fix_extract: "检查抽取入库",
+  publish_on_site: "人工发布到官网",
+  clarify_entity: "核对实体关键词",
+  add_monitor_sample: "补监测样本",
+  do_not_act: "本轮不行动",
+};
+
+export const NEXT_LABEL: Record<string, string> = {
+  retrieve: "继续检索",
+  diagnose: "对照诊断/监测",
+  act: "输出动作",
+  abstain: "拒答",
+};
+
+export function gapHeadline(label: string, bounded?: boolean) {
+  if (label === "crawl_gap") return "尚未得到可用采集结果。这不是整站缺失。";
+  if (label === "missing_site" && bounded) return "已爬到的页面子集未覆盖该意图。采集上限 10 页，不能写成整站没有。";
+  return GAP_LABEL[label] || label;
+}
+
+export function layerName(layer: string) {
+  if (layer === "site") return "官网层";
+  if (layer === "kb") return "知识库层";
+  if (layer === "tech") return "技术诊断";
+  if (layer === "monitor") return "监测";
+  return layer || "其他";
+}

@@ -15,6 +15,7 @@ from app.retrieval.routes import router as retrieval_router
 from app.models import CrawlJob, DiagnosisReport, MonitorBatch, MonitorRun
 from app.monitoring import router as monitoring_router
 from app.qa.routes import router as qa_router
+from app.degeo.routes import router as degeo_router
 
 
 @asynccontextmanager
@@ -58,6 +59,7 @@ app.include_router(diagnosis_router, prefix="/api")
 app.include_router(knowledge_router, prefix="/api")
 app.include_router(retrieval_router, prefix="/api")
 app.include_router(qa_router, prefix="/api")
+app.include_router(degeo_router, prefix="/api")
 
 
 @app.get("/api/health")

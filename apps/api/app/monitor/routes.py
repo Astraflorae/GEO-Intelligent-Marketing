@@ -284,6 +284,8 @@ def _question_out(row: MonitorQuestion) -> dict:
         "location": row.location,
         "version": row.version,
         "sort_order": row.sort_order,
+        "intent_p": row.intent_p or "",
+        "intent_q": row.intent_q or "",
         "created_at": row.created_at.isoformat() if row.created_at else "",
     }
 

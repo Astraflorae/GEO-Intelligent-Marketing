@@ -1,0 +1,127 @@
+"""Strict gap labels and action vocabulary for DE-GEO.
+
+missing_site vs crawl_gap: a bounded crawl (MAX_PAGES=10) that returned pages is
+not 'the whole site is missing'. crawl_gap is empty/failed/never-crawled supply.
+Never invent generative-engine internal causes (truncation, authority bias, etc.).
+"""
+
+from __future__ import annotations
+
+GAP_LABELS = (
+    "missing_site",
+    "crawl_gap",
+    "extract_gap",
+    "retrieve_gap",
+    "insufficient",
+    "unknown",
+)
+
+GAP_HELP = {
+    "missing_site": "已爬到的官网段落/官方条目匹配分低于阈值。只描述已采集子集，不是整站不存在。",
+    "crawl_gap": "尚未完成可用采集（无库、失败、或 pages_ok=0）。有限页数上限不等于整站缺失。",
+    "extract_gap": "官网层已覆盖该意图，知识条目层未覆盖（抽取/入库缺口）。",
+    "retrieve_gap": "供给扫描已覆盖，但混合检索未把证据排到阈值以上。",
+    "insufficient": "证据不足以建议动作或不足以回答该意图。",
+    "unknown": "现有工具结果无法判定。禁止编造生成引擎内部失败原因。",
+}
+
+S2G_CATEGORIES = ("attribute", "evidence_span", "entity", "relation", "other")
+
+NEXT_ACTIONS = ("retrieve", "diagnose", "act", "abstain")
+
+ACTION_TYPES = (
+    "fix_reachability",
+    "add_https",
+    "add_robots",
+    "allow_ai_crawlers",
+    "add_llms_txt",
+    "add_sitemap",
+    "fix_meta",
+    "fix_structure",
+    "add_schema",
+    "add_citability_block",
+    "recrawl",
+    "fix_extract",
+    "publish_on_site",
+    "clarify_entity",
+    "add_monitor_sample",
+    "do_not_act",
+)
+
+TECH_ACTION = {
+    "reachability": "fix_reachability",
+    "https": "add_https",
+    "robots": "add_robots",
+    "ai_crawlers": "allow_ai_crawlers",
+    "llms": "add_llms_txt",
+    "sitemap": "add_sitemap",
+    "meta": "fix_meta",
+    "structure": "fix_structure",
+    "schema": "add_schema",
+    "citability": "add_citability_block",
+}
+
+ACTION_FAMILY = {
+    "fix_reachability": "tech",
+    "add_https": "tech",
+    "add_robots": "tech",
+    "allow_ai_crawlers": "tech",
+    "add_llms_txt": "tech",
+    "add_sitemap": "tech",
+    "fix_meta": "tech",
+    "fix_structure": "tech",
+    "add_schema": "tech",
+    "add_citability_block": "content",
+    "recrawl": "collect",
+    "fix_extract": "collect",
+    "publish_on_site": "content",
+    "clarify_entity": "kb",
+    "add_monitor_sample": "monitor",
+    "do_not_act": "none",
+}
+
+ACTION_COST = {
+    "fix_reachability": 2,
+    "add_https": 1,
+    "add_robots": 1,
+    "allow_ai_crawlers": 1,
+    "add_llms_txt": 1,
+    "add_sitemap": 1,
+    "fix_meta": 1,
+    "fix_structure": 1,
+    "add_schema": 1,
+    "add_citability_block": 2,
+    "recrawl": 2,
+    "fix_extract": 2,
+    "publish_on_site": 2,
+    "clarify_entity": 2,
+    "add_monitor_sample": 3,
+    "do_not_act": 0,
+}
+
+PUBLISH_ACTIONS = frozenset()  # none: V8 never writes merchant websites
+
+GE_INTERNAL_CAUSES = frozenset(
+    {
+        "context_truncation",
+        "authority_bias",
+        "s4_systemic_exclusion",
+        "generator_hallucination_cause",
+        "lost_in_the_middle",
+    }
+)
+
+TAU_SITE = 0.25
+TAU_KB = 0.25
+TAU_RETRIEVE = 0.25
+MAX_GAP_RETRIEVE = 2
+MAX_TOOL_STEPS = 12
+MAX_EVIDENCE = 8
+MAX_QUESTIONS = 12
+N_MIN_MONITOR = 3
+METHOD_DEGEO = "degeo"
+BASELINE_METHODS = ("dk_gap", "keyword", "bge", "single_layer", "agentgeo_baseline")
+
+
+def is_gap_label(value: str) -> bool:
+    return value in GAP_LABELS

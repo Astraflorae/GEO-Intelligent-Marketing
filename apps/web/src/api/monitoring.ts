@@ -52,6 +52,8 @@ export type MonitorQuestion = {
   product: string;
   location: string;
   version: number;
+  intent_p?: string;
+  intent_q?: string;
 };
 
 export type MonitorBatch = {

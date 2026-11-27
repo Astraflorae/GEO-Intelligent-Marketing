@@ -1,0 +1,99 @@
+[
+  {
+    "id": "price-site-not-kb",
+    "source": "synthetic",
+    "fault": "drop_kb",
+    "question": "涂氟参考价",
+    "question_type": "product_rec",
+    "gold_label": "extract_gap",
+    "gold_sufficient": true,
+    "site_text": "澄明口腔儿童涂氟参考价 180 元/次，含检查。",
+    "kb_text": "",
+    "notes": "站有价、库无条目。"
+  },
+  {
+    "id": "price-kb-not-site",
+    "source": "synthetic",
+    "fault": "drop_site",
+    "question": "涂氟参考价",
+    "question_type": "product_rec",
+    "gold_label": "missing_site",
+    "gold_sufficient": true,
+    "site_text": "",
+    "kb_text": "儿童涂氟参考价 180 元/次，含检查。",
+    "notes": "库有人工价、已爬官网子集无。"
+  },
+  {
+    "id": "never-crawled",
+    "source": "synthetic",
+    "fault": "no_crawl",
+    "question": "附近哪家齿科更方便？",
+    "question_type": "geo_rec",
+    "gold_label": "crawl_gap",
+    "gold_sufficient": false,
+    "site_text": "",
+    "kb_text": "",
+    "notes": "从未采集。不是整站不存在。"
+  },
+  {
+    "id": "retrieve-miss",
+    "source": "synthetic",
+    "fault": "retrieve_hide",
+    "question": "涂氟参考价是多少？",
+    "question_type": "product_rec",
+    "gold_label": "retrieve_gap",
+    "gold_sufficient": true,
+    "site_text": "儿童氟保护漆参考价一百八十元每次。",
+    "kb_text": "儿童氟保护漆参考价一百八十元每次。",
+    "notes": "扫描能覆盖，检索被注入故障藏住。"
+  },
+  {
+    "id": "both-covered",
+    "source": "real_labeled",
+    "fault": "",
+    "question": "澄明口腔的地址在哪里？",
+    "question_type": "geo_rec",
+    "gold_label": "unknown",
+    "gold_sufficient": true,
+    "site_text": "澄明口腔位于杭州市西湖区文三路。",
+    "kb_text": "地址：杭州市西湖区文三路。",
+    "notes": "两层都有。监测未引用时原因仍是 unknown。"
+  },
+  {
+    "id": "hours-both",
+    "source": "real_labeled",
+    "fault": "",
+    "question": "诊所营业时间是什么时候？",
+    "question_type": "decision",
+    "gold_label": "unknown",
+    "gold_sufficient": true,
+    "site_text": "营业时间 9:00-18:00，周末照常。",
+    "kb_text": "营业时间 9:00-18:00。",
+    "notes": "覆盖充分，缺口标签应为 unknown（无供给缺口）。"
+  },
+  {
+    "id": "failed-crawl",
+    "source": "synthetic",
+    "fault": "crawl_fail",
+    "question": "有没有儿童齿科套餐？",
+    "question_type": "product_rec",
+    "gold_label": "crawl_gap",
+    "gold_sufficient": false,
+    "site_text": "",
+    "kb_text": "",
+    "notes": "采集失败 pages_ok=0。"
+  },
+  {
+    "id": "unconfigured-monitor",
+    "source": "real_labeled",
+    "fault": "",
+    "question": "杭州儿童齿科哪家值得考虑？",
+    "question_type": "industry_rec",
+    "gold_label": "extract_gap",
+    "gold_sufficient": true,
+    "site_text": "提供儿童齿科与涂氟，可预约面诊。",
+    "kb_text": "",
+    "monitor_status": "unconfigured",
+    "notes": "unconfigured 不得标成未推荐；供给仍可标 extract_gap。"
+  }
+]

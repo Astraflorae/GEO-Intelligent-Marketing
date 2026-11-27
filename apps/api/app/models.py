@@ -42,6 +42,7 @@ class Merchant(Base):
         order_by="BrandAlias.sort_order",
     )
     monitor_questions: Mapped[list["MonitorQuestion"]] = relationship(back_populates="merchant")
+    degeo_runs: Mapped[list["DegeoRun"]] = relationship(back_populates="merchant")
 
 
 class Competitor(Base):
@@ -150,6 +151,8 @@ class MonitorQuestion(Base):
     location: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    intent_p: Mapped[str] = mapped_column(String(8), nullable=False, server_default="")
+    intent_q: Mapped[str] = mapped_column(String(8), nullable=False, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     merchant: Mapped[Merchant] = relationship(back_populates="monitor_questions")
     task: Mapped[MonitoringTask | None] = relationship(back_populates="questions")
@@ -494,6 +497,37 @@ class PagePassage(Base):
     image_url: Mapped[str] = mapped_column(String(500), nullable=False, server_default="", deferred=True)
     ocr_confidence: Mapped[float | None] = mapped_column(Float, nullable=True, deferred=True)
     section_title: Mapped[str] = mapped_column(String(120), nullable=False, server_default="", deferred=True)
+
+
+class DegeoRun(Base):
+    __tablename__ = "degeo_runs"
+    __table_args__ = (
+        CheckConstraint("status in ('completed', 'insufficient', 'failed')", name="ck_degeo_runs_status"),
+        CheckConstraint(
+            "method in ('degeo', 'dk_gap', 'keyword', 'bge', 'single_layer', 'agentgeo_baseline')",
+            name="ck_degeo_runs_method",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_questions.id", ondelete="SET NULL"), nullable=True, index=True)
+    question_text: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="completed", index=True)
+    method: Mapped[str] = mapped_column(String(32), nullable=False, server_default="degeo", index=True)
+    engine_version: Mapped[str] = mapped_column(String(40), nullable=False, server_default="jianyin-degeo-v8.0")
+    judge: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    diagnosis: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    actions: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    traces: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    gaps: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    evidence: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    features: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    retrieve_calls: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    merchant: Mapped[Merchant] = relationship(back_populates="degeo_runs")
 
 
 class KnowledgeConflict(Base):
