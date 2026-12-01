@@ -31,7 +31,7 @@ def test_skip_embed_still_on() -> None:
 
 
 def test_intent_pq_dimensions() -> None:
-    broad = label_intent("industry_rec", "附近有哪些齿科值得考虑？")
+    broad = label_intent("industry_rec", "有哪些齿科值得考虑？")
     assert broad["intent_p"] == "P1"
     assert broad["intent_q"] == "Q1"
     geo = label_intent("geo_rec", "杭州附近哪几家齿科更方便？", location="杭州")
@@ -130,6 +130,7 @@ def test_workbench_run_never_publishes_and_skips_embed() -> None:
         assert body["runs"]
         run = body["runs"][0]
         assert run["judge"]["label"] == "crawl_gap"
+        assert "暂无可用证据" in (run.get("merchant_headline") or "")
         assert run["snapshot"]["geo_uplift"] is None
         assert run["snapshot"]["visibility_after"] is None
         assert run["features"]["embed_skipped"] is True
@@ -145,7 +146,9 @@ def test_workbench_run_never_publishes_and_skips_embed() -> None:
     finally:
         engine = create_engine(settings.database_url)
         with engine.begin() as connection:
+            connection.execute(text("delete from degeo_tasks where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from degeo_runs where merchant_id = :id"), {"id": merchant_id})
+            connection.execute(text("delete from degeo_jobs where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from retrieval_queries where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from merchants where id = :id"), {"id": merchant_id})
 
@@ -200,7 +203,9 @@ def test_extract_gap_on_seeded_site_passage() -> None:
     finally:
         engine = create_engine(settings.database_url)
         with engine.begin() as connection:
+            connection.execute(text("delete from degeo_tasks where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from degeo_runs where merchant_id = :id"), {"id": merchant_id})
+            connection.execute(text("delete from degeo_jobs where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from retrieval_queries where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from monitor_questions where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from page_passages where merchant_id = :id"), {"id": merchant_id})
@@ -255,7 +260,9 @@ def test_unconfigured_monitor_is_not_negative_recommend() -> None:
     finally:
         engine = create_engine(settings.database_url)
         with engine.begin() as connection:
+            connection.execute(text("delete from degeo_tasks where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from degeo_runs where merchant_id = :id"), {"id": merchant_id})
+            connection.execute(text("delete from degeo_jobs where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from monitor_runs where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from monitor_batches where merchant_id = :id"), {"id": merchant_id})
             connection.execute(text("delete from retrieval_queries where merchant_id = :id"), {"id": merchant_id})

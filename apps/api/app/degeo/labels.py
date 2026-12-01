@@ -22,8 +22,45 @@ GAP_HELP = {
     "extract_gap": "官网层已覆盖该意图，知识条目层未覆盖（抽取/入库缺口）。",
     "retrieve_gap": "供给扫描已覆盖，但混合检索未把证据排到阈值以上。",
     "insufficient": "证据不足以建议动作或不足以回答该意图。",
-    "unknown": "现有工具结果无法判定。禁止编造生成引擎内部失败原因。",
+    "unknown": "无供给缺口或现有工具无法判定。两层均过阈值且事实成立时不是「无法判定」，而是已覆盖。禁止编造生成引擎内部失败原因。",
 }
+
+VERDICTS = ("covered", "theme_only", "missing_site", "crawl_gap", "extract_gap", "retrieve_gap", "insufficient", "unknown")
+
+MERCHANT_VERDICT = {
+    "covered": "该场景已有官网与知识库证据",
+    "theme_only": "只检索到主题相近段落，尚未找到可核对的事实",
+    "missing_site": "已爬官网子集未覆盖该事实",
+    "crawl_gap": "暂无可用证据",
+    "extract_gap": "官网已有可核对事实，知识库尚未收录",
+    "retrieve_gap": "库里能扫到，检索没有排上来",
+    "insufficient": "现有摘录还不够支持该事实",
+    "unknown": "现有证据还不能判定",
+    "no_evidence": "暂无可用证据",
+}
+
+TASK_ABC = {
+    "publish_on_site": "A",
+    "add_citability_block": "A",
+    "add_schema": "A",
+    "fix_meta": "A",
+    "fix_structure": "A",
+    "add_llms_txt": "A",
+    "add_sitemap": "A",
+    "add_robots": "A",
+    "allow_ai_crawlers": "A",
+    "add_https": "A",
+    "fix_reachability": "A",
+    "recrawl": "B",
+    "fix_extract": "B",
+    "clarify_entity": "B",
+    "add_monitor_sample": "C",
+    "do_not_act": "C",
+}
+
+TASK_STATUS = ("pending", "in_progress", "done", "skipped")
+TASK_STATUS_LABEL = {"pending": "待处理", "in_progress": "处理中", "done": "已处理", "skipped": "暂不执行"}
+ABC_LABEL = {"A": "官网优化", "B": "系统内修复", "C": "进一步调查"}
 
 S2G_CATEGORIES = ("attribute", "evidence_span", "entity", "relation", "other")
 
@@ -115,9 +152,11 @@ TAU_SITE = 0.25
 TAU_KB = 0.25
 TAU_RETRIEVE = 0.25
 MAX_GAP_RETRIEVE = 2
-MAX_TOOL_STEPS = 12
+MAX_TOOL_STEPS = 16
 MAX_EVIDENCE = 8
 MAX_QUESTIONS = 12
+MAX_JOB_QUESTIONS = 40
+MAX_CONCURRENT_QUESTIONS = 4
 N_MIN_MONITOR = 3
 METHOD_DEGEO = "degeo"
 BASELINE_METHODS = ("dk_gap", "keyword", "bge", "single_layer", "agentgeo_baseline")

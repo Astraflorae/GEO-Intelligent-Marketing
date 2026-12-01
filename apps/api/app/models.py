@@ -43,6 +43,8 @@ class Merchant(Base):
     )
     monitor_questions: Mapped[list["MonitorQuestion"]] = relationship(back_populates="merchant")
     degeo_runs: Mapped[list["DegeoRun"]] = relationship(back_populates="merchant")
+    degeo_jobs: Mapped[list["DegeoJob"]] = relationship(back_populates="merchant")
+    degeo_tasks: Mapped[list["DegeoTask"]] = relationship(back_populates="merchant")
 
 
 class Competitor(Base):
@@ -499,6 +501,35 @@ class PagePassage(Base):
     section_title: Mapped[str] = mapped_column(String(120), nullable=False, server_default="", deferred=True)
 
 
+class DegeoJob(Base):
+    __tablename__ = "degeo_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "status in ('queued', 'running', 'cancelling', 'cancelled', 'completed', 'failed')",
+            name="ck_degeo_jobs_status",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    batch_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_batches.id", ondelete="SET NULL"), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="queued", index=True)
+    current_step: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    pipeline: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    done: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    failed: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    report: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    engine_version: Mapped[str] = mapped_column(String(40), nullable=False, server_default="jianyin-degeo-v8.0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    merchant: Mapped[Merchant] = relationship(back_populates="degeo_jobs")
+    runs: Mapped[list["DegeoRun"]] = relationship(back_populates="job")
+    tasks: Mapped[list["DegeoTask"]] = relationship(back_populates="job")
+
+
 class DegeoRun(Base):
     __tablename__ = "degeo_runs"
     __table_args__ = (
@@ -511,11 +542,16 @@ class DegeoRun(Base):
 
     id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
     merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("degeo_jobs.id", ondelete="SET NULL"), nullable=True, index=True)
     question_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_questions.id", ondelete="SET NULL"), nullable=True, index=True)
     question_text: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
     status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="completed", index=True)
     method: Mapped[str] = mapped_column(String(32), nullable=False, server_default="degeo", index=True)
     engine_version: Mapped[str] = mapped_column(String(40), nullable=False, server_default="jianyin-degeo-v8.0")
+    scene: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    verdict: Mapped[str] = mapped_column(String(32), nullable=False, server_default="")
+    dual: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    intent: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     judge: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     diagnosis: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     actions: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
@@ -528,6 +564,41 @@ class DegeoRun(Base):
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     merchant: Mapped[Merchant] = relationship(back_populates="degeo_runs")
+    job: Mapped[DegeoJob | None] = relationship(back_populates="runs")
+
+
+class DegeoTask(Base):
+    __tablename__ = "degeo_tasks"
+    __table_args__ = (
+        UniqueConstraint("merchant_id", "fingerprint", name="uq_degeo_tasks_merchant_fingerprint"),
+        CheckConstraint("abc in ('A', 'B', 'C')", name="ck_degeo_tasks_abc"),
+        CheckConstraint("status in ('pending', 'in_progress', 'done', 'skipped')", name="ck_degeo_tasks_status"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("degeo_jobs.id", ondelete="SET NULL"), nullable=True, index=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("degeo_runs.id", ondelete="SET NULL"), nullable=True, index=True)
+    abc: Mapped[str] = mapped_column(String(1), nullable=False, server_default="C")
+    action_type: Mapped[str] = mapped_column(String(40), nullable=False, server_default="do_not_act")
+    scene: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    fingerprint: Mapped[str] = mapped_column(String(160), nullable=False, server_default="")
+    title: Mapped[str] = mapped_column(String(120), nullable=False, server_default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    consumer_need: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    monitor_note: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    suggested_fix: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    target: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    rationale: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    verify_later: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending", index=True)
+    evidence: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    extra: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    merchant: Mapped[Merchant] = relationship(back_populates="degeo_tasks")
+    job: Mapped[DegeoJob | None] = relationship(back_populates="tasks")
 
 
 class KnowledgeConflict(Base):

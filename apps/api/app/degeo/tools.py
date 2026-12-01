@@ -24,6 +24,7 @@ from app.models import (
     KnowledgeItem,
     KnowledgeLibrary,
     Merchant,
+    MonitorBatch,
     MonitorQuestion,
     MonitorRun,
     PagePassage,
@@ -38,6 +39,7 @@ TOOL_NAMES = (
     "search_knowledge",
     "get_crawl_status",
     "list_questions",
+    "list_monitor_batches",
     "summarize_visibility",
     "paired_compare",
     "get_run_excerpt",
@@ -347,6 +349,8 @@ def list_questions(db: Session, merchant_id: str, tracer: Tracer | None = None) 
                 "product": row.product,
                 "location": row.location,
                 "family": "brand_direct" if row.question_type == "brand" or row.include_brand_name else "organic",
+                "scene": intent.get("scene") or "",
+                "scene_kind": intent.get("scene_kind") or "",
                 **intent,
             }
         )
@@ -380,6 +384,41 @@ def _run_row(run: MonitorRun) -> dict[str, Any]:
     }
 
 
+def list_monitor_batches(
+    db: Session,
+    merchant_id: str,
+    tracer: Tracer | None = None,
+    batch_id: str = "",
+) -> dict[str, Any]:
+    started = perf_counter()
+    statement = select(MonitorBatch).where(MonitorBatch.merchant_id == merchant_id).order_by(MonitorBatch.created_at.desc())
+    if batch_id:
+        statement = statement.where(MonitorBatch.id == batch_id)
+    rows = list(db.scalars(statement.limit(20)).all())
+    batches = []
+    for row in rows:
+        runs = db.scalars(select(MonitorRun).where(MonitorRun.batch_id == row.id)).all()
+        succeeded = [run for run in runs if run.status == "succeeded"]
+        unconfigured = sum(1 for run in runs if run.status == "unconfigured")
+        batches.append(
+            {
+                "id": row.id,
+                "status": row.status,
+                "total": row.total,
+                "done": row.done,
+                "created_at": row.created_at.isoformat() if row.created_at else "",
+                "run_n": len(runs),
+                "succeeded_n": len(succeeded),
+                "unconfigured_n": unconfigured,
+                "web_succeeded_n": sum(1 for run in succeeded if run.web_search),
+            }
+        )
+    out = _ok({"batches": batches, "total": len(batches), "note": "只读已存批次。未配置不是未推荐。"})
+    if tracer:
+        tracer.tool("list_monitor_batches", {"merchant_id": merchant_id, "batch_id": batch_id}, out, started)
+    return out
+
+
 def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = None) -> dict[str, Any]:
     started = perf_counter()
     runs = db.scalars(select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)).all()
@@ -389,8 +428,14 @@ def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = 
     summary["unconfigured_n"] = unconfigured
     summary["data_quality"] = {
         "unconfigured_n": unconfigured,
-        "note": "unconfigured 不是「平台不推荐你」，只说明未配置或未获准调用。",
+        "valid_n": summary.get("valid_n") or 0,
+        "note": "unconfigured 不是「平台不推荐你」，只说明未配置或未获准调用。valid_n=0 也不是推荐率为 0。",
+        "visibility_available": summary.get("visibility_score") is not None,
     }
+    if summary.get("valid_n") == 0:
+        summary["visibility_score"] = None
+        summary["recommend_rate"] = None
+        summary["merchant_note"] = "暂无有效监测样本，不能写成未被推荐。"
     ids: list[str] = []
     succeeded = [run for run in runs if run.status == "succeeded"]
     if succeeded and tracer:
@@ -482,6 +527,8 @@ def invoke(db: Session, name: str, arguments: dict[str, Any], tracer: Tracer | N
         return get_crawl_status(db, merchant_id, tracer)
     if name == "list_questions":
         return list_questions(db, merchant_id, tracer)
+    if name == "list_monitor_batches":
+        return list_monitor_batches(db, merchant_id, tracer, str(arguments.get("batch_id") or ""))
     if name == "summarize_visibility":
         return summarize_visibility(db, merchant_id, tracer)
     if name == "paired_compare":

@@ -2,10 +2,11 @@
 
 ## 8.0.0
 
-DE-GEO：独立实现 Diagnose-then-Repair 思想（AgentGEO 论文思路，不复制无 LICENSE 仓库），接到见引已存诊断 / 双层供给 / 监测。S2G 风格规则 judge（sufficient、gaps、evidence_ids、uncertainty、next_action），有界缺口检索，结构化动作与 traces。IntentGEO P/Q 只作评测轴。`/optimize` 从示意改为工作台。加法迁移 `202611270020`。
+DE-GEO：独立实现 Diagnose-then-Repair 思想（AgentGEO 论文思路，不复制无 LICENSE 仓库），接到见引已存诊断 / 双层供给 / 监测。S2G 风格规则 judge（sufficient、gaps、evidence_ids、uncertainty、next_action），有界缺口检索，结构化动作与 traces。IntentGEO P/Q 只作评测轴。`/optimize` 默认商家级 GEO Agent（选商家+监测批次后自动分析），研究模式保留算法 traces。加法迁移 `202611270020`、`202612010021`。
 
 - 诊断 `jianyin-geo-tech-v1` 只读，不改权重。
-- 严格标签：`missing_site` / `crawl_gap` / `extract_gap` / `retrieve_gap` / `insufficient` / `unknown`。有限采集 ≠ 整站缺失。
+- 商家默认工作台：场景标签、双层摘录、事实核对、任务 A/B/C（官网优化 / 系统内修复 / 进一步调查）。P/Q 仅研究模式。未配置监测 ≠ 未被推荐；尚未采集 ≠ 质量 0。
+- 严格标签：`missing_site` / `crawl_gap` / `extract_gap` / `retrieve_gap` / `insufficient` / `unknown`。有限采集 ≠ 整站缺失。两层过阈值且事实成立记为已覆盖，不是「无法判定」。
 - 不训练大模型；特征行可导出。`GEO_SKIP_EMBED=1` 仍跳过 BGE。
 - 无密钥适配器保持 stub。DeepSeek 仍为离线对照。不自动改站。`semantic_edges` 仍为 0。
 - 实验夹具与 synthetic 故障；指标分 real_labeled / synthetic。禁止用同批重算冒充 GEO 提升。

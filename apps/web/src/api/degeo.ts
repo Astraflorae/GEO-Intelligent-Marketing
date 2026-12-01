@@ -4,17 +4,23 @@ export type DegeoGap = {
   category: string;
   target: string;
   slot: string;
+  kind?: string;
   description: string;
   label: string;
+  verdict?: string;
 };
 
 export type DegeoJudge = {
   sufficient: boolean;
   gaps: DegeoGap[];
   evidence_ids: string[];
-  uncertainty: { n?: number | null; crawl_bounded?: boolean; reason?: string; embed_skipped?: boolean };
+  uncertainty: { n?: number | null; crawl_bounded?: boolean; reason?: string; embed_skipped?: boolean; no_quality_score?: boolean };
   next_action: string;
   label: string;
+  verdict?: string;
+  merchant_headline?: string;
+  scene?: string;
+  scene_kind?: string;
   scores?: Record<string, number>;
   note?: string;
 };
@@ -27,11 +33,17 @@ export type DegeoAction = {
   layer: string;
   auto_publish: boolean;
   family: string;
+  abc?: string;
+  abc_label?: string;
+  stream?: string;
   cost: number;
   score?: number;
+  priority?: number;
   score_breakdown?: Record<string, number>;
   target_ids?: string[];
   human_only?: boolean;
+  title?: string;
+  scene?: string;
 };
 
 export type DegeoEvidence = {
@@ -43,6 +55,16 @@ export type DegeoEvidence = {
   excerpt: string;
   layer: string;
   score: number | null;
+};
+
+export type DegeoDoc = {
+  id: string;
+  table: string;
+  kind: string;
+  url: string;
+  excerpt?: string;
+  fact_supported?: boolean;
+  evidence_id?: string;
 };
 
 export type DegeoTrace = {
@@ -58,11 +80,15 @@ export type DegeoTrace = {
 export type DegeoRun = {
   id: string;
   merchant_id: string;
+  job_id?: string | null;
   merchant_name?: string;
   question_id: string | null;
   question_text: string;
   question_type?: string;
-  intent?: { intent_p: string; intent_q: string; intent_note?: string };
+  scene?: string;
+  verdict?: string;
+  merchant_headline?: string;
+  intent?: { intent_p: string; intent_q: string; intent_note?: string; scene?: string; scene_kind?: string };
   status: string;
   method: string;
   engine_version: string;
@@ -73,6 +99,7 @@ export type DegeoRun = {
     rule_version?: string;
     disclaimer?: string;
     score?: number | null;
+    quality_available?: boolean;
     checks?: Array<{ id: string; key: string; title: string; status: string; score: number; max_score: number; suggestion?: string }>;
     exposure?: Record<string, unknown>;
     agentgeo_baseline?: { stage: string; cause: string; note: string; not_a_reproduction: boolean };
@@ -87,10 +114,17 @@ export type DegeoRun = {
     site_n: number;
     kb_n: number;
     embed_skipped?: boolean;
+    fact_site?: boolean;
+    fact_kb?: boolean;
+    scene?: string;
+    scene_kind?: string;
+    no_supply?: boolean;
+    site_doc?: DegeoDoc | null;
+    kb_doc?: DegeoDoc | null;
   };
   gaps: DegeoGap[];
   actions: DegeoAction[];
-  tasks?: Array<{ type: string; claim: string; evidence_ids: string[] }>;
+  tasks?: Array<{ type: string; abc?: string; title?: string; claim: string; evidence_ids: string[]; stream?: string; priority?: number; scene?: string }>;
   traces: DegeoTrace[];
   evidence: DegeoEvidence[];
   snapshot: { visibility_before?: number | null; visibility_after?: number | null; geo_uplift?: number | null; note?: string };
@@ -112,6 +146,50 @@ export type DegeoSession = {
   session_traces: DegeoTrace[];
 };
 
+export type DegeoTask = {
+  id: string;
+  merchant_id: string;
+  job_id: string | null;
+  abc: string;
+  abc_label: string;
+  action_type: string;
+  scene: string;
+  title: string;
+  description: string;
+  consumer_need: string;
+  monitor_note: string;
+  suggested_fix: string;
+  target: string;
+  priority: number;
+  rationale: string;
+  verify_later: string;
+  status: string;
+  status_label: string;
+  evidence: string[];
+  geo_uplift: null;
+  effect_claimed: boolean;
+};
+
+export type DegeoJob = {
+  id: string;
+  merchant_id: string;
+  batch_id: string | null;
+  status: string;
+  current_step: string;
+  pipeline: Array<{ index: number; name: string; status: string; detail: string }>;
+  total: number;
+  done: number;
+  failed: number;
+  progress: number;
+  report: Record<string, unknown>;
+  error_message: string;
+  engine_version: string;
+  auto_publish: boolean;
+  live_api: boolean;
+  geo_uplift: null;
+  ok?: boolean;
+};
+
 function request<T>(path: string, init?: RequestInit) {
   return apiRequest<T>(path, init, "优化引擎请求没有完成。");
 }
@@ -121,17 +199,48 @@ export function degeoMeta() {
     engine_version: string;
     paper_note: string;
     gap_labels: Array<{ id: string; help: string }>;
+    scenes: string[];
+    abc: Record<string, string>;
+    pipeline: string[];
     auto_publish: boolean;
     live_api: boolean;
     training: boolean;
     reproduction: boolean;
     semantic_edges: number;
     weights_frozen: string;
+    default_mode: string;
   }>("/api/degeo/meta");
 }
 
 export function runDegeo(body: { merchant_id: string; question_id?: string; question?: string; method?: string }) {
   return request<DegeoSession>("/api/degeo/run", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function startDegeoJob(body: { merchant_id: string; batch_id?: string; wait?: boolean }) {
+  return request<DegeoJob>("/api/degeo/jobs", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function listDegeoJobs(merchantId: string) {
+  const query = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : "";
+  return request<DegeoJob[]>(`/api/degeo/jobs${query}`);
+}
+
+export function getDegeoJob(id: string) {
+  return request<DegeoJob>(`/api/degeo/jobs/${id}`);
+}
+
+export function cancelDegeoJob(id: string) {
+  return request<DegeoJob>(`/api/degeo/jobs/${id}/cancel`, { method: "POST" });
+}
+
+export function listDegeoTasks(merchantId: string, jobId?: string) {
+  const query = new URLSearchParams({ merchant_id: merchantId });
+  if (jobId) query.set("job_id", jobId);
+  return request<DegeoTask[]>(`/api/degeo/tasks?${query.toString()}`);
+}
+
+export function patchDegeoTask(id: string, status: string) {
+  return request<DegeoTask>(`/api/degeo/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
 
 export function listDegeoRuns(merchantId: string) {

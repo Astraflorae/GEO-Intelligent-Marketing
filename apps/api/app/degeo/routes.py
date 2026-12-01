@@ -13,9 +13,22 @@ from app.db import get_db
 from app.degeo import ENGINE_VERSION, PAPER_NOTE
 from app.degeo.features import export_rows
 from app.degeo.intent import label_intent
-from app.degeo.labels import ACTION_TYPES, GAP_HELP, GAP_LABELS, METHOD_DEGEO, NEXT_ACTIONS
+from app.degeo.jobs import cancel_job, get_job, list_jobs, start_job
+from app.degeo.labels import (
+    ABC_LABEL,
+    ACTION_TYPES,
+    GAP_HELP,
+    GAP_LABELS,
+    MERCHANT_VERDICT,
+    METHOD_DEGEO,
+    NEXT_ACTIONS,
+    TASK_STATUS,
+)
 from app.degeo.experiments.runner import cleanup_fixture_merchants, run_suite
 from app.degeo.planner import run_merchant
+from app.degeo.report import PIPELINE
+from app.degeo.scenes import SCENES
+from app.degeo.tasks import list_tasks, set_status
 from app.degeo.tools import TOOL_NAMES, invoke
 from app.models import DegeoRun, Merchant
 
@@ -30,11 +43,22 @@ class RunIn(BaseModel):
     persist: bool = True
 
 
+class JobIn(BaseModel):
+    merchant_id: UUID
+    batch_id: UUID | None = None
+    wait: bool = False
+
+
+class TaskStatusIn(BaseModel):
+    status: str
+
+
 class ToolIn(BaseModel):
     merchant_id: UUID | None = None
     question: str = ""
     layer: str = "fused"
     run_id: str = ""
+    batch_id: str = ""
 
 
 class ExperimentIn(BaseModel):
@@ -43,16 +67,23 @@ class ExperimentIn(BaseModel):
 
 
 def _run_out(row: DegeoRun) -> dict:
+    judge = row.judge or {}
     return {
         "id": row.id,
         "merchant_id": row.merchant_id,
+        "job_id": row.job_id,
         "question_id": row.question_id,
         "question_text": row.question_text,
         "status": row.status,
         "method": row.method,
         "engine_version": row.engine_version,
-        "judge": row.judge,
+        "scene": row.scene or judge.get("scene") or "",
+        "verdict": row.verdict or judge.get("verdict") or "",
+        "merchant_headline": judge.get("merchant_headline") or "",
+        "intent": row.intent or {},
+        "judge": judge,
         "diagnosis": row.diagnosis,
+        "dual_evidence": row.dual or {},
         "actions": row.actions,
         "traces": row.traces,
         "gaps": row.gaps,
@@ -65,6 +96,7 @@ def _run_out(row: DegeoRun) -> dict:
         "auto_publish": False,
         "live_api": False,
         "semantic_edges": 0,
+        "geo_uplift": None,
     }
 
 
@@ -77,12 +109,18 @@ def meta() -> dict:
         "actions": ACTION_TYPES,
         "next_actions": NEXT_ACTIONS,
         "tools": TOOL_NAMES,
+        "scenes": list(SCENES),
+        "abc": ABC_LABEL,
+        "verdicts": MERCHANT_VERDICT,
+        "pipeline": list(PIPELINE),
+        "task_status": TASK_STATUS,
         "auto_publish": False,
         "live_api": False,
         "weights_frozen": "jianyin-geo-tech-v1",
         "semantic_edges": 0,
         "training": False,
         "reproduction": False,
+        "default_mode": "merchant",
     }
 
 
@@ -104,6 +142,52 @@ def create_run(body: RunIn, db: Session = Depends(get_db)) -> dict:
     if not result.get("ok"):
         raise HTTPException(status_code=404, detail=result.get("error") or "无法运行 DE-GEO。")
     return result
+
+
+@router.post("/jobs")
+def create_job(body: JobIn, db: Session = Depends(get_db)) -> dict:
+    result = start_job(db, str(body.merchant_id), str(body.batch_id) if body.batch_id else None, wait=body.wait)
+    if not result.get("ok"):
+        raise HTTPException(status_code=404, detail=result.get("error") or "无法开始智能优化。")
+    return result
+
+
+@router.get("/jobs")
+def jobs(merchant_id: UUID | None = None, limit: int = 20, db: Session = Depends(get_db)) -> list[dict]:
+    if limit < 1 or limit > 50:
+        raise HTTPException(status_code=422, detail="一次最多 50 条。")
+    return list_jobs(db, str(merchant_id) if merchant_id else None, limit)
+
+
+@router.get("/jobs/{job_id}")
+def job_detail(job_id: UUID, db: Session = Depends(get_db)) -> dict:
+    row = get_job(db, str(job_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="没有这条优化任务。")
+    return row
+
+
+@router.post("/jobs/{job_id}/cancel")
+def job_cancel(job_id: UUID, db: Session = Depends(get_db)) -> dict:
+    row = cancel_job(db, str(job_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="没有这条优化任务。")
+    return get_job(db, str(job_id)) or {"ok": False}
+
+
+@router.get("/tasks")
+def tasks(merchant_id: UUID, job_id: UUID | None = None, db: Session = Depends(get_db)) -> list[dict]:
+    return list_tasks(db, str(merchant_id), str(job_id) if job_id else None)
+
+
+@router.patch("/tasks/{task_id}")
+def task_status(task_id: UUID, body: TaskStatusIn, db: Session = Depends(get_db)) -> dict:
+    if body.status not in TASK_STATUS:
+        raise HTTPException(status_code=422, detail="未知任务状态。")
+    row = set_status(db, str(task_id), body.status)
+    if row is None:
+        raise HTTPException(status_code=404, detail="没有这条优化事项。")
+    return row
 
 
 @router.get("/runs")
@@ -131,6 +215,7 @@ def call_tool(name: str, body: ToolIn, db: Session = Depends(get_db)) -> dict:
         "question": body.question,
         "layer": body.layer,
         "run_id": body.run_id,
+        "batch_id": body.batch_id,
     }
     result = invoke(db, name, arguments)
     if result.get("error") == "unknown_tool":

@@ -12,34 +12,15 @@ from typing import Any
 from app.degeo.labels import (
     GAP_LABELS,
     MAX_GAP_RETRIEVE,
+    MERCHANT_VERDICT,
     NEXT_ACTIONS,
     S2G_CATEGORIES,
     TAU_KB,
     TAU_RETRIEVE,
     TAU_SITE,
 )
+from app.degeo.scenes import detect_scene
 from app.knowledge.limits import MAX_PAGES
-from app.retrieval.query_processor import process_query
-
-SLOT_HINTS = (
-    ("price", "价格", "attribute"),
-    ("hours", "营业时间", "attribute"),
-    ("address", "地址", "attribute"),
-    ("product", "产品", "entity"),
-    ("contact", "电话", "attribute"),
-)
-
-
-def _slot(question: str) -> tuple[str, str]:
-    folded = (question or "").casefold()
-    for key, cue, category in SLOT_HINTS:
-        if cue in folded:
-            return key, category
-    processed = process_query(question or "", [])
-    if processed.kind_hints:
-        kind = processed.kind_hints[0]
-        return kind, "attribute" if kind in {"hours", "address", "contact", "products"} else "entity"
-    return "topic", "other"
 
 
 def classify_gap(
@@ -57,23 +38,52 @@ def classify_gap(
     kb_n = int(dual.get("kb_n") or 0)
     m_site = float(dual.get("match_site_score") or 0)
     m_kb = float(dual.get("match_kb_score") or 0)
+    requires_fact = bool(dual.get("requires_fact"))
+    fact_site = bool(dual.get("fact_site"))
+    fact_kb = bool(dual.get("fact_kb"))
 
     never_crawled = status in {"never", ""} and site_n == 0
     crawl_failed = status in {"failed", "cancelled"} and pages_ok == 0 and site_n == 0
     completed_empty = status == "completed" and pages_ok == 0 and site_n == 0
     if never_crawled or crawl_failed:
         return "crawl_gap"
-    if completed_empty and m_kb < tau_kb:
+    if completed_empty and m_kb < tau_kb and not fact_kb:
         return "crawl_gap"
 
-    if m_site >= tau_site and retrieve_score < tau_retrieve:
+    site_ok = fact_site if requires_fact else m_site >= tau_site
+    kb_ok = fact_kb if requires_fact else m_kb >= tau_kb
+    if requires_fact and m_site >= tau_site and not fact_site:
+        site_ok = False
+    if requires_fact and m_kb >= tau_kb and not fact_kb:
+        kb_ok = False
+
+    if site_ok and kb_ok and retrieve_score < tau_retrieve:
         return "retrieve_gap"
-    if m_site >= tau_site and m_kb < tau_kb:
+    if site_ok and not kb_ok:
         return "extract_gap"
-    if m_site < tau_site:
+    if not site_ok and kb_ok:
         return "missing_site"
-    if m_kb < tau_kb:
-        return "extract_gap"
+    if not site_ok and not kb_ok:
+        if m_site >= tau_site or m_kb >= tau_kb:
+            return "insufficient"
+        return "missing_site" if site_n else "insufficient"
+    return "unknown"
+
+
+def _verdict(label: str, dual: dict[str, Any], retrieve_score: float, tau_retrieve: float) -> str:
+    if label == "crawl_gap" or dual.get("no_supply"):
+        return "crawl_gap"
+    if label == "unknown" and (dual.get("fact_site") or not dual.get("requires_fact")) and (
+        dual.get("fact_kb") or not dual.get("requires_fact")
+    ):
+        if float(dual.get("match_site_score") or 0) >= float(dual.get("tau_site") or TAU_SITE) and float(
+            dual.get("match_kb_score") or 0
+        ) >= float(dual.get("tau_kb") or TAU_KB):
+            return "covered"
+    if label == "insufficient" and (dual.get("match_site_score") or 0) >= (dual.get("tau_site") or TAU_SITE):
+        return "theme_only"
+    if label in MERCHANT_VERDICT:
+        return label
     return "unknown"
 
 
@@ -89,8 +99,11 @@ def judge(
     tau_site: float = TAU_SITE,
     tau_kb: float = TAU_KB,
     tau_retrieve: float = TAU_RETRIEVE,
+    question_type: str = "",
 ) -> dict[str, Any]:
-    slot, category = _slot(question)
+    scene = detect_scene(question, question_type)
+    slot = dual.get("scene_kind") or scene.kind
+    category = scene.category
     label = classify_gap(
         crawl=crawl, dual=dual, retrieve_score=retrieve_score, tau_site=tau_site, tau_kb=tau_kb, tau_retrieve=tau_retrieve
     )
@@ -98,17 +111,23 @@ def judge(
     m_kb = float(dual.get("match_kb_score") or 0)
     evidence_ids = list(dict.fromkeys([*(dual.get("evidence_ids") or []), *retrieve_ids]))
     crawl_bounded = bool(crawl.get("bounded")) or bool(crawl.get("hit_page_cap"))
+    verdict = _verdict(label, dual, retrieve_score, tau_retrieve)
     uncertainty = {
         "n": monitor_valid_n,
         "crawl_bounded": crawl_bounded,
         "max_pages": crawl.get("max_pages") or MAX_PAGES,
         "embed_skipped": bool(dual.get("embed_skipped")),
         "reason": "",
+        "no_quality_score": bool(dual.get("no_supply") or label == "crawl_gap"),
     }
     if crawl_bounded and label == "missing_site":
         uncertainty["reason"] = "只根据已爬子集判定 missing_site，不能推出整站没有该内容。"
     elif label == "crawl_gap":
-        uncertainty["reason"] = "采集未提供可用官网正文。有限页数上限不是整站缺失。"
+        uncertainty["reason"] = "暂无可用证据。尚未采集不等于官网质量为 0，也不是整站缺失。"
+    elif verdict == "covered":
+        uncertainty["reason"] = "两层均过阈值且事实可核对。不是无法判定。"
+    elif verdict == "theme_only":
+        uncertainty["reason"] = "匹配分只说明主题相近，不能当成事实已支持。"
     elif not evidence_ids:
         uncertainty["reason"] = "没有可回指的证据行。"
 
@@ -121,9 +140,12 @@ def judge(
     elif label in {"crawl_gap", "extract_gap", "missing_site"}:
         next_action = "act" if crawl.get("status") in {"never", "failed", "cancelled", "completed"} else "abstain"
         sufficient = bool(crawl.get("job_id") or dual.get("kb_n") or dual.get("site_n"))
-    elif m_site >= tau_site or m_kb >= tau_kb:
+    elif verdict == "covered":
         next_action = "diagnose"
         sufficient = bool(evidence_ids)
+    elif m_site >= tau_site or m_kb >= tau_kb:
+        next_action = "diagnose"
+        sufficient = bool(evidence_ids) and label != "insufficient"
     else:
         next_action = "abstain"
         sufficient = False
@@ -131,6 +153,7 @@ def judge(
             label = "unknown"
         if not evidence_ids:
             label = "insufficient"
+            verdict = "insufficient"
 
     if next_action not in NEXT_ACTIONS:
         next_action = "abstain"
@@ -138,7 +161,7 @@ def judge(
         category = "other"
 
     gaps: list[dict[str, Any]] = []
-    if not (m_site >= tau_site and m_kb >= tau_kb and retrieve_score >= tau_retrieve):
+    if verdict != "covered":
         target = ""
         doc = dual.get("site_doc") or dual.get("kb_doc") or {}
         if isinstance(doc, dict):
@@ -148,8 +171,10 @@ def judge(
                 "category": category,
                 "target": target,
                 "slot": slot,
-                "description": GAP_LABELS and _describe(label, m_site, m_kb, retrieve_score),
+                "kind": dual.get("site_kind") or dual.get("kb_kind") or scene.kind,
+                "description": _describe(label, m_site, m_kb, retrieve_score, verdict, scene.label),
                 "label": label,
+                "verdict": verdict,
             }
         )
 
@@ -159,8 +184,13 @@ def judge(
         sufficient = False
         next_action = "abstain"
         label = "insufficient"
+        verdict = "insufficient"
         if gaps:
             gaps[0]["label"] = "insufficient"
+
+    merchant_headline = MERCHANT_VERDICT.get(verdict) or MERCHANT_VERDICT["unknown"]
+    if label == "crawl_gap":
+        merchant_headline = MERCHANT_VERDICT["no_evidence"]
 
     return {
         "sufficient": bool(sufficient),
@@ -169,6 +199,10 @@ def judge(
         "uncertainty": uncertainty,
         "next_action": next_action,
         "label": label,
+        "verdict": verdict,
+        "merchant_headline": merchant_headline,
+        "scene": scene.label,
+        "scene_kind": scene.kind,
         "scores": {
             "match_site": m_site,
             "match_kb": m_kb,
@@ -176,12 +210,14 @@ def judge(
             "tau_site": tau_site,
             "tau_kb": tau_kb,
             "tau_retrieve": tau_retrieve,
+            "fact_site": 1.0 if dual.get("fact_site") else 0.0,
+            "fact_kb": 1.0 if dual.get("fact_kb") else 0.0,
         },
         "max_gap_retrieve": MAX_GAP_RETRIEVE,
         "schema": "jianyin-s2g-rules-v1",
-        "note": "规则版 sufficiency/gap，不是 S2G-RAG LoRA 复现。",
+        "note": "规则版 sufficiency/gap，不是 S2G-RAG LoRA 复现。两层过阈值且事实成立=已覆盖，不是无法判定。",
     }
 
 
-def _describe(label: str, m_site: float, m_kb: float, retrieve: float) -> str:
-    return f"{label}：m_site={m_site:.2f} m_kb={m_kb:.2f} retrieve={retrieve:.2f}"
+def _describe(label: str, m_site: float, m_kb: float, retrieve: float, verdict: str, scene: str) -> str:
+    return f"{scene} · {verdict}/{label}：m_site={m_site:.2f} m_kb={m_kb:.2f} retrieve={retrieve:.2f}"

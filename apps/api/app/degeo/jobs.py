@@ -1,0 +1,398 @@
+"""Merchant auto-analysis jobs. Bounded question concurrency. Conditional tools."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from threading import Lock
+from typing import Any
+from uuid import uuid4
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
+
+from app.db import SessionLocal
+from app.degeo import ENGINE_VERSION
+from app.degeo.labels import MAX_CONCURRENT_QUESTIONS, MAX_JOB_QUESTIONS, METHOD_DEGEO
+from app.degeo.planner import persist, plan_one
+from app.degeo.report import PIPELINE, build_report
+from app.degeo.tasks import list_tasks, upsert_from_run
+from app.degeo.tools import (
+    get_crawl_status,
+    get_diagnosis,
+    get_merchant,
+    get_run_excerpt,
+    list_knowledge,
+    list_monitor_batches,
+    list_questions,
+    paired_compare_tool,
+    summarize_visibility,
+)
+from app.degeo.traces import Tracer
+from app.models import DegeoJob, Merchant, MonitorBatch, MonitorRun
+
+_lock = Lock()
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _pipeline_init() -> list[dict[str, Any]]:
+    return [{"index": i + 1, "name": name, "status": "pending", "detail": ""} for i, name in enumerate(PIPELINE)]
+
+
+def _mark(pipeline: list[dict[str, Any]], index: int, status: str, detail: str = "") -> None:
+    if 0 <= index < len(pipeline):
+        pipeline[index]["status"] = status
+        pipeline[index]["detail"] = detail
+
+
+def _job_out(row: DegeoJob) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "merchant_id": row.merchant_id,
+        "batch_id": row.batch_id,
+        "status": row.status,
+        "current_step": row.current_step,
+        "pipeline": row.pipeline or [],
+        "total": row.total,
+        "done": row.done,
+        "failed": row.failed,
+        "progress": 0 if not row.total else round(row.done / row.total, 3),
+        "report": row.report or {},
+        "error_message": row.error_message,
+        "engine_version": row.engine_version,
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+        "started_at": row.started_at.isoformat() if row.started_at else "",
+        "finished_at": row.finished_at.isoformat() if row.finished_at else "",
+        "auto_publish": False,
+        "live_api": False,
+        "geo_uplift": None,
+        "ok": True,
+    }
+
+
+def create_job(db: Session, merchant_id: str, batch_id: str | None = None) -> DegeoJob:
+    row = DegeoJob(
+        id=str(uuid4()),
+        merchant_id=merchant_id,
+        batch_id=batch_id or None,
+        status="queued",
+        current_step="queued",
+        pipeline=_pipeline_init(),
+        engine_version=ENGINE_VERSION,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def cancel_job(db: Session, job_id: str) -> DegeoJob | None:
+    row = db.get(DegeoJob, job_id)
+    if row is None:
+        return None
+    if row.status in {"completed", "failed", "cancelled"}:
+        return row
+    row.status = "cancelling" if row.status == "running" else "cancelled"
+    if row.status == "cancelled":
+        row.finished_at = _now()
+        row.current_step = "cancelled"
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _is_cancel(db: Session, job_id: str) -> bool:
+    row = db.get(DegeoJob, job_id)
+    return row is None or row.status in {"cancelling", "cancelled"}
+
+
+def _questions_for_job(db: Session, merchant_id: str, batch_id: str | None) -> list[dict[str, Any]]:
+    listed = list_questions(db, merchant_id, None)
+    rows = list(listed.get("questions") or [])
+    if batch_id:
+        run_qids = {
+            run.question_id
+            for run in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all()
+            if run.question_id
+        }
+        texts = {
+            run.prompt_text
+            for run in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all()
+        }
+        filtered = [row for row in rows if row.get("id") in run_qids]
+        if not filtered:
+            filtered = [row for row in rows if row.get("text") in texts]
+        rows = filtered or rows
+    return rows[:MAX_JOB_QUESTIONS]
+
+
+def _analyze_question(
+    merchant_id: str,
+    question: dict[str, Any],
+    merchant: dict[str, Any],
+    diagnosis: dict[str, Any],
+    crawl: dict[str, Any],
+    knowledge: dict[str, Any],
+    visibility: dict[str, Any],
+    job_id: str,
+    has_supply: bool,
+    has_monitor: bool,
+) -> dict[str, Any]:
+    db = SessionLocal()
+    try:
+        if _is_cancel(db, job_id):
+            return {"cancelled": True, "question_text": question.get("text")}
+        tracer = Tracer()
+        payload = plan_one(
+            db,
+            merchant_id,
+            question,
+            merchant=merchant,
+            diagnosis=diagnosis,
+            crawl=crawl,
+            knowledge=knowledge,
+            visibility=visibility,
+            method=METHOD_DEGEO,
+            tracer=tracer,
+            job_id=job_id,
+            enable_search=has_supply,
+            enable_exposure=has_monitor,
+        )
+        persist(db, payload)
+        upsert_from_run(db, payload, job_id)
+        return payload
+    except Exception as exc:  # noqa: BLE001 — per-question failure must not kill the job
+        db.rollback()
+        return {"failed": True, "question_text": question.get("text"), "error": str(exc)[:240]}
+    finally:
+        db.close()
+
+
+def execute_job(job_id: str) -> dict[str, Any]:
+    db = SessionLocal()
+    try:
+        job = db.get(DegeoJob, job_id)
+        if job is None:
+            return {"ok": False, "error": "任务不存在。"}
+        if job.status == "cancelled":
+            return _job_out(job)
+        job.status = "running"
+        job.started_at = _now()
+        job.current_step = PIPELINE[0]
+        pipeline = list(job.pipeline or _pipeline_init())
+        db.commit()
+        merchant_id = job.merchant_id
+        batch_id = job.batch_id
+        tools_used: list[str] = []
+        tracer = Tracer()
+
+        merchant = get_merchant(db, merchant_id, tracer)
+        tools_used.append("get_merchant")
+        _mark(pipeline, 0, "done", merchant.get("name") or "")
+        if not merchant.get("ok"):
+            job.status = "failed"
+            job.error_message = merchant.get("detail") or "商家不存在。"
+            job.pipeline = pipeline
+            job.finished_at = _now()
+            db.commit()
+            return _job_out(job)
+
+        diagnosis = get_diagnosis(db, merchant_id, tracer)
+        tools_used.append("get_diagnosis")
+        _mark(pipeline, 1, "done" if diagnosis.get("ok") else "skipped", diagnosis.get("detail") or "已读只读报告" if diagnosis.get("ok") else "没有已完成诊断，跳过。")
+
+        crawl = get_crawl_status(db, merchant_id, tracer)
+        tools_used.append("get_crawl_status")
+        knowledge = {"ok": True, "item_total": 0, "passages": 0, "items": []}
+        if crawl.get("library_id"):
+            knowledge = list_knowledge(db, merchant_id, tracer)
+            tools_used.append("list_knowledge")
+        _mark(pipeline, 2, "done", crawl.get("note") or "")
+
+        batches = list_monitor_batches(db, merchant_id, tracer, batch_id or "")
+        tools_used.append("list_monitor_batches")
+        questions = _questions_for_job(db, merchant_id, batch_id)
+        visibility = summarize_visibility(db, merchant_id, tracer) if questions or batches.get("total") else {"ok": True, "valid_n": 0, "visibility_score": None, "unconfigured_n": 0}
+        if questions or batches.get("total"):
+            tools_used.append("summarize_visibility")
+        _mark(pipeline, 3, "done" if visibility.get("total") else "skipped", "无监测批次则跳过。" if not visibility.get("total") else f"valid_n={visibility.get('valid_n')}")
+
+        excerpts: list[dict[str, Any]] = []
+        paired = {"ok": False, "paired_n": 0, "note": "未比较。"}
+        web_runs = list(
+            db.scalars(
+                select(MonitorRun).where(
+                    MonitorRun.merchant_id == merchant_id,
+                    MonitorRun.status == "succeeded",
+                    MonitorRun.web_search.is_(True),
+                )
+            ).all()
+        )
+        if batch_id:
+            web_runs = [run for run in web_runs if run.batch_id == batch_id]
+        if web_runs:
+            for run in web_runs[:6]:
+                excerpts.append(get_run_excerpt(db, run.id, tracer))
+            tools_used.append("get_run_excerpt")
+            paired = paired_compare_tool(db, merchant_id, tracer)
+            tools_used.append("paired_compare")
+            _mark(pipeline, 4, "done", f"联网 succeeded {len(web_runs)} 条。")
+        else:
+            _mark(pipeline, 4, "skipped", "没有联网 succeeded 样本，不调用摘录/对照。")
+
+        valid_n = int(visibility.get("valid_n") or 0)
+        if valid_n:
+            _mark(pipeline, 5, "done", "只根据 succeeded 计算提及/推荐/引用，未配置不计入。")
+        else:
+            _mark(pipeline, 5, "skipped", "没有有效监测，不能写成品牌未被推荐。")
+
+        job.pipeline = list(pipeline)
+        flag_modified(job, "pipeline")
+        job.total = max(len(questions), 1) if questions else 0
+        job.done = 0
+        job.failed = 0
+        job.current_step = PIPELINE[6]
+        db.commit()
+
+        has_supply = int(knowledge.get("item_total") or 0) > 0 or int(knowledge.get("passages") or 0) > 0 or int(crawl.get("pages_ok") or 0) > 0
+        has_monitor = valid_n > 0 or int(visibility.get("unconfigured_n") or 0) > 0
+        payloads: list[dict[str, Any]] = []
+
+        if _is_cancel(db, job_id):
+            job.status = "cancelled"
+            job.finished_at = _now()
+            job.current_step = "cancelled"
+            db.commit()
+            return _job_out(job)
+
+        _mark(pipeline, 6, "running", f"{len(questions)} 条场景，并发≤{MAX_CONCURRENT_QUESTIONS}")
+        job.pipeline = list(pipeline)
+        flag_modified(job, "pipeline")
+        db.commit()
+
+        if questions:
+            workers = min(MAX_CONCURRENT_QUESTIONS, len(questions))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = [
+                    pool.submit(
+                        _analyze_question,
+                        merchant_id,
+                        question,
+                        merchant,
+                        diagnosis,
+                        crawl,
+                        knowledge,
+                        visibility,
+                        job_id,
+                        has_supply,
+                        has_monitor,
+                    )
+                    for question in questions
+                ]
+                for future in as_completed(futures):
+                    if _is_cancel(db, job_id):
+                        for pending in futures:
+                            pending.cancel()
+                        break
+                    result = future.result()
+                    with _lock:
+                        job = db.get(DegeoJob, job_id)
+                        if job is None:
+                            break
+                        if result.get("cancelled"):
+                            continue
+                        if result.get("failed"):
+                            job.failed = int(job.failed or 0) + 1
+                        else:
+                            payloads.append(result)
+                        job.done = int(job.done or 0) + 1
+                        job.current_step = f"场景 {job.done}/{job.total}"
+                        db.commit()
+
+        job = db.get(DegeoJob, job_id)
+        assert job is not None
+        if job.status == "cancelling":
+            _mark(pipeline, 6, "cancelled", "用户取消。")
+            job.status = "cancelled"
+            job.pipeline = list(pipeline)
+            flag_modified(job, "pipeline")
+            job.finished_at = _now()
+            job.current_step = "cancelled"
+            db.commit()
+            return _job_out(job)
+
+        _mark(pipeline, 6, "done", f"完成 {len(payloads)} 条")
+        _mark(pipeline, 7, "done", "sufficiency / 事实核对 / 摘录")
+        _mark(pipeline, 8, "done", "条件工具，不是每次全量调用")
+        tasks = []
+        tasks = list_tasks(db, merchant_id, job_id)
+        _mark(pipeline, 9, "done", f"合并后 {len(tasks)} 条任务")
+        report = build_report(
+            merchant=merchant,
+            crawl=crawl,
+            knowledge=knowledge,
+            diagnosis=diagnosis,
+            visibility=visibility,
+            paired=paired,
+            runs=payloads,
+            tasks=tasks,
+            excerpts=excerpts,
+            pipeline=pipeline,
+            tools_used=tools_used,
+        )
+        job.report = dict(report)
+        flag_modified(job, "report")
+        job.pipeline = list(pipeline)
+        flag_modified(job, "pipeline")
+        job.status = "completed"
+        job.current_step = "completed"
+        job.finished_at = _now()
+        db.commit()
+        return _job_out(job)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        job = db.get(DegeoJob, job_id)
+        if job is not None:
+            job.status = "failed"
+            job.error_message = str(exc)[:400]
+            job.finished_at = _now()
+            db.commit()
+            return _job_out(job)
+        return {"ok": False, "error": str(exc)[:400]}
+    finally:
+        db.close()
+
+
+def get_job(db: Session, job_id: str) -> dict[str, Any] | None:
+    row = db.get(DegeoJob, job_id)
+    if row is None:
+        return None
+    return _job_out(row)
+
+
+def list_jobs(db: Session, merchant_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+    statement = select(DegeoJob).order_by(DegeoJob.created_at.desc()).limit(limit)
+    if merchant_id:
+        statement = statement.where(DegeoJob.merchant_id == merchant_id)
+    return [_job_out(row) for row in db.scalars(statement).all()]
+
+
+def start_job(db: Session, merchant_id: str, batch_id: str | None = None, wait: bool = False) -> dict[str, Any]:
+    merchant = db.get(Merchant, merchant_id)
+    if merchant is None:
+        return {"ok": False, "error": "商家不存在。"}
+    if batch_id:
+        batch = db.get(MonitorBatch, batch_id)
+        if batch is None or batch.merchant_id != merchant_id:
+            return {"ok": False, "error": "监测批次不存在或不属于该商家。"}
+    row = create_job(db, merchant_id, batch_id)
+    if wait:
+        return execute_job(row.id)
+    import threading
+
+    threading.Thread(target=execute_job, args=(row.id,), daemon=True).start()
+    return {**_job_out(row), "ok": True}

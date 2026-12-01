@@ -47,15 +47,22 @@ def diagnose_exposure(
     recommend_n = sum(1 for row in rows if row.get("positive"))
     valid_n = len(succeeded)
     observation = "no_succeeded_runs"
+    merchant_observation = "暂无有效监测样本，不能写成品牌未被推荐。"
     if valid_n:
         if mention_n == 0:
             observation = "not_mentioned"
+            merchant_observation = "有效监测里尚未提到该品牌。这不是官网质量为 0。"
         elif cite_n == 0:
             observation = "mentioned_not_cited"
+            merchant_observation = "被提到但没有引用官网。"
         elif recommend_n == 0:
             observation = "mentioned_not_recommended"
+            merchant_observation = "被提到但没有明确推荐。"
         else:
             observation = "mentioned_and_cited"
+            merchant_observation = "有效监测里已提及并引用。"
+    elif unconfigured:
+        merchant_observation = "监测平台未配置。unconfigured 不是「平台不推荐你」。"
     data_quality = []
     if unconfigured:
         data_quality.append("unconfigured_not_a_negative_recommend")
@@ -63,6 +70,8 @@ def diagnose_exposure(
         data_quality.append("failed_excluded_from_rates")
     if valid_n < N_MIN_MONITOR:
         data_quality.append("valid_n_below_n_min")
+    if valid_n == 0:
+        data_quality.append("no_valid_runs_not_a_zero_quality")
     ids: list[str] = []
     if tracer and succeeded:
         eid = tracer.add_evidence(
@@ -83,6 +92,7 @@ def diagnose_exposure(
         "cite_n": cite_n,
         "recommend_n": recommend_n,
         "observation": observation,
+        "merchant_observation": merchant_observation,
         "cause": "unknown" if observation in {"not_mentioned", "mentioned_not_cited"} else "",
         "invented_ge_cause": False,
         "forbidden_causes": sorted(GE_INTERNAL_CAUSES),

@@ -8,7 +8,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.degeo.facts import excerpt_window, scene_fact_supported
 from app.degeo.labels import TAU_KB, TAU_SITE
+from app.degeo.scenes import Scene, detect_scene
 from app.degeo.similarity import sim, skip_embed
 from app.degeo.traces import Tracer
 from app.models import KnowledgeItem, KnowledgeLibrary, PagePassage
@@ -107,11 +109,32 @@ def load_kb_docs(db: Session, merchant_id: str) -> list[Doc]:
     return docs
 
 
-def best_match(query: str, docs: list[Doc], query_vec: list[float] | None, tau: float) -> LayerMatch:
+def _kind_adjust(value: float, wanted_kind: str, item_kind: str, content: str) -> float:
+    adjusted = value
+    if wanted_kind and item_kind == wanted_kind:
+        adjusted = min(1.0, adjusted + 0.22)
+    elif wanted_kind == "contact" and item_kind in {"products", "hours", "faq"}:
+        adjusted = max(0.0, adjusted - 0.4)
+    elif wanted_kind == "products" and item_kind == "contact":
+        adjusted = max(0.0, adjusted - 0.25)
+    if wanted_kind and scene_fact_supported(Scene(wanted_kind, "", "attribute", True), content):
+        adjusted = min(1.0, adjusted + 0.12)
+    return adjusted
+
+
+def best_match(
+    query: str,
+    docs: list[Doc],
+    query_vec: list[float] | None,
+    tau: float,
+    wanted_kind: str = "",
+) -> LayerMatch:
     best: Doc | None = None
     score = 0.0
     for doc in docs:
         value = sim(query, doc.content, query_vec, doc.vector)
+        item_kind = str((doc.extra or {}).get("item_kind") or "")
+        value = _kind_adjust(value, wanted_kind, item_kind, doc.content)
         if value > score:
             score = value
             best = doc
@@ -124,6 +147,22 @@ def query_vector(question: str) -> list[float] | None:
     return embed_query(question)
 
 
+def _doc_payload(match: LayerMatch, scene: Scene) -> dict[str, Any] | None:
+    if match.doc is None:
+        return None
+    excerpt = excerpt_window(match.doc.content)
+    item_kind = str((match.doc.extra or {}).get("item_kind") or match.doc.kind)
+    return {
+        "id": match.doc.row_id,
+        "table": match.doc.table,
+        "kind": item_kind,
+        "url": match.doc.source_url,
+        "excerpt": excerpt,
+        "fact_supported": scene_fact_supported(scene, match.doc.content),
+        "source_class": match.doc.source_class,
+    }
+
+
 def dual_match(
     db: Session,
     merchant_id: str,
@@ -131,15 +170,19 @@ def dual_match(
     tracer: Tracer | None = None,
     tau_site: float = TAU_SITE,
     tau_kb: float = TAU_KB,
+    question_type: str = "",
 ) -> dict[str, Any]:
+    scene = detect_scene(question, question_type)
     qv = query_vector(question)
     site_docs = load_site_docs(db, merchant_id)
     kb_docs = load_kb_docs(db, merchant_id)
-    site = best_match(question, site_docs, qv, tau_site)
-    kb = best_match(question, kb_docs, qv, tau_kb)
+    site = best_match(question, site_docs, qv, tau_site, scene.kind)
+    kb = best_match(question, kb_docs, qv, tau_kb, scene.kind)
     fused_docs = site_docs + kb_docs
-    fused = best_match(question, fused_docs, qv, min(tau_site, tau_kb))
+    fused = best_match(question, fused_docs, qv, min(tau_site, tau_kb), scene.kind)
     ids: list[str] = []
+    site_payload = _doc_payload(site, scene)
+    kb_payload = _doc_payload(kb, scene)
     if tracer and site.doc:
         eid = tracer.add_evidence(
             kind=site.doc.kind,
@@ -152,6 +195,8 @@ def dual_match(
         )
         if eid:
             ids.append(eid)
+            if site_payload is not None:
+                site_payload["evidence_id"] = eid
     if tracer and kb.doc:
         eid = tracer.add_evidence(
             kind=kb.doc.kind,
@@ -164,6 +209,10 @@ def dual_match(
         )
         if eid:
             ids.append(eid)
+            if kb_payload is not None:
+                kb_payload["evidence_id"] = eid
+    fact_site = bool(site_payload and site_payload.get("fact_supported"))
+    fact_kb = bool(kb_payload and kb_payload.get("fact_supported"))
     return {
         "match_site_score": site.score,
         "match_kb_score": kb.score,
@@ -172,14 +221,18 @@ def dual_match(
         "kb_covered": kb.covered,
         "site_n": site.size,
         "kb_n": kb.size,
-        "site_doc": None
-        if site.doc is None
-        else {"id": site.doc.row_id, "table": site.doc.table, "kind": site.doc.kind, "url": site.doc.source_url},
-        "kb_doc": None
-        if kb.doc is None
-        else {"id": kb.doc.row_id, "table": kb.doc.table, "kind": kb.doc.kind, "url": kb.doc.source_url},
+        "site_doc": site_payload,
+        "kb_doc": kb_payload,
         "evidence_ids": ids,
         "embed_skipped": skip_embed(),
         "tau_site": tau_site,
         "tau_kb": tau_kb,
+        "scene": scene.label,
+        "scene_kind": scene.kind,
+        "requires_fact": scene.requires_fact,
+        "fact_site": fact_site,
+        "fact_kb": fact_kb,
+        "site_kind": None if site_payload is None else site_payload.get("kind"),
+        "kb_kind": None if kb_payload is None else kb_payload.get("kind"),
+        "no_supply": site.size == 0 and kb.size == 0,
     }

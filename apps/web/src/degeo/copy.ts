@@ -4,7 +4,19 @@ export const GAP_LABEL: Record<string, string> = {
   extract_gap: "抽取缺口",
   retrieve_gap: "检索缺口",
   insufficient: "证据不足",
-  unknown: "无法判定",
+  unknown: "无供给缺口",
+};
+
+export const VERDICT_LABEL: Record<string, string> = {
+  covered: "该场景已有官网与知识库证据",
+  theme_only: "只检索到主题相近段落，尚未找到可核对的事实",
+  missing_site: "已爬官网子集未覆盖该事实",
+  crawl_gap: "暂无可用证据",
+  extract_gap: "官网已有可核对事实，知识库尚未收录",
+  retrieve_gap: "库里能扫到，检索没有排上来",
+  insufficient: "现有摘录还不够支持该事实",
+  unknown: "现有证据还不能判定",
+  no_evidence: "暂无可用证据",
 };
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -33,9 +45,24 @@ export const NEXT_LABEL: Record<string, string> = {
   abstain: "拒答",
 };
 
-export function gapHeadline(label: string, bounded?: boolean) {
-  if (label === "crawl_gap") return "尚未得到可用采集结果。这不是整站缺失。";
+export const ABC_LABEL: Record<string, string> = {
+  A: "官网优化",
+  B: "系统内修复",
+  C: "进一步调查",
+};
+
+export const TASK_STATUS_LABEL: Record<string, string> = {
+  pending: "待处理",
+  in_progress: "处理中",
+  done: "已处理",
+  skipped: "暂不执行",
+};
+
+export function gapHeadline(label: string, bounded?: boolean, verdict?: string) {
+  if (verdict === "covered") return VERDICT_LABEL.covered;
+  if (label === "crawl_gap" || verdict === "crawl_gap") return "暂无可用证据。这不是官网质量为 0，也不是整站缺失。";
   if (label === "missing_site" && bounded) return "已爬到的页面子集未覆盖该意图。采集上限 10 页，不能写成整站没有。";
+  if (verdict && VERDICT_LABEL[verdict]) return VERDICT_LABEL[verdict];
   return GAP_LABEL[label] || label;
 }
 
@@ -45,4 +72,9 @@ export function layerName(layer: string) {
   if (layer === "tech") return "技术诊断";
   if (layer === "monitor") return "监测";
   return layer || "其他";
+}
+
+export function formatScore(score?: number | null, available = true) {
+  if (!available || score == null) return "暂无可用证据";
+  return score.toFixed(2);
 }
