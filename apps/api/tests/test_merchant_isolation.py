@@ -166,6 +166,7 @@ def _seed_web_runs(merchant_id: str, *, count: int, positive: bool, created_at: 
                         "first_recommend": positive,
                         "official_cite": False,
                         "family": "organic",
+                        "scoring_version": "v7.1-explicit-recommend",
                     },
                     created_at=created_at,
                 )
@@ -209,6 +210,12 @@ def test_overview_and_charts_filter_by_merchant_samples() -> None:
         assert tea_days != bakery_days
         assert all_metrics["valid_n"] >= tea_metrics["valid_n"] + bakery_metrics["valid_n"]
         assert all_charts["funnel"]["valid_n"] >= 11
+        assert all_charts["draw_trend"] is False
+        assert all_charts["trends"] == []
+        assert all_overview["comparability"]["kind"] == "all_merchants"
+        assert any("全部商家" in item for item in all_overview["comparability"]["reasons"])
+        assert tea_charts["draw_trend"] is False
+        assert bakery_charts["draw_trend"] is False
         assert {row["merchant_id"] for row in tea_overview["batches"]} == {tea}
         assert {row["merchant_id"] for row in bakery_overview["batches"]} == {bakery}
         assert "上海" in (tea_overview["batches"][0].get("label") or "")

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { getCharts, getOverview, type MonitorBatch, type MonitorCharts, type MonitorMetrics } from "../api/monitoring";
+import { getCharts, getOverview, type MonitorBatch, type MonitorCharts, type MonitorComparability, type MonitorMetrics } from "../api/monitoring";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { recommendHeadline } from "../metrics";
-import { batchCaption, hasComparableBatches } from "../monitor/display";
+import { batchCaption, comparabilityCopy } from "../monitor/display";
 import { useMerchant } from "../store";
 import { PageFrame } from "../visual/PageFrame";
 
@@ -12,6 +12,7 @@ export function EvaluationPage() {
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
   const [batches, setBatches] = useState<MonitorBatch[]>([]);
   const [charts, setCharts] = useState<MonitorCharts | null>(null);
+  const [comparability, setComparability] = useState<MonitorComparability | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -24,6 +25,7 @@ export function EvaluationPage() {
         setMetrics(row.historical?.metrics ?? row.metrics);
         setBatches(row.batches ?? []);
         setCharts(chart);
+        setComparability(row.comparability ?? null);
         setError("");
       })
       .catch(() => {
@@ -39,14 +41,16 @@ export function EvaluationPage() {
 
   const rec = recommendHeadline(metrics);
   const empty = !metrics || metrics.valid_n === 0;
-  const comparable = hasComparableBatches(batches);
+  const allMerchants = !merchantId;
+  const comparable = Boolean(comparability?.comparable) && !allMerchants;
+  const compareNote = comparabilityCopy(comparability, allMerchants);
   const nameOf = (id: string) => merchants.find((item) => item.id === id)?.name || merchant?.name || "";
 
   return (
     <PageFrame
       kicker="EVALUATION"
       title="效果评估"
-      lede={`${merchant ? "" : "全部商家累计。"}比较已保存的监测历史，不是改站前后对照实验。至少需要两个不同日期的成功批次。`}
+      lede={`${merchant ? "" : "全部商家只提供汇总，不跨商家对照。"}比较已保存的监测历史，不是改站前后实验。商家、题库或题目版本、平台模型和统计口径一致时才可并排查看，不计算增减。`}
     >
       {error ? <p className="text-sm text-[#9a5a4a]">{error}</p> : null}
       {loading ? <p className="text-sm text-muted">正在读取已保存的监测统计。</p> : null}
@@ -65,6 +69,7 @@ export function EvaluationPage() {
           </section>
           <section className="jade-glass-report p-5">
             <p className="text-[11px] tracking-[0.16em] text-muted">历史对比</p>
+            <p className="mt-2 text-sm leading-6 text-muted">{compareNote}</p>
             {comparable ? (
               <ol className="mt-3 space-y-2">
                 {batches
@@ -76,9 +81,16 @@ export function EvaluationPage() {
                     </li>
                   ))}
               </ol>
-            ) : (
-              <p className="mt-2 text-sm leading-6 text-muted">还没有可对比的两期监测。需要至少两个不同日期、且有成功样本的批次，同一秒写入的记录不算对照。</p>
-            )}
+            ) : batches.length ? (
+              <ol className="mt-3 space-y-2">
+                {batches.slice(0, 6).map((item) => (
+                  <li key={item.id} className="text-sm text-muted">
+                    {batchCaption(item, nameOf(item.merchant_id))}
+                    <span className="ml-2 text-xs">不可并入对照</span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
           </section>
           <MonitorChartsPanel charts={charts} />
         </div>

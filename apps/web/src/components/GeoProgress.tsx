@@ -4,7 +4,6 @@ import { listReports } from "../api/diagnosis";
 import { getLibrary } from "../api/knowledge";
 import { listDegeoJobs, listDegeoTasks } from "../api/degeo";
 import { getOverview, listQuestions, type MonitorMetrics } from "../api/monitoring";
-import { hasComparableBatches } from "../monitor/display";
 
 type Step = {
   key: string;
@@ -61,7 +60,7 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
       const validN = metrics?.valid_n ?? 0;
       const batchRunning = overview?.batches?.some((item) => item.status === "running" || item.status === "queued") ?? false;
       const pendingTasks = tasks.filter((item) => item.status !== "done" && item.status !== "skipped").length;
-      const comparable = hasComparableBatches(overview?.batches ?? []);
+      const comparable = Boolean(overview?.comparability?.comparable);
       const built: Step[] = [
         { key: "merchant", title: "完善商家资料", to: "/merchants", status: "done", detail: "当前商家已选定，可在顶栏切换。" },
         {
@@ -114,8 +113,8 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
           to: "/evaluation",
           status: comparable ? "done" : "missing",
           detail: comparable
-            ? "已有不同日期的成功批次，可在效果评估里对照历史口径。"
-            : "需要至少两个不同日期、且有成功样本的监测批次才能对比。",
+            ? "已有商家、题库、平台与口径一致的两期监测，可在效果评估并排查看，不作为增减结论。"
+            : overview?.comparability?.reasons?.[0] || "题库、平台、商家或统计口径无法对齐时，不能直接比较。",
         },
       ];
       setSteps(built);
@@ -127,7 +126,7 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
   }, [merchantId]);
 
   if (!merchantId) {
-    return <p className="text-sm text-muted">在顶栏选择一家商家后，这里会给出下一步操作。全部商家只用于对比累计监测。</p>;
+    return <p className="text-sm text-muted">在顶栏选择一家商家后，这里会给出下一步操作。全部商家只提供汇总，不跨商家对照。</p>;
   }
 
   return (

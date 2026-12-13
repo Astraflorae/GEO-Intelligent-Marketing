@@ -178,10 +178,23 @@ export type MonitorMetrics = MonitorMetricSlice & {
   platforms?: Record<string, MonitorMetricSlice>;
 };
 
+export type MonitorComparability = {
+  comparable: boolean;
+  draw_trend: boolean;
+  kind: string;
+  reasons: string[];
+  day_n?: number;
+  batch_n?: number;
+};
+
 export type MonitorCharts = {
   sparse: boolean;
   sparse_note: string;
   empty: boolean;
+  comparable?: boolean;
+  draw_trend?: boolean;
+  comparability_reasons?: string[];
+  comparability_kind?: string;
   trends: { date: string; valid_n: number; mention: number | null; recommend: number | null; first_recommend: number | null; official_cite: number | null; visibility: number | null }[];
   platforms: Record<string, MonitorMetricSlice>;
   question_families: Record<string, MonitorMetricSlice>;
@@ -191,7 +204,7 @@ export type MonitorCharts = {
   funnel: { valid_n: number; mention_n: number; recommend_n: number; first_recommend_n: number; official_cite_n: number };
   outcomes: Record<string, number>;
   latency: { avg_ms: number | null; actual_cost_cny: number | null };
-  scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null };
+  scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null; merchant_scope?: string };
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -340,6 +353,7 @@ export function getOverview(merchantId?: string) {
     latest_batch: MonitorBatch | null;
     batches: MonitorBatch[];
     platforms: MonitoringPlatform[];
+    comparability?: MonitorComparability;
   }>(`/api/monitoring/overview${query}`);
 }
 
