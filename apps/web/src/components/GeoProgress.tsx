@@ -4,6 +4,7 @@ import { listReports } from "../api/diagnosis";
 import { getLibrary } from "../api/knowledge";
 import { listDegeoJobs, listDegeoTasks } from "../api/degeo";
 import { getOverview, listQuestions, type MonitorMetrics } from "../api/monitoring";
+import { hasComparableBatches } from "../monitor/display";
 
 type Step = {
   key: string;
@@ -60,6 +61,7 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
       const validN = metrics?.valid_n ?? 0;
       const batchRunning = overview?.batches?.some((item) => item.status === "running" || item.status === "queued") ?? false;
       const pendingTasks = tasks.filter((item) => item.status !== "done" && item.status !== "skipped").length;
+      const comparable = hasComparableBatches(overview?.batches ?? []);
       const built: Step[] = [
         { key: "merchant", title: "完善商家资料", to: "/merchants", status: "done", detail: "当前商家已选定，可在顶栏切换。" },
         {
@@ -110,8 +112,10 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
           key: "evaluate",
           title: "查看历史对比",
           to: "/evaluation",
-          status: validN > 0 ? "done" : "missing",
-          detail: validN > 0 ? "可按已有监测历史对比口径，不是改站前后实验。" : "有成功监测后，可在效果评估里查看历史对比。",
+          status: comparable ? "done" : "missing",
+          detail: comparable
+            ? "已有不同日期的成功批次，可在效果评估里对照历史口径。"
+            : "需要至少两个不同日期、且有成功样本的监测批次才能对比。",
         },
       ];
       setSteps(built);

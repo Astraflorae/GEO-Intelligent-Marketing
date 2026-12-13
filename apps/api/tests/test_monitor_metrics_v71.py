@@ -144,7 +144,7 @@ def test_overview_labels_and_merchant_isolation() -> None:
     assert b["metrics"]["scope"]["merchant_id"] == jiang
     if a["latest_batch"]:
         assert a["latest_batch"]["merchant_id"] == nanshan
-        assert a["latest_batch"]["label"] == "最新批次监测"
+        assert "上海" in (a["latest_batch"].get("label") or "")
     if b["latest_batch"]:
         assert b["latest_batch"]["merchant_id"] == jiang
         assert a["latest_batch"]["id"] != b["latest_batch"]["id"] if a["latest_batch"] else True

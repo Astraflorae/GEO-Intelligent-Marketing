@@ -24,3 +24,49 @@ export function metricLabel(on: boolean | null | undefined, pending: boolean) {
 export function ratesConsistent(mention: number, recommend: number, firstRecommend: number) {
   return firstRecommend <= recommend + 1e-9 && recommend <= mention + 1e-9;
 }
+
+const SHANGHAI = "Asia/Shanghai";
+
+export function formatShanghai(iso?: string | null) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const text = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: SHANGHAI,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+  return `${text}（上海）`;
+}
+
+export function shanghaiDay(iso?: string | null) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: SHANGHAI, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+export function batchCaption(
+  batch: { merchant_name?: string; created_at?: string; done?: number | null; total?: number | null; status_label?: string; status?: string; label?: string },
+  merchantName = "",
+) {
+  const name = batch.merchant_name || merchantName;
+  const time = formatShanghai(batch.created_at);
+  const counts = `${batch.done ?? "—"}/${batch.total ?? "—"}`;
+  return [name, time, `完成 ${counts}`].filter(Boolean).join(" · ");
+}
+
+export function hasComparableBatches(batches: { status?: string; done?: number | null; created_at?: string }[]) {
+  const days = new Set(
+    batches
+      .filter((item) => item.status === "completed" && (item.done ?? 0) > 0)
+      .map((item) => shanghaiDay(item.created_at))
+      .filter(Boolean),
+  );
+  return days.size >= 2;
+}

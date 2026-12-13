@@ -325,7 +325,7 @@ def chart_payload(runs: Iterable[dict]) -> dict:
     funnel_web = summarize_slice([row for row in rows if row.get("web_search")])
     return {
         "sparse": sparse,
-        "sparse_note": "样本天数不足，不展示趋势结论。" if sparse else "",
+        "sparse_note": "监测天数不足 3 天，不绘制趋势坐标。" if sparse else "",
         "trends": trends,
         "platforms": {key: summarize_slice(value) for key, value in platforms.items()},
         "question_families": {key: summarize_slice(value) for key, value in families.items()},

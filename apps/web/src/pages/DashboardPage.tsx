@@ -8,17 +8,16 @@ import { CountUp } from "../components/CountUp";
 import { Skeleton } from "../components/EmptyState";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
-import { ScoreRing } from "../components/ScoreRing";
 import { recommendHeadline } from "../metrics";
+import { batchCaption } from "../monitor/display";
 import { useMerchant } from "../store";
 import { MagnetCard } from "../visual/MagnetCard";
 import { PageFrame } from "../visual/PageFrame";
 
 export function DashboardPage() {
-  const { merchantId, merchant } = useMerchant();
+  const { merchantId, merchant, merchants } = useMerchant();
   const [directory, setDirectory] = useState<"loading" | "error" | number>("loading");
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
-  const [latest, setLatest] = useState<MonitorBatch | null>(null);
   const [batches, setBatches] = useState<MonitorBatch[]>([]);
   const [charts, setCharts] = useState<MonitorCharts | null>(null);
   const [diagnosis, setDiagnosis] = useState<DiagnosisReport | null>(null);
@@ -40,7 +39,6 @@ export function DashboardPage() {
       .then(([row, chart, reports]) => {
         if (!alive || expected !== merchantId) return;
         setMetrics(row.historical?.metrics ?? row.metrics);
-        setLatest(row.latest_batch);
         setBatches(row.batches);
         setCharts(chart);
         setDiagnosis(reports.find((item) => item.status === "completed") ?? null);
@@ -59,6 +57,7 @@ export function DashboardPage() {
   const empty = !metrics || metrics.valid_n === 0;
   const rec = recommendHeadline(metrics);
   const scope = merchant ? merchant.name : "全部商家累计";
+  const nameOf = (id: string) => merchants.find((item) => item.id === id)?.name || "";
 
   return (
     <PageFrame
@@ -85,15 +84,24 @@ export function DashboardPage() {
         <>
           <section className="grid gap-4 lg:grid-cols-3">
             <MagnetCard className="p-5 lg:col-span-2">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs tracking-[0.18em] text-muted">历史累计监测 · {scope}</p>
-                  <p className="mt-2 text-6xl font-semibold text-ink">
-                    {empty ? "—" : <CountUp value={metrics.visibility_score ?? 0} digits={1} />}
-                  </p>
-                </div>
-                {empty ? null : <ScoreRing score={metrics.visibility_score ?? 0} />}
-              </div>
+              <p className="text-xs tracking-[0.18em] text-muted">AI 可见性 · {scope}</p>
+              <p className="mt-2 text-6xl font-semibold text-ink">{empty ? "—" : <CountUp value={metrics.visibility_score ?? 0} digits={1} />}</p>
+              <p className="mt-2 text-xs text-muted">历史累计联网成功样本的可见性总分，不是官网技术分。</p>
+              {merchantId && diagnosis ? (
+                <p className="mt-2 text-xs text-muted">
+                  官网技术分 {diagnosis.score ?? "—"}（{diagnosis.band_label}），不等于 AI 可见性。
+                  <Link to="/diagnosis" className="ml-2 text-pine underline">
+                    打开诊断
+                  </Link>
+                </p>
+              ) : merchantId ? (
+                <p className="mt-2 text-xs text-muted">
+                  还没有完成的官网诊断。
+                  <Link to="/diagnosis" className="ml-2 text-pine underline">
+                    去诊断官网
+                  </Link>
+                </p>
+              ) : null}
               <div className="mt-5 grid grid-cols-2 gap-5 md:grid-cols-4">
                 <Kpi label="提及率" value={empty ? null : metrics.mention_rate} />
                 <Kpi label={rec.label} value={empty ? null : rec.rate} />
@@ -121,47 +129,25 @@ export function DashboardPage() {
               )}
             </MagnetCard>
             <MagnetCard delay={0.08} className="p-5">
-              {diagnosis && merchantId ? (
-                <>
-                  <p className="text-xs tracking-[0.18em] text-muted">官网技术分</p>
-                  <p className="mt-3 text-4xl font-semibold text-ink">{diagnosis.score ?? "—"}</p>
-                  <p className="mt-2 text-sm text-muted">{diagnosis.band_label} · 不等于推荐率</p>
-                  <Link to="/diagnosis" className="mt-4 inline-block text-sm text-pine">
-                    打开诊断报告
-                  </Link>
-                </>
+              <p className="text-xs tracking-[0.18em] text-muted">最近监测批次</p>
+              {batches.length === 0 ? (
+                <p className="mt-3 text-sm leading-6 text-muted">还没有监测批次。同一秒写入、没有成功样本的记录不会当作历史对比。</p>
               ) : (
-                <>
-                  <p className="text-xs tracking-[0.18em] text-muted">最新批次</p>
-                  {latest && !empty ? (
-                    <>
-                      <p className="mt-3 text-3xl font-semibold text-ink">{latest.metrics?.visibility_score ?? "—"}</p>
-                      <p className="mt-2 text-sm text-muted">
-                        {latest.status_label} · 有效样本 {latest.metrics?.valid_n ?? 0} 条
-                      </p>
-                    </>
-                  ) : (
-                    <p className="mt-3 text-sm leading-6 text-muted">
-                      {merchantId ? "还没有完成的官网诊断。技术分与推荐率分开看。" : "全部商家总览不展示单商家技术分。"}
-                    </p>
-                  )}
-                  <Link to={merchantId && !diagnosis ? "/diagnosis" : "/monitors/history"} className="mt-4 inline-block text-sm text-pine">
-                    {merchantId && !diagnosis ? "去诊断官网" : "查看历史监测"}
-                  </Link>
-                </>
-              )}
-              {batches.length > 0 ? (
-                <ol className="mt-4 space-y-2">
-                  {batches.slice(0, 3).map((item) => (
-                    <li key={item.id} className="text-sm">
-                      <p>{item.label || new Date(item.created_at).toLocaleString("zh-CN", { hour12: false }) || item.status_label || item.status}</p>
-                      <p className="text-xs text-muted">
-                        {item.status_label || item.status} · 有效 {item.metrics?.valid_n ?? "—"} 条 · {item.progress}%
+                <ol className="mt-3 space-y-3">
+                  {batches.slice(0, 5).map((item) => (
+                    <li key={item.id} className="border-t border-line pt-3 text-sm">
+                      <p className="text-ink">{batchCaption(item, nameOf(item.merchant_id) || merchant?.name || "")}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {item.status_label || item.status}
+                        {item.id ? ` · 编号 ${item.id.slice(0, 8)}` : ""}
                       </p>
                     </li>
                   ))}
                 </ol>
-              ) : null}
+              )}
+              <Link to="/monitors/history" className="mt-4 inline-block text-sm text-pine">
+                查看历史监测
+              </Link>
             </MagnetCard>
           </section>
           {empty ? null : (

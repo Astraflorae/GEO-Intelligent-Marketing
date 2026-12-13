@@ -59,6 +59,7 @@ export type MonitorQuestion = {
 export type MonitorBatch = {
   id: string;
   merchant_id: string;
+  merchant_name?: string;
   task_id: string | null;
   experiment_id: string | null;
   status: string;

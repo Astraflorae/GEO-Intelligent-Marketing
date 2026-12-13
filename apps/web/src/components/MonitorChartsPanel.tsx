@@ -12,6 +12,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
     return <EmptyState title="还没有可绘图的成功样本。" body="图表只读数据库里的真实 run，不会填示意数字。" />;
   }
   const dates = charts.trends.map((row) => row.date);
+  const canDrawTrend = !charts.sparse && dates.length >= 3;
   const trendOption: EChartsOption = {
     grid: { left: 40, right: 12, top: 28, bottom: 28 },
     tooltip: { trigger: "axis" },
@@ -31,8 +32,12 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
       {
         type: "funnel",
         left: "8%",
+        top: "8%",
+        bottom: "8%",
         width: "84%",
-        label: { color: "#304A3C" },
+        minSize: "20%",
+        label: { position: "inside", color: "#fffdf8", formatter: "{b} {c}", fontSize: 12 },
+        labelLine: { show: false },
         data: [
           { name: "有效", value: funnel.valid_n },
           { name: "提及", value: funnel.mention_n },
@@ -43,7 +48,15 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
       },
     ],
   };
-  const outcomes = Object.entries(charts.outcomes);
+  const outcomeLabel: Record<string, string> = {
+    succeeded: "成功",
+    failed: "失败",
+    cancelled: "已取消",
+    unconfigured: "未开通",
+    queued: "排队中",
+    running: "进行中",
+  };
+  const outcomes = Object.entries(charts.outcomes).map(([name, value]) => [outcomeLabel[name] || name, value] as const);
   const outcomeOption: EChartsOption = {
     tooltip: { trigger: "item" },
     series: [
@@ -66,8 +79,18 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
     <div className="grid gap-4 lg:grid-cols-2">
       <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">趋势</p>
-        {charts.sparse ? <p className="mt-2 text-xs text-muted">{charts.sparse_note || "天数不足，不把折线当成趋势结论。"}</p> : null}
-        {dates.length ? <JadeChart option={trendOption} label="提及推荐趋势" /> : <p className="mt-6 text-sm text-muted">没有按日样本。</p>}
+        {canDrawTrend ? (
+          <JadeChart option={trendOption} label="提及推荐趋势" />
+        ) : (
+          <p className="mt-4 text-sm leading-6 text-muted">
+            监测天数不足 3 天，不绘制趋势坐标。
+            {dates.length === 1
+              ? ` 仅 ${dates[0]}：提及 ${rate(charts.trends[0]?.mention) ?? "—"}%，推荐 ${rate(charts.trends[0]?.recommend) ?? "—"}%。`
+              : dates.length
+                ? ` 目前有 ${dates.length} 天样本。`
+                : ""}
+          </p>
+        )}
       </article>
       <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">曝光漏斗</p>

@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -43,6 +44,19 @@ from app.schemas import TaskIn, TaskOut
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
 TASK_STATUS = "configured"
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+
+
+def _shanghai_stamp(value: datetime | None) -> str:
+    if value is None:
+        return ""
+    stamp = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _merchant_name(db: Session, merchant_id: str) -> str:
+    row = db.get(Merchant, merchant_id)
+    return row.name if row else ""
 
 
 def _clean_keyword(value: str) -> str:
@@ -544,13 +558,17 @@ def _run_out(run: MonitorRun) -> dict:
     }
 
 
-def _batch_out(batch: MonitorBatch) -> dict:
+def _batch_out(batch: MonitorBatch, merchant_name: str = "") -> dict:
     progress = 0 if batch.total == 0 else int(round(100 * batch.done / batch.total))
     runtime = (batch.cost or {}).get("runtime") or {}
     elapsed = runtime.get("elapsed_s")
+    local = _shanghai_stamp(batch.created_at)
+    parts = [part for part in (merchant_name, f"{local}（上海）" if local else "", f"完成 {batch.done}/{batch.total}") if part]
     return {
         "id": batch.id,
         "merchant_id": batch.merchant_id,
+        "merchant_name": merchant_name,
+        "label": " · ".join(parts) if parts else "监测批次",
         "task_id": batch.task_id,
         "experiment_id": batch.experiment_id,
         "status": batch.status,
@@ -641,7 +659,8 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
         db.commit()
     if body.start:
         spawn_batch(batch.id)
-    return _batch_out(db.get(MonitorBatch, batch.id))
+    stored_batch = db.get(MonitorBatch, batch.id)
+    return _batch_out(stored_batch, merchant_name=_merchant_name(db, stored_batch.merchant_id)) if stored_batch else {}
 
 
 @router.post("/batches/estimate")
@@ -676,7 +695,7 @@ def run_saved_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     if batch.status not in {"queued", "cancelled", "failed"}:
         raise HTTPException(status_code=409, detail="当前批次不能开始运行。")
     spawn_batch(batch.id)
-    return _batch_out(batch)
+    return _batch_out(batch, merchant_name=_merchant_name(db, batch.merchant_id))
 
 
 @router.get("/batches")
@@ -684,7 +703,12 @@ def list_batches(merchant_id: str = "", db: Session = Depends(get_db)) -> list[d
     statement = select(MonitorBatch).order_by(MonitorBatch.created_at.desc())
     if merchant_id:
         statement = statement.where(MonitorBatch.merchant_id == merchant_id)
-    return [_batch_out(row) for row in db.scalars(statement).all()]
+    rows = list(db.scalars(statement).all())
+    names: dict[str, str] = {}
+    if rows:
+        ids = {row.merchant_id for row in rows}
+        names = {item.id: item.name for item in db.scalars(select(Merchant).where(Merchant.id.in_(ids))).all()}
+    return [_batch_out(row, merchant_name=names.get(row.merchant_id, "")) for row in rows]
 
 
 @router.get("/batches/{batch_id}")
@@ -693,7 +717,7 @@ def get_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     if batch is None:
         raise HTTPException(status_code=404, detail="批次不存在。")
     runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id).order_by(MonitorRun.created_at))]
-    payload = _batch_out(batch)
+    payload = _batch_out(batch, merchant_name=_merchant_name(db, batch.merchant_id))
     payload["runs"] = runs
     payload["label"] = "批次监测"
     payload["metrics"] = summarize(
@@ -717,7 +741,7 @@ def cancel_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
         cost["runtime"] = runtime
         batch.cost = cost
         db.commit()
-    payload = _batch_out(batch)
+    payload = _batch_out(batch, merchant_name=_merchant_name(db, batch.merchant_id))
     payload["cancel_warning"] = "已停止派发。进行中的请求会尽量中止；已经发出的调用可能仍计费。"
     return payload
 
@@ -749,7 +773,7 @@ def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     batch.finished_at = None
     db.commit()
     spawn_batch(batch.id)
-    payload = _batch_out(batch)
+    payload = _batch_out(batch, merchant_name=_merchant_name(db, batch.merchant_id))
     payload["retried"] = reset
     return payload
 
@@ -857,7 +881,11 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
                     "merchant_scope": "single",
                 },
             )
-            latest = {**_batch_out(latest_row), "runs": latest_runs, "metrics": latest_metrics, "label": "最新批次监测"}
+            latest = {
+                **_batch_out(latest_row, merchant_name=_merchant_name(db, latest_row.merchant_id)),
+                "runs": latest_runs,
+                "metrics": latest_metrics,
+            }
     return {
         "metrics": metrics_body,
         "historical": {"label": "历史累计监测", "metrics": metrics_body, "valid_n": metrics_body.get("valid_n")},

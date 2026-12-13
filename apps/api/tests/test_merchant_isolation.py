@@ -7,7 +7,9 @@ from app.config import settings
 from app.db import SessionLocal
 from app.diagnosis.rules import RULE_VERSION
 from app.main import app
-from app.models import DiagnosisReport
+from datetime import datetime, timezone
+
+from app.models import DiagnosisReport, MonitorBatch, MonitorRun
 
 client = TestClient(app)
 
@@ -19,6 +21,8 @@ def setup_module() -> None:
 def _purge(merchant_id: str) -> None:
     db = SessionLocal()
     try:
+        db.execute(text("delete from monitor_runs where merchant_id = :id"), {"id": merchant_id})
+        db.execute(text("delete from monitor_batches where merchant_id = :id"), {"id": merchant_id})
         db.execute(text("delete from diagnosis_reports where merchant_id = :id"), {"id": merchant_id})
         db.execute(text("delete from knowledge_items where library_id in (select id from knowledge_libraries where merchant_id = :id)"), {"id": merchant_id})
         db.execute(text("delete from knowledge_libraries where merchant_id = :id"), {"id": merchant_id})
@@ -127,3 +131,88 @@ def test_knowledge_and_overview_keep_merchant_query() -> None:
     finally:
         _purge(nanshan)
         _purge(gongniu)
+
+
+def _seed_web_runs(merchant_id: str, *, count: int, positive: bool, created_at: datetime) -> str:
+    db = SessionLocal()
+    try:
+        batch = MonitorBatch(
+            merchant_id=merchant_id,
+            status="completed",
+            current_step="完成",
+            total=count,
+            done=count,
+            created_at=created_at,
+        )
+        db.add(batch)
+        db.flush()
+        for index in range(count):
+            db.add(
+                MonitorRun(
+                    batch_id=batch.id,
+                    merchant_id=merchant_id,
+                    prompt_text=f"隔离监测问句 {index + 1}",
+                    platform="qwen-web-search",
+                    model="qwen",
+                    kind="web_search_api",
+                    web_search=True,
+                    search_requested=True,
+                    search_executed=True,
+                    status="succeeded",
+                    answer="隔离样本。",
+                    evidence={
+                        "mention": True,
+                        "positive": positive,
+                        "first_recommend": positive,
+                        "official_cite": False,
+                        "family": "organic",
+                    },
+                    created_at=created_at,
+                )
+            )
+        db.commit()
+        return batch.id
+    finally:
+        db.close()
+
+
+def test_overview_and_charts_filter_by_merchant_samples() -> None:
+    tea = _merchant("隔离可见性茶饮", "https://tea-overview.example.test/")
+    bakery = _merchant("隔离可见性烘焙", "https://bakery-overview.example.test/")
+    try:
+        _seed_web_runs(tea, count=8, positive=True, created_at=datetime(2026, 12, 1, 4, 0, tzinfo=timezone.utc))
+        _seed_web_runs(bakery, count=3, positive=False, created_at=datetime(2026, 11, 1, 4, 0, tzinfo=timezone.utc))
+        tea_overview = client.get("/api/monitoring/overview", params={"merchant_id": tea}).json()
+        bakery_overview = client.get("/api/monitoring/overview", params={"merchant_id": bakery}).json()
+        all_overview = client.get("/api/monitoring/overview").json()
+        tea_charts = client.get("/api/monitoring/charts", params={"merchant_id": tea}).json()
+        bakery_charts = client.get("/api/monitoring/charts", params={"merchant_id": bakery}).json()
+        all_charts = client.get("/api/monitoring/charts").json()
+        tea_metrics = tea_overview["historical"]["metrics"]
+        bakery_metrics = bakery_overview["historical"]["metrics"]
+        all_metrics = all_overview["historical"]["metrics"]
+        assert tea_metrics["valid_n"] == 8
+        assert bakery_metrics["valid_n"] == 3
+        assert tea_metrics["valid_n"] != bakery_metrics["valid_n"]
+        assert tea_metrics["visibility_score"] != bakery_metrics["visibility_score"]
+        assert tea_metrics["scope"]["merchant_id"] == tea
+        assert bakery_metrics["scope"]["merchant_id"] == bakery
+        assert tea_overview["latest_batch"]["merchant_id"] == tea
+        assert bakery_overview["latest_batch"]["merchant_id"] == bakery
+        assert tea_overview["latest_batch"]["id"] != bakery_overview["latest_batch"]["id"]
+        assert tea_charts["funnel"]["valid_n"] == 8
+        assert bakery_charts["funnel"]["valid_n"] == 3
+        assert tea_charts["scope"]["merchant_id"] == tea
+        assert bakery_charts["scope"]["merchant_id"] == bakery
+        tea_days = {row["date"] for row in tea_charts["trends"]}
+        bakery_days = {row["date"] for row in bakery_charts["trends"]}
+        assert tea_days != bakery_days
+        assert all_metrics["valid_n"] >= tea_metrics["valid_n"] + bakery_metrics["valid_n"]
+        assert all_charts["funnel"]["valid_n"] >= 11
+        assert {row["merchant_id"] for row in tea_overview["batches"]} == {tea}
+        assert {row["merchant_id"] for row in bakery_overview["batches"]} == {bakery}
+        assert "上海" in (tea_overview["batches"][0].get("label") or "")
+        assert all_overview["metrics"]["valid_n"] != tea_metrics["valid_n"] or all_overview["metrics"]["valid_n"] != bakery_metrics["valid_n"]
+    finally:
+        _purge(tea)
+        _purge(bakery)
