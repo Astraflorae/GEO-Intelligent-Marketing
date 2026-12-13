@@ -101,3 +101,19 @@ export function formatScore(score?: number | null, available = true) {
   if (!available || score == null) return "暂无可用证据";
   return score.toFixed(2);
 }
+
+export function evidenceLayerCaption(layer?: Record<string, unknown> | null, name = "摘录") {
+  const ev = layer || {};
+  const excerpt = String(ev.excerpt || "").trim();
+  const reject = Array.isArray(ev.reject) ? ev.reject.map((item) => String(item)).filter(Boolean) : [];
+  const retrieved = Boolean(ev.retrieved) || Boolean(excerpt) || Boolean(ev.kind) || Boolean(ev.url);
+  if (!retrieved) {
+    return `${name}：未检索到摘录`;
+  }
+  const supports = ev.supports_claim === true || ev.role === "supports";
+  if (!supports || ev.role === "rejected" || reject.length) {
+    const why = reject.length ? reject.join("；") : String(ev.note || "已检索到正文，但未采纳为支持该结论的证据。");
+    return `${name}（已检索，未采纳为支持该结论的证据）：${excerpt} 未采纳原因：${why}`;
+  }
+  return `${name}（支持该结论）：${excerpt}`;
+}

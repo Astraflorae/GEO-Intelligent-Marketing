@@ -20,7 +20,7 @@ import {
   type DegeoTask,
 } from "../api/degeo";
 import { Drawer } from "../components/Drawer";
-import { ABC_LABEL, ACTION_LABEL, GAP_LABEL, GROUP_LABEL, JOB_STATUS_LABEL, TASK_STATUS_LABEL, VERDICT_LABEL, formatScore, gapHeadline, layerName, NEXT_LABEL } from "../degeo/copy";
+import { ABC_LABEL, ACTION_LABEL, GAP_LABEL, GROUP_LABEL, JOB_STATUS_LABEL, TASK_STATUS_LABEL, VERDICT_LABEL, evidenceLayerCaption, formatScore, gapHeadline, layerName, NEXT_LABEL } from "../degeo/copy";
 import { ease, optimizeMotion } from "../motion";
 import { PageFrame } from "../visual/PageFrame";
 
@@ -372,6 +372,35 @@ function TaskCard({ item, reduce, onStatus }: { item: DegeoTask; reduce: boolean
   );
 }
 
+function EvidenceLayerBlock({ name, layer }: { name: string; layer?: Record<string, unknown> }) {
+  const ev = layer || {};
+  const excerpt = String(ev.excerpt || "").trim();
+  const reject = Array.isArray(ev.reject) ? ev.reject.map((item) => String(item)).filter(Boolean) : [];
+  const retrieved = Boolean(ev.retrieved) || Boolean(excerpt) || Boolean(ev.kind) || Boolean(ev.url);
+  if (!retrieved) {
+    return <p className="leading-6 text-muted">{name}：未检索到摘录</p>;
+  }
+  const supports = ev.supports_claim === true || ev.role === "supports";
+  const rejected = !supports || ev.role === "rejected" || reject.length > 0;
+  return (
+    <div className="leading-6">
+      <p className={rejected ? "text-muted" : "text-pine"}>{rejected ? `${name}（已检索，未采纳为支持该结论的证据）` : `${name}（支持该结论）`}</p>
+      <p className="mt-1 text-ink">{excerpt}</p>
+      {ev.kind || ev.url ? (
+        <p className="mt-1 text-muted">
+          {ev.kind ? String(ev.kind) : ""}
+          {ev.kind && ev.url ? " · " : ""}
+          {ev.url ? String(ev.url) : ""}
+        </p>
+      ) : null}
+      {rejected ? (
+        <p className="mt-1 text-[#9a5a4a]">未采纳原因：{reject.join("；") || String(ev.note || "不能当作口碑或所需事实。")}</p>
+      ) : null}
+      <p className="sr-only">{evidenceLayerCaption(ev, name)}</p>
+    </div>
+  );
+}
+
 function MerchantWorkbench({
   job,
   report,
@@ -521,15 +550,8 @@ function MerchantWorkbench({
               <details className="mt-3 text-xs">
                 <summary className="cursor-pointer text-pine">展开当时证据</summary>
                 <div className="mt-2 grid gap-3 md:grid-cols-2">
-                  <p className="leading-6">
-                    官网：{(issue.evidence?.site?.excerpt as string) || "暂无可用证据"}
-                    {issue.evidence?.site?.kind ? `（${issue.evidence.site.kind}）` : ""}
-                    {issue.evidence?.site?.url ? ` · ${issue.evidence.site.url}` : ""}
-                  </p>
-                  <p className="leading-6">
-                    知识库：{(issue.evidence?.kb?.excerpt as string) || "暂无可用证据"}
-                    {issue.evidence?.kb?.kind ? `（${issue.evidence.kb.kind}）` : ""}
-                  </p>
+                  <EvidenceLayerBlock name="官网" layer={issue.evidence?.site as Record<string, unknown> | undefined} />
+                  <EvidenceLayerBlock name="知识库" layer={issue.evidence?.kb as Record<string, unknown> | undefined} />
                 </div>
               </details>
             </li>

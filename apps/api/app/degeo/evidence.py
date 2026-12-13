@@ -8,7 +8,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.degeo.facts import claim_class, claim_requires_support, evaluate_layers, excerpt_window
+from app.degeo.facts import (
+    AWARD_ONLY_RE,
+    SELF_DESCRIPTION_RE,
+    claim_class,
+    claim_requires_support,
+    evaluate_layers,
+    excerpt_window,
+)
 from app.degeo.labels import TAU_KB, TAU_SITE
 from app.degeo.scenes import Scene, detect_scene
 from app.degeo.similarity import sim, skip_embed
@@ -117,8 +124,14 @@ def _kind_adjust(value: float, wanted_kind: str, item_kind: str, content: str) -
         adjusted = max(0.0, adjusted - 0.4)
     elif wanted_kind == "products" and item_kind == "contact":
         adjusted = max(0.0, adjusted - 0.25)
-    elif wanted_kind == "reputation" and item_kind in {"brand_name", "brand", "honors", "history", "about"}:
-        adjusted = max(0.0, adjusted - 0.35)
+    elif wanted_kind == "reputation" and (
+        item_kind in {"brand_name", "brand", "honors", "history", "about"}
+        or AWARD_ONLY_RE.search(content or "")
+        or SELF_DESCRIPTION_RE.search(content or "")
+    ):
+        # Surface adjacent-but-rejected honors/self-desc over unrelated product lists.
+        # This is ranking only; evaluate_layers still refuses them as consumer reputation.
+        adjusted = min(1.0, adjusted + 0.08)
     scene = Scene(wanted_kind, "", "attribute", True)
     layers = evaluate_layers(scene, content, item_kind=item_kind)
     if wanted_kind and layers.supports_fact:
@@ -138,14 +151,16 @@ def best_match(
     wanted_kind: str = "",
 ) -> LayerMatch:
     best: Doc | None = None
-    score = 0.0
+    score = -1.0
     for doc in docs:
         value = sim(query, doc.content, query_vec, doc.vector)
         item_kind = str((doc.extra or {}).get("item_kind") or "")
         value = _kind_adjust(value, wanted_kind, item_kind, doc.content)
-        if value > score:
+        if best is None or value > score:
             score = value
             best = doc
+    if score < 0:
+        score = 0.0
     return LayerMatch(score=round(score, 4), doc=best, size=len(docs), covered=score >= tau)
 
 

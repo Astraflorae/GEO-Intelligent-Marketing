@@ -14,6 +14,7 @@ from app.degeo.scenes import detect_scene
 from app.main import app
 from app.degeo.facts import evaluate_layers
 from app.degeo.replay_export import replay_export
+from app.degeo.report import _layer_evidence
 from app.degeo.scenes import detect_scene
 from app.models import CrawlJob, DegeoJob, DegeoTask, KnowledgeItem, KnowledgeLibrary, MonitorBatch, MonitorQuestion, MonitorRun, PagePassage
 
@@ -405,8 +406,40 @@ def test_synthetic_reputation_false_positives_and_true_positives() -> None:
         tech = view["recommended_fixes"]["technology"]
         titles = [item.get("title") for item in tech]
         assert len(titles) == len(set(titles)) or len(tech) <= 3
+        rep_issue = next(item for item in view["major_issues"] if "口碑怎么样" in (item.get("question") or "") and "杭州" not in (item.get("question") or ""))
+        site = (rep_issue.get("evidence") or {}).get("site") or {}
+        assert site.get("retrieved") is True
+        assert site.get("role") == "rejected"
+        assert site.get("supports_claim") is False
+        assert "暂无可用证据" not in (site.get("excerpt") or "")
+        assert "荣获" in (site.get("excerpt") or "") or "荣誉" in (site.get("excerpt") or "") or "员工" in (site.get("excerpt") or "")
+        assert any("荣誉" in reason or "奖项" in reason or "自评" in reason or "口碑" in reason for reason in (site.get("reject") or []))
+        kb = (rep_issue.get("evidence") or {}).get("kb") or {}
+        if kb.get("retrieved"):
+            assert kb.get("supports_claim") is False
+            assert kb.get("role") == "rejected"
     finally:
         _purge(merchant_id)
+
+
+def test_zero_score_match_still_attaches_retrieved_excerpt() -> None:
+    from app.degeo.evidence import Doc, best_match
+
+    docs = [
+        Doc(
+            row_id="honors-1",
+            table="page_passages",
+            kind="passage",
+            layer="site",
+            content="杭州竞争力百强企业，荣获模范集体。",
+            source_class="official_site",
+            source_url="https://example.test/honors",
+        )
+    ]
+    match = best_match("完全无关的问句没有重叠词xyz", docs, None, 0.25, "reputation")
+    assert match.size == 1
+    assert match.doc is not None
+    assert "荣获" in match.doc.content
 
 
 def test_true_positive_local_reputation_is_sufficient() -> None:
@@ -527,3 +560,37 @@ def test_theme_only_not_extract_gap() -> None:
         "fact_kb": False,
     }
     assert classify_gap(crawl={"status": "completed", "pages_ok": 4}, dual=dual, retrieve_score=0.4) == "insufficient"
+
+
+def test_layer_evidence_distinguishes_rejected_from_empty() -> None:
+    empty = _layer_evidence("", kind=None, url=None, reject=[], supports_fact=False, sufficient=False, retrieved=False)
+    assert empty["retrieved"] is False
+    assert empty["role"] == "empty"
+    assert empty["excerpt"] == ""
+    assert empty["supports_claim"] is False
+    rejected = _layer_evidence(
+        "杭州竞争力百强企业，荣获模范集体。",
+        kind="passage",
+        url="https://example.test/honors",
+        reject=["荣誉或奖项单独出现不是消费者口碑"],
+        supports_fact=False,
+        sufficient=False,
+        retrieved=True,
+    )
+    assert rejected["retrieved"] is True
+    assert rejected["role"] == "rejected"
+    assert rejected["supports_claim"] is False
+    assert "荣获" in rejected["excerpt"]
+    assert "暂无可用证据" not in rejected["excerpt"]
+    assert "未采纳" in rejected["note"]
+    supports = _layer_evidence(
+        "主要产品包括装饰开关、转换器与轨道插座。",
+        kind="products",
+        url="https://example.test/products",
+        reject=[],
+        supports_fact=True,
+        sufficient=True,
+        retrieved=True,
+    )
+    assert supports["role"] == "supports"
+    assert supports["supports_claim"] is True

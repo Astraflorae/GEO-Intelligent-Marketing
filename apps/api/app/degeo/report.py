@@ -71,6 +71,47 @@ def _weak_scenes(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return weak
 
 
+def _layer_evidence(
+    excerpt: str,
+    *,
+    kind: str | None,
+    url: str | None,
+    reject: list[str],
+    supports_fact: bool,
+    sufficient: bool,
+    retrieved: bool,
+) -> dict[str, Any]:
+    text = str(excerpt or "").strip()
+    found = bool(retrieved or text or kind or url)
+    if not found:
+        return {
+            "retrieved": False,
+            "role": "empty",
+            "excerpt": "",
+            "kind": kind,
+            "url": url or None,
+            "reject": [],
+            "supports_claim": False,
+            "note": "这一层没有检索到正文。",
+        }
+    supports = bool(sufficient or (supports_fact and not reject))
+    rejected = (not supports) or bool(reject)
+    return {
+        "retrieved": True,
+        "role": "rejected" if rejected else "supports",
+        "excerpt": text,
+        "kind": kind,
+        "url": url or None,
+        "reject": list(dict.fromkeys(reject or [])),
+        "supports_claim": not rejected,
+        "note": (
+            "已检索到正文，但未采纳为支持该结论的证据，不能当成口碑或所需事实。"
+            if rejected
+            else "该摘录用于支持当前判定。"
+        ),
+    }
+
+
 def _gaps(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rows = []
     for run in runs:
@@ -97,10 +138,16 @@ def _gaps(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "site_url": site.get("url") if isinstance(site, dict) else "",
                 "site_kind": site.get("kind") if isinstance(site, dict) else "",
                 "site_reject": (site.get("reject_reasons") if isinstance(site, dict) else None) or [],
+                "site_supports": bool(site.get("supports_fact") or site.get("sufficient")) if isinstance(site, dict) else False,
+                "site_sufficient": bool(site.get("sufficient")) if isinstance(site, dict) else False,
+                "site_retrieved": bool(isinstance(site, dict) and (site.get("id") or site.get("excerpt") or site.get("kind"))),
                 "kb_excerpt": kb.get("excerpt") if isinstance(kb, dict) else "",
                 "kb_url": kb.get("url") if isinstance(kb, dict) else "",
                 "kb_kind": kb.get("kind") if isinstance(kb, dict) else "",
                 "kb_reject": (kb.get("reject_reasons") if isinstance(kb, dict) else None) or [],
+                "kb_supports": bool(kb.get("supports_fact") or kb.get("sufficient")) if isinstance(kb, dict) else False,
+                "kb_sufficient": bool(kb.get("sufficient")) if isinstance(kb, dict) else False,
+                "kb_retrieved": bool(isinstance(kb, dict) and (kb.get("id") or kb.get("excerpt") or kb.get("kind"))),
             }
         )
     return rows
@@ -189,18 +236,24 @@ def _major_issues(gaps: list[dict[str, Any]], weak: list[dict[str, Any]]) -> lis
                 "supports_fact": gap.get("supports_fact"),
                 "sufficient": gap.get("sufficient"),
                 "evidence": {
-                    "site": {
-                        "excerpt": gap.get("site_excerpt") or "暂无可用证据",
-                        "kind": gap.get("site_kind"),
-                        "url": gap.get("site_url") or None,
-                        "reject": gap.get("site_reject") or [],
-                    },
-                    "kb": {
-                        "excerpt": gap.get("kb_excerpt") or "暂无可用证据",
-                        "kind": gap.get("kb_kind"),
-                        "url": gap.get("kb_url") or None,
-                        "reject": gap.get("kb_reject") or [],
-                    },
+                    "site": _layer_evidence(
+                        str(gap.get("site_excerpt") or ""),
+                        kind=gap.get("site_kind"),
+                        url=gap.get("site_url"),
+                        reject=list(gap.get("site_reject") or []),
+                        supports_fact=bool(gap.get("site_supports")),
+                        sufficient=bool(gap.get("site_sufficient")),
+                        retrieved=bool(gap.get("site_retrieved")),
+                    ),
+                    "kb": _layer_evidence(
+                        str(gap.get("kb_excerpt") or ""),
+                        kind=gap.get("kb_kind"),
+                        url=gap.get("kb_url"),
+                        reject=list(gap.get("kb_reject") or []),
+                        supports_fact=bool(gap.get("kb_supports")),
+                        sufficient=bool(gap.get("kb_sufficient")),
+                        retrieved=bool(gap.get("kb_retrieved")),
+                    ),
                 },
             }
         )
