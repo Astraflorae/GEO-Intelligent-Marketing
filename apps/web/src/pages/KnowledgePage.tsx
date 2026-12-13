@@ -23,7 +23,6 @@ import {
   type KnowledgeLibrary,
 } from "../api/knowledge";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { MerchantSelect } from "../components/MerchantSelect";
 import { ease, knowledgeMotion } from "../motion";
 import { useMerchant } from "../store";
 import { KnowledgeGraph } from "../visual/kg/KnowledgeGraph";
@@ -302,12 +301,11 @@ export function KnowledgePage() {
       <PageFrame
         kicker="KNOWLEDGE"
         title="商家知识库"
-        lede={`${merchant ? `当前商家 ${merchant.name}。` : "请先选择商家。"}条目只来自官网摘录或手工录入。关系图默认商家与页面；知识条目按真实 page_id 展开。只画采集边与冲突组，不编造语义实体边。`}
+        lede={merchantId ? "条目来自官网摘录或手工录入。关系图只画已采集页面与冲突，不编造额外实体。" : "请先在顶栏选择一家商家。全部商家总览不混合知识库。"}
       >
 
       <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
-        <MerchantSelect allowAll={false} emptyLabel="请选择商家" />
-        <p className="min-w-0 flex-1 truncate text-sm text-muted">{merchantId ? library?.site || "选择商家后读取官网" : "全部商家总览不混合知识库。"}</p>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted">{merchantId ? library?.site || merchant?.site || "选择商家后读取官网" : "全部商家总览不混合知识库。"}</p>
         <button type="button" disabled={!merchantId || submitting || running} onClick={begin} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine disabled:opacity-60">
           {running ? `采集中 ${done}/${found || "?"}` : job ? "重新采集" : "开始采集"}
         </button>

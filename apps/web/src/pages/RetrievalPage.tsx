@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
-import { MerchantSelect } from "../components/MerchantSelect";
 import {
   clearRetrievalHistory,
   deleteRetrievalHistory,
@@ -107,7 +106,6 @@ export function RetrievalPage() {
           className="w-full bg-transparent px-2 py-3 text-lg text-ink outline-none"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
-          <MerchantSelect className="bg-transparent text-sm text-ink outline-none" />
           <select value={kind} onChange={(event) => setKind(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
             {KINDS.map(([key, label]) => (
               <option key={key} value={key}>{label}</option>

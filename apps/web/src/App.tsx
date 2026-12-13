@@ -50,7 +50,7 @@ const pages: Record<string, ReactNode> = {
 };
 
 function toneFor(path: string): LandscapeTone {
-  if (path === "/" || path === "/art") return "immersive";
+  if (path === "/art") return "immersive";
   return "light";
 }
 

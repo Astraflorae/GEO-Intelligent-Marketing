@@ -24,6 +24,7 @@ export function JadeChart({ option, height = 260, label }: JadeChartProps) {
         animationEasing: "cubicOut",
         textStyle: { fontFamily: "Manrope, Noto Sans SC, sans-serif" },
         ...option,
+        backgroundColor: "#fffdf8",
       },
       true,
     );
@@ -43,5 +44,9 @@ export function JadeChart({ option, height = 260, label }: JadeChartProps) {
     };
   }, []);
 
-  return <div ref={host} className="w-full" style={{ height }} role="img" aria-label={label} />;
+  return (
+    <div className="w-full overflow-hidden rounded-xl" style={{ height, backgroundColor: "#fffdf8" }}>
+      <div ref={host} className="h-full w-full" style={{ backgroundColor: "#fffdf8" }} role="img" aria-label={label} />
+    </div>
+  );
 }

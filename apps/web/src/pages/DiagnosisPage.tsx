@@ -1,7 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { compareReports, createReport, diagnosisRules, getReport, listReports, type DiagnosisCheck, type DiagnosisCompare, type DiagnosisReport, type DiagnosisRules } from "../api/diagnosis";
-import { MerchantSelect } from "../components/MerchantSelect";
 import { ScoreRing } from "../components/ScoreRing";
 import { isForeignReport } from "../metrics";
 import { diagnosisMotion, ease } from "../motion";
@@ -34,7 +33,7 @@ function extractNote(report: DiagnosisReport) {
         .filter(Boolean)
         .join("，")
     : "";
-  return `提取方式：动态渲染。${timing}${compared ? `同一规则下，静态提取与渲染结果：${compared}。` : ""}评分权重未改。`;
+  return `提取方式：动态渲染。${timing}${compared ? `同一规则下，静态提取与渲染结果：${compared}。` : ""}`;
 }
 
 function evidenceLines(evidence: Record<string, unknown>) {
@@ -88,6 +87,10 @@ export function DiagnosisPage() {
     return () => {
       alive = false;
     };
+  }, [merchantId]);
+
+  useEffect(() => {
+    setUrlEdited(false);
   }, [merchantId]);
 
   useEffect(() => {
@@ -164,9 +167,8 @@ export function DiagnosisPage() {
 
   return (
     <motion.div variants={diagnosisMotion} initial="hidden" animate="show" className="grid gap-10 lg:grid-cols-[1fr_260px]">
-      <PageFrame kicker="DIAGNOSIS" title="网站诊断" lede={`${rules?.disclaimer ?? "这是 GEO 技术诊断评分，不等于真实 AI 推荐率。"}规则版本 ${rules?.version ?? "jianyin-geo-tech-v1"}。${merchant ? `当前商家 ${merchant.name}。` : "当前为全部商家历史。"}`}>
+      <PageFrame kicker="DIAGNOSIS" title="网站诊断" lede={rules?.disclaimer ?? "这是网站技术评分，不等于真实 AI 推荐率。用顶栏切换商家后再开始诊断。"}>
         <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
-          <MerchantSelect onPicked={() => setUrlEdited(false)} />
           <input
             value={url}
             onChange={(event) => { setUrl(event.target.value); setUrlEdited(true); }}
@@ -183,7 +185,7 @@ export function DiagnosisPage() {
             正在查看的历史报告属于 {report?.merchant_name || "其他商家"}，不是当前选择的 {merchant?.name || "商家"}。分数不能当作当前商家结果。
           </p>
         ) : null}
-        {!merchantId ? <p className="mt-3 text-xs text-muted">全部商家总览会列出各商家自己的报告，并标明所属商家。切换商家后只请求该商家的 merchant_id。</p> : null}
+        {!merchantId ? <p className="mt-3 text-xs text-muted">全部商家会列出各家自己的报告，并标明所属商家。诊断请先在顶栏选一家。</p> : null}
         {notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
         <p className="mt-3 text-xs text-muted">{report?.status === "running" ? report.current_step || "正在等待后端返回第一项结果" : report?.status === "failed" ? report.error_message || "诊断没有完成。" : "每一项都等后端写入后再出现。"}</p>
 
@@ -193,10 +195,10 @@ export function DiagnosisPage() {
 
         <div className="mt-8 grid items-center gap-8 md:grid-cols-[180px_1fr]">
           <div className="jade-glass p-4">
-            {finished && !foreign ? <ScoreRing score={report.score ?? 0} /> : <p className="py-8 text-center text-5xl font-semibold text-ink">—</p>}
-            <p className="mt-2 text-center text-xs tracking-[0.16em] text-pine">{finished ? `${report?.band_label} · 技术分 · ${report?.merchant_name || "未关联商家"}` : "等待真实结果"}</p>
+            {finished && !foreign ? <ScoreRing score={report.score ?? 0} /> : <p className="py-3 text-center text-4xl font-semibold text-ink">—</p>}
+            <p className="mt-2 text-center text-xs tracking-[0.16em] text-pine">{finished ? `${report?.band_label} · 技术分` : "等待真实结果"}</p>
           </div>
-          <ul className="space-y-4">
+          <ul className="jade-glass space-y-4 p-5">
             {rows.map((item) => {
               const check = item.check;
               const width = check ? `${Math.round((check.score / Math.max(check.max_score, 1)) * 100)}%` : "0%";
@@ -244,7 +246,6 @@ export function DiagnosisPage() {
             <p className="mt-3 text-sm text-pine">综合分 {comparison.left.score} → {comparison.right.score}</p>
           </div>
         ) : null}
-        <p className="mt-8 text-xs leading-5 text-muted">{rules?.source}</p>
       </PageFrame>
       <aside className="jade-glass h-fit p-5">
         <h2 className="text-sm font-semibold text-ink">历史</h2>
@@ -255,7 +256,6 @@ export function DiagnosisPage() {
             {reports.map((item) => (
               <motion.li key={item.id} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="border-t border-gold/70 pt-3 text-sm">
                 <button type="button" onClick={() => { setActiveId(item.id); setComparison(null); }} className="w-full text-left">
-                  <p className="truncate text-muted">{item.merchant_name || "未关联商家"}</p>
                   <p className="truncate text-ink">{item.requested_url}</p>
                   <p className="mt-1 text-pine">{item.status === "completed" ? `${item.score} · ${item.band_label}${historyMode(item.extract_mode)}` : item.status === "running" ? item.current_step || "诊断中" : "未完成"}</p>
                 </button>

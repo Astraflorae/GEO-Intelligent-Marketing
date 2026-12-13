@@ -185,7 +185,7 @@ export function VisibilityCard({
         {pct(web?.official_cite_rate)}
       </p>
       <p className="mt-2 text-xs text-muted">
-        valid_n {web?.valid_n ?? 0}
+        有效样本 {web?.valid_n ?? 0} 条
         {metrics?.scope?.merchant_scope === "all" ? " · 全部商家累计" : " · 当前商家"} · 均位 {web?.avg_rank ?? "—"} · 成功率{" "}
         {pct(web?.success_rate)}
       </p>

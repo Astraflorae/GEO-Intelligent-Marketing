@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { listMerchants, type Merchant } from "../api/merchants";
 import {
   cancelBatch,
   clearQuestions,
@@ -20,6 +19,7 @@ import {
 } from "../api/monitoring";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 import { WIZARD_STEPS } from "../monitor/display";
+import { useMerchant } from "../store";
 
 const TYPE_LABEL: Record<string, string> = {
   brand: "品牌直问",
@@ -31,9 +31,8 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export function MonitorWizardPage() {
+  const { merchantId, merchant } = useMerchant();
   const [step, setStep] = useState(0);
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState("");
   const [platforms, setPlatforms] = useState<MonitoringPlatform[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [offline, setOffline] = useState(false);
@@ -49,22 +48,18 @@ export function MonitorWizardPage() {
   const [active, setActive] = useState<MonitorBatch | null>(null);
   const [concurrency, setConcurrency] = useState("auto");
 
-  const merchant = merchants.find((item) => item.id === merchantId);
-
   function reloadQuestions() {
     if (!merchantId) return;
     listQuestions({ merchantId }).then(setQuestions).catch(() => setQuestions([]));
   }
 
   useEffect(() => {
-    Promise.all([listMerchants({}), listPlatforms()])
-      .then(([rows, platformRows]) => {
-        setMerchants(rows);
+    listPlatforms()
+      .then((platformRows) => {
         setPlatforms(platformRows);
-        setMerchantId((current) => current || rows[0]?.id || "");
         setChosen(platformRows.filter((item) => item.availability === "connected" && item.queue_role === "live").map((item) => item.id));
       })
-      .catch(() => setError("商家或平台读取失败。"));
+      .catch(() => setError("平台名单读取失败。"));
   }, []);
 
   useEffect(() => {
@@ -143,7 +138,7 @@ export function MonitorWizardPage() {
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">NEW MONITOR</p>
           <h1 className="mt-2 text-4xl font-semibold text-ink">新建监测</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">按步骤完成：选商家、设问题、选平台、确认费用后开始。不会把未完成的联网任务显示成离线对照。</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">按步骤完成：确认商家、设问题、选平台、确认费用后开始。未完成的联网任务不会显示成离线对照。</p>
         </div>
         <Link to="/monitors" className="text-sm text-pine">
           返回结果
@@ -169,20 +164,15 @@ export function MonitorWizardPage() {
 
       {step === 0 ? (
         <section className="mt-8 rounded-[28px] bg-jade p-6">
-          <p className="text-sm text-muted">监测对象是商家，不是知识库注入。</p>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {merchants.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setMerchantId(item.id)}
-                className={`rounded-2xl p-4 text-left ${merchantId === item.id ? "bg-ink text-white" : "bg-white/70"}`}
-              >
-                <p className="text-lg font-semibold">{item.name}</p>
-                <p className={`mt-1 text-xs ${merchantId === item.id ? "text-[#c5d6cb]" : "text-muted"}`}>{item.city}</p>
-              </button>
-            ))}
-          </div>
+          <p className="text-sm text-muted">监测对象是当前商家。需要换商家请用顶栏切换。</p>
+          {merchant ? (
+            <p className="mt-4 text-lg font-semibold text-ink">
+              {merchant.name}
+              <span className="ml-2 text-sm font-normal text-muted">{merchant.city || merchant.site || ""}</span>
+            </p>
+          ) : (
+            <p className="mt-4 text-sm text-muted">请先在顶栏选择一家商家。</p>
+          )}
           <button type="button" disabled={!merchantId} onClick={() => setStep(1)} className="mt-6 rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-50">
             下一步：设置问题
           </button>

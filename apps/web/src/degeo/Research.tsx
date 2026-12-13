@@ -190,7 +190,7 @@ function Run({ run, historic }: { run: DegeoRun; historic?: boolean }) {
       <section className="dg-panel space-y-3">
         <h2>技术诊断与监测输入</h2>
         <p>{run.diagnosis?.disclaimer} 规则 {run.diagnosis?.rule_version} · 基线 {run.diagnosis?.agentgeo_baseline?.stage || "—"}（非复现）</p>
-        <p>{String(exposure?.merchant_observation || exposure?.observation || "—")} · valid_n={String(exposure?.valid_n ?? "—")} · 未配置 {String(exposure?.unconfigured_n ?? "—")}</p>
+        <p>{String(exposure?.merchant_observation || exposure?.observation || "—")} · 有效样本 {String(exposure?.valid_n ?? "—")} · 未配置 {String(exposure?.unconfigured_n ?? "—")}</p>
         <ul>{run.diagnosis?.checks?.map(check => <li key={check.id}>{check.title} · {check.status} · {check.score ?? "—"}/{check.max_score ?? "—"}</li>)}</ul>
         <JsonDetails title="诊断数据" value={run.diagnosis} />
       </section>

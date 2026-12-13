@@ -20,7 +20,7 @@ const pages = {
     lede: "按优先级处理各次分析汇总的任务。先核实依据，再按验收条件人工检查。这里不会自动修改官网。",
   },
   research: {
-    kicker: "科研中心 · DE-GEO",
+    kicker: "科研中心 · 算法研究",
     title: "算法研究",
     lede: "运行单问分析，核对双层证据、意图标签、工具轨迹和优先级计算。仅读取已存数据，不训练模型。",
   },
@@ -45,16 +45,16 @@ export function OptimizePage(props: OptimizePageProps = {}) {
 
   return (
     <div className="dg">
-      <PageFrame {...pages[view]} actions={
+      <PageFrame {...pages[view]} actions={controlled ? undefined : (
         <label className="dg-field">
           当前商家
-          <select value={selected?.id || ""} disabled={!merchants.data?.length || (controlled && !onMerchantChange)}
-            onChange={event => controlled ? onMerchantChange?.(event.target.value) : setLocalId(event.target.value)}>
+          <select value={selected?.id || ""} disabled={!merchants.data?.length}
+            onChange={event => setLocalId(event.target.value)}>
             <option value="">请选择商家</option>
             {merchants.data?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
           </select>
         </label>
-      }>
+      )}>
         {merchants.error ? <Alert retry={merchants.retry}>无法读取商家目录。{merchants.error}</Alert>
           : merchants.loading ? <p role="status">正在载入商家…</p>
           : !selected ? <p className="dg-panel" role="status">{merchants.data?.length ? "请选择商家后继续。" : "尚未配置商家，请先在商家管理中添加商家。"}</p>

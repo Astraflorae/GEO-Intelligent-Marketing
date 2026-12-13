@@ -11,10 +11,10 @@ export function MetricExplain({ metrics }: { metrics?: MonitorMetrics | null }) 
       </button>
       {open ? (
         <div className="mt-3 space-y-2 text-xs leading-6 text-muted">
-          <p>分母 valid_n 只计 status=succeeded。失败、取消、未完成不记成「未推荐」。</p>
-          <p>提及：品牌出现。推荐：该句有明确推荐语。首位推荐：在明确被推荐的品牌中排第一，不是首次提及位置。负向单独计数。</p>
-          <p>约束：首位推荐率 ≤ 推荐率 ≤ 提及率，同一 valid_n。</p>
-          <p>可见性不计「目标零曝光却因竞品推荐=0 送分」。检索来源 ≠ 角标引用。联网与离线分开展示。</p>
+          <p>有效样本只计联网成功的回答。失败、取消、未完成不记成「未推荐」。</p>
+          <p>提及：品牌出现。推荐：该回答有明确推荐语。首位推荐：在明确被推荐的品牌中排第一，不是首次提及位置。负向单独计数。</p>
+          <p>约束：首位推荐率 ≤ 推荐率 ≤ 提及率，同一批有效样本。</p>
+          <p>可见性不计「目标零曝光却因竞品推荐为 0 送分」。检索来源不是角标引用。联网与离线分开展示。官网引用单独统计。</p>
           {weights ? (
             <p>
               权重：提及 {weights.mention} · 推荐 {weights.recommend} · 首位推荐 {weights.first_recommend ?? weights.first_place} · 官方引用{" "}
@@ -27,8 +27,8 @@ export function MetricExplain({ metrics }: { metrics?: MonitorMetrics | null }) 
           {metrics?.scope?.label ? (
             <p>
               范围：{metrics.scope.label}
-              {metrics.scope.merchant_id ? ` · 商家 ${metrics.scope.merchant_id.slice(0, 8)}` : " · 全部商家"}
-              {metrics.scope.batch_id ? ` · 批次 ${metrics.scope.batch_id.slice(0, 8)}` : ""} · valid_n={metrics.valid_n}
+              {metrics.scope.merchant_id ? "" : " · 全部商家"}
+              {metrics.scope.batch_id ? ` · 批次 ${metrics.scope.batch_id.slice(0, 8)}` : ""} · 有效样本 {metrics.valid_n} 条
             </p>
           ) : null}
         </div>

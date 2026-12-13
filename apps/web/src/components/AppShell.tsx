@@ -142,8 +142,9 @@ export function AppShell({ collapsed, onToggle, children, tone }: AppShellProps)
         <header className="merchant-bar flex flex-wrap items-center gap-3 px-5 py-3 md:px-10">
           <MerchantSelect />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm text-ink">{merchant ? merchant.name : merchantId ? "正在读取商家" : "全部商家总览"}</p>
-            <p className="truncate text-xs text-muted">{merchant ? merchant.site || "未填写官网" : "切换商家后，诊断、知识、监测请求都会带上 merchant_id。"}</p>
+            <p className="truncate text-xs text-muted">
+              {merchant ? merchant.site || "未填写官网" : merchantId ? "正在读取官网" : "对比全部商家的累计监测。诊断与知识库请先选一家。"}
+            </p>
           </div>
           <Link to="/help" className="rounded-full bg-jade px-3 py-1 text-xs text-ink">
             帮助

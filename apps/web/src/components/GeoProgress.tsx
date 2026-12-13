@@ -9,15 +9,20 @@ type Step = {
   key: string;
   title: string;
   to: string;
-  status: "done" | "running" | "missing" | "later";
+  status: "done" | "running" | "missing";
   detail: string;
 };
 
 function badge(status: Step["status"]) {
   if (status === "done") return "已完成";
   if (status === "running") return "进行中";
-  if (status === "later") return "后续版本";
   return "待完成";
+}
+
+function chipClass(status: Step["status"]) {
+  if (status === "done") return "bg-jade text-ink";
+  if (status === "running") return "bg-ink text-white";
+  return "border border-line text-muted";
 }
 
 export function GeoProgress({ merchantId }: { merchantId: string }) {
@@ -56,62 +61,61 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
       const batchRunning = overview?.batches?.some((item) => item.status === "running" || item.status === "queued") ?? false;
       const pendingTasks = tasks.filter((item) => item.status !== "done" && item.status !== "skipped").length;
       const built: Step[] = [
-        { key: "merchant", title: "完善商家基础信息", to: "/merchants", status: "done", detail: "已选当前商家。" },
+        { key: "merchant", title: "完善商家资料", to: "/merchants", status: "done", detail: "当前商家已选定，可在顶栏切换。" },
         {
           key: "diagnosis",
           title: "官网技术诊断",
           to: "/diagnosis",
           status: diagRunning ? "running" : diagDone ? "done" : "missing",
-          detail: diagDone ? `最近技术分 ${reports.find((item) => item.status === "completed")?.score ?? "—"}，不等于推荐率。` : "还没有完成的诊断报告。",
+          detail: diagDone
+            ? `最近技术分 ${reports.find((item) => item.status === "completed")?.score ?? "—"}，不等于推荐率。`
+            : "还没有完成的诊断。打开网站诊断，填入官网后开始。",
         },
         {
           key: "knowledge",
-          title: "采集并确认商家知识",
+          title: "采集官网知识",
           to: "/knowledge",
           status: crawlRunning ? "running" : knowledgeCount > 0 ? "done" : "missing",
-          detail: knowledgeCount > 0 ? `已采集条目 ${knowledgeCount}，这是已爬子集。` : "还没有官网摘录。",
+          detail: knowledgeCount > 0 ? `已有 ${knowledgeCount} 条摘录，可继续审核或重新采集。` : "还没有官网摘录。打开知识库开始采集。",
         },
         {
           key: "questions",
-          title: "建立消费者监测问题",
-          to: "/monitors",
+          title: "准备监测问题",
+          to: "/monitors/new",
           status: questions.length > 0 ? "done" : "missing",
-          detail:
-            questions.length > 0
-              ? `已有 ${questions.length} 条历史问题。题库增强因额度暂停，未交付新生成流程。`
-              : "没有已存问题。监测题库增强未交付，请用现有监测任务查看配置。",
+          detail: questions.length > 0 ? `已有 ${questions.length} 条监测问题，可增改后运行监测。` : "还没有监测问题。按消费者口吻添加问句。",
         },
         {
           key: "monitor",
-          title: "运行 AI 品牌监测",
-          to: "/monitors/history",
+          title: "运行品牌监测",
+          to: "/monitors",
           status: batchRunning ? "running" : validN > 0 ? "done" : "missing",
-          detail: validN > 0 ? `联网 succeeded valid_n=${validN}。未配置不是未被推荐。` : "没有 succeeded 联网样本，不展示 0% 推荐。",
+          detail: validN > 0 ? `已有 ${validN} 条成功联网回答。失败或未开通的平台不计入推荐率。` : "还没有成功的联网监测，不会显示 0% 推荐。",
         },
         {
           key: "analyze",
-          title: "生成智能优化分析",
+          title: "生成优化分析",
           to: "/optimize",
           status: jobs.length > 0 ? "done" : "missing",
-          detail: jobs.length > 0 ? `已有 ${jobs.length} 次分析记录。` : "还没有 DE-GEO 分析。",
+          detail: jobs.length > 0 ? `已有 ${jobs.length} 份分析。打开后可生成任务。` : "还没有优化分析。对照已有监测与知识库生成。",
         },
         {
           key: "tasks",
           title: "处理优化任务",
           to: "/tasks",
           status: tasks.length > 0 && pendingTasks === 0 ? "done" : tasks.length > 0 ? "running" : "missing",
-          detail: tasks.length > 0 ? `${pendingTasks} 条待处理。已处理 ≠ GEO 已提升。` : "还没有任务单。",
+          detail: tasks.length > 0 ? `${pendingTasks} 条待处理。勾选完成不代表曝光已提升。` : "还没有任务单。先完成优化分析。",
         },
         {
-          key: "v9",
-          title: "实施官网优化及效果验证",
+          key: "evaluate",
+          title: "查看历史对比",
           to: "/evaluation",
-          status: "later",
-          detail: "V9 页面复刻与优化前后对照未开始。当前效果评估只比较已存监测历史。",
+          status: validN > 0 ? "done" : "missing",
+          detail: validN > 0 ? "可按已有监测历史对比口径，不是改站前后实验。" : "有成功监测后，可在效果评估里查看历史对比。",
         },
       ];
       setSteps(built);
-      setNext(built.find((item) => item.status === "missing" || item.status === "running") || built.find((item) => item.status === "later") || null);
+      setNext(built.find((item) => item.status === "missing" || item.status === "running") || null);
     });
     return () => {
       alive = false;
@@ -119,31 +123,26 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
   }, [merchantId]);
 
   if (!merchantId) {
-    return <p className="text-sm text-muted">选择一家商家后，这里按真实数据状态显示 GEO 进度。全部商家总览不混合待办。</p>;
+    return <p className="text-sm text-muted">在顶栏选择一家商家后，这里会给出下一步操作。全部商家只用于对比累计监测。</p>;
   }
 
   return (
     <div>
       {next ? (
         <p className="text-sm text-ink">
-          下一步：{next.title}。
+          下一步：{next.title}。{next.detail}
           <Link to={next.to} className="ml-2 text-pine underline">
             去处理
           </Link>
         </p>
-      ) : null}
-      <ol className="mt-4 space-y-3">
+      ) : (
+        <p className="text-sm text-ink">当前步骤已齐。可继续运行监测或查看历史对比。</p>
+      )}
+      <ol className="mt-3 flex flex-wrap gap-2">
         {steps.map((item, index) => (
-          <li key={item.key} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3 text-sm">
-            <div>
-              <p className="text-ink">
-                {index + 1}. {item.title}
-                <span className="ml-2 text-xs text-muted">{badge(item.status)}</span>
-              </p>
-              <p className="mt-1 text-xs leading-6 text-muted">{item.detail}</p>
-            </div>
-            <Link to={item.to} className="text-xs text-pine">
-              打开
+          <li key={item.key}>
+            <Link to={item.to} className={`inline-flex rounded-full px-3 py-1 text-xs ${chipClass(item.status)}`} title={item.detail}>
+              {index + 1}. {item.title} · {badge(item.status)}
             </Link>
           </li>
         ))}

@@ -38,9 +38,8 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
           { name: "提及", value: funnel.mention_n },
           { name: "推荐", value: funnel.recommend_n },
           { name: "首位推荐", value: funnel.first_recommend_n },
-          { name: "官方引用", value: funnel.official_cite_n },
         ],
-        color: ["#557B66", "#8DAF98", "#C6B184", "#304A3C", "#E1ECE2"],
+        color: ["#557B66", "#8DAF98", "#C6B184", "#304A3C"],
       },
     ],
   };
@@ -65,20 +64,21 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
   };
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">趋势</p>
         {charts.sparse ? <p className="mt-2 text-xs text-muted">{charts.sparse_note || "天数不足，不把折线当成趋势结论。"}</p> : null}
         {dates.length ? <JadeChart option={trendOption} label="提及推荐趋势" /> : <p className="mt-6 text-sm text-muted">没有按日样本。</p>}
       </article>
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">曝光漏斗</p>
+        <p className="mt-2 text-xs text-muted">首位 ⊂ 推荐 ⊂ 提及。官网引用 {funnel.official_cite_n} 次，单独统计，不进入漏斗。</p>
         <JadeChart option={funnelOption} label="曝光漏斗" />
       </article>
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">结果分布</p>
         {outcomes.length ? <JadeChart option={outcomeOption} label="成功失败取消" /> : <p className="mt-6 text-sm text-muted">无结果。</p>}
       </article>
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">引用域名</p>
         {domains.length ? <JadeChart option={domainOption} label="引用域名" /> : <p className="mt-6 text-sm text-muted">尚无角标引用。</p>}
         {(charts.source_domains ?? []).length ? (
@@ -92,7 +92,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
         <p className="mt-3 text-2xl text-ink">
           {charts.web_vs_offline.web_valid_n} / {charts.web_vs_offline.offline_valid_n}
         </p>
-        <p className="mt-2 text-xs text-muted">只统计 succeeded，不混算。</p>
+        <p className="mt-2 text-xs text-muted">只统计成功回答，联网与离线分开，不混算。</p>
       </article>
       <article className="lift rounded-[28px] bg-jade p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">时延与费用</p>

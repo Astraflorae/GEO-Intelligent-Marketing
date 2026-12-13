@@ -8,7 +8,7 @@ export function HelpPage() {
     <PageFrame
       kicker="HELP"
       title="使用帮助"
-      lede="普通用户按业务顺序使用：选商家 → 诊断官网 → 采集知识 → 监测 → 分析 → 处理任务。科研细节在科研中心。监测增强与历史题关联因额度暂停，未在本轮交付。"
+      lede="建议顺序：选商家 → 诊断官网 → 采集知识 → 运行监测 → 生成分析 → 处理任务。科研细节在科研中心。"
     >
       <ul className="mt-6 space-y-3">
         {HELP_TOPICS.map((topic) => {

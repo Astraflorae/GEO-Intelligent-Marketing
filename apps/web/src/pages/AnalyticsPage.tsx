@@ -1,6 +1,5 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { MerchantSelect } from "../components/MerchantSelect";
 import { ComparePanel } from "../components/ComparePanel";
 import { createExperiment, exportUrl, getCharts, getCompare, getMetrics, type MonitorCharts, type MonitorMetrics, type PlatformCompare } from "../api/monitoring";
 import { EmptyState, pct, Toast } from "../components/EmptyState";
@@ -59,10 +58,9 @@ export function AnalyticsPage() {
       <PageFrame
         kicker="ANALYTICS"
         title="数据分析"
-        lede="历史累计监测。筛选商家、平台、问句族。图表只来自数据库。"
+        lede="历史累计监测。可按平台和问句类型筛选。图表只来自已保存结果。"
         actions={
         <div className="flex flex-wrap gap-3">
-          <MerchantSelect className="border-b border-line bg-transparent py-1 text-sm outline-none" />
           <select value={platform} onChange={(event) => setPlatform(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
             <option value="">全部平台</option>
             <option value="qwen-web-search">千问联网</option>
@@ -92,7 +90,7 @@ export function AnalyticsPage() {
       ) : (
         <>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <Stat label="历史累计可见性" value={metrics.visibility_score?.toFixed(1) ?? "—"} hint={`valid N=${metrics.valid_n}`} />
+            <Stat label="历史累计可见性" value={metrics.visibility_score?.toFixed(1) ?? "—"} hint={`有效样本 ${metrics.valid_n} 条`} />
             <Stat label="提及率" value={pct(metrics.mention_rate)} />
             <Stat label="正向推荐率" value={pct(metrics.recommend_rate)} />
             <Stat label="首位推荐率" value={pct(metrics.first_recommend_rate ?? metrics.first_place_rate)} hint="不是首次提及" />
