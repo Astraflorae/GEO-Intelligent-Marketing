@@ -61,12 +61,31 @@ export function batchCaption(
   return [name, time, `完成 ${counts}`].filter(Boolean).join(" · ");
 }
 
-export function hasComparableBatches(batches: { status?: string; done?: number | null; created_at?: string }[]) {
-  const days = new Set(
-    batches
-      .filter((item) => item.status === "completed" && (item.done ?? 0) > 0)
-      .map((item) => shanghaiDay(item.created_at))
-      .filter(Boolean),
-  );
-  return days.size >= 2;
+export type Comparability = {
+  comparable?: boolean;
+  draw_trend?: boolean;
+  kind?: string;
+  comparability_reasons?: string[];
+  reasons?: string[];
+};
+
+export function canDrawTrend(charts?: { draw_trend?: boolean; scope?: { merchant_id?: string | null; merchant_scope?: string } } | null) {
+  if (!charts?.draw_trend) return false;
+  if (charts.scope?.merchant_scope === "all") return false;
+  if (!charts.scope?.merchant_id) return false;
+  return true;
+}
+
+export function comparabilityCopy(
+  payload?: Comparability | null,
+  allMerchants = false,
+) {
+  if (allMerchants || payload?.kind === "all_merchants") {
+    return "全部商家只提供汇总，不把不同商家连成趋势，也不给出增减结论。";
+  }
+  const reasons = (payload?.comparability_reasons ?? payload?.reasons ?? []).filter(Boolean);
+  if (payload?.comparable) {
+    return "下列批次的商家、题库或题目版本、平台模型和统计口径一致，可并排查看，不能当作增减结论。";
+  }
+  return reasons[0] || "题库、平台、商家或统计口径无法对齐，不能直接比较。";
 }

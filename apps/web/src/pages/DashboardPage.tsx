@@ -65,7 +65,7 @@ export function DashboardPage() {
       title="经营总览"
       lede={
         (directory === "loading" ? "正在读取商家目录。" : directory === "error" ? "商家目录暂时无法读取。" : `在管 ${directory} 家商家。`) +
-        ` 当前范围：${scope}。没有成功样本时不写 0% 推荐。`
+        ` 当前范围：${scope}。${merchant ? "" : "全部商家只提供汇总，不跨商家连线或增减。"}没有成功样本时不写 0% 推荐。`
       }
     >
       {error ? <p className="mb-4 text-sm text-[#9a5a4a]">{error}</p> : null}
