@@ -13,10 +13,44 @@ from app.degeo.labels import ABC_LABEL, TASK_STATUS, TASK_STATUS_LABEL
 from app.models import DegeoTask
 
 VERIFY_LATER = "已处理只表示任务勾选完成，不是 GEO 曝光已被证明提升。V9 再留前后对照钩子。"
+MONITOR_SCENE = "监测样本"
 
 
 def fingerprint(abc: str, action_type: str, scene: str, slot: str = "") -> str:
     return f"{abc}|{action_type}|{scene}|{slot}"[:160]
+
+
+def _union(left: list[Any] | None, right: list[Any] | None) -> list[Any]:
+    out: list[Any] = []
+    for item in [*(left or []), *(right or [])]:
+        if item in out or item in (None, "", [], {}):
+            continue
+        out.append(item)
+    return out
+
+
+def _merge_extra(existing: DegeoTask, extra_fields: dict[str, Any], job_id: str | None, evidence: list[str], frozen: bool) -> dict[str, Any]:
+    extra = dict(existing.extra or {})
+    seen = list(extra.get("job_ids") or [])
+    if job_id and job_id not in seen:
+        seen.append(job_id)
+    extra["job_ids"] = seen
+    extra["fingerprint_seen"] = True
+    extra["contributing_questions"] = _union(extra.get("contributing_questions"), extra_fields.get("contributing_questions"))
+    extra["contributing_scenes"] = _union(extra.get("contributing_scenes"), extra_fields.get("contributing_scenes"))
+    extra["contributing_run_ids"] = _union(extra.get("contributing_run_ids"), extra_fields.get("contributing_run_ids"))
+    extra["unconfigured_platforms"] = _union(extra.get("unconfigured_platforms"), extra_fields.get("unconfigured_platforms"))
+    if extra_fields.get("monitor_scope") and not extra.get("monitor_scope"):
+        extra["monitor_scope"] = extra_fields["monitor_scope"]
+    if frozen:
+        extra["merged_after_done"] = True
+        extra["later_job_ignored_fields"] = True
+        return extra
+    for key, value in extra_fields.items():
+        if extra.get(key) in (None, "", [], {}):
+            extra[key] = value
+    existing.evidence = list(dict.fromkeys([*(existing.evidence or []), *evidence]))
+    return extra
 
 
 def _row_out(row: DegeoTask) -> dict[str, Any]:
@@ -54,6 +88,10 @@ def _row_out(row: DegeoTask) -> dict[str, Any]:
         "evidence_refs": (row.extra or {}).get("evidence_refs") or (row.evidence or []),
         "objective": (row.extra or {}).get("objective") or "",
         "acceptance_criteria": (row.extra or {}).get("acceptance_criteria") or "",
+        "contributing_questions": (row.extra or {}).get("contributing_questions") or [],
+        "contributing_scenes": (row.extra or {}).get("contributing_scenes") or [],
+        "unconfigured_platforms": (row.extra or {}).get("unconfigured_platforms") or [],
+        "monitor_scope": (row.extra or {}).get("monitor_scope") or "",
     }
 
 
@@ -75,6 +113,9 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
         elif action_type == "investigate":
             scene_key = "__claim__"
             slot = str(item.get("claim_class") or (payload.get("dual_evidence") or {}).get("claim_class") or (payload.get("judge") or {}).get("scene_kind") or "")
+        elif action_type == "add_monitor_sample":
+            scene_key = "__monitor__"
+            slot = str(item.get("monitor_scope") or "no_valid|all")
         else:
             scene_key = scene
             slot = str((payload.get("judge") or {}).get("scene_kind") or "")
@@ -94,38 +135,28 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             "check_key": item.get("check_key") or "",
             "claim_class": item.get("claim_class") or (payload.get("dual_evidence") or {}).get("claim_class") or "",
             "contributing_questions": [consumer] if consumer else [],
+            "contributing_scenes": [scene] if scene else [],
+            "contributing_run_ids": [str(payload.get("id"))] if payload.get("id") else [],
+            "monitor_scope": item.get("monitor_scope") or "",
+            "unconfigured_platforms": list(item.get("unconfigured_platforms") or []),
         }
         if existing:
-            extra = dict(existing.extra or {})
-            seen = list(extra.get("job_ids") or [])
-            if job_id and job_id not in seen:
-                seen.append(job_id)
-            extra["job_ids"] = seen
-            extra["fingerprint_seen"] = True
-            if existing.status in {"done", "skipped"}:
-                extra["merged_after_done"] = True
-                extra["later_job_ignored_fields"] = True
-                existing.extra = extra
-                existing.updated_at = datetime.now(timezone.utc)
-                db.add(existing)
-                db.commit()
-                saved.append(existing)
-                continue
-            merged = list(dict.fromkeys([*(existing.evidence or []), *evidence]))
-            existing.evidence = merged
-            existing.extra = {**extra, **{k: v for k, v in extra_fields.items() if extra.get(k) in (None, "", [], {})}}
+            frozen = existing.status in {"done", "skipped"}
+            extra = _merge_extra(existing, extra_fields, job_id, evidence, frozen)
+            existing.extra = extra
             existing.updated_at = datetime.now(timezone.utc)
             db.add(existing)
             db.commit()
             saved.append(existing)
             continue
+        display_scene = MONITOR_SCENE if action_type == "add_monitor_sample" else (scene_key if scene_key in {"__tech__", "__claim__"} else scene)
         row = DegeoTask(
             merchant_id=merchant_id,
             job_id=job_id,
             run_id=payload.get("id"),
             abc=abc if abc in {"A", "B", "C"} else "C",
             action_type=action_type,
-            scene=scene_key if scene_key in {"__tech__", "__claim__"} else scene,
+            scene=display_scene,
             fingerprint=key,
             title=str(item.get("title") or item.get("claim") or "")[:120],
             description=str(item.get("claim") or ""),
@@ -148,15 +179,8 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             db.rollback()
             existing = db.scalar(select(DegeoTask).where(DegeoTask.merchant_id == merchant_id, DegeoTask.fingerprint == key))
             if existing:
-                extra = dict(existing.extra or {})
-                seen = list(extra.get("job_ids") or [])
-                if job_id and job_id not in seen:
-                    seen.append(job_id)
-                extra["job_ids"] = seen
-                if existing.status not in {"done", "skipped"}:
-                    existing.evidence = list(dict.fromkeys([*(existing.evidence or []), *evidence]))
-                else:
-                    extra["later_job_ignored_fields"] = True
+                frozen = existing.status in {"done", "skipped"}
+                extra = _merge_extra(existing, extra_fields, job_id, evidence, frozen)
                 existing.extra = extra
                 existing.updated_at = datetime.now(timezone.utc)
                 db.add(existing)

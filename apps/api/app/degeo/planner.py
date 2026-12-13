@@ -55,6 +55,7 @@ def plan_one(
     job_id: str | None = None,
     enable_search: bool | None = None,
     enable_exposure: bool | None = None,
+    batch_id: str | None = None,
 ) -> dict[str, Any]:
     started = perf_counter()
     tracer = tracer or Tracer()
@@ -106,6 +107,7 @@ def plan_one(
     if should_exposure:
         exposure = diagnose_exposure(db, merchant_id, str(qid) if qid else None, text, tracer)
         tools_used.append("diagnose_exposure")
+    exposure["batch_id"] = batch_id or ""
     extra_left = MAX_GAP_RETRIEVE if should_search else 0
     judged = judge(
         question=text,

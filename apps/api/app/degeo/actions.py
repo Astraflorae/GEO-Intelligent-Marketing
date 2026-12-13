@@ -39,7 +39,7 @@ def _action(
         group = "site_content"
     elif abc == "B":
         group = "internal_kb"
-    if not _evidence_ok(evidence_ids) and action_type not in {"do_not_act", "investigate"}:
+    if not _evidence_ok(evidence_ids) and action_type not in {"do_not_act", "investigate", "add_monitor_sample"}:
         return {
             "type": "do_not_act",
             "claim": "没有可回指证据，不能建议动作。",
@@ -93,6 +93,43 @@ def _action(
         "acceptance_criteria": "",
         "check_key": check_key,
     }
+
+
+def monitor_sample_scopes(exposure: dict[str, Any]) -> list[dict[str, Any]]:
+    """Job-scoped sample gaps. Not per consumer scene. Distinct unconfigured platform sets stay distinct."""
+    valid_n = int(exposure.get("valid_n") or 0)
+    batch = str(exposure.get("batch_id") or "all")
+    unconf = sorted({str(item) for item in (exposure.get("unconfigured_platforms") or []) if item})
+    scopes: list[dict[str, Any]] = []
+    if unconf:
+        joined = "、".join(unconf)
+        scopes.append(
+            {
+                "slot": f"unconfigured:{','.join(unconf)}|{batch}",
+                "kind": "unconfigured",
+                "platforms": unconf,
+                "claim": f"监测平台未配置：{joined}。动作是补配置/补测，不是「品牌未被推荐」，也不是改内容。",
+            }
+        )
+    if valid_n == 0 and not unconf:
+        scopes.append(
+            {
+                "slot": f"no_valid|{batch}",
+                "kind": "no_valid",
+                "platforms": [],
+                "claim": "监测 succeeded 样本不足。动作是补测/配置，不是「品牌未被推荐」，也不是改内容。",
+            }
+        )
+    elif 0 < valid_n < N_MIN_MONITOR:
+        scopes.append(
+            {
+                "slot": f"below_n_min|{batch}",
+                "kind": "below_n_min",
+                "platforms": [],
+                "claim": f"有效监测样本 {valid_n} 条，低于最少 {N_MIN_MONITOR} 条。动作是补测，不是「品牌未被推荐」，也不是改内容。",
+            }
+        )
+    return scopes
 
 
 def _grounded_url(dual: dict[str, Any]) -> str | None:
@@ -348,21 +385,22 @@ def instantiate(
                 )
             )
 
-    if exposure.get("sample_insufficient") or valid_n < N_MIN_MONITOR:
-        if exposure.get("unconfigured_n") or valid_n == 0:
-            mon_ids = list(exposure.get("evidence_ids") or [])
-            actions.append(
-                _action(
-                    "add_monitor_sample",
-                    "监测 succeeded 样本不足或平台未配置。动作是补测/配置，不是「品牌未被推荐」，也不是改内容。",
-                    mon_ids or evidence_ids,
-                    layer="monitor",
-                    scores={"s": 0.2, "c": 0.3, "e": 0.0, "g": 0.0, "r": 0.0, "k": 1.0, "u": 0.0, "sigma": sigma},
-                    stream="monitor",
-                    scene=scene,
-                    title="补充有效监测样本",
-                )
-            )
+    mon_ids = list(exposure.get("evidence_ids") or [])
+    for scope in monitor_sample_scopes(exposure):
+        sample = _action(
+            "add_monitor_sample",
+            scope["claim"],
+            mon_ids or evidence_ids,
+            layer="monitor",
+            scores={"s": 0.2, "c": 0.3, "e": 0.0, "g": 0.0, "r": 0.0, "k": 1.0, "u": 0.0, "sigma": sigma},
+            stream="monitor",
+            scene="监测样本",
+            title="补充有效监测样本",
+        )
+        sample["monitor_scope"] = scope["slot"]
+        sample["unconfigured_platforms"] = list(scope.get("platforms") or [])
+        sample["claim_class"] = "monitor_sample"
+        actions.append(sample)
 
     if not actions or (judge_out.get("next_action") == "abstain" and not judge_out.get("sufficient") and not any(item["type"] != "do_not_act" for item in actions)):
         if not any(item["type"] == "do_not_act" for item in actions):

@@ -126,6 +126,8 @@ def diagnose_exposure(
         "search_executed_n": sum(1 for run in succeeded if getattr(run, "search_executed", False)),
         "pooled_web_capable_succeeded_n": sum(1 for run in pooled_succeeded if run.web_search),
         "pooled_search_executed_n": sum(1 for run in pooled_succeeded if getattr(run, "search_executed", False)),
+        "unconfigured_platforms": sorted({str(run.platform) for run in unconfigured if run.platform}),
+        "succeeded_platforms": sorted({str(run.platform) for run in succeeded if run.platform}),
         "population_note": "valid_n 保持本窗口（有 question_id 时不把仅 prompt 匹配的批次并入分母）。pooled_valid_n 是另一口径，不能静默替换 valid_n。web_capable succeeded ≠ search_executed。",
     }
 

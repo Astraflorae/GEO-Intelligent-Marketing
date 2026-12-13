@@ -175,6 +175,16 @@ export type DegeoTask = {
   evidence_refs?: string[];
   objective?: string;
   acceptance_criteria?: string;
+  extra?: {
+    contributing_questions?: string[];
+    contributing_scenes?: string[];
+    unconfigured_platforms?: string[];
+    monitor_scope?: string;
+    [key: string]: unknown;
+  };
+  contributing_questions?: string[];
+  contributing_scenes?: string[];
+  unconfigured_platforms?: string[];
 };
 
 export type DegeoJob = {

@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, text
 
 from app.config import settings
 from app.db import SessionLocal
-from app.degeo.actions import score_action
+from app.degeo.actions import monitor_sample_scopes, score_action
 from app.degeo.facts import fact_supported
 from app.degeo.intent import label_intent
 from app.degeo.judge import classify_gap
@@ -14,8 +14,9 @@ from app.degeo.scenes import detect_scene
 from app.main import app
 from app.degeo.facts import evaluate_layers
 from app.degeo.replay_export import replay_export
-from app.degeo.report import _layer_evidence
+from app.degeo.report import _layer_evidence, build_report, site_coverage_state
 from app.degeo.scenes import detect_scene
+from app.degeo.tasks import fingerprint, upsert_from_run
 from app.models import CrawlJob, DegeoJob, DegeoTask, KnowledgeItem, KnowledgeLibrary, MonitorBatch, MonitorQuestion, MonitorRun, PagePassage
 
 client = TestClient(app)
@@ -594,3 +595,154 @@ def test_layer_evidence_distinguishes_rejected_from_empty() -> None:
     )
     assert supports["role"] == "supports"
     assert supports["supports_claim"] is True
+
+
+def test_monitor_sample_scopes_keep_platform_sets_distinct() -> None:
+    none = monitor_sample_scopes({"valid_n": 4, "unconfigured_platforms": [], "batch_id": "b1"})
+    assert none == []
+    no_valid = monitor_sample_scopes({"valid_n": 0, "unconfigured_platforms": [], "batch_id": ""})
+    assert [item["slot"] for item in no_valid] == ["no_valid|all"]
+    qwen = monitor_sample_scopes({"valid_n": 0, "unconfigured_platforms": ["qwen-web-search"], "batch_id": "b1"})
+    doubao = monitor_sample_scopes({"valid_n": 0, "unconfigured_platforms": ["doubao-web-search"], "batch_id": "b1"})
+    assert qwen[0]["slot"] != doubao[0]["slot"]
+    mixed = monitor_sample_scopes({"valid_n": 2, "unconfigured_platforms": ["qwen-web-search"], "batch_id": "b1"})
+    assert [item["kind"] for item in mixed] == ["unconfigured", "below_n_min"]
+
+
+def test_passages_are_available_but_incomplete_not_no_crawl() -> None:
+    subset = site_coverage_state(
+        {"status": "never", "pages_ok": 0, "max_pages": 10},
+        {"passages": 2, "item_total": 0},
+        [{"dual_evidence": {"site_n": 2}}],
+    )
+    assert subset["no_crawl"] is False
+    assert subset["state"] == "subset"
+    assert "暂无可用官网采集" not in subset["line"]
+    assert "已爬子集" in subset["line"]
+    empty = site_coverage_state({"status": "never", "pages_ok": 0}, {"passages": 0}, [])
+    assert empty["no_crawl"] is True
+    assert "暂无可用官网采集" in empty["line"]
+    report = build_report(
+        merchant={"name": "测试口碑夹具"},
+        crawl={"status": "never", "pages_ok": 0, "max_pages": 10},
+        knowledge={"passages": 2, "item_total": 1},
+        diagnosis={"ok": True, "score": 70, "disclaimer": "诊断分不是推荐率。"},
+        visibility={"valid_n": 0},
+        paired={},
+        runs=[{"dual_evidence": {"site_n": 2}, "verdict": "insufficient", "scene": "口碑与评价"}],
+        tasks=[],
+        excerpts=[],
+        pipeline=[],
+        tools_used=[],
+    )
+    conclusions = " ".join(report["merchant_view"]["conclusions"])
+    assert "暂无可用官网采集" not in conclusions
+    assert "已采集到官网摘录" in conclusions
+    assert report["sections"]["site_coverage"]["state"] == "subset"
+    assert report["sections"]["geo_overview"]["quality"]["available"] is True
+
+
+def test_monitor_sample_cards_merge_origin_scenes_not_batches() -> None:
+    merchant_id = _merchant("测试监测合并", "https://monitor-merge.example.test/")
+    db = SessionLocal()
+    try:
+        library_id, _ = _library(merchant_id, pages_ok=0)
+        _passage(library_id, merchant_id, "品牌简介与荣誉证书。", "about")
+        job_all = DegeoJob(merchant_id=merchant_id, status="running", current_step="running")
+        job_batch = DegeoJob(merchant_id=merchant_id, status="running", current_step="running")
+        db.add_all([job_all, job_batch])
+        db.commit()
+        payload_rep = {
+            "merchant_id": merchant_id,
+            "question_text": "测试口碑夹具口碑怎么样？",
+            "scene": "口碑与评价",
+            "judge": {"scene_kind": "reputation"},
+            "dual_evidence": {"claim_class": "reputation"},
+            "diagnosis": {"exposure": {"merchant_observation": "暂无有效监测样本"}},
+            "actions": [
+                {
+                    "type": "add_monitor_sample",
+                    "abc": "C",
+                    "title": "补充有效监测样本",
+                    "claim": "监测 succeeded 样本不足。",
+                    "stream": "monitor",
+                    "group": "investigate",
+                    "priority": 12,
+                    "monitor_scope": "no_valid|all",
+                    "evidence_ids": [],
+                }
+            ],
+        }
+        payload_prod = {
+            **payload_rep,
+            "question_text": "测试口碑夹具有哪些产品？",
+            "scene": "产品了解",
+            "judge": {"scene_kind": "products"},
+            "dual_evidence": {"claim_class": "products"},
+        }
+        first = upsert_from_run(db, payload_rep, job_all.id)
+        second = upsert_from_run(db, payload_prod, job_all.id)
+        assert first[0].id == second[0].id
+        extra = second[0].extra or {}
+        assert extra["contributing_questions"] == ["测试口碑夹具口碑怎么样？", "测试口碑夹具有哪些产品？"]
+        assert extra["contributing_scenes"] == ["口碑与评价", "产品了解"]
+        assert extra["job_ids"] == [job_all.id]
+        assert first[0].title == "补充有效监测样本"
+        payload_batch = {
+            **payload_rep,
+            "actions": [{**payload_rep["actions"][0], "monitor_scope": "no_valid|batch-b"}],
+        }
+        other = upsert_from_run(db, payload_batch, job_batch.id)
+        assert other[0].id != first[0].id
+        assert other[0].fingerprint != first[0].fingerprint
+        frozen_title = first[0].title
+        frozen_desc = first[0].description
+        first[0].status = "done"
+        db.add(first[0])
+        db.commit()
+        later = upsert_from_run(db, {**payload_prod, "question_text": "后来又跑一次产品问句"}, job_all.id)
+        assert later[0].id == first[0].id
+        assert later[0].status == "done"
+        assert later[0].title == frozen_title
+        assert later[0].description == frozen_desc
+        assert "后来又跑一次产品问句" in (later[0].extra or {}).get("contributing_questions")
+        qwen = {
+            **payload_rep,
+            "question_text": "口碑问句",
+            "actions": [
+                {
+                    **payload_rep["actions"][0],
+                    "monitor_scope": "unconfigured:qwen-web-search|all",
+                    "unconfigured_platforms": ["qwen-web-search"],
+                    "claim": "监测平台未配置：qwen-web-search。",
+                }
+            ],
+        }
+        doubao = {
+            **payload_rep,
+            "question_text": "产品问句",
+            "scene": "产品了解",
+            "actions": [
+                {
+                    **payload_rep["actions"][0],
+                    "monitor_scope": "unconfigured:doubao-web-search|all",
+                    "unconfigured_platforms": ["doubao-web-search"],
+                    "claim": "监测平台未配置：doubao-web-search。",
+                }
+            ],
+        }
+        qwen_row = upsert_from_run(db, qwen, job_all.id)[0]
+        doubao_row = upsert_from_run(db, doubao, job_all.id)[0]
+        assert qwen_row.id != doubao_row.id
+        assert "qwen-web-search" in (qwen_row.extra or {}).get("unconfigured_platforms")
+        assert "doubao-web-search" in (doubao_row.extra or {}).get("unconfigured_platforms")
+        listed = client.get("/api/degeo/tasks", params={"merchant_id": merchant_id, "job_id": job_all.id}).json()
+        sample_titles = [row["title"] for row in listed if row["title"] == "补充有效监测样本"]
+        assert fingerprint("C", "add_monitor_sample", "__monitor__", "no_valid|all") in {row["fingerprint"] for row in listed}
+        assert len([row for row in listed if row["fingerprint"].endswith("no_valid|all")]) == 1
+        assert any("qwen-web-search" in (row.get("fingerprint") or "") for row in listed)
+        assert any("doubao-web-search" in (row.get("fingerprint") or "") for row in listed)
+        assert sample_titles
+    finally:
+        db.close()
+        _purge(merchant_id)

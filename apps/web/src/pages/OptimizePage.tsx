@@ -342,6 +342,10 @@ function EmptyHint() {
 }
 
 function TaskCard({ item, reduce, onStatus }: { item: DegeoTask; reduce: boolean | null; onStatus: (id: string, status: string) => void }) {
+  const extra = item.extra || {};
+  const origins = (item.contributing_questions || extra.contributing_questions || []).filter(Boolean);
+  const originScenes = (item.contributing_scenes || extra.contributing_scenes || []).filter(Boolean);
+  const platforms = (item.unconfigured_platforms || extra.unconfigured_platforms || []).filter(Boolean);
   return (
     <motion.li initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="jade-glass-report p-4 text-sm">
       <p className="text-ink">
@@ -350,6 +354,9 @@ function TaskCard({ item, reduce, onStatus }: { item: DegeoTask; reduce: boolean
       </p>
       {item.rationale ? <p className="mt-1 text-xs text-muted">{item.rationale}</p> : null}
       <p className="mt-2 leading-7 text-muted">{item.description}</p>
+      {origins.length > 1 ? <p className="mt-1 text-xs text-muted">关联问句：{origins.join("；")}</p> : null}
+      {originScenes.length > 1 ? <p className="mt-1 text-xs text-muted">关联场景：{originScenes.join("、")}</p> : null}
+      {platforms.length ? <p className="mt-1 text-xs text-muted">未配置平台：{platforms.join("、")}</p> : null}
       {item.target_url ? <p className="mt-2 text-xs text-pine">目标页 {item.target_url}</p> : item.group === "site_content" ? <p className="mt-2 text-xs text-muted">未定位到具体页，不编造网址。</p> : null}
       {item.content_instructions ? <p className="mt-2 text-xs leading-6 text-ink">{item.content_instructions}</p> : null}
       {item.objective ? <p className="mt-2 text-xs text-muted">目标：{item.objective}</p> : null}

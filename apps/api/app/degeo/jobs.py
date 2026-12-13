@@ -175,6 +175,7 @@ def _analyze_question(
     job_id: str,
     has_supply: bool,
     has_monitor: bool,
+    batch_id: str | None = None,
 ) -> dict[str, Any]:
     db = SessionLocal()
     try:
@@ -195,6 +196,7 @@ def _analyze_question(
             job_id=job_id,
             enable_search=has_supply,
             enable_exposure=has_monitor,
+            batch_id=batch_id,
         )
         persist(db, payload)
         upsert_from_run(db, payload, job_id)
@@ -324,6 +326,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
                         job_id,
                         has_supply,
                         has_monitor,
+                        batch_id,
                     )
                     for question in questions
                 ]

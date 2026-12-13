@@ -164,8 +164,54 @@ def _task_payload(task: dict[str, Any]) -> dict[str, Any]:
         "evidence_refs": task.get("evidence_refs") or extra.get("evidence_refs") or task.get("evidence") or [],
         "objective": task.get("objective") or extra.get("objective") or "",
         "acceptance_criteria": task.get("acceptance_criteria") or extra.get("acceptance_criteria") or "",
+        "contributing_questions": extra.get("contributing_questions") or task.get("contributing_questions") or [],
+        "contributing_scenes": extra.get("contributing_scenes") or task.get("contributing_scenes") or [],
+        "unconfigured_platforms": extra.get("unconfigured_platforms") or task.get("unconfigured_platforms") or [],
+        "monitor_scope": extra.get("monitor_scope") or task.get("monitor_scope") or "",
+        "extra": extra or task.get("extra") or {},
         "geo_uplift": None,
         "effect_claimed": False,
+    }
+
+
+def _site_n(runs: list[dict[str, Any]]) -> int:
+    best = 0
+    for run in runs or []:
+        dual = run.get("dual_evidence") or run.get("dual") or {}
+        best = max(best, int(dual.get("site_n") or 0))
+    return best
+
+
+def site_coverage_state(
+    crawl: dict[str, Any],
+    knowledge: dict[str, Any] | None = None,
+    runs: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    knowledge = knowledge or {}
+    pages_ok = int(crawl.get("pages_ok") or 0)
+    passages = int(knowledge.get("passages") or 0)
+    site_n = _site_n(runs or [])
+    excerpt_n = max(pages_ok, passages, site_n)
+    max_pages = crawl.get("max_pages")
+    if excerpt_n > 0:
+        return {
+            "state": "subset",
+            "no_crawl": False,
+            "excerpt_n": excerpt_n,
+            "line": f"已采集到官网摘录（{excerpt_n} 条），覆盖范围是已爬子集（最多 {max_pages or '有限'} 页），不是整站完成。",
+            "note": crawl.get("note") or "已爬子集，不是整站。尚未采集到的路径不得写成整站缺失。",
+        }
+    status = str(crawl.get("status") or "never")
+    if status in {"never", ""}:
+        line = "暂无可用官网采集证据。尚未采集 ≠ 官网质量 0，也不是整站缺失。"
+    else:
+        line = "本次采集未得到可用官网正文。尚未采集到正文 ≠ 官网质量 0，也不是整站缺失。"
+    return {
+        "state": "none",
+        "no_crawl": True,
+        "excerpt_n": 0,
+        "line": line,
+        "note": "暂无可用证据。尚未采集 ≠ 官网质量 0，也不是整站缺失。",
     }
 
 
@@ -194,6 +240,7 @@ def _conclusions(
     merchant: dict[str, Any],
     visibility: dict[str, Any],
     crawl: dict[str, Any],
+    knowledge: dict[str, Any],
     runs: list[dict[str, Any]],
     tasks: list[dict[str, Any]],
     grouped: dict[str, list[dict[str, Any]]],
@@ -203,9 +250,8 @@ def _conclusions(
         f"{merchant.get('name') or '该商家'}：本次按已存监测与已采集子集分析，不是整站普查，也不会自动改官网。",
         f"有效监测样本 {valid_n} 条，场景 {len(runs)} 条，任务 {len(tasks)} 条。",
     ]
-    no_crawl = (crawl.get("status") or "never") in {"never", ""} or not (crawl.get("pages_ok"))
-    if no_crawl:
-        lines.append("暂无可用官网采集证据。尚未采集 ≠ 官网质量 0，也不是整站缺失。")
+    coverage = site_coverage_state(crawl, knowledge, runs)
+    lines.append(coverage["line"])
     rep = [run for run in runs if (run.get("scene") == "口碑与评价" or (run.get("judge") or {}).get("scene_kind") == "reputation")]
     weak_rep = [run for run in rep if run.get("verdict") in {"theme_only", "insufficient"}]
     if weak_rep:
@@ -288,12 +334,13 @@ def build_report(
     pipeline: list[dict[str, Any]],
     tools_used: list[str],
 ) -> dict[str, Any]:
-    no_crawl = (crawl.get("status") or "never") in {"never", ""} or not (crawl.get("pages_ok") or knowledge.get("passages"))
+    coverage = site_coverage_state(crawl, knowledge, runs)
+    no_crawl = bool(coverage["no_crawl"])
     valid_n = int(visibility.get("valid_n") or 0)
     quality = {
         "available": bool(diagnosis.get("ok")) and not no_crawl,
         "score": diagnosis.get("score") if diagnosis.get("ok") and not no_crawl else None,
-        "note": "暂无可用证据" if no_crawl else (diagnosis.get("disclaimer") or "诊断分不是推荐率。"),
+        "note": coverage["note"] if no_crawl else (diagnosis.get("disclaimer") or "诊断分不是推荐率。"),
     }
     abc_grouped = {"A": [], "B": [], "C": []}
     frozen_tasks = [_task_payload(task) for task in tasks]
@@ -321,7 +368,7 @@ def build_report(
         "schema": REPORT_SCHEMA,
         "order": list(MERCHANT_ORDER),
         "conclusions": _conclusions(
-            merchant=merchant, visibility=visibility, crawl=crawl, runs=runs, tasks=frozen_tasks, grouped=stream_grouped
+            merchant=merchant, visibility=visibility, crawl=crawl, knowledge=knowledge, runs=runs, tasks=frozen_tasks, grouped=stream_grouped
         ),
         "monitor_scope": {
             "valid_n": valid_n,
@@ -387,10 +434,12 @@ def build_report(
             },
             "site_coverage": {
                 "pages_ok": crawl.get("pages_ok"),
+                "passages": knowledge.get("passages") or 0,
                 "status": crawl.get("status"),
                 "bounded": True,
                 "max_pages": crawl.get("max_pages"),
-                "note": crawl.get("note") if not no_crawl else "暂无可用证据。尚未采集 ≠ 官网质量 0，也不是整站缺失。",
+                "state": coverage["state"],
+                "note": coverage["note"],
             },
             "kb_coverage": {
                 "item_total": knowledge.get("item_total") or 0,

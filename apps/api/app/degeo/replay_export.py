@@ -203,6 +203,8 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
                 fp = fingerprint("A", str(item.get("type") or ""), "__tech__", f"{check}|{item.get('target_url') or ''}")
             elif item.get("type") == "investigate":
                 fp = fingerprint("C", "investigate", "__claim__", str(item.get("claim_class") or dual.get("claim_class") or judged.get("scene_kind") or ""))
+            elif item.get("type") == "add_monitor_sample":
+                fp = fingerprint("C", "add_monitor_sample", "__monitor__", str(item.get("monitor_scope") or "no_valid|all"))
             else:
                 fp = fingerprint(str(item.get("abc") or "C"), str(item.get("type") or ""), str(judged.get("scene") or ""), str(judged.get("scene_kind") or ""))
             proposed.append({**item, "scene": judged.get("scene"), "question": question, "fingerprint": fp, "claim_class": dual.get("claim_class")})
