@@ -12,7 +12,10 @@ from app.degeo.judge import classify_gap
 from app.degeo.labels import TAU_SITE
 from app.degeo.scenes import detect_scene
 from app.main import app
-from app.models import CrawlJob, KnowledgeItem, KnowledgeLibrary, MonitorBatch, MonitorQuestion, MonitorRun, PagePassage
+from app.degeo.facts import evaluate_layers
+from app.degeo.replay_export import replay_export
+from app.degeo.scenes import detect_scene
+from app.models import CrawlJob, DegeoJob, DegeoTask, KnowledgeItem, KnowledgeLibrary, MonitorBatch, MonitorQuestion, MonitorRun, PagePassage
 
 client = TestClient(app)
 
@@ -318,6 +321,199 @@ def test_job_cancel_endpoint() -> None:
         assert cancelled.json()["status"] in {"cancelled", "cancelling", "completed"}
     finally:
         _purge(merchant_id)
+
+
+def test_reputation_scene_before_brand_and_region() -> None:
+    ningbo = detect_scene("测试品牌在宁波口碑怎么样？", "decision")
+    assert ningbo.kind == "reputation"
+    assert ningbo.label == "口碑与评价"
+    assert ningbo.region == "宁波"
+    assert ningbo.requires_fact is True
+    general = detect_scene("测试品牌口碑怎么样？", "decision")
+    assert general.kind == "reputation"
+    assert general.region == ""
+    products = detect_scene("测试品牌有哪些主要产品？", "product_rec")
+    assert products.kind == "products"
+
+
+def test_retail_prompt_does_not_entail_electrical_background() -> None:
+    scene = detect_scene("宁波有哪些零售店值得考虑？", "decision")
+    layers = evaluate_layers(scene, "杭州竞争力百强企业，荣获模范集体。员工总数超过一万人。", question="宁波有哪些零售店值得考虑？")
+    assert layers.sufficient is False
+    assert any("零售店" in reason for reason in layers.reject_reasons)
+
+
+def test_honors_and_brand_name_are_not_reputation_facts() -> None:
+    scene = detect_scene("测试品牌在杭州口碑怎么样？")
+    honors = evaluate_layers(scene, "杭州竞争力百强企业，荣获模范集体与多项荣誉奖项。")
+    assert honors.supports_fact is False
+    assert honors.sufficient is False
+    assert any("荣誉" in reason or "奖项" in reason for reason in honors.reject_reasons)
+    culture = evaluate_layers(scene, "品牌文化手册标题", item_kind="brand_name")
+    assert culture.sufficient is False
+    people = evaluate_layers(scene, "员工总数超过一万人，并拓展到海外销售代理机构。")
+    assert people.sufficient is False
+    local = evaluate_layers(scene, "当地用户评价杭州门店口碑很好，消费者反馈服务稳定。")
+    assert local.supports_fact is True
+    assert local.sufficient is True
+    wrong_city = evaluate_layers(scene, "当地用户评价上海门店口碑很好，消费者反馈服务稳定。")
+    assert wrong_city.supports_fact is True
+    assert wrong_city.sufficient is False
+
+
+def test_synthetic_reputation_false_positives_and_true_positives() -> None:
+    merchant_id = _merchant("测试口碑夹具", "https://reputation-fixture.example.test/", "零售")
+    try:
+        library_id, _ = _library(merchant_id)
+        _passage(library_id, merchant_id, "公司创立于1995年。杭州竞争力百强企业，荣获模范集体。员工总数超过一万人，并拓展到海外销售代理。", "honors")
+        _item(library_id, "brand_name", "品牌文化手册标题")
+        _item(library_id, "products", "主要产品包括装饰开关、转换器与轨道插座。")
+        _passage(library_id, merchant_id, "主要产品包括装饰开关、转换器与轨道插座。", "products")
+        q_rep = _question(merchant_id, "测试口碑夹具口碑怎么样？", "decision")
+        q_local = _question(merchant_id, "测试口碑夹具在杭州口碑怎么样？", "decision")
+        q_prod = _question(merchant_id, "测试口碑夹具有哪些主要产品？", "product_rec")
+        q_hot = _question(merchant_id, "全国统一服务热线是多少？", "decision")
+        _passage(library_id, merchant_id, "全国统一服务热线 400-810-9818，工作日受理投诉。", "contact")
+        rep = client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question_id": q_rep, "persist": True}).json()["runs"][0]
+        local = client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question_id": q_local, "persist": True}).json()["runs"][0]
+        prod = client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question_id": q_prod, "persist": True}).json()["runs"][0]
+        hot = client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question_id": q_hot, "persist": True}).json()["runs"][0]
+        assert rep["scene"] == "口碑与评价"
+        assert rep["judge"]["verdict"] in {"theme_only", "insufficient"}
+        assert rep["judge"]["verdict"] != "covered"
+        assert any(item["type"] != "publish_on_site" for item in rep["actions"]) or not rep["actions"]
+        assert not any(item.get("group") == "site_content" for item in rep["actions"])
+        assert local["judge"]["verdict"] in {"theme_only", "insufficient"}
+        assert local["dual_evidence"]["scene_region"] == "杭州"
+        assert prod["judge"]["verdict"] == "covered"
+        assert hot["judge"]["scene_kind"] == "contact"
+        job = client.post("/api/degeo/jobs", json={"merchant_id": merchant_id, "wait": True})
+        assert job.status_code == 200
+        body = job.json()
+        assert body["historic"] is True
+        assert body["rerun"] is False
+        assert body["presentation_note"]
+        view = body["report"]["merchant_view"]
+        assert view["schema"] == "jianyin-merchant-report-v2"
+        assert "conclusions" in view
+        blob = str(view)
+        assert "不是曝光提升" in blob or "内部" in blob
+        types = [item.get("type") for item in (body["report"]["merchant_view"]["recommended_fixes"].get("site_content") or [])]
+        assert "publish_on_site" not in types
+        investigate = view["recommended_fixes"]["investigate"]
+        assert any("口碑" in (item.get("title") or "") or item.get("group") == "investigate" for item in investigate)
+        tech = view["recommended_fixes"]["technology"]
+        titles = [item.get("title") for item in tech]
+        assert len(titles) == len(set(titles)) or len(tech) <= 3
+    finally:
+        _purge(merchant_id)
+
+
+def test_true_positive_local_reputation_is_sufficient() -> None:
+    merchant_id = _merchant("测试口碑真阳", "https://rep-true.example.test/", "零售")
+    try:
+        library_id, _ = _library(merchant_id)
+        _passage(library_id, merchant_id, "当地用户评价杭州门店口碑很好，消费者反馈服务稳定，回头客多。", "review")
+        _item(library_id, "faq", "消费者评价杭州门店口碑很好，用户反馈服务稳定。")
+        qid = _question(merchant_id, "测试口碑真阳在杭州口碑怎么样？")
+        run = client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question_id": qid}).json()["runs"][0]
+        assert run["scene"] == "口碑与评价"
+        assert run["dual_evidence"]["fact_site"] is True
+        assert run["judge"]["verdict"] in {"covered", "extract_gap"}
+        assert run["judge"]["evidence_layers"]["sufficient_to_answer"] is True
+    finally:
+        _purge(merchant_id)
+
+
+def test_legacy_report_is_snapshot_and_done_tasks_stay() -> None:
+    merchant_id = _merchant("测试历史快照", "https://legacy-report.example.test/")
+    db = SessionLocal()
+    try:
+        old_report = {
+            "engine_version": "jianyin-degeo-v8.0",
+            "task_n": 1,
+            "sections": {
+                "geo_overview": {"headline": "旧结论不得改写成新跑", "valid_n": 3, "quality": {"available": True, "score": 70, "note": "旧"}},
+                "executable_tasks": {
+                    "A": [{"id": "legacy-a", "abc": "A", "title": "当时的官网任务", "status": "pending", "priority": 10, "description": "旧任务"}],
+                    "B": [],
+                    "C": [],
+                },
+                "knowledge_gaps": [{"question": "旧问句", "verdict": "covered", "headline": "该场景已有官网与知识库证据"}],
+            },
+        }
+        job = DegeoJob(merchant_id=merchant_id, status="completed", current_step="completed", report=old_report, engine_version="jianyin-degeo-v8.0", total=1, done=1)
+        db.add(job)
+        db.flush()
+        task = DegeoTask(
+            merchant_id=merchant_id,
+            job_id=job.id,
+            abc="A",
+            action_type="add_schema",
+            scene="品牌了解",
+            fingerprint="A|add_schema|品牌了解|brand",
+            title="当时的官网任务",
+            description="不要改我",
+            status="done",
+            extra={"stream": "tech"},
+        )
+        db.add(task)
+        db.commit()
+        job_id = job.id
+        task_id = task.id
+        title_before = task.title
+        fetched = client.get(f"/api/degeo/jobs/{job_id}")
+        assert fetched.status_code == 200
+        body = fetched.json()
+        assert body["historic"] is True
+        assert body["rerun"] is False
+        assert body["legacy_report"] is True
+        assert "不是重新跑" in body["presentation_note"]
+        assert body["report"]["sections"]["knowledge_gaps"][0]["verdict"] == "covered"
+        assert "merchant_view" not in body["report"]
+        again = client.get(f"/api/degeo/tasks/{task_id}") if False else client.get("/api/degeo/tasks", params={"merchant_id": merchant_id, "job_id": job_id})
+        rows = again.json()
+        assert rows[0]["title"] == title_before
+        assert rows[0]["status"] == "done"
+        assert rows[0]["description"] == "不要改我"
+    finally:
+        db.close()
+        _purge(merchant_id)
+
+
+def test_replay_export_synthetic_payload_does_not_need_db() -> None:
+    payload = {
+        "export": {"valid_n": 2, "scene_count": 1, "task_count": 1},
+        "job": {"id": "job-legacy", "status": "completed", "engine_version": "jianyin-degeo-v8.0"},
+        "report": {"sections": {"geo_overview": {"merchant": {"name": "测试回放夹具"}}}},
+        "evidence_sources": {
+            "page_passages": [
+                {"id": "p1", "content": "员工总数超过一万人，拓展到海外销售代理。", "source_url": "https://example.test/about", "source_class": "official_site"}
+            ],
+            "knowledge_items": [{"id": "k1", "kind": "brand_name", "content": "品牌文化手册标题", "source_url": "https://example.test/culture", "source_class": "official_site"}],
+            "monitor_runs": [{"id": "m1", "status": "succeeded", "web_search": True}],
+        },
+        "runs": [
+            {
+                "question_text": "测试回放夹具口碑怎么样？",
+                "scene": "品牌了解",
+                "verdict": "covered",
+                "merchant_headline": "该场景已有官网与知识库证据",
+                "judge": {"label": "unknown"},
+                "dual_evidence": {"match_site_score": 0.6, "match_kb_score": 0.4, "fact_site": True, "fact_kb": True, "site_kind": "passage", "kb_kind": "brand_name"},
+                "actions": [{"type": "add_schema", "abc": "A", "title": "官网技术：Schema.org", "stream": "tech"}],
+                "diagnosis": {"ok": True, "exposure": {"valid_n": 2}, "checks": [{"key": "schema", "title": "Schema.org", "status": "warn", "score": 0, "max_score": 14}]},
+            }
+        ],
+        "tasks": [{"id": "t1", "abc": "A", "action_type": "add_schema", "scene": "品牌了解", "title": "官网技术：Schema.org", "fingerprint": "A|add_schema|品牌了解|brand", "status": "pending", "description": "旧任务"}],
+        "diagnosis": {"rule_version": "jianyin-geo-tech-v1", "score": 70, "checks": []},
+    }
+    out = replay_export(payload, merchant_name="测试回放夹具")
+    assert out["not_a_full_rerun"] is True
+    assert out["scenarios"][0]["old"]["verdict"] == "covered"
+    assert out["scenarios"][0]["replay"]["verdict"] in {"theme_only", "insufficient"}
+    assert out["old_tasks_preserved"][0]["preserved"] is True
+    assert out["old_tasks_preserved"][0]["title"] == "官网技术：Schema.org"
 
 
 def test_theme_only_not_extract_gap() -> None:

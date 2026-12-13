@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ACTION_LABEL, GAP_LABEL, VERDICT_LABEL, formatScore, gapHeadline, layerName } from "./copy.ts";
+import { ACTION_LABEL, ABC_LABEL, GAP_LABEL, JOB_STATUS_LABEL, VERDICT_LABEL, formatScore, gapHeadline, layerName } from "./copy.ts";
 
 assert.equal(GAP_LABEL.crawl_gap, "采集缺口");
 assert.equal(GAP_LABEL.missing_site, "已爬子集未覆盖");
@@ -16,4 +16,7 @@ assert.equal(layerName("site"), "官网层");
 assert.equal(layerName("kb"), "知识库层");
 assert.equal(formatScore(null), "暂无可用证据");
 assert.equal(formatScore(0, false), "暂无可用证据");
+assert.equal(ABC_LABEL.B, "系统知识库修复");
+assert.equal(JOB_STATUS_LABEL.completed, "已完成");
+assert.equal(ACTION_LABEL.investigate, "进一步调查");
 console.log("degeo copy.node-test ok");

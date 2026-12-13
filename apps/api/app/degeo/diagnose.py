@@ -30,6 +30,24 @@ def _runs_for_question(db: Session, merchant_id: str, question_id: str | None, q
     return list(db.scalars(statement).all())
 
 
+def _pooled_runs(db: Session, merchant_id: str, question_id: str | None, question_text: str) -> list[MonitorRun]:
+    rows = list(db.scalars(select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)).all())
+    pooled = []
+    seen: set[str] = set()
+    for run in rows:
+        if question_id and run.question_id == question_id:
+            pass
+        elif question_text and run.prompt_text == question_text:
+            pass
+        else:
+            continue
+        if run.id in seen:
+            continue
+        seen.add(run.id)
+        pooled.append(run)
+    return pooled
+
+
 def diagnose_exposure(
     db: Session,
     merchant_id: str,
@@ -38,7 +56,9 @@ def diagnose_exposure(
     tracer: Tracer | None = None,
 ) -> dict[str, Any]:
     runs = _runs_for_question(db, merchant_id, question_id, question_text)
+    pooled = _pooled_runs(db, merchant_id, question_id, question_text)
     succeeded = [run for run in runs if run.status == "succeeded"]
+    pooled_succeeded = [run for run in pooled if run.status == "succeeded"]
     unconfigured = [run for run in runs if run.status == "unconfigured"]
     failed = [run for run in runs if run.status == "failed"]
     rows = [_run_row(run) for run in succeeded]
@@ -100,6 +120,13 @@ def diagnose_exposure(
         "disclaimer": "监测未提及不等于官网 404。unconfigured 不是未推荐。",
         "evidence_ids": ids,
         "sample_insufficient": valid_n < N_MIN_MONITOR,
+        "window": "question_id" if question_id else "prompt_text",
+        "pooled_valid_n": len(pooled_succeeded),
+        "web_capable_succeeded_n": sum(1 for run in succeeded if run.web_search),
+        "search_executed_n": sum(1 for run in succeeded if getattr(run, "search_executed", False)),
+        "pooled_web_capable_succeeded_n": sum(1 for run in pooled_succeeded if run.web_search),
+        "pooled_search_executed_n": sum(1 for run in pooled_succeeded if getattr(run, "search_executed", False)),
+        "population_note": "valid_n 保持本窗口（有 question_id 时不把仅 prompt 匹配的批次并入分母）。pooled_valid_n 是另一口径，不能静默替换 valid_n。web_capable succeeded ≠ search_executed。",
     }
 
 

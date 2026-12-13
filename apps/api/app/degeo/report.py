@@ -1,11 +1,11 @@
-"""Merchant-grade GEO report. Twelve sections. No fake GEO uplift."""
+"""Merchant-grade GEO report. Frozen snapshot. No fake GEO uplift."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from app.degeo import ENGINE_VERSION, PAPER_NOTE
-from app.degeo.labels import ABC_LABEL, MERCHANT_VERDICT
+from app.degeo.labels import ABC_LABEL, GROUP_LABEL, MERCHANT_VERDICT, REPORT_SCHEMA
 
 
 PIPELINE = (
@@ -19,6 +19,14 @@ PIPELINE = (
     "判断证据是否充分及具体缺失内容",
     "根据诊断结果选择对应工具及修复措施",
     "合并重复问题，生成完整的商家级 GEO 优化报告",
+)
+
+MERCHANT_ORDER = (
+    "conclusions",
+    "monitor_scope",
+    "major_issues",
+    "recommended_fixes",
+    "unresolved",
 )
 
 
@@ -69,6 +77,7 @@ def _gaps(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         dual = run.get("dual_evidence") or {}
         site = dual.get("site_doc") or {}
         kb = dual.get("kb_doc") or {}
+        layers = dual.get("evidence_layers") or {}
         rows.append(
             {
                 "scene": run.get("scene"),
@@ -76,19 +85,140 @@ def _gaps(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "verdict": run.get("verdict"),
                 "headline": run.get("merchant_headline") or MERCHANT_VERDICT.get(str(run.get("verdict") or ""), ""),
                 "label": (run.get("judge") or {}).get("label"),
+                "reason": ((run.get("judge") or {}).get("uncertainty") or {}).get("reason") or "",
                 "match_site": dual.get("match_site_score"),
                 "match_kb": dual.get("match_kb_score"),
                 "fact_site": dual.get("fact_site"),
                 "fact_kb": dual.get("fact_kb"),
+                "related": layers.get("retrieved_or_related"),
+                "supports_fact": layers.get("supports_required_facts"),
+                "sufficient": layers.get("sufficient_to_answer"),
                 "site_excerpt": site.get("excerpt") if isinstance(site, dict) else "",
                 "site_url": site.get("url") if isinstance(site, dict) else "",
                 "site_kind": site.get("kind") if isinstance(site, dict) else "",
+                "site_reject": (site.get("reject_reasons") if isinstance(site, dict) else None) or [],
                 "kb_excerpt": kb.get("excerpt") if isinstance(kb, dict) else "",
                 "kb_url": kb.get("url") if isinstance(kb, dict) else "",
                 "kb_kind": kb.get("kind") if isinstance(kb, dict) else "",
+                "kb_reject": (kb.get("reject_reasons") if isinstance(kb, dict) else None) or [],
             }
         )
     return rows
+
+
+def _task_payload(task: dict[str, Any]) -> dict[str, Any]:
+    extra = task.get("extra") or {}
+    return {
+        **task,
+        "group": task.get("group") or extra.get("group") or "",
+        "group_label": task.get("group_label") or extra.get("group_label") or "",
+        "target_url": task.get("target_url") if "target_url" in task else extra.get("target_url"),
+        "content_instructions": task.get("content_instructions") or extra.get("content_instructions") or "",
+        "evidence_refs": task.get("evidence_refs") or extra.get("evidence_refs") or task.get("evidence") or [],
+        "objective": task.get("objective") or extra.get("objective") or "",
+        "acceptance_criteria": task.get("acceptance_criteria") or extra.get("acceptance_criteria") or "",
+        "geo_uplift": None,
+        "effect_claimed": False,
+    }
+
+
+def _group_tasks(tasks: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    grouped: dict[str, list[dict[str, Any]]] = {"technology": [], "site_content": [], "internal_kb": [], "investigate": []}
+    for raw in tasks:
+        task = _task_payload(raw)
+        key = str(task.get("group") or "")
+        if key not in grouped:
+            if task.get("abc") == "A" and task.get("stream") == "tech":
+                key = "technology"
+            elif task.get("abc") == "A":
+                key = "site_content"
+            elif task.get("abc") == "B":
+                key = "internal_kb"
+            else:
+                key = "investigate"
+            task["group"] = key
+            task["group_label"] = GROUP_LABEL.get(key, key)
+        grouped[key].append(task)
+    return grouped
+
+
+def _conclusions(
+    *,
+    merchant: dict[str, Any],
+    visibility: dict[str, Any],
+    crawl: dict[str, Any],
+    runs: list[dict[str, Any]],
+    tasks: list[dict[str, Any]],
+    grouped: dict[str, list[dict[str, Any]]],
+) -> list[str]:
+    valid_n = int(visibility.get("valid_n") or 0)
+    lines = [
+        f"{merchant.get('name') or '该商家'}：本次按已存监测与已采集子集分析，不是整站普查，也不会自动改官网。",
+        f"有效监测样本 {valid_n} 条，场景 {len(runs)} 条，任务 {len(tasks)} 条。",
+    ]
+    no_crawl = (crawl.get("status") or "never") in {"never", ""} or not (crawl.get("pages_ok"))
+    if no_crawl:
+        lines.append("暂无可用官网采集证据。尚未采集 ≠ 官网质量 0，也不是整站缺失。")
+    rep = [run for run in runs if (run.get("scene") == "口碑与评价" or (run.get("judge") or {}).get("scene_kind") == "reputation")]
+    weak_rep = [run for run in rep if run.get("verdict") in {"theme_only", "insufficient"}]
+    if weak_rep:
+        lines.append("口碑场景只有主题相近或公司自评/荣誉/品牌名，不能当成消费者口碑已经覆盖。")
+    covered = [run for run in runs if run.get("verdict") == "covered"]
+    if covered:
+        lines.append(f"{len(covered)} 个场景有可核对的官网与知识库事实（产品/联系方式等真阳性仍保留）。")
+    if grouped.get("internal_kb"):
+        lines.append("系统知识库任务只用于核对内部条目，不是曝光提升方案。")
+    if not tasks:
+        lines.append("本轮没有可执行改写建议。弱证据不会编造官网内容任务。")
+    return lines
+
+
+def _major_issues(gaps: list[dict[str, Any]], weak: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    issues = []
+    for gap in gaps:
+        if gap.get("verdict") in {"covered"}:
+            continue
+        issues.append(
+            {
+                "question": gap.get("question"),
+                "scene": gap.get("scene"),
+                "verdict": gap.get("verdict"),
+                "headline": gap.get("headline"),
+                "reason": gap.get("reason"),
+                "related": gap.get("related"),
+                "supports_fact": gap.get("supports_fact"),
+                "sufficient": gap.get("sufficient"),
+                "evidence": {
+                    "site": {
+                        "excerpt": gap.get("site_excerpt") or "暂无可用证据",
+                        "kind": gap.get("site_kind"),
+                        "url": gap.get("site_url") or None,
+                        "reject": gap.get("site_reject") or [],
+                    },
+                    "kb": {
+                        "excerpt": gap.get("kb_excerpt") or "暂无可用证据",
+                        "kind": gap.get("kb_kind"),
+                        "url": gap.get("kb_url") or None,
+                        "reject": gap.get("kb_reject") or [],
+                    },
+                },
+            }
+        )
+    for item in weak:
+        issues.append(
+            {
+                "question": item.get("question"),
+                "scene": item.get("scene"),
+                "verdict": "monitor_weak",
+                "headline": item.get("observation"),
+                "reason": "只根据 succeeded 样本描述监测表现，未配置不是未被推荐。",
+                "related": None,
+                "supports_fact": None,
+                "sufficient": None,
+                "evidence": {"site": {}, "kb": {}},
+            }
+        )
+    return issues
 
 
 def build_report(
@@ -112,23 +242,73 @@ def build_report(
         "score": diagnosis.get("score") if diagnosis.get("ok") and not no_crawl else None,
         "note": "暂无可用证据" if no_crawl else (diagnosis.get("disclaimer") or "诊断分不是推荐率。"),
     }
-    grouped = {"A": [], "B": [], "C": []}
-    for task in tasks:
-        grouped.get(task.get("abc") or "C", grouped["C"]).append(task)
+    abc_grouped = {"A": [], "B": [], "C": []}
+    frozen_tasks = [_task_payload(task) for task in tasks]
+    for task in frozen_tasks:
+        abc_grouped.get(task.get("abc") or "C", abc_grouped["C"]).append(task)
+    stream_grouped = _group_tasks(frozen_tasks)
     unresolved = [
         run
         for run in runs
         if run.get("verdict") in {"insufficient", "unknown", "theme_only", "crawl_gap"} or run.get("status") == "failed"
     ]
+    gaps = _gaps(runs)
+    weak = _weak_scenes(runs)
+    unresolved_rows = [
+        {
+            "question": run.get("question_text"),
+            "scene": run.get("scene"),
+            "verdict": run.get("verdict"),
+            "headline": run.get("merchant_headline"),
+            "reason": ((run.get("judge") or {}).get("uncertainty") or {}).get("reason"),
+        }
+        for run in unresolved
+    ]
+    merchant_view = {
+        "schema": REPORT_SCHEMA,
+        "order": list(MERCHANT_ORDER),
+        "conclusions": _conclusions(
+            merchant=merchant, visibility=visibility, crawl=crawl, runs=runs, tasks=frozen_tasks, grouped=stream_grouped
+        ),
+        "monitor_scope": {
+            "valid_n": valid_n,
+            "unconfigured_n": visibility.get("unconfigured_n") or (visibility.get("data_quality") or {}).get("unconfigured_n"),
+            "total": visibility.get("total"),
+            "question_n": len(runs),
+            "task_n": len(frozen_tasks),
+            "visibility_score": visibility.get("visibility_score") if valid_n else None,
+            "web_capable_succeeded_n": visibility.get("web_capable_succeeded_n"),
+            "search_executed_n": visibility.get("search_executed_n"),
+            "offline_succeeded_n": visibility.get("offline_succeeded_n"),
+            "note": "valid_n 只计 succeeded 联网窗口，不等于 search_executed。未配置 ≠ 未推荐。per-question 窗口与 pooled 窗口分列，不能静默改分母。技术诊断不是监测样本的原因。",
+            "platforms": _platforms(visibility, excerpts),
+        },
+        "major_issues": _major_issues(gaps, weak),
+        "recommended_fixes": {
+            "technology": stream_grouped["technology"],
+            "site_content": stream_grouped["site_content"],
+            "internal_kb": stream_grouped["internal_kb"],
+            "investigate": stream_grouped["investigate"],
+            "internal_kb_note": "系统知识库修复只用于内部条目可核对，不是曝光提升。",
+            "site_content_note": "官网内容任务仅在有可核对事实缺口时给出。目标 URL 只写已定位到的页面，没有就不写。",
+        },
+        "unresolved": unresolved_rows,
+        "group_label": GROUP_LABEL,
+    }
     return {
         "engine_version": ENGINE_VERSION,
+        "report_schema": REPORT_SCHEMA,
         "paper_note": PAPER_NOTE,
         "auto_publish": False,
         "live_api": False,
         "geo_uplift": None,
+        "snapshot": True,
+        "historic": True,
+        "presentation_note": "这是当时保存的分析快照，不是重新跑的结果。",
         "pipeline": pipeline,
         "tools_used": tools_used,
         "tools_conditional": True,
+        "merchant_view": merchant_view,
         "sections": {
             "geo_overview": {
                 "merchant": {"id": merchant.get("id"), "name": merchant.get("name"), "site": merchant.get("site"), "industry": merchant.get("industry")},
@@ -144,7 +324,7 @@ def build_report(
                 "total": visibility.get("total"),
                 "note": "valid_n 只计 succeeded。未配置 ≠ 未推荐。没有有效样本时可见性为空，不是 0。",
             },
-            "weak_scenes": _weak_scenes(runs),
+            "weak_scenes": weak,
             "competitor_observable": {
                 "competitors": merchant.get("competitors") or [],
                 "competitor_mention_rate": visibility.get("competitor_mention_rate") if valid_n else None,
@@ -164,7 +344,7 @@ def build_report(
                 "passages": knowledge.get("passages") or 0,
                 "semantic_edges": 0,
             },
-            "knowledge_gaps": _gaps(runs),
+            "knowledge_gaps": gaps,
             "site_tech": {
                 "ok": bool(diagnosis.get("ok")),
                 "score": quality["score"],
@@ -174,20 +354,11 @@ def build_report(
                 "separated": True,
                 "note": "技术诊断与知识缺口分列。诊断 10 项只读，权重未改。",
             },
-            "executable_tasks": grouped,
-            "priorities": sorted(tasks, key=lambda item: int(item.get("priority") or 0), reverse=True)[:12],
-            "unresolved": [
-                {
-                    "question": run.get("question_text"),
-                    "scene": run.get("scene"),
-                    "verdict": run.get("verdict"),
-                    "headline": run.get("merchant_headline"),
-                    "reason": ((run.get("judge") or {}).get("uncertainty") or {}).get("reason"),
-                }
-                for run in unresolved
-            ],
+            "executable_tasks": abc_grouped,
+            "priorities": sorted(frozen_tasks, key=lambda item: int(item.get("priority") or 0), reverse=True)[:12],
+            "unresolved": unresolved_rows,
         },
         "abc_label": ABC_LABEL,
-        "task_n": len(tasks),
+        "task_n": len(frozen_tasks),
         "run_n": len(runs),
     }

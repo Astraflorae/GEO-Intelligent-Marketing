@@ -14,7 +14,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.db import SessionLocal
 from app.degeo import ENGINE_VERSION
-from app.degeo.labels import MAX_CONCURRENT_QUESTIONS, MAX_JOB_QUESTIONS, METHOD_DEGEO
+from app.degeo.labels import JOB_STATUS_LABEL, MAX_CONCURRENT_QUESTIONS, MAX_JOB_QUESTIONS, METHOD_DEGEO
 from app.degeo.planner import persist, plan_one
 from app.degeo.report import PIPELINE, build_report
 from app.degeo.tasks import list_tasks, upsert_from_run
@@ -49,21 +49,55 @@ def _mark(pipeline: list[dict[str, Any]], index: int, status: str, detail: str =
         pipeline[index]["detail"] = detail
 
 
-def _job_out(row: DegeoJob) -> dict[str, Any]:
+def _job_out(row: DegeoJob, db: Session | None = None) -> dict[str, Any]:
+    report = row.report or {}
+    merchant_name = ""
+    range_label = "全部已存监测"
+    if db is not None:
+        merchant = db.get(Merchant, row.merchant_id)
+        merchant_name = (merchant.name if merchant else "") or ""
+        if row.batch_id:
+            batch = db.get(MonitorBatch, row.batch_id)
+            if batch is not None:
+                created = batch.created_at.isoformat() if batch.created_at else row.batch_id[:8]
+                range_label = f"监测批次 {created[:16]}"
+    task_n = int((report.get("task_n") if isinstance(report, dict) else 0) or 0)
+    if not task_n and isinstance(report, dict):
+        view = report.get("merchant_view") or {}
+        grouped = (view.get("recommended_fixes") or {}) if isinstance(view, dict) else {}
+        if grouped:
+            task_n = sum(len(grouped.get(key) or []) for key in ("technology", "site_content", "internal_kb", "investigate"))
+        else:
+            sections = report.get("sections") or {}
+            exec_tasks = sections.get("executable_tasks") or {}
+            if isinstance(exec_tasks, dict):
+                task_n = sum(len(exec_tasks.get(key) or []) for key in ("A", "B", "C"))
+    historic = row.status in {"completed", "failed", "cancelled"}
     return {
         "id": row.id,
         "merchant_id": row.merchant_id,
+        "merchant_name": merchant_name,
         "batch_id": row.batch_id,
+        "range_label": range_label,
+        "task_count": task_n,
         "status": row.status,
+        "status_label": JOB_STATUS_LABEL.get(row.status, row.status),
         "current_step": row.current_step,
         "pipeline": row.pipeline or [],
         "total": row.total,
         "done": row.done,
         "failed": row.failed,
         "progress": 0 if not row.total else round(row.done / row.total, 3),
-        "report": row.report or {},
+        "report": report,
         "error_message": row.error_message,
         "engine_version": row.engine_version,
+        "engine_current": ENGINE_VERSION,
+        "stale_engine": bool(row.engine_version) and row.engine_version != ENGINE_VERSION,
+        "snapshot": True,
+        "historic": historic,
+        "rerun": False,
+        "presentation_note": "这是当时保存的分析快照，不是重新跑的结果。" if historic else "",
+        "legacy_report": historic and not (isinstance(report, dict) and report.get("merchant_view")),
         "created_at": row.created_at.isoformat() if row.created_at else "",
         "started_at": row.started_at.isoformat() if row.started_at else "",
         "finished_at": row.finished_at.isoformat() if row.finished_at else "",
@@ -179,7 +213,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
         if job is None:
             return {"ok": False, "error": "任务不存在。"}
         if job.status == "cancelled":
-            return _job_out(job)
+            return _job_out(job, db)
         job.status = "running"
         job.started_at = _now()
         job.current_step = PIPELINE[0]
@@ -199,7 +233,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
             job.pipeline = pipeline
             job.finished_at = _now()
             db.commit()
-            return _job_out(job)
+            return _job_out(job, db)
 
         diagnosis = get_diagnosis(db, merchant_id, tracer)
         tools_used.append("get_diagnosis")
@@ -267,7 +301,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
             job.finished_at = _now()
             job.current_step = "cancelled"
             db.commit()
-            return _job_out(job)
+            return _job_out(job, db)
 
         _mark(pipeline, 6, "running", f"{len(questions)} 条场景，并发≤{MAX_CONCURRENT_QUESTIONS}")
         job.pipeline = list(pipeline)
@@ -323,7 +357,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
             job.finished_at = _now()
             job.current_step = "cancelled"
             db.commit()
-            return _job_out(job)
+            return _job_out(job, db)
 
         _mark(pipeline, 6, "done", f"完成 {len(payloads)} 条")
         _mark(pipeline, 7, "done", "sufficiency / 事实核对 / 摘录")
@@ -352,7 +386,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
         job.current_step = "completed"
         job.finished_at = _now()
         db.commit()
-        return _job_out(job)
+        return _job_out(job, db)
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         job = db.get(DegeoJob, job_id)
@@ -361,7 +395,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
             job.error_message = str(exc)[:400]
             job.finished_at = _now()
             db.commit()
-            return _job_out(job)
+            return _job_out(job, db)
         return {"ok": False, "error": str(exc)[:400]}
     finally:
         db.close()
@@ -371,14 +405,14 @@ def get_job(db: Session, job_id: str) -> dict[str, Any] | None:
     row = db.get(DegeoJob, job_id)
     if row is None:
         return None
-    return _job_out(row)
+    return _job_out(row, db)
 
 
 def list_jobs(db: Session, merchant_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
     statement = select(DegeoJob).order_by(DegeoJob.created_at.desc()).limit(limit)
     if merchant_id:
         statement = statement.where(DegeoJob.merchant_id == merchant_id)
-    return [_job_out(row) for row in db.scalars(statement).all()]
+    return [_job_out(row, db) for row in db.scalars(statement).all()]
 
 
 def start_job(db: Session, merchant_id: str, batch_id: str | None = None, wait: bool = False) -> dict[str, Any]:
@@ -395,4 +429,4 @@ def start_job(db: Session, merchant_id: str, batch_id: str | None = None, wait: 
     import threading
 
     threading.Thread(target=execute_job, args=(row.id,), daemon=True).start()
-    return {**_job_out(row), "ok": True}
+    return {**_job_out(row, db), "ok": True}

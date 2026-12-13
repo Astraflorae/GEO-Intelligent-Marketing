@@ -35,6 +35,7 @@ export const ACTION_LABEL: Record<string, string> = {
   publish_on_site: "人工发布到官网",
   clarify_entity: "核对实体关键词",
   add_monitor_sample: "补监测样本",
+  investigate: "进一步调查",
   do_not_act: "本轮不行动",
 };
 
@@ -47,8 +48,30 @@ export const NEXT_LABEL: Record<string, string> = {
 
 export const ABC_LABEL: Record<string, string> = {
   A: "官网优化",
-  B: "系统内修复",
+  B: "系统知识库修复",
   C: "进一步调查",
+};
+
+export const GROUP_LABEL: Record<string, string> = {
+  technology: "官网技术",
+  site_content: "官网内容",
+  internal_kb: "系统知识库（调查用，不是曝光提升）",
+  investigate: "进一步调查",
+};
+
+export const JOB_STATUS_LABEL: Record<string, string> = {
+  queued: "排队中",
+  running: "分析中",
+  cancelling: "取消中",
+  cancelled: "已取消",
+  completed: "已完成",
+  failed: "失败",
+};
+
+export const LAYER_QUALITY_LABEL: Record<string, string> = {
+  related: "检索到/主题相关",
+  supports_fact: "支持所需事实",
+  sufficient: "足以回答该问句",
 };
 
 export const TASK_STATUS_LABEL: Record<string, string> = {

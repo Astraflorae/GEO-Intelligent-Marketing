@@ -133,6 +133,8 @@ def get_diagnosis(db: Session, merchant_id: str, tracer: Tracer | None = None) -
             "band": report.band,
             "band_label": report.band_label,
             "extract_mode": report.extract_mode,
+            "requested_url": report.requested_url,
+            "final_url": report.final_url,
             "checks": checks,
             "weights_frozen": True,
         },
@@ -370,6 +372,7 @@ def _run_row(run: MonitorRun) -> dict[str, Any]:
         "platform": run.platform,
         "kind": run.kind,
         "web_search": run.web_search,
+        "search_executed": run.search_executed,
         "status": run.status,
         "mention": evidence.get("mention"),
         "positive": evidence.get("positive"),
@@ -425,7 +428,12 @@ def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = 
     rows = [_run_row(run) for run in runs]
     summary = summarize(rows)
     unconfigured = sum(1 for run in runs if run.status == "unconfigured")
+    web_succeeded = [run for run in runs if run.status == "succeeded" and run.web_search]
     summary["unconfigured_n"] = unconfigured
+    summary["web_capable_succeeded_n"] = len(web_succeeded)
+    summary["search_executed_n"] = sum(1 for run in web_succeeded if run.search_executed)
+    summary["offline_succeeded_n"] = sum(1 for run in runs if run.status == "succeeded" and not run.web_search)
+    summary["population_note"] = "web-capable succeeded 与 search_executed 分列。valid_n 不因补齐 search_executed 而改写。"
     summary["data_quality"] = {
         "unconfigured_n": unconfigured,
         "valid_n": summary.get("valid_n") or 0,

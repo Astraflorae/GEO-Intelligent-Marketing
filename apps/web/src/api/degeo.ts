@@ -168,13 +168,24 @@ export type DegeoTask = {
   evidence: string[];
   geo_uplift: null;
   effect_claimed: boolean;
+  group?: string;
+  group_label?: string;
+  target_url?: string | null;
+  content_instructions?: string;
+  evidence_refs?: string[];
+  objective?: string;
+  acceptance_criteria?: string;
 };
 
 export type DegeoJob = {
   id: string;
   merchant_id: string;
+  merchant_name?: string;
   batch_id: string | null;
+  range_label?: string;
+  task_count?: number;
   status: string;
+  status_label?: string;
   current_step: string;
   pipeline: Array<{ index: number; name: string; status: string; detail: string }>;
   total: number;
@@ -184,6 +195,16 @@ export type DegeoJob = {
   report: Record<string, unknown>;
   error_message: string;
   engine_version: string;
+  engine_current?: string;
+  stale_engine?: boolean;
+  snapshot?: boolean;
+  historic?: boolean;
+  rerun?: boolean;
+  presentation_note?: string;
+  legacy_report?: boolean;
+  created_at?: string;
+  started_at?: string;
+  finished_at?: string;
   auto_publish: boolean;
   live_api: boolean;
   geo_uplift: null;

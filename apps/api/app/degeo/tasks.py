@@ -47,6 +47,13 @@ def _row_out(row: DegeoTask) -> dict[str, Any]:
         "updated_at": row.updated_at.isoformat() if row.updated_at else "",
         "geo_uplift": None,
         "effect_claimed": False,
+        "group": (row.extra or {}).get("group") or "",
+        "group_label": (row.extra or {}).get("group_label") or "",
+        "target_url": (row.extra or {}).get("target_url"),
+        "content_instructions": (row.extra or {}).get("content_instructions") or "",
+        "evidence_refs": (row.extra or {}).get("evidence_refs") or (row.evidence or []),
+        "objective": (row.extra or {}).get("objective") or "",
+        "acceptance_criteria": (row.extra or {}).get("acceptance_criteria") or "",
     }
 
 
@@ -62,19 +69,52 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             continue
         abc = str(item.get("abc") or "C")
         action_type = str(item.get("type") or "")
-        slot = str((payload.get("judge") or {}).get("scene_kind") or "")
-        key = fingerprint(abc, action_type, scene, slot)
+        if item.get("group") == "technology" or item.get("stream") == "tech":
+            scene_key = "__tech__"
+            slot = f"{item.get('check_key') or action_type}|{item.get('target_url') or ''}"
+        elif action_type == "investigate":
+            scene_key = "__claim__"
+            slot = str(item.get("claim_class") or (payload.get("dual_evidence") or {}).get("claim_class") or (payload.get("judge") or {}).get("scene_kind") or "")
+        else:
+            scene_key = scene
+            slot = str((payload.get("judge") or {}).get("scene_kind") or "")
+        key = fingerprint(abc, action_type, scene_key, slot)
         existing = db.scalar(select(DegeoTask).where(DegeoTask.merchant_id == merchant_id, DegeoTask.fingerprint == key))
         evidence = list(item.get("evidence_ids") or [])
+        extra_fields = {
+            "stream": item.get("stream"),
+            "auto_publish": False,
+            "group": item.get("group"),
+            "group_label": item.get("group_label"),
+            "target_url": item.get("target_url"),
+            "content_instructions": item.get("content_instructions") or "",
+            "evidence_refs": item.get("evidence_refs") or evidence,
+            "objective": item.get("objective") or "",
+            "acceptance_criteria": item.get("acceptance_criteria") or "",
+            "check_key": item.get("check_key") or "",
+            "claim_class": item.get("claim_class") or (payload.get("dual_evidence") or {}).get("claim_class") or "",
+            "contributing_questions": [consumer] if consumer else [],
+        }
         if existing:
+            extra = dict(existing.extra or {})
+            seen = list(extra.get("job_ids") or [])
+            if job_id and job_id not in seen:
+                seen.append(job_id)
+            extra["job_ids"] = seen
+            extra["fingerprint_seen"] = True
+            if existing.status in {"done", "skipped"}:
+                extra["merged_after_done"] = True
+                extra["later_job_ignored_fields"] = True
+                existing.extra = extra
+                existing.updated_at = datetime.now(timezone.utc)
+                db.add(existing)
+                db.commit()
+                saved.append(existing)
+                continue
             merged = list(dict.fromkeys([*(existing.evidence or []), *evidence]))
             existing.evidence = merged
-            existing.job_id = job_id or existing.job_id
-            existing.run_id = payload.get("id") or existing.run_id
-            existing.priority = max(int(existing.priority or 0), int(item.get("priority") or 0))
+            existing.extra = {**extra, **{k: v for k, v in extra_fields.items() if extra.get(k) in (None, "", [], {})}}
             existing.updated_at = datetime.now(timezone.utc)
-            if existing.status == "done":
-                existing.extra = {**(existing.extra or {}), "merged_after_done": True}
             db.add(existing)
             db.commit()
             saved.append(existing)
@@ -85,7 +125,7 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             run_id=payload.get("id"),
             abc=abc if abc in {"A", "B", "C"} else "C",
             action_type=action_type,
-            scene=scene,
+            scene=scene_key if scene_key in {"__tech__", "__claim__"} else scene,
             fingerprint=key,
             title=str(item.get("title") or item.get("claim") or "")[:120],
             description=str(item.get("claim") or ""),
@@ -98,7 +138,7 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             verify_later=VERIFY_LATER,
             status="pending",
             evidence=evidence,
-            extra={"stream": item.get("stream"), "auto_publish": False},
+            extra={**extra_fields, "job_ids": [job_id] if job_id else []},
         )
         db.add(row)
         try:
@@ -108,8 +148,16 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             db.rollback()
             existing = db.scalar(select(DegeoTask).where(DegeoTask.merchant_id == merchant_id, DegeoTask.fingerprint == key))
             if existing:
-                existing.evidence = list(dict.fromkeys([*(existing.evidence or []), *evidence]))
-                existing.job_id = job_id or existing.job_id
+                extra = dict(existing.extra or {})
+                seen = list(extra.get("job_ids") or [])
+                if job_id and job_id not in seen:
+                    seen.append(job_id)
+                extra["job_ids"] = seen
+                if existing.status not in {"done", "skipped"}:
+                    existing.evidence = list(dict.fromkeys([*(existing.evidence or []), *evidence]))
+                else:
+                    extra["later_job_ignored_fields"] = True
+                existing.extra = extra
                 existing.updated_at = datetime.now(timezone.utc)
                 db.add(existing)
                 db.commit()
@@ -119,9 +167,16 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
 
 def list_tasks(db: Session, merchant_id: str, job_id: str | None = None) -> list[dict[str, Any]]:
     statement = select(DegeoTask).where(DegeoTask.merchant_id == merchant_id).order_by(DegeoTask.priority.desc(), DegeoTask.created_at.desc())
+    rows = list(db.scalars(statement).all())
     if job_id:
-        statement = statement.where(DegeoTask.job_id == job_id)
-    return [_row_out(row) for row in db.scalars(statement).all()]
+        filtered = []
+        for row in rows:
+            extra = row.extra or {}
+            seen = extra.get("job_ids") or []
+            if row.job_id == job_id or job_id in seen:
+                filtered.append(row)
+        rows = filtered
+    return [_row_out(row) for row in rows]
 
 
 def set_status(db: Session, task_id: str, status: str) -> dict[str, Any] | None:

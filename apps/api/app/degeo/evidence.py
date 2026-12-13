@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.degeo.facts import excerpt_window, scene_fact_supported
+from app.degeo.facts import claim_class, claim_requires_support, evaluate_layers, excerpt_window
 from app.degeo.labels import TAU_KB, TAU_SITE
 from app.degeo.scenes import Scene, detect_scene
 from app.degeo.similarity import sim, skip_embed
@@ -117,9 +117,17 @@ def _kind_adjust(value: float, wanted_kind: str, item_kind: str, content: str) -
         adjusted = max(0.0, adjusted - 0.4)
     elif wanted_kind == "products" and item_kind == "contact":
         adjusted = max(0.0, adjusted - 0.25)
-    if wanted_kind and scene_fact_supported(Scene(wanted_kind, "", "attribute", True), content):
+    elif wanted_kind == "reputation" and item_kind in {"brand_name", "brand", "honors", "history", "about"}:
+        adjusted = max(0.0, adjusted - 0.35)
+    scene = Scene(wanted_kind, "", "attribute", True)
+    layers = evaluate_layers(scene, content, item_kind=item_kind)
+    if wanted_kind and layers.supports_fact:
         adjusted = min(1.0, adjusted + 0.12)
     return adjusted
+
+
+def _norm_text(text: str) -> str:
+    return " ".join((text or "").split())[:240]
 
 
 def best_match(
@@ -147,19 +155,42 @@ def query_vector(question: str) -> list[float] | None:
     return embed_query(question)
 
 
-def _doc_payload(match: LayerMatch, scene: Scene) -> dict[str, Any] | None:
+def _doc_payload(
+    match: LayerMatch,
+    scene: Scene,
+    *,
+    merchant_name: str = "",
+    question: str = "",
+    duplicate: bool = False,
+) -> dict[str, Any] | None:
     if match.doc is None:
         return None
     excerpt = excerpt_window(match.doc.content)
     item_kind = str((match.doc.extra or {}).get("item_kind") or match.doc.kind)
+    related = match.score >= (TAU_SITE * 0.5) or match.covered
+    layers = evaluate_layers(
+        scene,
+        match.doc.content,
+        question=question,
+        merchant_name=merchant_name,
+        item_kind=item_kind,
+        related=related,
+        duplicate=duplicate,
+    )
     return {
         "id": match.doc.row_id,
         "table": match.doc.table,
         "kind": item_kind,
-        "url": match.doc.source_url,
+        "url": match.doc.source_url or None,
         "excerpt": excerpt,
-        "fact_supported": scene_fact_supported(scene, match.doc.content),
+        "fact_supported": layers.sufficient,
+        "claim_class": layers.claim_class,
+        "related": layers.related,
+        "supports_fact": layers.supports_fact,
+        "sufficient": layers.sufficient,
+        "reject_reasons": layers.reject_reasons,
         "source_class": match.doc.source_class,
+        "duplicate": duplicate,
     }
 
 
@@ -171,6 +202,7 @@ def dual_match(
     tau_site: float = TAU_SITE,
     tau_kb: float = TAU_KB,
     question_type: str = "",
+    merchant_name: str = "",
 ) -> dict[str, Any]:
     scene = detect_scene(question, question_type)
     qv = query_vector(question)
@@ -181,8 +213,13 @@ def dual_match(
     fused_docs = site_docs + kb_docs
     fused = best_match(question, fused_docs, qv, min(tau_site, tau_kb), scene.kind)
     ids: list[str] = []
-    site_payload = _doc_payload(site, scene)
-    kb_payload = _doc_payload(kb, scene)
+    duplicate = False
+    if site.doc and kb.doc:
+        same_url = bool(site.doc.source_url) and site.doc.source_url == kb.doc.source_url
+        same_text = _norm_text(site.doc.content) == _norm_text(kb.doc.content)
+        duplicate = same_url or same_text
+    site_payload = _doc_payload(site, scene, merchant_name=merchant_name, question=question)
+    kb_payload = _doc_payload(kb, scene, merchant_name=merchant_name, question=question, duplicate=duplicate)
     if tracer and site.doc:
         eid = tracer.add_evidence(
             kind=site.doc.kind,
@@ -213,6 +250,8 @@ def dual_match(
                 kb_payload["evidence_id"] = eid
     fact_site = bool(site_payload and site_payload.get("fact_supported"))
     fact_kb = bool(kb_payload and kb_payload.get("fact_supported"))
+    related_site = bool(site_payload and site_payload.get("related"))
+    related_kb = bool(kb_payload and kb_payload.get("related"))
     return {
         "match_site_score": site.score,
         "match_kb_score": kb.score,
@@ -229,10 +268,23 @@ def dual_match(
         "tau_kb": tau_kb,
         "scene": scene.label,
         "scene_kind": scene.kind,
-        "requires_fact": scene.requires_fact,
+        "scene_region": scene.region,
+        "claim_class": claim_class(question, scene.kind),
+        "requires_fact": scene.requires_fact or claim_requires_support(question, scene.kind),
         "fact_site": fact_site,
         "fact_kb": fact_kb,
+        "related_site": related_site,
+        "related_kb": related_kb,
+        "sufficient_site": bool(site_payload and site_payload.get("sufficient")),
+        "sufficient_kb": bool(kb_payload and kb_payload.get("sufficient")),
+        "duplicate_layers": duplicate,
         "site_kind": None if site_payload is None else site_payload.get("kind"),
         "kb_kind": None if kb_payload is None else kb_payload.get("kind"),
         "no_supply": site.size == 0 and kb.size == 0,
+        "evidence_layers": {
+            "retrieved_or_related": related_site or related_kb or site.covered or kb.covered,
+            "supports_required_facts": fact_site or fact_kb,
+            "sufficient_to_answer": bool(site_payload and site_payload.get("sufficient"))
+            or bool(kb_payload and kb_payload.get("sufficient")),
+        },
     }

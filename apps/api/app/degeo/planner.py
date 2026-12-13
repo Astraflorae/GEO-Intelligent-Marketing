@@ -70,7 +70,14 @@ def plan_one(
     )
     tools_used: list[str] = []
     retrieve_calls = 0
-    dual = dual_match(db, merchant_id, text, tracer, question_type=str(question.get("question_type") or ""))
+    dual = dual_match(
+        db,
+        merchant_id,
+        text,
+        tracer,
+        question_type=str(question.get("question_type") or ""),
+        merchant_name=str(merchant.get("name") or ""),
+    )
     has_supply = int(dual.get("site_n") or 0) > 0 or int(dual.get("kb_n") or 0) > 0
     should_search = has_supply if enable_search is None else enable_search
     fused = {"hits": [], "evidence_ids": []}
@@ -208,6 +215,12 @@ def plan_one(
                 "stream": item.get("stream"),
                 "priority": item.get("priority"),
                 "scene": item.get("scene"),
+                "group": item.get("group"),
+                "target_url": item.get("target_url"),
+                "content_instructions": item.get("content_instructions"),
+                "evidence_refs": item.get("evidence_refs"),
+                "objective": item.get("objective"),
+                "acceptance_criteria": item.get("acceptance_criteria"),
             }
             for item in actions
             if item.get("type") != "do_not_act"

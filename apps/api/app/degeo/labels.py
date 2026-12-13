@@ -55,12 +55,28 @@ TASK_ABC = {
     "fix_extract": "B",
     "clarify_entity": "B",
     "add_monitor_sample": "C",
+    "investigate": "C",
     "do_not_act": "C",
 }
 
 TASK_STATUS = ("pending", "in_progress", "done", "skipped")
 TASK_STATUS_LABEL = {"pending": "待处理", "in_progress": "处理中", "done": "已处理", "skipped": "暂不执行"}
-ABC_LABEL = {"A": "官网优化", "B": "系统内修复", "C": "进一步调查"}
+ABC_LABEL = {"A": "官网优化", "B": "系统知识库修复", "C": "进一步调查"}
+GROUP_LABEL = {
+    "technology": "官网技术",
+    "site_content": "官网内容",
+    "internal_kb": "系统知识库（调查用，不是曝光提升）",
+    "investigate": "进一步调查",
+}
+JOB_STATUS_LABEL = {
+    "queued": "排队中",
+    "running": "分析中",
+    "cancelling": "取消中",
+    "cancelled": "已取消",
+    "completed": "已完成",
+    "failed": "失败",
+}
+REPORT_SCHEMA = "jianyin-merchant-report-v2"
 
 S2G_CATEGORIES = ("attribute", "evidence_span", "entity", "relation", "other")
 
@@ -82,6 +98,7 @@ ACTION_TYPES = (
     "publish_on_site",
     "clarify_entity",
     "add_monitor_sample",
+    "investigate",
     "do_not_act",
 )
 
@@ -114,6 +131,7 @@ ACTION_FAMILY = {
     "publish_on_site": "content",
     "clarify_entity": "kb",
     "add_monitor_sample": "monitor",
+    "investigate": "monitor",
     "do_not_act": "none",
 }
 
@@ -133,6 +151,7 @@ ACTION_COST = {
     "publish_on_site": 2,
     "clarify_entity": 2,
     "add_monitor_sample": 3,
+    "investigate": 1,
     "do_not_act": 0,
 }
 

@@ -61,6 +61,14 @@ textarea {
   backdrop-filter: blur(16px) saturate(1.15);
 }
 
+.jade-glass-report {
+  background: linear-gradient(160deg, rgba(255, 252, 245, 0.94), rgba(213, 228, 216, 0.88));
+  border: 1px solid rgba(168, 196, 176, 0.72);
+  border-radius: 28px;
+  box-shadow: 0 14px 32px rgba(31, 51, 41, 0.07);
+  color: #24332b;
+}
+
 .nav-glass {
   background: linear-gradient(180deg, rgba(31, 51, 41, 0.82), rgba(31, 51, 41, 0.62));
   backdrop-filter: blur(22px) saturate(1.2);

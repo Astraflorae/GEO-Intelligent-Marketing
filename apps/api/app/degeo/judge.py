@@ -57,14 +57,18 @@ def classify_gap(
     if requires_fact and m_kb >= tau_kb and not fact_kb:
         kb_ok = False
 
+    both_sufficient = bool(dual.get("sufficient_site")) and bool(dual.get("sufficient_kb"))
     if site_ok and kb_ok and retrieve_score < tau_retrieve:
+        if both_sufficient:
+            return "unknown"
         return "retrieve_gap"
     if site_ok and not kb_ok:
         return "extract_gap"
     if not site_ok and kb_ok:
         return "missing_site"
     if not site_ok and not kb_ok:
-        if m_site >= tau_site or m_kb >= tau_kb:
+        related = bool(dual.get("related_site") or dual.get("related_kb") or m_site >= tau_site or m_kb >= tau_kb)
+        if related:
             return "insufficient"
         return "missing_site" if site_n else "insufficient"
     return "unknown"
@@ -126,6 +130,17 @@ def judge(
         uncertainty["reason"] = "暂无可用证据。尚未采集不等于官网质量为 0，也不是整站缺失。"
     elif verdict == "covered":
         uncertainty["reason"] = "两层均过阈值且事实可核对。不是无法判定。"
+    elif scene.kind == "reputation" and verdict in {"theme_only", "insufficient"}:
+        reasons = []
+        for key in ("site_doc", "kb_doc"):
+            doc = dual.get(key) or {}
+            if isinstance(doc, dict):
+                reasons.extend(doc.get("reject_reasons") or [])
+        region = str(dual.get("scene_region") or scene.region or "")
+        extra = f"若问了{region}，证据必须能解释该地域口碑。" if region else "一般口碑同样需要可解释的消费者评价，不能只用品牌名或公司简介。"
+        uncertainty["reason"] = "；".join(dict.fromkeys(reasons)) or (
+            f"公司自评、荣誉或品牌名不能当作消费者口碑。{extra}"
+        )
     elif verdict == "theme_only":
         uncertainty["reason"] = "匹配分只说明主题相近，不能当成事实已支持。"
     elif not evidence_ids:
@@ -134,15 +149,30 @@ def judge(
     if label == "retrieve_gap" and extra_retrieves_left > 0:
         next_action = "retrieve"
         sufficient = False
-    elif label in {"crawl_gap", "extract_gap", "missing_site"} and evidence_ids:
+    elif label == "extract_gap" and dual.get("sufficient_site") and evidence_ids:
         next_action = "act"
         sufficient = True
-    elif label in {"crawl_gap", "extract_gap", "missing_site"}:
+    elif label == "missing_site" and dual.get("sufficient_kb") and evidence_ids:
+        next_action = "act"
+        sufficient = True
+    elif label == "crawl_gap" and evidence_ids:
+        next_action = "act"
+        sufficient = True
+    elif label == "crawl_gap":
         next_action = "act" if crawl.get("status") in {"never", "failed", "cancelled", "completed"} else "abstain"
         sufficient = bool(crawl.get("job_id") or dual.get("kb_n") or dual.get("site_n"))
+    elif label in {"extract_gap", "missing_site"}:
+        next_action = "abstain"
+        sufficient = False
+        if m_site >= tau_site or dual.get("related_site") or dual.get("related_kb") or dual.get("site_n"):
+            verdict = "theme_only"
+            label = "insufficient"
     elif verdict == "covered":
         next_action = "diagnose"
         sufficient = bool(evidence_ids)
+    elif verdict in {"theme_only", "insufficient"}:
+        next_action = "abstain"
+        sufficient = False
     elif m_site >= tau_site or m_kb >= tau_kb:
         next_action = "diagnose"
         sufficient = bool(evidence_ids) and label != "insufficient"
@@ -191,6 +221,25 @@ def judge(
     merchant_headline = MERCHANT_VERDICT.get(verdict) or MERCHANT_VERDICT["unknown"]
     if label == "crawl_gap":
         merchant_headline = MERCHANT_VERDICT["no_evidence"]
+    if scene.kind == "reputation" and verdict in {"theme_only", "insufficient"}:
+        reasons = []
+        for key in ("site_doc", "kb_doc"):
+            doc = dual.get(key) or {}
+            if isinstance(doc, dict):
+                reasons.extend(doc.get("reject_reasons") or [])
+        region = str(dual.get("scene_region") or scene.region or "")
+        extra = f"若问了{region}，证据必须能解释该地域口碑。" if region else "一般口碑同样需要可解释的消费者评价，不能只用品牌名或公司简介。"
+        uncertainty["reason"] = "；".join(dict.fromkeys(reasons)) or f"公司自评、荣誉或品牌名不能当作消费者口碑。{extra}"
+    elif verdict == "theme_only" and not uncertainty.get("reason"):
+        uncertainty["reason"] = "匹配分只说明主题相近，不能当成事实已支持。"
+    elif verdict in {"theme_only", "insufficient"}:
+        reasons = []
+        for key in ("site_doc", "kb_doc"):
+            doc = dual.get(key) or {}
+            if isinstance(doc, dict):
+                reasons.extend(doc.get("reject_reasons") or [])
+        if reasons:
+            uncertainty["reason"] = "；".join(dict.fromkeys(reasons))
 
     return {
         "sufficient": bool(sufficient),
@@ -216,6 +265,12 @@ def judge(
         "max_gap_retrieve": MAX_GAP_RETRIEVE,
         "schema": "jianyin-s2g-rules-v1",
         "note": "规则版 sufficiency/gap，不是 S2G-RAG LoRA 复现。两层过阈值且事实成立=已覆盖，不是无法判定。",
+        "evidence_layers": dual.get("evidence_layers")
+        or {
+            "retrieved_or_related": m_site >= tau_site or m_kb >= tau_kb,
+            "supports_required_facts": bool(dual.get("fact_site") or dual.get("fact_kb")),
+            "sufficient_to_answer": verdict == "covered",
+        },
     }
 
 
