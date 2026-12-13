@@ -1,5 +1,6 @@
 import type { EChartsOption } from "echarts";
 import type { MonitorCharts } from "../api/monitoring";
+import { canDrawTrend as trendAllowed, comparabilityCopy } from "../monitor/display";
 import { EmptyState } from "./EmptyState";
 import { JadeChart } from "./JadeChart";
 
@@ -12,7 +13,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
     return <EmptyState title="还没有可绘图的成功样本。" body="图表只读数据库里的真实 run，不会填示意数字。" />;
   }
   const dates = charts.trends.map((row) => row.date);
-  const canDrawTrend = !charts.sparse && dates.length >= 3;
+  const canDrawTrend = trendAllowed(charts);
   const trendOption: EChartsOption = {
     grid: { left: 40, right: 12, top: 28, bottom: 28 },
     tooltip: { trigger: "axis" },
@@ -83,11 +84,11 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
           <JadeChart option={trendOption} label="提及推荐趋势" />
         ) : (
           <p className="mt-4 text-sm leading-6 text-muted">
-            监测天数不足 3 天，不绘制趋势坐标。
-            {dates.length === 1
-              ? ` 仅 ${dates[0]}：提及 ${rate(charts.trends[0]?.mention) ?? "—"}%，推荐 ${rate(charts.trends[0]?.recommend) ?? "—"}%。`
-              : dates.length
-                ? ` 目前有 ${dates.length} 天样本。`
+            {charts.sparse_note || comparabilityCopy({ comparable: charts.comparable, comparability_reasons: charts.comparability_reasons, kind: charts.comparability_kind })}
+            {canDrawTrend
+              ? ""
+              : dates.length === 1
+                ? ` 仅 ${dates[0]}：提及 ${rate(charts.trends[0]?.mention) ?? "—"}%，推荐 ${rate(charts.trends[0]?.recommend) ?? "—"}%。`
                 : ""}
           </p>
         )}

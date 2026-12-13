@@ -31,6 +31,7 @@ from app.monitor.ark import ark_settings, mask_key as mask_ark
 from app.monitor.dashscope import dashscope_settings, mask_key as mask_dashscope
 from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
 from app.monitor.limits import DEFAULT_TARGET, clamp_target
+from app.monitor.comparability import report as comparability_report
 from app.monitor.metrics import chart_payload, paired_compare, summarize
 from app.monitor.questions import (
     contains_placeholder,
@@ -841,13 +842,14 @@ def charts(
     db: Session = Depends(get_db),
 ) -> dict:
     runs = _filter_runs(db, merchant_id=merchant_id, batch_id=batch_id, platform=platform, family=family, since=since)
-    payload = chart_payload(runs)
+    payload = chart_payload(runs, merchant_scoped=bool(merchant_id))
     payload["scope"] = {
         "label": "历史累计监测" if not batch_id else "指定批次",
         "merchant_id": merchant_id or None,
         "batch_id": batch_id or None,
         "platform": platform or None,
         "family": family or None,
+        "merchant_scope": "single" if merchant_id else "all",
     }
     return payload
 
@@ -886,12 +888,15 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
                 "runs": latest_runs,
                 "metrics": latest_metrics,
             }
+    scoped_runs = _filter_runs(db, merchant_id=merchant_id)
+    comparability = comparability_report(scoped_runs, merchant_scoped=bool(merchant_id))
     return {
         "metrics": metrics_body,
         "historical": {"label": "历史累计监测", "metrics": metrics_body, "valid_n": metrics_body.get("valid_n")},
         "latest_batch": latest,
         "batches": batches,
         "platforms": describe_platforms(),
+        "comparability": comparability,
     }
 
 
