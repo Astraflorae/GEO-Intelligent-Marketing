@@ -9,12 +9,9 @@ from __future__ import annotations
 from typing import Any
 
 from app.degeo.actions import instantiate
-from app.degeo.evidence import Doc, _doc_payload, _norm_text, best_match
-from app.degeo.facts import claim_class, claim_requires_support
+from app.degeo.evidence import Doc, match_documents as match_question
 from app.degeo.judge import judge
-from app.degeo.labels import TAU_KB, TAU_SITE
-from app.degeo.scenes import detect_scene
-from app.degeo.tasks import fingerprint
+from app.degeo.tasks import priority_summary, task_key
 
 
 def docs_from_export(payload: dict[str, Any]) -> tuple[list[Doc], list[Doc]]:
@@ -28,6 +25,7 @@ def docs_from_export(payload: dict[str, Any]) -> tuple[list[Doc], list[Doc]]:
                 table="page_passages",
                 kind="passage",
                 layer="site",
+                extra={key: row.get(key) for key in ("page_id", "freshness_status")},
                 content=str(row.get("content") or ""),
                 source_class=str(row.get("source_class") or "official_site"),
                 source_url=str(row.get("source_url") or ""),
@@ -42,76 +40,12 @@ def docs_from_export(payload: dict[str, Any]) -> tuple[list[Doc], list[Doc]]:
             content=str(row.get("content") or ""),
             source_class=str(row.get("source_class") or ""),
             source_url=str(row.get("source_url") or ""),
-            extra={"item_kind": row.get("kind")},
+            extra={"item_kind": row.get("kind"), **{key: row.get(key) for key in (
+                "page_id", "review_status", "trust_status", "freshness_status", "conflict_group_id"
+            )}},
         )
         kb.append(doc)
-        if str(row.get("source_class") or "") in {"official_site", "same_brand_host"}:
-            site.append(
-                Doc(
-                    row_id=doc.row_id,
-                    table=doc.table,
-                    kind=doc.kind,
-                    layer="site",
-                    content=doc.content,
-                    source_class=doc.source_class,
-                    source_url=doc.source_url,
-                    extra=doc.extra,
-                )
-            )
     return site, kb
-
-
-def match_question(
-    question: str,
-    site_docs: list[Doc],
-    kb_docs: list[Doc],
-    *,
-    merchant_name: str = "",
-    question_type: str = "",
-) -> dict[str, Any]:
-    scene = detect_scene(question, question_type)
-    site = best_match(question, site_docs, None, TAU_SITE, scene.kind)
-    kb = best_match(question, kb_docs, None, TAU_KB, scene.kind)
-    duplicate = False
-    if site.doc and kb.doc:
-        duplicate = bool(site.doc.source_url) and site.doc.source_url == kb.doc.source_url or _norm_text(site.doc.content) == _norm_text(kb.doc.content)
-    site_payload = _doc_payload(site, scene, merchant_name=merchant_name, question=question)
-    kb_payload = _doc_payload(kb, scene, merchant_name=merchant_name, question=question, duplicate=duplicate)
-    return {
-        "match_site_score": site.score,
-        "match_kb_score": kb.score,
-        "match_fused_score": max(site.score, kb.score),
-        "site_covered": site.covered,
-        "kb_covered": kb.covered,
-        "site_n": site.size,
-        "kb_n": kb.size,
-        "site_doc": site_payload,
-        "kb_doc": kb_payload,
-        "evidence_ids": [eid for eid in ((site_payload or {}).get("id"), (kb_payload or {}).get("id")) if eid],
-        "embed_skipped": True,
-        "tau_site": TAU_SITE,
-        "tau_kb": TAU_KB,
-        "scene": scene.label,
-        "scene_kind": scene.kind,
-        "scene_region": scene.region,
-        "claim_class": claim_class(question, scene.kind),
-        "requires_fact": scene.requires_fact or claim_requires_support(question, scene.kind),
-        "fact_site": bool(site_payload and site_payload.get("fact_supported")),
-        "fact_kb": bool(kb_payload and kb_payload.get("fact_supported")),
-        "related_site": bool(site_payload and site_payload.get("related")),
-        "related_kb": bool(kb_payload and kb_payload.get("related")),
-        "sufficient_site": bool(site_payload and site_payload.get("sufficient")),
-        "sufficient_kb": bool(kb_payload and kb_payload.get("sufficient")),
-        "duplicate_layers": duplicate,
-        "site_kind": None if site_payload is None else site_payload.get("kind"),
-        "kb_kind": None if kb_payload is None else kb_payload.get("kind"),
-        "no_supply": site.size == 0 and kb.size == 0,
-        "evidence_layers": {
-            "retrieved_or_related": bool(site_payload and site_payload.get("related")) or bool(kb_payload and kb_payload.get("related")),
-            "supports_required_facts": bool(site_payload and site_payload.get("supports_fact")) or bool(kb_payload and kb_payload.get("supports_fact")),
-            "sufficient_to_answer": bool(site_payload and site_payload.get("sufficient")) or bool(kb_payload and kb_payload.get("sufficient")),
-        },
-    }
 
 
 def _redact_doc(doc: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -139,7 +73,9 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
     job = payload.get("job") or {}
     site_docs, kb_docs = docs_from_export(payload)
     name = merchant_name or ((payload.get("report") or {}).get("sections") or {}).get("geo_overview", {}).get("merchant", {}).get("name") or ""
-    crawl = {"status": "completed", "pages_ok": len(site_docs), "bounded": True, "max_pages": 10, "hit_page_cap": True}
+    coverage = (payload.get("report") or {}).get("sections", {}).get("site_coverage") or {}
+    crawl = {"status": coverage.get("status") or ("completed" if site_docs else "never"),
+             "pages_ok": coverage.get("pages_ok"), "bounded": True, "max_pages": coverage.get("max_pages")}
     diagnosis = payload.get("diagnosis") or {}
     run_diag = (payload.get("runs") or [{}])[0].get("diagnosis") or {}
     diagnosis_for_actions = {
@@ -155,8 +91,8 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
     proposed: list[dict[str, Any]] = []
     for run in payload.get("runs") or []:
         question = str(run.get("question_text") or "")
-        qtype = str((run.get("intent") or {}).get("scene_kind") or run.get("question_type") or "")
-        dual = match_question(question, site_docs, kb_docs, merchant_name=name, question_type="")
+        qtype = str(run.get("question_type") or "")
+        dual = match_question(question, site_docs, kb_docs, merchant_name=name, question_type=qtype)
         judged = judge(
             question=question,
             crawl=crawl,
@@ -165,7 +101,7 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
             retrieve_ids=[],
             extra_retrieves_left=0,
             monitor_valid_n=int((((run.get("diagnosis") or {}).get("exposure") or {}).get("valid_n") or 0)),
-            question_type="",
+            question_type=qtype,
         )
         exposure = (run.get("diagnosis") or {}).get("exposure") or {}
         actions = instantiate(
@@ -192,22 +128,20 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
                 "target_url": item.get("target_url"),
                 "check_key": item.get("check_key"),
                 "claim_class": item.get("claim_class") or dual.get("claim_class"),
+                "fingerprint": task_key({"scene": judged.get("scene"), "judge": judged, "dual_evidence": dual}, item)[0],
+                "score": item.get("score"), "priority": item.get("priority"),
+                "score_breakdown": item.get("score_breakdown"),
+                "evidence_refs": item.get("evidence_refs"), "cost": item.get("cost"),
+                "site_change": {"target_url": item.get("target_url")} if item.get("site_change") else None,
                 "origin": "replay_instantiate",
             }
             for item in actions
             if item.get("type") != "do_not_act"
         ]
         for item in new_actions:
-            if item.get("group") == "technology" or item.get("stream") == "tech":
-                check = str(item.get("check_key") or item.get("type") or "")
-                fp = fingerprint("A", str(item.get("type") or ""), "__tech__", f"{check}|{item.get('target_url') or ''}")
-            elif item.get("type") == "investigate":
-                fp = fingerprint("C", "investigate", "__claim__", str(item.get("claim_class") or dual.get("claim_class") or judged.get("scene_kind") or ""))
-            elif item.get("type") == "add_monitor_sample":
-                fp = fingerprint("C", "add_monitor_sample", "__monitor__", str(item.get("monitor_scope") or "no_valid|all"))
-            else:
-                fp = fingerprint(str(item.get("abc") or "C"), str(item.get("type") or ""), str(judged.get("scene") or ""), str(judged.get("scene_kind") or ""))
-            proposed.append({**item, "scene": judged.get("scene"), "question": question, "fingerprint": fp, "claim_class": dual.get("claim_class")})
+            proposed.append({**item, "scene": judged.get("scene"), "question": question, "run_id": run.get("id"),
+                             "valid_n": exposure.get("valid_n"), "mention_n": exposure.get("mention_n"),
+                             "conflict": dual.get("conflict")})
         scenarios.append(
             {
                 "question": question,
@@ -247,8 +181,12 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
     dedup: dict[str, dict[str, Any]] = {}
     for item in proposed:
         key = str(item.get("fingerprint") or "")
-        if key not in dedup:
-            dedup[key] = item
+        dedup.setdefault(key, {"contributions": []})["contributions"].append(item)
+    for task in dedup.values():
+        rows = task["contributions"]
+        best = max(rows, key=lambda row: row["priority"])
+        task.update(best)
+        task.update(priority_summary(rows, best["type"]))
     old_tasks = [
         {
             "id": task.get("id"),
@@ -276,9 +214,9 @@ def replay_export(payload: dict[str, Any], *, merchant_name: str = "") -> dict[s
             "knowledge_items": len((payload.get("evidence_sources") or {}).get("knowledge_items") or []),
             "monitor_runs": len(monitor),
             "valid_n_export": export_meta.get("valid_n"),
-            "web_capable_succeeded_n": sum(1 for row in monitor if str(row.get("status") or "") == "succeeded"),
-            "search_executed_n": sum(1 for row in monitor if row.get("search_executed")),
-            "note": "site_docs_loaded may include official KB items also treated as site. web_capable succeeded ≠ search_executed. This is not the report's full-corpus passage/KB counts.",
+            "web_capable_succeeded_n": sum(1 for row in monitor if row.get("status") == "succeeded" and row.get("web_search")),
+            "search_executed_n": sum(1 for row in monitor if row.get("status") == "succeeded" and row.get("web_search") and row.get("search_executed")),
+            "note": "Only exported passages count as site supply. No hybrid search was rerun; historical retrieval scores are not proof of a hit.",
         },
         "job": {
             "id": job.get("id"),

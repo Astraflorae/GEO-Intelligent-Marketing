@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
-import { listMerchants, type Merchant } from "../api/merchants";
+import { MerchantSelect } from "../components/MerchantSelect";
 import {
   clearRetrievalHistory,
   deleteRetrievalHistory,
@@ -13,6 +13,7 @@ import {
 } from "../api/retrieval";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ease } from "../motion";
+import { useMerchant } from "../store";
 
 type RetrievalDialog = "history" | "histories" | null;
 
@@ -33,8 +34,7 @@ const KINDS = [
 
 export function RetrievalPage() {
   const reduce = useReducedMotion();
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState("");
+  const { merchantId } = useMerchant();
   const [kind, setKind] = useState("");
   const [method, setMethod] = useState<"keyword" | "vector" | "hybrid">("hybrid");
   const [confirmedOnly, setConfirmedOnly] = useState(false);
@@ -51,9 +51,6 @@ export function RetrievalPage() {
   const [dialogBusy, setDialogBusy] = useState(false);
 
   useEffect(() => {
-    listMerchants({})
-      .then(setMerchants)
-      .catch(() => setError("商家目录暂时无法读取。"));
     listRetrievalHistory()
       .then(setHistory)
       .catch(() => setHistory([]));
@@ -110,12 +107,7 @@ export function RetrievalPage() {
           className="w-full bg-transparent px-2 py-3 text-lg text-ink outline-none"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
-          <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
-            <option value="">全部商家</option>
-            {merchants.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
+          <MerchantSelect className="bg-transparent text-sm text-ink outline-none" />
           <select value={kind} onChange={(event) => setKind(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
             {KINDS.map(([key, label]) => (
               <option key={key} value={key}>{label}</option>

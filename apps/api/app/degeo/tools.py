@@ -6,6 +6,7 @@ layer; this module only reads already-stored rows.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from time import perf_counter
 from typing import Any
 from urllib.parse import urlparse
@@ -338,13 +339,11 @@ def list_questions(db: Session, merchant_id: str, tracer: Tracer | None = None) 
     questions = []
     for row in rows:
         intent = label_intent(row.question_type, row.text, row.product, row.location, row.audience, row.include_brand_name)
-        if row.intent_p != intent["intent_p"] or row.intent_q != intent["intent_q"]:
-            row.intent_p = intent["intent_p"]
-            row.intent_q = intent["intent_q"]
         questions.append(
             {
                 "id": row.id,
                 "question_type": row.question_type,
+                "category": getattr(row, "category", None),
                 "text": row.text,
                 "include_brand_name": row.include_brand_name,
                 "audience": row.audience,
@@ -356,7 +355,6 @@ def list_questions(db: Session, merchant_id: str, tracer: Tracer | None = None) 
                 **intent,
             }
         )
-    db.commit()
     out = _ok({"questions": questions, "total": len(questions)})
     if tracer:
         tracer.tool("list_questions", {"merchant_id": merchant_id}, out, started)
@@ -365,13 +363,29 @@ def list_questions(db: Session, merchant_id: str, tracer: Tracer | None = None) 
 
 def _run_row(run: MonitorRun) -> dict[str, Any]:
     evidence = run.evidence if isinstance(run.evidence, dict) else {}
+    snapshot = evidence.get("question_snapshot")
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    family = snapshot.get("family") or evidence.get("family")
+    include_brand = snapshot.get("include_brand_name")
+    if family not in {"organic", "brand_direct"} and isinstance(include_brand, bool):
+        family = "brand_direct" if include_brand or snapshot.get("question_type") == "brand" else "organic"
     return {
         "id": run.id,
+        "merchant_id": run.merchant_id,
+        "batch_id": run.batch_id,
+        "question_snapshot": snapshot,
+        "evidence": evidence,
+        "question_type": snapshot.get("question_type") or evidence.get("question_type"),
+        "category": snapshot.get("category") or evidence.get("category"),
+        "include_brand_name": include_brand,
         "question_id": run.question_id,
         "prompt_text": run.prompt_text,
         "platform": run.platform,
         "kind": run.kind,
         "web_search": run.web_search,
+        "search_requested": run.search_requested,
+        "search_sources": run.search_sources,
+        "cited_urls": run.cited_urls,
         "search_executed": run.search_executed,
         "status": run.status,
         "mention": evidence.get("mention"),
@@ -383,7 +397,7 @@ def _run_row(run: MonitorRun) -> dict[str, Any]:
         "competitor_mention": evidence.get("competitor_mention"),
         "competitor_recommend": evidence.get("competitor_recommend"),
         "rank": evidence.get("rank"),
-        "family": evidence.get("family"),
+        "family": family if family in {"organic", "brand_direct"} else "unknown",
     }
 
 
@@ -400,7 +414,7 @@ def list_monitor_batches(
     rows = list(db.scalars(statement.limit(20)).all())
     batches = []
     for row in rows:
-        runs = db.scalars(select(MonitorRun).where(MonitorRun.batch_id == row.id)).all()
+        runs = db.scalars(select(MonitorRun).where(MonitorRun.batch_id == row.id, MonitorRun.merchant_id == merchant_id)).all()
         succeeded = [run for run in runs if run.status == "succeeded"]
         unconfigured = sum(1 for run in runs if run.status == "unconfigured")
         batches.append(
@@ -422,15 +436,55 @@ def list_monitor_batches(
     return out
 
 
-def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = None) -> dict[str, Any]:
+def _monitor_rows(db: Session, merchant_id: str, batch_id: str | None) -> list[MonitorRun]:
+    statement = select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)
+    if batch_id:
+        statement = statement.where(MonitorRun.batch_id == batch_id)
+    return list(db.scalars(statement).all())
+
+
+QUESTION_LABELS = {"brand": "品牌了解", "industry_rec": "行业推荐", "geo_rec": "区域推荐",
+                   "product_rec": "产品推荐", "competitor": "竞品比较", "decision": "消费决策"}
+
+
+def _segments(rows: list[dict], summary: dict) -> list[dict]:
+    """Only use stored snapshot fields; never infer a past question from today's bank."""
+    segments = []
+
+    def add(label: str, values: dict) -> None:
+        segments.append({"label": label, **{key: values.get(key) for key in (
+            "valid_n", "mention_rate", "recommend_rate", "official_cite_rate",
+        )}})
+
+    web_rows = [r for r in rows if r["web_search"]]
+    for family, label in (("organic", "自然问句"), ("brand_direct", "品牌直问"), ("unknown", "品牌口径未知")):
+        key = family if family != "unknown" else "unknown_family"
+        values = summary.get(key) or summarize([r for r in web_rows if r["family"] == family])["web"]
+        add(label, values)
+    grouped: dict[str, list] = defaultdict(list)
+    for row in web_rows:
+        label = QUESTION_LABELS.get(row.get("question_type"), "原题型未知")
+        grouped[label].append(row)
+    for label, subset in sorted(grouped.items()):
+        add("题型 · " + label, summarize(subset)["web"])
+    add("非联网对照", summary["offline"])
+    return segments
+
+
+def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = None, batch_id: str | None = None) -> dict[str, Any]:
     started = perf_counter()
-    runs = db.scalars(select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)).all()
+    runs = _monitor_rows(db, merchant_id, batch_id)
     rows = [_run_row(run) for run in runs]
     summary = summarize(rows)
+    summary["segments"] = _segments(rows, summary)
+    summary["batch_id"] = batch_id
+    summary["platform_names"] = sorted({r.platform for r in runs if r.web_search})
     unconfigured = sum(1 for run in runs if run.status == "unconfigured")
     web_succeeded = [run for run in runs if run.status == "succeeded" and run.web_search]
     summary["unconfigured_n"] = unconfigured
     summary["web_capable_succeeded_n"] = len(web_succeeded)
+    summary.setdefault("search_requested_n", sum(1 for run in runs if run.search_requested))
+    summary["unlinked_n"] = sum(1 for run in web_succeeded if not run.question_id)
     summary["search_executed_n"] = sum(1 for run in web_succeeded if run.search_executed)
     summary["offline_succeeded_n"] = sum(1 for run in runs if run.status == "succeeded" and not run.web_search)
     summary["population_note"] = "web-capable succeeded 与 search_executed 分列。valid_n 不因补齐 search_executed 而改写。"
@@ -445,7 +499,7 @@ def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = 
         summary["recommend_rate"] = None
         summary["merchant_note"] = "暂无有效监测样本，不能写成未被推荐。"
     ids: list[str] = []
-    succeeded = [run for run in runs if run.status == "succeeded"]
+    succeeded = web_succeeded
     if succeeded and tracer:
         eid = tracer.add_evidence(
             kind="monitor_run",
@@ -463,11 +517,21 @@ def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = 
     return out
 
 
-def paired_compare_tool(db: Session, merchant_id: str, tracer: Tracer | None = None) -> dict[str, Any]:
+def paired_compare_tool(db: Session, merchant_id: str, tracer: Tracer | None = None, batch_id: str | None = None) -> dict[str, Any]:
     started = perf_counter()
-    runs = db.scalars(select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)).all()
-    payload = paired_compare([_run_row(run) for run in runs])
-    payload["note"] = "只比较双侧 succeeded。一侧 unconfigured 记平台未测，不是失败推荐。"
+    runs = _monitor_rows(db, merchant_id, batch_id)
+    buckets: dict[tuple, list] = defaultdict(list)
+    for run in runs:
+        if run.web_search and run.question_id and run.status == "succeeded":
+            buckets[(run.batch_id, run.question_id, run.prompt_text)].append(_run_row(run))
+    pairs = []
+    for (batch, _, _), group in buckets.items():
+        if len({r["platform"] for r in group}) != len(group):
+            continue
+        pairs.extend({**pair, "batch_id": batch} for pair in paired_compare(group)["pairs"])
+    payload = paired_compare([row for group in buckets.values() for row in group])
+    payload.update(pairs=pairs, paired_n=len(pairs), empty=not pairs)
+    payload["note"] = "仅比较同批次、同题目编号、同题文且两侧成功的联网样本。未关联题目不配对。"
     out = _ok(payload)
     if tracer:
         tracer.tool("paired_compare", {"merchant_id": merchant_id}, out, started)
@@ -538,9 +602,9 @@ def invoke(db: Session, name: str, arguments: dict[str, Any], tracer: Tracer | N
     if name == "list_monitor_batches":
         return list_monitor_batches(db, merchant_id, tracer, str(arguments.get("batch_id") or ""))
     if name == "summarize_visibility":
-        return summarize_visibility(db, merchant_id, tracer)
+        return summarize_visibility(db, merchant_id, tracer, arguments.get("batch_id"))
     if name == "paired_compare":
-        return paired_compare_tool(db, merchant_id, tracer)
+        return paired_compare_tool(db, merchant_id, tracer, arguments.get("batch_id"))
     if name == "get_run_excerpt":
         return get_run_excerpt(db, str(arguments.get("run_id") or ""), tracer)
     return _err("unknown_tool", "工具不在白名单。")

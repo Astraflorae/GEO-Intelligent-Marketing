@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from threading import Lock
 from typing import Any
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -59,8 +60,11 @@ def _job_out(row: DegeoJob, db: Session | None = None) -> dict[str, Any]:
         if row.batch_id:
             batch = db.get(MonitorBatch, row.batch_id)
             if batch is not None:
-                created = batch.created_at.isoformat() if batch.created_at else row.batch_id[:8]
-                range_label = f"监测批次 {created[:16]}"
+                created = batch.created_at
+                if created:
+                    range_label = f"监测批次 {created.astimezone(ZoneInfo('Asia/Shanghai')):%Y-%m-%d %H:%M}（上海时间）"
+                else:
+                    range_label = "选定监测批次"
     task_n = int((report.get("task_n") if isinstance(report, dict) else 0) or 0)
     if not task_n and isinstance(report, dict):
         view = report.get("merchant_view") or {}
@@ -81,7 +85,7 @@ def _job_out(row: DegeoJob, db: Session | None = None) -> dict[str, Any]:
         "range_label": range_label,
         "task_count": task_n,
         "status": row.status,
-        "status_label": JOB_STATUS_LABEL.get(row.status, row.status),
+        "status_label": "部分成功" if row.status == "completed" and row.failed else JOB_STATUS_LABEL.get(row.status, row.status),
         "current_step": row.current_step,
         "pipeline": row.pipeline or [],
         "total": row.total,
@@ -93,7 +97,7 @@ def _job_out(row: DegeoJob, db: Session | None = None) -> dict[str, Any]:
         "engine_version": row.engine_version,
         "engine_current": ENGINE_VERSION,
         "stale_engine": bool(row.engine_version) and row.engine_version != ENGINE_VERSION,
-        "snapshot": True,
+        "snapshot": historic,
         "historic": historic,
         "rerun": False,
         "presentation_note": "这是当时保存的分析快照，不是重新跑的结果。" if historic else "",
@@ -125,10 +129,10 @@ def create_job(db: Session, merchant_id: str, batch_id: str | None = None) -> De
 
 
 def cancel_job(db: Session, job_id: str) -> DegeoJob | None:
-    row = db.get(DegeoJob, job_id)
+    row = db.get(DegeoJob, job_id, with_for_update=True, populate_existing=True)
     if row is None:
         return None
-    if row.status in {"completed", "failed", "cancelled"}:
+    if row.status in {"completed", "failed", "cancelled", "cancelling"}:
         return row
     row.status = "cancelling" if row.status == "running" else "cancelled"
     if row.status == "cancelled":
@@ -140,7 +144,7 @@ def cancel_job(db: Session, job_id: str) -> DegeoJob | None:
 
 
 def _is_cancel(db: Session, job_id: str) -> bool:
-    row = db.get(DegeoJob, job_id)
+    row = db.get(DegeoJob, job_id, populate_existing=True)
     return row is None or row.status in {"cancelling", "cancelled"}
 
 
@@ -148,19 +152,12 @@ def _questions_for_job(db: Session, merchant_id: str, batch_id: str | None) -> l
     listed = list_questions(db, merchant_id, None)
     rows = list(listed.get("questions") or [])
     if batch_id:
-        run_qids = {
-            run.question_id
+        run_keys = {
+            (run.question_id, run.prompt_text)
             for run in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all()
             if run.question_id
         }
-        texts = {
-            run.prompt_text
-            for run in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all()
-        }
-        filtered = [row for row in rows if row.get("id") in run_qids]
-        if not filtered:
-            filtered = [row for row in rows if row.get("text") in texts]
-        rows = filtered or rows
+        rows = [row for row in rows if (row["id"], row["text"]) in run_keys]
     return rows[:MAX_JOB_QUESTIONS]
 
 
@@ -198,6 +195,8 @@ def _analyze_question(
             enable_exposure=has_monitor,
             batch_id=batch_id,
         )
+        if _is_cancel(db, job_id):
+            return {"cancelled": True, "question_text": question.get("text")}
         persist(db, payload)
         upsert_from_run(db, payload, job_id)
         return payload
@@ -211,10 +210,10 @@ def _analyze_question(
 def execute_job(job_id: str) -> dict[str, Any]:
     db = SessionLocal()
     try:
-        job = db.get(DegeoJob, job_id)
+        job = db.get(DegeoJob, job_id, with_for_update=True)
         if job is None:
             return {"ok": False, "error": "任务不存在。"}
-        if job.status == "cancelled":
+        if job.status != "queued":
             return _job_out(job, db)
         job.status = "running"
         job.started_at = _now()
@@ -252,10 +251,10 @@ def execute_job(job_id: str) -> dict[str, Any]:
         batches = list_monitor_batches(db, merchant_id, tracer, batch_id or "")
         tools_used.append("list_monitor_batches")
         questions = _questions_for_job(db, merchant_id, batch_id)
-        visibility = summarize_visibility(db, merchant_id, tracer) if questions or batches.get("total") else {"ok": True, "valid_n": 0, "visibility_score": None, "unconfigured_n": 0}
+        visibility = summarize_visibility(db, merchant_id, tracer, batch_id) if questions or batches.get("total") else {"ok": True, "valid_n": 0, "visibility_score": None, "unconfigured_n": 0}
         if questions or batches.get("total"):
             tools_used.append("summarize_visibility")
-        _mark(pipeline, 3, "done" if visibility.get("total") else "skipped", "无监测批次则跳过。" if not visibility.get("total") else f"valid_n={visibility.get('valid_n')}")
+        _mark(pipeline, 3, "done" if visibility.get("total") else "skipped", "无监测批次则跳过。" if not visibility.get("total") else f"有效联网样本 {visibility.get('valid_n')} 条")
 
         excerpts: list[dict[str, Any]] = []
         paired = {"ok": False, "paired_n": 0, "note": "未比较。"}
@@ -274,15 +273,15 @@ def execute_job(job_id: str) -> dict[str, Any]:
             for run in web_runs[:6]:
                 excerpts.append(get_run_excerpt(db, run.id, tracer))
             tools_used.append("get_run_excerpt")
-            paired = paired_compare_tool(db, merchant_id, tracer)
+            paired = paired_compare_tool(db, merchant_id, tracer, batch_id)
             tools_used.append("paired_compare")
-            _mark(pipeline, 4, "done", f"联网 succeeded {len(web_runs)} 条。")
+            _mark(pipeline, 4, "done", f"联网平台调用成功 {len(web_runs)} 条。")
         else:
-            _mark(pipeline, 4, "skipped", "没有联网 succeeded 样本，不调用摘录/对照。")
+            _mark(pipeline, 4, "skipped", "没有有效联网样本，跳过摘录与对照。")
 
         valid_n = int(visibility.get("valid_n") or 0)
         if valid_n:
-            _mark(pipeline, 5, "done", "只根据 succeeded 计算提及/推荐/引用，未配置不计入。")
+            _mark(pipeline, 5, "done", "只根据成功样本计算提及、推荐、引用，未配置不计入。")
         else:
             _mark(pipeline, 5, "skipped", "没有有效监测，不能写成品牌未被推荐。")
 
@@ -295,7 +294,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
         db.commit()
 
         has_supply = int(knowledge.get("item_total") or 0) > 0 or int(knowledge.get("passages") or 0) > 0 or int(crawl.get("pages_ok") or 0) > 0
-        has_monitor = valid_n > 0 or int(visibility.get("unconfigured_n") or 0) > 0
+        has_monitor = bool(visibility.get("total"))
         payloads: list[dict[str, Any]] = []
 
         if _is_cancel(db, job_id):
@@ -350,7 +349,7 @@ def execute_job(job_id: str) -> dict[str, Any]:
                         job.current_step = f"场景 {job.done}/{job.total}"
                         db.commit()
 
-        job = db.get(DegeoJob, job_id)
+        job = db.get(DegeoJob, job_id, with_for_update=True, populate_existing=True)
         assert job is not None
         if job.status == "cancelling":
             _mark(pipeline, 6, "cancelled", "用户取消。")
@@ -363,9 +362,8 @@ def execute_job(job_id: str) -> dict[str, Any]:
             return _job_out(job, db)
 
         _mark(pipeline, 6, "done", f"完成 {len(payloads)} 条")
-        _mark(pipeline, 7, "done", "sufficiency / 事实核对 / 摘录")
+        _mark(pipeline, 7, "done", "证据充分性、事实核对与摘录")
         _mark(pipeline, 8, "done", "条件工具，不是每次全量调用")
-        tasks = []
         tasks = list_tasks(db, merchant_id, job_id)
         _mark(pipeline, 9, "done", f"合并后 {len(tasks)} 条任务")
         report = build_report(
@@ -385,8 +383,10 @@ def execute_job(job_id: str) -> dict[str, Any]:
         flag_modified(job, "report")
         job.pipeline = list(pipeline)
         flag_modified(job, "pipeline")
-        job.status = "completed"
-        job.current_step = "completed"
+        job.status = "failed" if job.failed and not payloads else "completed"
+        if job.failed:
+            job.error_message = f"{job.failed} 个问题分析失败，请检查数据后重试。"
+        job.current_step = job.status
         job.finished_at = _now()
         db.commit()
         return _job_out(job, db)
@@ -426,6 +426,15 @@ def start_job(db: Session, merchant_id: str, batch_id: str | None = None, wait: 
         batch = db.get(MonitorBatch, batch_id)
         if batch is None or batch.merchant_id != merchant_id:
             return {"ok": False, "error": "监测批次不存在或不属于该商家。"}
+    # Serialize submissions per merchant, including across API workers.
+    db.scalar(select(Merchant).where(Merchant.id == merchant_id).with_for_update())
+    active = db.scalar(select(DegeoJob).where(
+        DegeoJob.merchant_id == merchant_id, DegeoJob.status.in_(("queued", "running", "cancelling"))
+    ))
+    if active:
+        if active.batch_id != batch_id:
+            return {"ok": False, "error": "该商家已有分析进行中，请先等待完成或取消。"}
+        return _job_out(active, db)
     row = create_job(db, merchant_id, batch_id)
     if wait:
         return execute_job(row.id)

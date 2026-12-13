@@ -1,36 +1,59 @@
 import { motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
-import { ease } from "../motion";
+import { useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router";
+import { clearOnboardingDismissed, readOnboardingDismissed } from "../onboarding";
+import { useMerchant } from "../store";
 import { navIcons } from "../visual/icons";
 import { Landscape } from "../visual/Landscape";
 import type { LandscapeTone } from "../visual/prefs";
 import { useVisual } from "../visual/VisualProvider";
 import { BrandMark } from "./BrandMark";
+import { MerchantSelect } from "./MerchantSelect";
+import { Onboarding } from "./Onboarding";
 
 const groups = [
   {
-    label: "经营",
+    label: "经营总览",
+    items: [{ to: "/", label: "经营总览", end: true }],
+  },
+  {
+    label: "品牌监测",
     items: [
-      { to: "/", label: "总览", end: true },
-      { to: "/merchants", label: "商家", end: false },
-      { to: "/monitors", label: "监测", end: false },
+      { to: "/monitors", label: "监测总览", end: true },
+      { to: "/monitors/new", label: "新建监测", end: false },
+      { to: "/monitors/history", label: "历史监测", end: false },
+      { to: "/monitors/tasks", label: "监测任务", end: false },
     ],
   },
   {
-    label: "洞察",
+    label: "智能诊断",
     items: [
-      { to: "/diagnosis", label: "诊断", end: false },
-      { to: "/knowledge", label: "知识", end: false },
+      { to: "/diagnosis", label: "网站诊断", end: false },
+      { to: "/optimize", label: "智能分析", end: false },
+    ],
+  },
+  {
+    label: "官网优化",
+    items: [{ to: "/tasks", label: "优化任务", end: false }],
+  },
+  {
+    label: "效果评估",
+    items: [{ to: "/evaluation", label: "效果评估", end: false }],
+  },
+  {
+    label: "数据中心",
+    items: [
+      { to: "/merchants", label: "商家", end: false },
+      { to: "/knowledge", label: "知识库", end: false },
       { to: "/retrieval", label: "检索", end: false },
       { to: "/qa", label: "问答", end: false },
-      { to: "/optimize", label: "优化", end: false },
     ],
   },
   {
-    label: "研究",
+    label: "科研中心",
     items: [
-      { to: "/analytics", label: "分析", end: false },
+      { to: "/research", label: "研究模式", end: false },
+      { to: "/analytics", label: "数据分析", end: false },
       { to: "/art", label: "画坊", end: false },
     ],
   },
@@ -47,6 +70,8 @@ export function AppShell({ collapsed, onToggle, children, tone }: AppShellProps)
   const reduce = useReducedMotion();
   const location = useLocation();
   const { fx, setFx } = useVisual();
+  const { merchant, merchantId } = useMerchant();
+  const [guide, setGuide] = useState(() => !readOnboardingDismissed());
 
   return (
     <div className={`relative flex h-screen text-text ${fx ? "" : "fx-off"}`}>
@@ -54,7 +79,7 @@ export function AppShell({ collapsed, onToggle, children, tone }: AppShellProps)
       <motion.aside
         className="nav-glass relative z-[2] flex h-screen shrink-0 flex-col overflow-hidden text-[#e7f0ea]"
         animate={{ width: collapsed ? 84 : 248 }}
-        transition={{ duration: reduce ? 0 : 0.38, ease }}
+        transition={{ duration: reduce ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="flex items-center gap-3 px-4 pt-6 pb-5">
           <BrandMark />
@@ -70,31 +95,29 @@ export function AppShell({ collapsed, onToggle, children, tone }: AppShellProps)
         <nav className="flex-1 overflow-y-auto px-3">
           {groups.map((group) => (
             <div key={group.label} className="mb-4">
-              <p className={`px-3 pb-1 text-[10px] tracking-[0.18em] text-[#9fb3a6] ${collapsed ? "sr-only" : ""}`}>{group.label}</p>
+              {group.items.length > 1 || group.items[0]?.label !== group.label ? (
+                <p className={`px-3 pb-1 text-[10px] tracking-[0.18em] text-[#9fb3a6] ${collapsed ? "sr-only" : ""}`}>{group.label}</p>
+              ) : null}
               {group.items.map((item) => {
                 const Icon = navIcons[item.to as keyof typeof navIcons];
                 return (
                   <NavLink
                     key={item.to}
-                    to={item.to}
+                    to={{ pathname: item.to, search: location.search }}
                     end={item.end}
                     title={item.label}
-                    className={({ isActive }) => {
-                      const active = item.to === "/monitors" ? location.pathname.startsWith("/monitors") : isActive;
-                      return `nav-item mb-1 flex items-center gap-3 rounded-[18px] px-2 py-1.5 text-sm ${
-                        active ? "bg-white/12 text-[#f3efe4]" : "text-[#d5e4db] hover:bg-white/8"
-                      } ${collapsed ? "justify-center" : ""}`;
-                    }}
+                    className={({ isActive }) =>
+                      `nav-item mb-0.5 flex items-center gap-3 rounded-[14px] px-2 py-1 text-sm ${
+                        isActive ? "bg-white/12 text-[#f3efe4]" : "text-[#d5e4db] hover:bg-white/8"
+                      } ${collapsed ? "justify-center" : ""}`
+                    }
                   >
-                    {({ isActive }) => {
-                      const active = item.to === "/monitors" ? location.pathname.startsWith("/monitors") : isActive;
-                      return (
-                        <>
-                          {Icon ? <Icon width={32} height={32} active={active} /> : null}
-                          {collapsed ? null : item.label}
-                        </>
-                      );
-                    }}
+                    {({ isActive }) => (
+                      <>
+                        {Icon ? <Icon width={32} height={32} active={isActive} /> : null}
+                        {collapsed ? null : item.label}
+                      </>
+                    )}
                   </NavLink>
                 );
               })}
@@ -115,7 +138,30 @@ export function AppShell({ collapsed, onToggle, children, tone }: AppShellProps)
           <p className={`mt-3 px-2 text-[11px] leading-4 text-[#9fb3a6] ${collapsed ? "sr-only" : ""}`}>林可 · 运营</p>
         </div>
       </motion.aside>
-      <main className="relative z-[1] min-w-0 flex-1 overflow-y-auto px-5 py-6 md:px-10">{children}</main>
+      <div className="relative z-[1] flex min-w-0 flex-1 flex-col">
+        <header className="merchant-bar flex flex-wrap items-center gap-3 px-5 py-3 md:px-10">
+          <MerchantSelect />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm text-ink">{merchant ? merchant.name : merchantId ? "正在读取商家" : "全部商家总览"}</p>
+            <p className="truncate text-xs text-muted">{merchant ? merchant.site || "未填写官网" : "切换商家后，诊断、知识、监测请求都会带上 merchant_id。"}</p>
+          </div>
+          <Link to="/help" className="rounded-full bg-jade px-3 py-1 text-xs text-ink">
+            帮助
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              clearOnboardingDismissed();
+              setGuide(true);
+            }}
+            className="rounded-full px-3 py-1 text-xs text-pine"
+          >
+            新手引导
+          </button>
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto px-5 py-6 md:px-10">{children}</main>
+      </div>
+      {guide ? <Onboarding onClose={() => setGuide(false)} /> : null}
     </div>
   );
 }

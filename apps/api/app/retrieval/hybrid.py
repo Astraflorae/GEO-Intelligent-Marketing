@@ -155,16 +155,13 @@ def retrieve_vectors(db: Session, question: str, merchant_id: str = "", limit: i
 
 
 def _merchant_ids(db: Session, merchant_id: str, hint: str) -> list[str] | None:
-    seeds: list[Merchant] = []
     if merchant_id:
         merchant = db.get(Merchant, merchant_id)
-        if merchant is not None:
-            seeds.append(merchant)
-    elif hint:
-        pattern = hint.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        seeds.extend(db.scalars(select(Merchant).where(or_(Merchant.name == hint, Merchant.name.ilike(pattern + "%", escape="\\")))).all())
-    else:
+        return [merchant.id] if merchant is not None else []
+    if not hint:
         return None
+    pattern = hint.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    seeds = list(db.scalars(select(Merchant).where(or_(Merchant.name == hint, Merchant.name.ilike(pattern + "%", escape="\\")))).all())
     domains = {registrable_domain(hostname(item.site or "")) for item in seeds}
     domains = {item for item in domains if "." in item}
     ids = [item.id for item in seeds]

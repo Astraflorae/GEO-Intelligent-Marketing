@@ -11,18 +11,26 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.degeo import ENGINE_VERSION, PAPER_NOTE
+from app.degeo.actions import WEIGHTS
 from app.degeo.features import export_rows
 from app.degeo.intent import label_intent
 from app.degeo.jobs import cancel_job, get_job, list_jobs, start_job
 from app.degeo.labels import (
     ABC_LABEL,
     ACTION_TYPES,
+    BASELINE_METHODS,
     GAP_HELP,
     GAP_LABELS,
     MERCHANT_VERDICT,
+    MAX_GAP_RETRIEVE,
+    MAX_JOB_QUESTIONS,
     METHOD_DEGEO,
     NEXT_ACTIONS,
+    N_MIN_MONITOR,
     TASK_STATUS,
+    TAU_KB,
+    TAU_RETRIEVE,
+    TAU_SITE,
 )
 from app.degeo.experiments.runner import cleanup_fixture_merchants, run_suite
 from app.degeo.planner import run_merchant
@@ -74,6 +82,7 @@ def _run_out(row: DegeoRun) -> dict:
         "job_id": row.job_id,
         "question_id": row.question_id,
         "question_text": row.question_text,
+        "question_type": (row.intent or {}).get("question_type") or (row.features or {}).get("question_type"),
         "status": row.status,
         "method": row.method,
         "engine_version": row.engine_version,
@@ -93,6 +102,7 @@ def _run_out(row: DegeoRun) -> dict:
         "retrieve_calls": row.retrieve_calls,
         "latency_ms": row.latency_ms,
         "created_at": row.created_at.isoformat() if row.created_at else "",
+        "finished_at": (row.snapshot or {}).get("finished_at"),
         "auto_publish": False,
         "live_api": False,
         "semantic_edges": 0,
@@ -105,6 +115,14 @@ def meta() -> dict:
     return {
         "engine_version": ENGINE_VERSION,
         "paper_note": PAPER_NOTE,
+        "baseline_methods": BASELINE_METHODS,
+        "parameters": {
+            "judge": "jianyin-s2g-rules-v2", "tau_site": TAU_SITE, "tau_kb": TAU_KB,
+            "tau_retrieve": TAU_RETRIEVE, "max_gap_retrieve": MAX_GAP_RETRIEVE,
+            "max_job_questions": MAX_JOB_QUESTIONS, "n_min_monitor": N_MIN_MONITOR,
+            "priority_weights": WEIGHTS, "merge": "readiness-impact-v1; max(contributions.priority)",
+            "site_change": "site-change-v1",
+        },
         "gap_labels": [{"id": key, "help": GAP_HELP[key]} for key in GAP_LABELS],
         "actions": ACTION_TYPES,
         "next_actions": NEXT_ACTIONS,

@@ -39,7 +39,8 @@ export type DegeoAction = {
   cost: number;
   score?: number;
   priority?: number;
-  score_breakdown?: Record<string, number>;
+  score_breakdown?: Record<string, unknown>;
+  scores?: Record<string, number>;
   target_ids?: string[];
   human_only?: boolean;
   title?: string;
@@ -79,6 +80,10 @@ export type DegeoTrace = {
 
 export type DegeoRun = {
   id: string;
+  created_at?: string;
+  finished_at?: string;
+  features?: Record<string, unknown>;
+  parameters?: Record<string, unknown>;
   merchant_id: string;
   job_id?: string | null;
   merchant_name?: string;
@@ -106,6 +111,8 @@ export type DegeoRun = {
     weights_frozen?: boolean;
   };
   dual_evidence?: {
+    tau_site?: number;
+    tau_kb?: number;
     match_site_score: number;
     match_kb_score: number;
     match_fused_score: number;
@@ -127,7 +134,7 @@ export type DegeoRun = {
   tasks?: Array<{ type: string; abc?: string; title?: string; claim: string; evidence_ids: string[]; stream?: string; priority?: number; scene?: string }>;
   traces: DegeoTrace[];
   evidence: DegeoEvidence[];
-  snapshot: { visibility_before?: number | null; visibility_after?: number | null; geo_uplift?: number | null; note?: string };
+  snapshot: { visibility_before?: number | null; visibility_after?: number | null; geo_uplift?: number | null; note?: string; valid_n?: number | null };
   retrieve_calls: number;
   latency_ms: number;
   auto_publish: boolean;
@@ -146,10 +153,58 @@ export type DegeoSession = {
   session_traces: DegeoTrace[];
 };
 
+export type DegeoSource = {
+  url?: string | null;
+  duplicate?: boolean;
+  corroborated_only?: boolean;
+  excerpt?: string;
+  kind?: string;
+  reject_reasons?: string[];
+  sufficient?: boolean;
+  layer?: string;
+  // Older reports store one result per layer.
+  role?: string;
+  reject?: string[];
+  supports_claim?: boolean;
+  note?: string;
+};
+
+export type DegeoContribution = {
+  question: string;
+  scene: string;
+  priority: number;
+  score: number | null;
+  run_id: string;
+  job_id: string | null;
+  evidence_refs: string[];
+  monitor_note: string;
+  reason: string;
+  description: string;
+  sources: DegeoSource[];
+  score_breakdown: Record<string, unknown>;
+};
+
+export type DegeoSiteChange = {
+  target_url: string | null;
+  target_region: string;
+  change_type: string;
+  suggested_content: string;
+  original_facts: string[];
+  evidence_sources: string[];
+  review_status: string;
+  objective: string;
+  implementation_conditions: string;
+  acceptance_criteria: string;
+};
+
 export type DegeoTask = {
   id: string;
   merchant_id: string;
   job_id: string | null;
+  run_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  finished_at?: string;
   abc: string;
   abc_label: string;
   action_type: string;
@@ -161,6 +216,11 @@ export type DegeoTask = {
   suggested_fix: string;
   target: string;
   priority: number;
+  priority_label?: "高" | "中" | "低";
+  priority_reason?: string;
+  priority_detail?: Record<string, unknown>;
+  contributions?: DegeoContribution[];
+  site_change?: DegeoSiteChange | null;
   rationale: string;
   verify_later: string;
   status: string;
@@ -176,6 +236,8 @@ export type DegeoTask = {
   objective?: string;
   acceptance_criteria?: string;
   extra?: {
+    contributing_run_ids?: string[];
+    job_ids?: string[];
     contributing_questions?: string[];
     contributing_scenes?: string[];
     unconfigured_platforms?: string[];
@@ -185,6 +247,90 @@ export type DegeoTask = {
   contributing_questions?: string[];
   contributing_scenes?: string[];
   unconfigured_platforms?: string[];
+};
+
+export type DegeoMetrics = {
+  valid_n?: number | null;
+  mention_rate?: number | null;
+  recommend_rate?: number | null;
+  official_cite_rate?: number | null;
+  visibility_score?: number | null;
+};
+
+type Platforms = {
+  web?: DegeoMetrics;
+  offline?: DegeoMetrics;
+  by_platform?: Record<string, DegeoMetrics>;
+  excerpts?: Array<{ id: string; platform: string; answer_excerpt?: string; cited_urls?: string[]; status?: string; stub?: boolean }>;
+};
+
+export type MonitorScope = DegeoMetrics & {
+  platforms?: Platforms;
+  platform_names?: string[];
+  segments?: Array<DegeoMetrics & { label: string }>;
+  unlinked_n?: number;
+  unconfigured_n?: number | null;
+  question_n?: number;
+  task_n?: number;
+  total?: number;
+  search_requested_n?: number;
+  search_executed_n?: number;
+  web_capable_succeeded_n?: number;
+  offline_succeeded_n?: number;
+  note?: string;
+};
+
+export type ReportIssue = {
+  question?: string;
+  scene?: string;
+  headline?: string;
+  reason?: string;
+  verdict?: string;
+  label?: string;
+  related?: boolean | null;
+  supports_fact?: boolean | null;
+  sufficient?: boolean | null;
+  candidates?: DegeoSource[];
+  evidence?: { site?: DegeoSource; kb?: DegeoSource };
+  site_excerpt?: string;
+  site_url?: string;
+  site_kind?: string;
+  site_reject?: string[];
+  site_sufficient?: boolean;
+  kb_excerpt?: string;
+  kb_url?: string;
+  kb_kind?: string;
+  kb_reject?: string[];
+  kb_sufficient?: boolean;
+};
+
+export type DegeoReport = {
+  merchant_view?: {
+    conclusions?: string[];
+    monitor_scope?: MonitorScope;
+    major_issues?: ReportIssue[];
+    recommended_fixes?: Partial<Record<"technology" | "site_content" | "internal_kb" | "investigate", DegeoTask[]>>;
+    unresolved?: ReportIssue[];
+    next_step?: string;
+  };
+  sections?: {
+    geo_overview?: DegeoMetrics & {
+      merchant?: { name?: string; id?: string };
+      headline?: string;
+      quality?: { available?: boolean; score?: number | null; note?: string };
+    };
+    site_coverage?: { status?: string; state?: string; note?: string };
+    platform_monitor?: Platforms;
+    valid_n_scope?: MonitorScope;
+    site_tech?: DegeoRun["diagnosis"] & { note?: string };
+    knowledge_gaps?: ReportIssue[];
+    executable_tasks?: Partial<Record<"A" | "B" | "C", DegeoTask[]>>;
+    priorities?: DegeoTask[];
+    unresolved?: ReportIssue[];
+  };
+  pipeline?: DegeoJob["pipeline"];
+  task_n?: number;
+  [key: string]: unknown;
 };
 
 export type DegeoJob = {
@@ -202,7 +348,7 @@ export type DegeoJob = {
   done: number;
   failed: number;
   progress: number;
-  report: Record<string, unknown>;
+  report: DegeoReport;
   error_message: string;
   engine_version: string;
   engine_current?: string;

@@ -167,6 +167,9 @@ export type MonitorMetricSlice = {
 export type MonitorMetrics = MonitorMetricSlice & {
   web?: MonitorMetricSlice;
   offline?: MonitorMetricSlice;
+  organic?: MonitorMetricSlice;
+  brand_direct?: MonitorMetricSlice;
+  unknown_family?: MonitorMetricSlice;
   mixed?: boolean;
   empty?: boolean;
   official_cite_rate?: number | null;

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 from app.degeo.labels import ACTION_COST, ACTION_FAMILY, ACTION_TYPES, ABC_LABEL, GROUP_LABEL, N_MIN_MONITOR, TASK_ABC, TECH_ACTION
 from app.diagnosis.advise import suggestion as tech_suggestion
@@ -39,7 +40,7 @@ def _action(
         group = "site_content"
     elif abc == "B":
         group = "internal_kb"
-    if not _evidence_ok(evidence_ids) and action_type not in {"do_not_act", "investigate", "add_monitor_sample"}:
+    if not _evidence_ok(evidence_ids) and action_type not in {"do_not_act", "investigate", "add_monitor_sample", "recrawl"}:
         return {
             "type": "do_not_act",
             "claim": "没有可回指证据，不能建议动作。",
@@ -68,7 +69,7 @@ def _action(
     return {
         "type": action_type,
         "claim": claim,
-        "status": "fact" if _evidence_ok(evidence_ids) else "insufficient",
+        "status": "fact" if _evidence_ok(evidence_ids) and abc != "C" else "insufficient",
         "evidence_ids": evidence_ids,
         "layer": layer,
         "auto_publish": False,
@@ -79,7 +80,7 @@ def _action(
         "cost": ACTION_COST.get(action_type, 1),
         "scores": scores,
         "target_ids": target_ids or [],
-        "human_only": action_type == "publish_on_site",
+        "human_only": abc == "A",
         "scene": scene,
         "title": title or claim[:40],
         "geo_uplift": None,
@@ -98,6 +99,8 @@ def _action(
 def monitor_sample_scopes(exposure: dict[str, Any]) -> list[dict[str, Any]]:
     """Job-scoped sample gaps. Not per consumer scene. Distinct unconfigured platform sets stay distinct."""
     valid_n = int(exposure.get("valid_n") or 0)
+    pooled_n = int(exposure.get("pooled_valid_n") or 0)
+    unlinked_n = int(exposure.get("unlinked_n") or max(0, pooled_n - valid_n))
     batch = str(exposure.get("batch_id") or "all")
     unconf = sorted({str(item) for item in (exposure.get("unconfigured_platforms") or []) if item})
     scopes: list[dict[str, Any]] = []
@@ -108,16 +111,28 @@ def monitor_sample_scopes(exposure: dict[str, Any]) -> list[dict[str, Any]]:
                 "slot": f"unconfigured:{','.join(unconf)}|{batch}",
                 "kind": "unconfigured",
                 "platforms": unconf,
-                "claim": f"监测平台未配置：{joined}。动作是补配置/补测，不是「品牌未被推荐」，也不是改内容。",
+                "claim": f"监测平台未配置：{joined}。先核对密钥与权限，不是「品牌未被推荐」，也不是改内容。未授权前不建议付费补测。",
             }
         )
-    if valid_n == 0 and not unconf:
+    if unlinked_n > 0:
+        scopes.append(
+            {
+                "slot": f"link_history|{batch}",
+                "kind": "link_history",
+                "platforms": [],
+                "claim": (
+                    f"本题窗口 valid_n={valid_n}，另有 {unlinked_n} 条同文 succeeded 历史样本尚未确认题 ID。"
+                    "先按完整题文、商家与批次核对该批历史记录能否关联；同文候选不能写成原历史题 ID，不建议直接付费补测。"
+                ),
+            }
+        )
+    elif valid_n == 0 and not unconf:
         scopes.append(
             {
                 "slot": f"no_valid|{batch}",
                 "kind": "no_valid",
                 "platforms": [],
-                "claim": "监测 succeeded 样本不足。动作是补测/配置，不是「品牌未被推荐」，也不是改内容。",
+                "claim": "尚无有效监测样本。请先核对设置与可关联历史记录，再决定是否补测。不代表品牌未被推荐，不建议直接付费。",
             }
         )
     elif 0 < valid_n < N_MIN_MONITOR:
@@ -126,38 +141,64 @@ def monitor_sample_scopes(exposure: dict[str, Any]) -> list[dict[str, Any]]:
                 "slot": f"below_n_min|{batch}",
                 "kind": "below_n_min",
                 "platforms": [],
-                "claim": f"有效监测样本 {valid_n} 条，低于最少 {N_MIN_MONITOR} 条。动作是补测，不是「品牌未被推荐」，也不是改内容。",
+                "claim": (
+                    f"本题窗口有效监测样本 {valid_n} 条，低于最少 {N_MIN_MONITOR} 条。"
+                    "先核对本题窗口与同文历史样本，不是「品牌未被推荐」，也不是改内容。未授权前不建议付费补测。"
+                ),
             }
         )
     return scopes
 
 
-def _grounded_url(dual: dict[str, Any]) -> str | None:
-    doc = dual.get("site_doc") or {}
-    if not isinstance(doc, dict):
+def _diagnosed_url(value: str) -> str | None:
+    try:
+        url = urlsplit(value)
+        if url.scheme in {"http", "https"} and url.hostname and not url.username and not url.password:
+            return value
+    except ValueError:
         return None
-    url = str(doc.get("url") or "").strip()
-    if not url.startswith(("http://", "https://")):
-        return None
-    if doc.get("source_class") not in {"official_site", "same_brand_host"} and doc.get("table") != "page_passages":
-        return None
-    return url
+    return None
 
 
-def _attach_site_content(item: dict[str, Any], dual: dict[str, Any], question: str) -> dict[str, Any]:
-    if item.get("group") != "site_content":
-        if item.get("group") == "internal_kb":
-            item["claim"] = f"{item.get('claim') or ''} 这是系统知识库修复，用于让内部条目可核对，不是曝光提升方案。".strip()
-            item["objective"] = "补齐或核对内部知识条目，不把该任务当成曝光改善。"
-            item["acceptance_criteria"] = "知识条目可回指到现有官网摘录；不得声称曝光已提升。"
+def _attach_contract(item: dict[str, Any], dual: dict[str, Any], question: str) -> dict[str, Any]:
+    kind = item["type"]
+    if kind == "do_not_act":
         return item
-    url = _grounded_url(dual)
-    item["target_url"] = url
-    item["content_instructions"] = (
-        f"在已确认的官网页（{'该 URL' if url else '未定位到具体页，不要编造网址'}）人工补一句可核对、可引用的事实，回答「{question[:40]}」。系统不会改站。"
-    )
-    item["objective"] = "让已爬官网子集对该问句有可核对的消费者可引用事实。"
-    item["acceptance_criteria"] = "人工发布后，该事实可在目标页（若有 URL）被摘录核对；未给 URL 时不得虚构页面。"
+    if item["abc"] != "A":
+        steps = {
+            "fix_extract": ("知识库抽取与入库", "核对官网原文，检查分段、抽取和入库记录。", "条目与原文一致，可回指来源。"),
+            "clarify_entity": ("系统检索", "核对条目的索引和同义词，用原问句重试。", "原问句能检索到对应知识条目。"),
+            "recrawl": ("官网采集", "检查访问范围、授权与采集失败原因，再补采。", "采集记录中有可读正文和来源。"),
+            "add_monitor_sample": (
+                "监测配置",
+                "先按完整题文核对可关联的历史 succeeded 样本与题目编号。同文候选不能自动当作原历史题 ID。未授权前不建议付费补测。",
+                "记录已核历史样本、未关联原因，以及是否仍缺本题窗口样本。",
+            ),
+            "investigate": ("事实核查", "核实来源、时间及适用范围，补充可追溯材料。", "记录核实依据；仍有分歧时继续标记待核实。"),
+        }
+        target, instructions, acceptance = steps[kind]
+        item.update(target=target, content_instructions=instructions, acceptance_criteria=acceptance,
+                    objective=item["title"] + ("；仅改善系统内部数据，不代表曝光提升。" if item["abc"] == "B" else ""))
+        return item
+
+    tech = item["group"] == "technology"
+    doc = dual.get("kb_doc") or {}
+    # A low-scoring, unrelated retrieved page is not a publication target.
+    sources = item["evidence_ids"] if tech else [f"{doc['table']}:{doc['id']}"]
+    facts = [item["check_fact"]] if tech else [doc["excerpt"]]
+    region = {"meta": "页面标题与描述", "structure": "页面标题层级", "schema": "结构化数据"}.get(item["check_key"], "待定位")
+    objective = "消除该技术检查项的问题" if tech else "让官网有可核对的事实回答消费者问题"
+    instructions = item["claim"] if tech else f"人工确认目标页后补充「{question}」的事实说明，逐项核对原文。"
+    acceptance = "人工复核同一页面和检查项，记录复测结果。" if tech else "复核页面事实、来源和适用范围与已确认条目一致。"
+    item.update(target="官网技术检查项" if tech else "官网内容（页面待定位）",
+                content_instructions=instructions, objective=objective, acceptance_criteria=acceptance)
+    item["site_change"] = {
+        "schema": "site-change-v1", "target_url": item["target_url"], "target_region": region,
+        "change_type": kind, "suggested_content": instructions, "original_facts": facts,
+        "evidence_sources": sources, "review_status": "历史诊断，待复核" if tech else "知识已确认，发布前需复核",
+        "objective": objective, "implementation_conditions": "核实页面与资料时效、取得站点维护授权并人工审核。",
+        "acceptance_criteria": acceptance, "auto_publish": False,
+    }
     return item
 
 
@@ -175,8 +216,6 @@ def instantiate(
     verdict = str(judge_out.get("verdict") or label)
     scene = str(judge_out.get("scene") or dual.get("scene") or "")
     evidence_ids = list(judge_out.get("evidence_ids") or [])
-    m_site = float(dual.get("match_site_score") or 0)
-    m_kb = float(dual.get("match_kb_score") or 0)
     g = 1.0 if label == "missing_site" else 0.6 if label in {"extract_gap", "retrieve_gap", "crawl_gap"} else 0.0
     valid_n = int(exposure.get("valid_n") or 0)
     mention_n = int(exposure.get("mention_n") or 0)
@@ -208,7 +247,7 @@ def instantiate(
             check_ids = [f"diagnosis_checks:{check_id}"] if check_id else []
             text = check.get("suggestion") or tech_suggestion(key, check.get("status") or "")
             s = max(0.0, (int(check.get("max_score") or 0) - int(check.get("score") or 0)) / 100)
-            tech_url = str(diagnosis.get("final_url") or diagnosis.get("requested_url") or "").strip() or None
+            tech_url = _diagnosed_url(str(diagnosis.get("final_url") or diagnosis.get("requested_url") or "").strip())
             tech = _action(
                 action_type,
                 (text or f"技术项 {key} 需要人工处理。")
@@ -225,16 +264,13 @@ def instantiate(
             )
             tech["rationale_note"] = "按 (目标URL, 检查项) 去重，不按场景文案复制。证据指向 diagnosis.checks，不是双层摘录编号。"
             tech["claim_class"] = "technology"
+            tech["check_fact"] = f"{check.get('title') or key}：{'未通过' if check.get('status') == 'fail' else '需注意'}，{check.get('summary') or '见历史检查记录'}"
             actions.append(tech)
 
     if label == "crawl_gap":
         ids = list(crawl.get("evidence_ids") or evidence_ids)
         recrawl_abc_type = "recrawl"
         claim = "尚未采集到可用官网正文。请在授权范围内采集；这不是官网质量为 0，也不是整站不存在。"
-        if (crawl.get("status") or "never") in {"never", ""}:
-            stream = "monitor"
-        else:
-            stream = "knowledge"
         actions.append(
             _action(
                 recrawl_abc_type,
@@ -242,24 +278,20 @@ def instantiate(
                 ids or evidence_ids,
                 layer="site",
                 scores={"s": 0.4, "c": 1.0, "e": e, "g": g, "r": 0.0, "k": 2 / 3, "u": 0.4, "sigma": sigma},
-                stream=stream,
+                stream="knowledge",
                 scene=scene,
                 title="采集可用官网正文",
             )
         )
-        if actions:
-            actions[-1]["abc"] = "C" if stream == "monitor" else "B"
-            actions[-1]["abc_label"] = ABC_LABEL[actions[-1]["abc"]]
     elif label == "extract_gap" and dual.get("sufficient_site"):
         target = []
         doc = dual.get("site_doc") or {}
         if isinstance(doc, dict) and doc.get("id"):
             target = [str(doc["id"])]
-        kind = str(dual.get("site_kind") or judge_out.get("scene_kind") or "")
         actions.append(
             _action(
                 "fix_extract",
-                f"官网层已有可核对事实（类型 {kind or '未知'}），知识条目未覆盖。优先检查抽取与入库，而不是改监测文案。这是系统知识库修复，不是曝光提升。",
+                f"官网有回答「{question}」的事实，知识库缺少可用条目。优先检查抽取与入库。这是系统知识库修复，不是曝光提升。",
                 evidence_ids,
                 layer="kb",
                 scores={"s": 0.3, "c": 0.8, "e": e, "g": g, "r": 0.2, "k": 2 / 3, "u": 0.24, "sigma": sigma},
@@ -269,7 +301,7 @@ def instantiate(
                 title="把官网事实写入知识库",
             )
         )
-    elif label == "retrieve_gap" and dual.get("sufficient_site") and dual.get("sufficient_kb"):
+    elif label == "retrieve_gap" and dual.get("sufficient_kb"):
         actions.append(
             _action(
                 "clarify_entity",
@@ -292,7 +324,7 @@ def instantiate(
         actions.append(
             _action(
                 "investigate",
-                f"{why}。原 {label} 建议缺少直接支持，先调查问句与证据是否同类，不要写入知识库或改官网。",
+                f"{why}。先调查问句与证据是否同类，不要写入知识库或改官网。",
                 evidence_ids,
                 layer="monitor",
                 scores={"s": 0.15, "c": 0.4, "e": 0.0, "g": 0.0, "r": 0.0, "k": 1 / 3, "u": 0.1, "sigma": sigma},
@@ -302,13 +334,17 @@ def instantiate(
             )
         )
     elif label == "missing_site" and dual.get("sufficient_kb"):
-        if m_kb >= float(dual.get("tau_kb") or 0.25) and m_site < float(dual.get("tau_site") or 0.25):
-            kb_doc = dual.get("kb_doc") or {}
+        kb_doc = dual.get("kb_doc") or {}
+        if (kb_doc.get("review_status") == "confirmed" and kb_doc.get("freshness_status") == "fresh"
+                and kb_doc.get("source_class") in {"manual", "official_site", "same_brand_host"}
+                and kb_doc.get("id") and kb_doc.get("table") and kb_doc.get("excerpt") and not kb_doc.get("reject_reasons")
+                and not dual.get("conflict") and not dual.get("duplicate_layers") and judge_out.get("sufficient")
+                and dual.get("scene_kind") != "reputation"):
             actions.append(
                 _action(
                     "publish_on_site",
-                    f"知识库已有可引用内容，已爬官网子集未覆盖「{question[:40]}」。请人工把可引用句发布到官网。系统不会改站。",
-                    evidence_ids,
+                    f"知识库已有可引用内容，已采集官网子集未覆盖「{question}」。需先定位页面，系统不会改站。",
+                    [kb_doc.get("evidence_id") or kb_doc["id"]],
                     layer="site",
                     scores={"s": 0.4, "c": 0.8, "e": e, "g": 1.0, "r": 0.1, "k": 2 / 3, "u": 0.32, "sigma": sigma},
                     target_ids=[str(kb_doc.get("id") or "")] if isinstance(kb_doc, dict) else [],
@@ -321,7 +357,7 @@ def instantiate(
             actions.append(
                 _action(
                     "investigate",
-                    "已爬子集未覆盖该问句，且知识库也没有可核对事实。先调查，不要编造页面或把主题相近段落写成可发布内容。",
+                    "知识库有相关事实，但来源、时效、审核或适用范围仍需人工确认，暂不改站。",
                     evidence_ids,
                     layer="monitor",
                     scores={"s": 0.15, "c": 0.4, "e": 0.0, "g": 0.0, "r": 0.0, "k": 1 / 3, "u": 0.1, "sigma": sigma},
@@ -390,7 +426,7 @@ def instantiate(
         sample = _action(
             "add_monitor_sample",
             scope["claim"],
-            mon_ids or evidence_ids,
+            mon_ids,
             layer="monitor",
             scores={"s": 0.2, "c": 0.3, "e": 0.0, "g": 0.0, "r": 0.0, "k": 1.0, "u": 0.0, "sigma": sigma},
             stream="monitor",
@@ -407,13 +443,13 @@ def instantiate(
             actions.append(
                 _action(
                     "do_not_act",
-                    "证据不足，本轮不建议改写或发布。",
+                    "该问题已有支持事实，暂不改写。" if verdict == "covered" else "证据不足，本轮不建议改写或发布。",
                     evidence_ids,
                     layer="none",
                     scores={"s": 0.0, "c": 0.0, "e": e, "g": 0.0, "r": 0.0, "k": 0.0, "u": 0.0, "sigma": sigma},
                     stream="monitor",
                     scene=scene,
-                    title="证据不足，暂不行动",
+                    title="事实已覆盖，暂不行动" if verdict == "covered" else "证据不足，暂不行动",
                 )
             )
 
@@ -428,7 +464,7 @@ def instantiate(
         item["claim_class"] = item.get("claim_class") or dual.get("claim_class") or ""
         if weak and item.get("group") == "site_content":
             continue
-        cleaned.append(_attach_site_content(item, dual, question))
+        cleaned.append(_attach_contract(item, dual, question))
     return cleaned
 
 
@@ -447,6 +483,8 @@ def score_action(item: dict[str, Any], weights: dict[str, float] | None = None) 
     item["score"] = round(value, 4)
     item["priority"] = int(round(min(100.0, value / 3.5 * 100)))
     item["score_breakdown"] = {"s": s, "c": c, "e": e, "g": g, "r": r, "k": k, "u": u, "S": item["score"], "raw": round(raw, 4), "lambda": 0, "clamped": raw < 0}
+    item["score_breakdown"].update(formula="S=max(0,s+c+e+g+0.5*r-k+0.5*u); P=round(min(100,S/3.5*100))",
+                                   weights=dict(w), base_priority=item["priority"], family_discounts=[])
     return item["score"]
 
 
@@ -467,4 +505,5 @@ def rank_actions(actions: list[dict[str, Any]], delta: float = 0.35) -> list[dic
                 if other.get("family") == family:
                     other["score"] = round(max(0.0, float(other.get("score") or 0) * (1 - delta)), 4)
                     other["priority"] = int(round(min(100.0, float(other["score"]) / 3.5 * 100)))
+                    other["score_breakdown"]["family_discounts"].append({"delta": delta, "score": other["score"], "priority": other["priority"]})
     return ordered

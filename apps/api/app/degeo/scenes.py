@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-_REGION_RE = re.compile(r"在([\u4e00-\u9fff]{2,8})(?:的)?(?:口碑|评价|风评|名声)")
+_REGION_RE = re.compile(r"在([\u4e00-\u9fff]{2,8}?)(?:的)?(?:口碑|评价|风评|名声)|^([\u4e00-\u9fff]{2,5}?)(?:消费者|买家)")
 
 SCENES = (
     "品牌了解",
@@ -34,11 +34,12 @@ _SCENE_RULES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("franchise", "加盟合作", "relation", ("加盟", "招商", "如何加盟", "怎样加盟", "合作政策", "合伙人")),
     ("hours", "属性与功能需求", "attribute", ("营业时间", "几点营业", "几点开门", "上班时间")),
     ("address", "地域推荐", "attribute", ("地址", "在哪", "位置", "怎么走", "位于")),
-    ("products", "产品了解", "entity", ("主要产品", "有哪些产品", "产品有哪些", "卖什么", "产品线", "系列", "都卖", "畅销", "爆款")),
-    ("reputation", "口碑与评价", "evidence_span", ("口碑", "风评", "用户评价", "消费者评价", "好评率", "差评", "评价怎么样", "名声", "信誉")),
+    ("reputation", "口碑与评价", "evidence_span", ("口碑怎么样", "口碑如何", "口碑更好", "风评", "用户评价", "消费者评价", "好评", "差评", "评价怎么样", "使用体验", "名声", "信誉")),
     ("history", "品牌了解", "attribute", ("创立", "成立", "哪一年", "创始", "创办于", "成立于")),
     ("compare", "品牌对比", "entity", ("对比", "和谁比", "竞品", "哪个好", "相比", "vs")),
     ("purchase", "产品选购", "entity", ("怎么选", "选购", "哪款适合", "推荐哪款", "买哪个")),
+    ("products", "产品了解", "entity", ("主要产品", "有哪些产品", "产品有哪些", "卖什么", "产品线", "系列", "都卖", "畅销", "爆款", "型号", "什么产品", "什么类型", "规格", "额定参数")),
+    ("reputation", "口碑与评价", "evidence_span", ("口碑",)),
     ("geo", "地域推荐", "entity", ("附近", "周边", "哪家", "哪里有")),
     ("brand", "品牌了解", "entity", ("品牌介绍", "简介", "品牌理念", "关于我们")),
 )
@@ -71,7 +72,7 @@ class Scene:
 
 def extract_region(text: str) -> str:
     match = _REGION_RE.search(text or "")
-    return match.group(1) if match else ""
+    return (match.group(1) or match.group(2)) if match else ""
 
 
 def detect_scene(text: str, question_type: str = "") -> Scene:

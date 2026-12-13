@@ -21,49 +21,27 @@ from app.models import MonitorRun
 S1_KEYS = ("reachability", "https", "robots", "ai_crawlers")
 
 
-def _runs_for_question(db: Session, merchant_id: str, question_id: str | None, question_text: str) -> list[MonitorRun]:
-    statement = select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)
-    if question_id:
-        statement = statement.where(MonitorRun.question_id == question_id)
-    else:
-        statement = statement.where(MonitorRun.prompt_text == question_text)
-    return list(db.scalars(statement).all())
-
-
-def _pooled_runs(db: Session, merchant_id: str, question_id: str | None, question_text: str) -> list[MonitorRun]:
-    rows = list(db.scalars(select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)).all())
-    pooled = []
-    seen: set[str] = set()
-    for run in rows:
-        if question_id and run.question_id == question_id:
-            pass
-        elif question_text and run.prompt_text == question_text:
-            pass
-        else:
-            continue
-        if run.id in seen:
-            continue
-        seen.add(run.id)
-        pooled.append(run)
-    return pooled
-
-
 def diagnose_exposure(
     db: Session,
     merchant_id: str,
     question_id: str | None,
     question_text: str,
     tracer: Tracer | None = None,
+    batch_id: str | None = None,
 ) -> dict[str, Any]:
-    runs = _runs_for_question(db, merchant_id, question_id, question_text)
-    pooled = _pooled_runs(db, merchant_id, question_id, question_text)
-    succeeded = [run for run in runs if run.status == "succeeded"]
-    pooled_succeeded = [run for run in pooled if run.status == "succeeded"]
-    unconfigured = [run for run in runs if run.status == "unconfigured"]
+    statement = select(MonitorRun).where(MonitorRun.merchant_id == merchant_id, MonitorRun.prompt_text == question_text)
+    if batch_id:
+        statement = statement.where(MonitorRun.batch_id == batch_id)
+    pooled = list(db.scalars(statement).all())
+    runs = [r for r in pooled if question_id and r.question_id == question_id]
+    succeeded = [run for run in runs if run.status == "succeeded" and run.web_search]
+    pooled_succeeded = [run for run in pooled if run.status == "succeeded" and run.web_search]
+    # Free-form research can show missing platform configuration, never claim a measured result.
+    unconfigured = [run for run in (runs if question_id else pooled) if run.status == "unconfigured"]
     failed = [run for run in runs if run.status == "failed"]
     rows = [_run_row(run) for run in succeeded]
     mention_n = sum(1 for row in rows if row.get("mention"))
-    cite_n = sum(1 for row in rows if row.get("cited") or row.get("official_cite"))
+    cite_n = sum(1 for row in rows if row.get("official_cite"))
     recommend_n = sum(1 for row in rows if row.get("positive"))
     valid_n = len(succeeded)
     observation = "no_succeeded_runs"
@@ -82,7 +60,11 @@ def diagnose_exposure(
             observation = "mentioned_and_cited"
             merchant_observation = "有效监测里已提及并引用。"
     elif unconfigured:
-        merchant_observation = "监测平台未配置。unconfigured 不是「平台不推荐你」。"
+        merchant_observation = "监测平台尚未配置，不代表平台不推荐该品牌。"
+    elif pooled_succeeded:
+        merchant_observation = "有相同题文的历史记录，但题目编号未确认，不能计作本题样本。"
+    elif failed:
+        merchant_observation = "监测执行失败，暂无有效样本。"
     data_quality = []
     if unconfigured:
         data_quality.append("unconfigured_not_a_negative_recommend")
@@ -106,6 +88,9 @@ def diagnose_exposure(
             ids.append(eid)
     return {
         "valid_n": valid_n,
+        "run_ids": [run.id for run in succeeded],
+        "offline_succeeded_n": sum(1 for run in runs if run.status == "succeeded" and not run.web_search),
+        "unlinked_n": len(pooled_succeeded) - valid_n,
         "unconfigured_n": len(unconfigured),
         "failed_n": len(failed),
         "mention_n": mention_n,
@@ -120,7 +105,7 @@ def diagnose_exposure(
         "disclaimer": "监测未提及不等于官网 404。unconfigured 不是未推荐。",
         "evidence_ids": ids,
         "sample_insufficient": valid_n < N_MIN_MONITOR,
-        "window": "question_id" if question_id else "prompt_text",
+        "window": "question_id" if question_id else "unlinked",
         "pooled_valid_n": len(pooled_succeeded),
         "web_capable_succeeded_n": sum(1 for run in succeeded if run.web_search),
         "search_executed_n": sum(1 for run in succeeded if getattr(run, "search_executed", False)),

@@ -37,6 +37,7 @@ def gap_guided(
     judge_out: dict[str, Any],
     tracer: Tracer,
     budget: int = MAX_GAP_RETRIEVE,
+    supporting_ids: set[str] | None = None,
 ) -> tuple[dict[str, Any], int, float]:
     used = 0
     best = {"hits": [], "evidence_ids": []}
@@ -50,9 +51,11 @@ def gap_guided(
         result = search_knowledge(db, merchant_id, query, tracer, layer="fused")
         used += 1
         current = retrieve_score(question, result)
-        if current > score:
+        supported = any(h.get("layer") == "kb" and h.get("id") in (supporting_ids or set())
+                        for h in result.get("hits", []))
+        if supported or current > score or used == 1:
             score = current
             best = result
-        if score >= TAU_RETRIEVE:
+        if supported or (not supporting_ids and score >= TAU_RETRIEVE):
             break
     return best, used, score

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,11 +13,10 @@ from app.degeo.facts import (
     AWARD_ONLY_RE,
     SELF_DESCRIPTION_RE,
     claim_class,
-    claim_requires_support,
     evaluate_layers,
-    excerpt_window,
+    fact_hits,
 )
-from app.degeo.labels import TAU_KB, TAU_SITE
+from app.degeo.labels import MAX_EVIDENCE, TAU_KB, TAU_SITE
 from app.degeo.scenes import Scene, detect_scene
 from app.degeo.similarity import sim, skip_embed
 from app.degeo.traces import Tracer
@@ -56,7 +56,10 @@ def load_site_docs(db: Session, merchant_id: str) -> list[Doc]:
     if library is None:
         return []
     docs: list[Doc] = []
-    for passage in db.scalars(select(PagePassage).where(PagePassage.library_id == library.id)).all():
+    for passage in db.scalars(select(PagePassage).where(
+        PagePassage.library_id == library.id, PagePassage.source_class.in_(SITE_CLASSES),
+        (PagePassage.merchant_id == merchant_id) | PagePassage.merchant_id.is_(None),
+    )).all():
         docs.append(
             Doc(
                 row_id=passage.id,
@@ -67,28 +70,11 @@ def load_site_docs(db: Session, merchant_id: str) -> list[Doc]:
                 source_class=passage.source_class or "",
                 source_url=passage.source_url or "",
                 vector=passage.embedding if isinstance(passage.embedding, list) else None,
+                extra={"page_id": passage.page_id, "freshness_status": passage.freshness_status,
+                       "credibility": passage.credibility_score},
             )
         )
-    items = db.scalars(
-        select(KnowledgeItem).where(
-            KnowledgeItem.library_id == library.id,
-            KnowledgeItem.review_status != "rejected",
-            KnowledgeItem.source_class.in_(tuple(SITE_CLASSES)),
-        )
-    ).all()
-    for item in items:
-        docs.append(
-            Doc(
-                row_id=item.id,
-                table="knowledge_items",
-                kind="item",
-                layer="site",
-                content=item.content or "",
-                source_class=item.source_class or "",
-                source_url=item.source_url or "",
-                extra={"entity_key": item.entity_key, "item_kind": item.kind},
-            )
-        )
+    # Official-source knowledge is still a KB item, not a second copy of a crawled passage.
     return docs
 
 
@@ -98,7 +84,7 @@ def load_kb_docs(db: Session, merchant_id: str) -> list[Doc]:
         return []
     docs: list[Doc] = []
     items = db.scalars(
-        select(KnowledgeItem).where(KnowledgeItem.library_id == library.id, KnowledgeItem.review_status != "rejected")
+        select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)
     ).all()
     for item in items:
         docs.append(
@@ -110,7 +96,9 @@ def load_kb_docs(db: Session, merchant_id: str) -> list[Doc]:
                 content=item.content or "",
                 source_class=item.source_class or "",
                 source_url=item.source_url or "",
-                extra={"entity_key": item.entity_key, "item_kind": item.kind, "credibility": item.credibility_score},
+                extra={"page_id": item.page_id, "item_kind": item.kind, "credibility": item.credibility_score,
+                       "freshness_status": item.freshness_status, "review_status": item.review_status,
+                       "trust_status": item.trust_status, "conflict_group_id": item.conflict_group_id},
             )
         )
     return docs
@@ -137,10 +125,6 @@ def _kind_adjust(value: float, wanted_kind: str, item_kind: str, content: str) -
     if wanted_kind and layers.supports_fact:
         adjusted = min(1.0, adjusted + 0.12)
     return adjusted
-
-
-def _norm_text(text: str) -> str:
-    return " ".join((text or "").split())[:240]
 
 
 def best_match(
@@ -176,11 +160,10 @@ def _doc_payload(
     *,
     merchant_name: str = "",
     question: str = "",
-    duplicate: bool = False,
 ) -> dict[str, Any] | None:
     if match.doc is None:
         return None
-    excerpt = excerpt_window(match.doc.content)
+    doc = match.doc
     item_kind = str((match.doc.extra or {}).get("item_kind") or match.doc.kind)
     related = match.score >= (TAU_SITE * 0.5) or match.covered
     layers = evaluate_layers(
@@ -190,22 +173,148 @@ def _doc_payload(
         merchant_name=merchant_name,
         item_kind=item_kind,
         related=related,
-        duplicate=duplicate,
     )
+    if doc.extra.get("trust_status") == "conflict" or doc.extra.get("conflict_group_id"):
+        layers.reject_reasons.append("知识条目有冲突，需先核实")
+    if doc.extra.get("review_status") in {"rejected", "needs_review"}:
+        layers.reject_reasons.append("已驳回或需复审，不能作为支持证据")
+    if doc.extra.get("freshness_status") in {"stale", "aging"}:
+        layers.reject_reasons.append("资料已过时或临近过期，需复核时效")
+    if doc.layer == "site" and doc.source_class not in SITE_CLASSES:
+        layers.reject_reasons.append("无法确认来自官网")
+    if not doc.row_id:
+        layers.reject_reasons.append("缺少可核对的来源记录")
+    if layers.reject_reasons:
+        layers.sufficient = False
     return {
+        **doc.extra,
+        "layer": doc.layer,
+        "score": match.score,
         "id": match.doc.row_id,
         "table": match.doc.table,
         "kind": item_kind,
         "url": match.doc.source_url or None,
-        "excerpt": excerpt,
+        "excerpt": doc.content,
         "fact_supported": layers.sufficient,
         "claim_class": layers.claim_class,
-        "related": layers.related,
+        "related": layers.related or layers.supports_fact,
         "supports_fact": layers.supports_fact,
         "sufficient": layers.sufficient,
         "reject_reasons": layers.reject_reasons,
         "source_class": match.doc.source_class,
-        "duplicate": duplicate,
+        "duplicate": False,
+    }
+
+
+def _same_origin(left: dict, right: dict) -> bool:
+    def url(row: dict) -> str:
+        return (row.get("url") or "").split("#")[0].split("?")[0].rstrip("/")
+
+    a, b = [re.sub(r"\W+", "", row["excerpt"]).casefold() for row in (left, right)]
+    return bool((left.get("page_id") and left["page_id"] == right.get("page_id"))
+                or (url(left) and url(left) == url(right))
+                or (a and b and (a in b or b in a)))
+
+
+def _conflicting(rows: list[dict], kind: str) -> bool:
+    if kind not in {"contact", "price", "history", "hours"}:
+        return False
+    values = []
+    for row in rows:
+        if not row["sufficient"]:
+            continue
+        hits = fact_hits(kind, row["excerpt"])
+        normalized = {re.sub(r"[\s-]", "", hit).casefold() for hit in hits}
+        if kind == "history":
+            normalized = set(re.findall(r"(?:19|20)\d{2}", " ".join(hits)))
+        if normalized:
+            values.append(normalized)
+    return len(values) > 1 and not set.intersection(*values)
+
+
+def match_documents(
+    question: str, site_docs: list[Doc], kb_docs: list[Doc], *,
+    merchant_name: str = "", question_type: str = "", tracer: Tracer | None = None,
+    qv: list[float] | None = None, tau_site: float = TAU_SITE, tau_kb: float = TAU_KB,
+) -> dict[str, Any]:
+    """Same fact gate for live stored data and offline replay. Scores only rank candidates."""
+    scene = detect_scene(question, question_type)
+    layers: list[list[dict]] = []
+    for docs, tau in ((site_docs, tau_site), (kb_docs, tau_kb)):
+        rows = []
+        for doc in docs:
+            match = best_match(question, [doc], qv, tau, scene.kind)
+            row = _doc_payload(match, scene, merchant_name=merchant_name, question=question)
+            if row:
+                rows.append(row)
+        layers.append(rows)
+    sites, items = layers
+    for row in items:
+        # A pending official extraction may demonstrate coverage of a fact already
+        # present on the site. It cannot independently authorize publication.
+        if row["sufficient"] and row.get("review_status") != "confirmed":
+            corroborated = scene.kind == "products" and row["source_class"] in SITE_CLASSES and any(
+                s["sufficient"] and (set(fact_hits("products", row["excerpt"])) & set(fact_hits("products", s["excerpt"]))
+                                     or row["excerpt"] in s["excerpt"]) for s in sites
+            )
+            if not corroborated:
+                row["reject_reasons"].append("知识尚未确认，不能独立作为事实依据")
+                row["sufficient"] = row["fact_supported"] = False
+            else:
+                row["corroborated_only"] = True
+    conflict = _conflicting(sites + items, scene.kind) or any(
+        row["supports_fact"] and row.get("review_status") != "rejected"
+        and (row.get("trust_status") == "conflict" or row.get("conflict_group_id")) for row in items
+    )
+    if conflict:
+        for row in sites + items:
+            if row["supports_fact"]:
+                row["sufficient"] = row["fact_supported"] = False
+                row["reject_reasons"].append("同类事实存在冲突，先核实版本与适用范围")
+    def rank(row: dict) -> tuple:
+        # Prefer named product lists over adjacent company introductions, even when
+        # the brand name itself gives the introduction a higher similarity score.
+        products = len(set(fact_hits("products", row["excerpt"]))) if scene.kind == "products" else 0
+        return (not row["sufficient"], not row["supports_fact"], row["kind"] != scene.kind,
+                -products, -row["score"], row["id"])
+
+    for rows in layers:
+        rows.sort(key=rank)
+    site, kb = (rows[0] if rows else {} for rows in layers)
+    duplicate = bool(site and kb and _same_origin(site, kb))
+    if kb:
+        kb["duplicate"] = duplicate or any(_same_origin(s, kb) for s in sites if s["sufficient"])
+    ids = []
+    for row in (site, kb):
+        if not row:
+            continue
+        eid = tracer.add_evidence(kind=row["kind"], table=row["table"], row_id=row["id"], field="content",
+                                  excerpt=row["excerpt"], layer=row["layer"], score=row["score"]) if tracer else row["id"]
+        if eid:
+            row["evidence_id"] = eid
+            ids.append(eid)
+    site_ok, kb_ok = bool(site.get("sufficient")), bool(kb.get("sufficient"))
+    independent = int(site_ok) + int(kb_ok and not (site_ok and (kb.get("duplicate") or kb.get("corroborated_only"))))
+    m_site, m_kb = site.get("score", 0.0), kb.get("score", 0.0)
+    candidates = [row for rows in layers for row in rows[:MAX_EVIDENCE]]
+    return {
+        "match_site_score": m_site, "match_kb_score": m_kb, "match_fused_score": max(m_site, m_kb),
+        "site_covered": m_site >= tau_site, "kb_covered": m_kb >= tau_kb,
+        "site_n": len(sites), "kb_n": len(items), "site_doc": site or None, "kb_doc": kb or None,
+        "candidates": candidates, "candidate_total": len(sites) + len(items),
+        "evidence_ids": ids, "embed_skipped": tracer is None or skip_embed(),
+        "tau_site": tau_site, "tau_kb": tau_kb, "scene": scene.label, "scene_kind": scene.kind,
+        "scene_region": scene.region, "claim_class": claim_class(question, scene.kind), "requires_fact": True,
+        "fact_site": site_ok, "fact_kb": kb_ok, "sufficient_site": site_ok, "sufficient_kb": kb_ok,
+        "related_site": bool(site.get("related")), "related_kb": bool(kb.get("related")),
+        "duplicate_layers": duplicate, "independent_source_n": independent, "conflict": bool(conflict),
+        "supporting_kb_ids": [r["id"] for r in items if r["sufficient"]],
+        "site_kind": site.get("kind"), "kb_kind": kb.get("kind"), "no_supply": not sites and not items,
+        "evidence_layers": {
+            "retrieved_or_related": bool(site.get("related") or kb.get("related")),
+            "supports_required_facts": bool(site.get("supports_fact") or kb.get("supports_fact")),
+            "sufficient_to_answer": site_ok or kb_ok,
+        },
     }
 
 
@@ -219,87 +328,6 @@ def dual_match(
     question_type: str = "",
     merchant_name: str = "",
 ) -> dict[str, Any]:
-    scene = detect_scene(question, question_type)
-    qv = query_vector(question)
-    site_docs = load_site_docs(db, merchant_id)
-    kb_docs = load_kb_docs(db, merchant_id)
-    site = best_match(question, site_docs, qv, tau_site, scene.kind)
-    kb = best_match(question, kb_docs, qv, tau_kb, scene.kind)
-    fused_docs = site_docs + kb_docs
-    fused = best_match(question, fused_docs, qv, min(tau_site, tau_kb), scene.kind)
-    ids: list[str] = []
-    duplicate = False
-    if site.doc and kb.doc:
-        same_url = bool(site.doc.source_url) and site.doc.source_url == kb.doc.source_url
-        same_text = _norm_text(site.doc.content) == _norm_text(kb.doc.content)
-        duplicate = same_url or same_text
-    site_payload = _doc_payload(site, scene, merchant_name=merchant_name, question=question)
-    kb_payload = _doc_payload(kb, scene, merchant_name=merchant_name, question=question, duplicate=duplicate)
-    if tracer and site.doc:
-        eid = tracer.add_evidence(
-            kind=site.doc.kind,
-            table=site.doc.table,
-            row_id=site.doc.row_id,
-            field="content",
-            excerpt=site.doc.content,
-            layer="site",
-            score=site.score,
-        )
-        if eid:
-            ids.append(eid)
-            if site_payload is not None:
-                site_payload["evidence_id"] = eid
-    if tracer and kb.doc:
-        eid = tracer.add_evidence(
-            kind=kb.doc.kind,
-            table=kb.doc.table,
-            row_id=kb.doc.row_id,
-            field="content",
-            excerpt=kb.doc.content,
-            layer="kb",
-            score=kb.score,
-        )
-        if eid:
-            ids.append(eid)
-            if kb_payload is not None:
-                kb_payload["evidence_id"] = eid
-    fact_site = bool(site_payload and site_payload.get("fact_supported"))
-    fact_kb = bool(kb_payload and kb_payload.get("fact_supported"))
-    related_site = bool(site_payload and site_payload.get("related"))
-    related_kb = bool(kb_payload and kb_payload.get("related"))
-    return {
-        "match_site_score": site.score,
-        "match_kb_score": kb.score,
-        "match_fused_score": fused.score,
-        "site_covered": site.covered,
-        "kb_covered": kb.covered,
-        "site_n": site.size,
-        "kb_n": kb.size,
-        "site_doc": site_payload,
-        "kb_doc": kb_payload,
-        "evidence_ids": ids,
-        "embed_skipped": skip_embed(),
-        "tau_site": tau_site,
-        "tau_kb": tau_kb,
-        "scene": scene.label,
-        "scene_kind": scene.kind,
-        "scene_region": scene.region,
-        "claim_class": claim_class(question, scene.kind),
-        "requires_fact": scene.requires_fact or claim_requires_support(question, scene.kind),
-        "fact_site": fact_site,
-        "fact_kb": fact_kb,
-        "related_site": related_site,
-        "related_kb": related_kb,
-        "sufficient_site": bool(site_payload and site_payload.get("sufficient")),
-        "sufficient_kb": bool(kb_payload and kb_payload.get("sufficient")),
-        "duplicate_layers": duplicate,
-        "site_kind": None if site_payload is None else site_payload.get("kind"),
-        "kb_kind": None if kb_payload is None else kb_payload.get("kind"),
-        "no_supply": site.size == 0 and kb.size == 0,
-        "evidence_layers": {
-            "retrieved_or_related": related_site or related_kb or site.covered or kb.covered,
-            "supports_required_facts": fact_site or fact_kb,
-            "sufficient_to_answer": bool(site_payload and site_payload.get("sufficient"))
-            or bool(kb_payload and kb_payload.get("sufficient")),
-        },
-    }
+    return match_documents(question, load_site_docs(db, merchant_id), load_kb_docs(db, merchant_id),
+                           qv=query_vector(question), tau_site=tau_site, tau_kb=tau_kb,
+                           merchant_name=merchant_name, question_type=question_type, tracer=tracer)

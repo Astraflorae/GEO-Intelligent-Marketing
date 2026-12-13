@@ -10,6 +10,7 @@
     "test:monitor": "node --experimental-strip-types src/monitor/display.node-test.mjs",
     "test:kg": "node --experimental-strip-types src/visual/kg/buildGraph.node-test.mjs",
     "test:degeo": "node --experimental-strip-types src/degeo/copy.node-test.mjs",
+    "test:product": "node --experimental-strip-types src/merchant.node-test.mjs && node --experimental-strip-types src/metrics.node-test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

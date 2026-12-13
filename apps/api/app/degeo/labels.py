@@ -17,10 +17,10 @@ GAP_LABELS = (
 )
 
 GAP_HELP = {
-    "missing_site": "已爬到的官网段落/官方条目匹配分低于阈值。只描述已采集子集，不是整站不存在。",
+    "missing_site": "有可核对的知识条目，但已采集官网段落未支持该事实，不等于整站不存在。",
     "crawl_gap": "尚未完成可用采集（无库、失败、或 pages_ok=0）。有限页数上限不等于整站缺失。",
     "extract_gap": "官网层已覆盖该意图，知识条目层未覆盖（抽取/入库缺口）。",
-    "retrieve_gap": "供给扫描已覆盖，但混合检索未把证据排到阈值以上。",
+    "retrieve_gap": "供给扫描找到可用知识，但混合检索未返回支持该事实的条目。",
     "insufficient": "证据不足以建议动作或不足以回答该意图。",
     "unknown": "无供给缺口或现有工具无法判定。两层均过阈值且事实成立时不是「无法判定」，而是已覆盖。禁止编造生成引擎内部失败原因。",
 }
@@ -29,11 +29,11 @@ VERDICTS = ("covered", "theme_only", "missing_site", "crawl_gap", "extract_gap",
 
 MERCHANT_VERDICT = {
     "covered": "该场景已有官网与知识库证据",
-    "theme_only": "只检索到主题相近段落，尚未找到可核对的事实",
+    "theme_only": "有相关内容，但不足以回答完整问题",
     "missing_site": "已爬官网子集未覆盖该事实",
     "crawl_gap": "暂无可用证据",
-    "extract_gap": "官网已有可核对事实，知识库尚未收录",
-    "retrieve_gap": "库里能扫到，检索没有排上来",
+    "extract_gap": "官网有可核对事实，知识库缺少可用条目",
+    "retrieve_gap": "知识已存在，但本次检索未命中",
     "insufficient": "现有摘录还不够支持该事实",
     "unknown": "现有证据还不能判定",
     "no_evidence": "暂无可用证据",

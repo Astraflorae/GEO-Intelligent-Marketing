@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from time import perf_counter
 from typing import Any
 from uuid import uuid4
@@ -34,7 +35,7 @@ def _question_list(listed: dict[str, Any], question_id: str | None, question_tex
     rows = list(listed.get("questions") or [])
     if question_id:
         rows = [row for row in rows if row.get("id") == question_id]
-    if question_text and not rows:
+    if question_text and not question_id:
         intent = label_intent("decision", question_text)
         rows = [{"id": None, "text": question_text, "question_type": "decision", **intent}]
     return rows[:MAX_QUESTIONS]
@@ -57,6 +58,7 @@ def plan_one(
     enable_exposure: bool | None = None,
     batch_id: str | None = None,
 ) -> dict[str, Any]:
+    started_at = datetime.now(timezone.utc)
     started = perf_counter()
     tracer = tracer or Tracer()
     text = str(question.get("text") or "")
@@ -88,6 +90,7 @@ def plan_one(
         tools_used.append("search_knowledge")
         retrieve_calls += 1
         r_score = retrieve_score(text, fused)
+        dual["retrieved_kb_ids"] = [h["id"] for h in fused["hits"] if h.get("layer") == "kb"]
     should_exposure = True if enable_exposure is None else enable_exposure
     exposure = {
         "valid_n": 0,
@@ -105,9 +108,14 @@ def plan_one(
         "sample_insufficient": True,
     }
     if should_exposure:
-        exposure = diagnose_exposure(db, merchant_id, str(qid) if qid else None, text, tracer)
+        exposure = diagnose_exposure(db, merchant_id, str(qid) if qid else None, text, tracer, batch_id=batch_id)
         tools_used.append("diagnose_exposure")
     exposure["batch_id"] = batch_id or ""
+    if not exposure.get("evidence_ids"):
+        # Evidence numbers are run-local. No measurements: reference the actual
+        # scope, never use a product passage as proof of a missing monitor run.
+        exposure["evidence_ids"] = [f"monitor_questions:{qid}" if qid else f"merchants:{merchant_id}"]
+    crawl = {**crawl, "evidence_ids": [f"crawl_jobs:{crawl['job_id']}" if crawl.get("job_id") else f"merchants:{merchant_id}"]}
     extra_left = MAX_GAP_RETRIEVE if should_search else 0
     judged = judge(
         question=text,
@@ -119,18 +127,20 @@ def plan_one(
         monitor_valid_n=exposure.get("valid_n"),
         question_type=str(question.get("question_type") or ""),
     )
-    extra_hits, extra_used, extra_score = gap_guided(db, merchant_id, text, judged, tracer, extra_left)
+    extra_hits, extra_used, extra_score = gap_guided(db, merchant_id, text, judged, tracer, extra_left,
+                                                    supporting_ids=set(dual.get("supporting_kb_ids", [])))
     retrieve_calls += extra_used
     if extra_used:
         tools_used.append("gap_guided_retrieve")
         r_score = max(r_score, extra_score)
+        dual["retrieved_kb_ids"].extend(h["id"] for h in extra_hits["hits"] if h.get("layer") == "kb")
         judged = judge(
             question=text,
             crawl=crawl,
             dual=dual,
             retrieve_score=r_score,
             retrieve_ids=list(dict.fromkeys([*(fused.get("evidence_ids") or []), *(extra_hits.get("evidence_ids") or [])])),
-            extra_retrieves_left=extra_left - extra_used,
+            extra_retrieves_left=0,
             monitor_valid_n=exposure.get("valid_n"),
             question_type=str(question.get("question_type") or ""),
         )
@@ -147,7 +157,10 @@ def plan_one(
         judged = {**judged, "baseline_stage": baseline.get("stage"), "note": baseline.get("note")}
     latency = int((perf_counter() - started) * 1000)
     vis_score = visibility.get("visibility_score") if visibility.get("ok") and visibility.get("valid_n") else None
+    finished_at = datetime.now(timezone.utc)
     snapshot = {
+        "started_at": started_at.isoformat(),
+        "finished_at": finished_at.isoformat(),
         "visibility_before": vis_score,
         "visibility_after": None,
         "geo_uplift": None,
@@ -175,13 +188,16 @@ def plan_one(
     monitor_actions = [item for item in actions if item.get("stream") == "monitor"]
     payload = {
         "id": str(uuid4()),
+        "created_at": started_at.isoformat(),
+        "finished_at": finished_at.isoformat(),
         "merchant_id": merchant_id,
         "job_id": job_id,
         "merchant_name": merchant.get("name") or "",
         "question_id": qid,
         "question_text": text,
         "question_type": question.get("question_type"),
-        "intent": intent,
+        "intent": {**intent, "question_type": question.get("question_type"), "family": question.get("family"),
+                   "category": question.get("category")},
         "scene": judged.get("scene") or intent.get("scene"),
         "verdict": judged.get("verdict"),
         "merchant_headline": judged.get("merchant_headline"),
@@ -223,6 +239,7 @@ def plan_one(
                 "evidence_refs": item.get("evidence_refs"),
                 "objective": item.get("objective"),
                 "acceptance_criteria": item.get("acceptance_criteria"),
+                "site_change": item.get("site_change"),
             }
             for item in actions
             if item.get("type") != "do_not_act"
@@ -244,6 +261,7 @@ def plan_one(
 def persist(db: Session, payload: dict[str, Any]) -> DegeoRun:
     row = DegeoRun(
         id=payload["id"],
+        created_at=datetime.fromisoformat(payload["created_at"]) if payload.get("created_at") else None,
         merchant_id=payload["merchant_id"],
         job_id=payload.get("job_id"),
         question_id=payload.get("question_id"),
@@ -297,6 +315,8 @@ def run_merchant(
     if questions is None:
         listed = list_questions(db, merchant_id, tracer)
         questions = _question_list(listed, question_id, question_text)
+        if question_id and not questions:
+            return {"ok": False, "error": "问题不存在或不属于该商家。", "runs": []}
     visibility = {"ok": False, "valid_n": 0, "visibility_score": None}
     if listed.get("questions") or questions:
         visibility = summarize_visibility(db, merchant_id, tracer)
@@ -304,7 +324,7 @@ def run_merchant(
         questions = [{"id": None, "text": question_text or "该商家有哪些可引用的服务信息？", "question_type": "industry_rec", **label_intent("industry_rec")}]
     runs = []
     has_supply = int(knowledge.get("item_total") or 0) > 0 or int(knowledge.get("passages") or 0) > 0 or int(crawl.get("pages_ok") or 0) > 0
-    has_monitor = int(visibility.get("valid_n") or 0) > 0 or int(visibility.get("unconfigured_n") or 0) > 0
+    has_monitor = bool(visibility.get("total"))
     for question in questions:
         q_tracer = Tracer()
         payload = plan_one(

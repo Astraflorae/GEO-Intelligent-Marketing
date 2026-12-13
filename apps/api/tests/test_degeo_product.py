@@ -6,11 +6,13 @@ from sqlalchemy import create_engine, text
 from app.config import settings
 from app.db import SessionLocal
 from app.degeo.actions import monitor_sample_scopes, score_action
+from app.degeo.diagnose import diagnose_exposure
+from app.degeo.jobs import _questions_for_job
+from app.degeo.tools import paired_compare_tool, summarize_visibility
 from app.degeo.facts import fact_supported
 from app.degeo.intent import label_intent
 from app.degeo.judge import classify_gap
 from app.degeo.labels import TAU_SITE
-from app.degeo.scenes import detect_scene
 from app.main import app
 from app.degeo.facts import evaluate_layers
 from app.degeo.replay_export import replay_export
@@ -602,6 +604,11 @@ def test_monitor_sample_scopes_keep_platform_sets_distinct() -> None:
     assert none == []
     no_valid = monitor_sample_scopes({"valid_n": 0, "unconfigured_platforms": [], "batch_id": ""})
     assert [item["slot"] for item in no_valid] == ["no_valid|all"]
+    assert "不建议直接付费" in no_valid[0]["claim"]
+    linked = monitor_sample_scopes({"valid_n": 0, "pooled_valid_n": 4, "unlinked_n": 4, "unconfigured_platforms": [], "batch_id": ""})
+    assert [item["kind"] for item in linked] == ["link_history"]
+    assert "不建议直接付费补测" in linked[0]["claim"]
+    assert "同文候选不能写成原历史题 ID" in linked[0]["claim"]
     qwen = monitor_sample_scopes({"valid_n": 0, "unconfigured_platforms": ["qwen-web-search"], "batch_id": "b1"})
     doubao = monitor_sample_scopes({"valid_n": 0, "unconfigured_platforms": ["doubao-web-search"], "batch_id": "b1"})
     assert qwen[0]["slot"] != doubao[0]["slot"]
@@ -743,6 +750,109 @@ def test_monitor_sample_cards_merge_origin_scenes_not_batches() -> None:
         assert any("qwen-web-search" in (row.get("fingerprint") or "") for row in listed)
         assert any("doubao-web-search" in (row.get("fingerprint") or "") for row in listed)
         assert sample_titles
+    finally:
+        db.close()
+        _purge(merchant_id)
+
+
+def test_batch_id_text_and_family_boundaries() -> None:
+    merchant_id = _merchant("测试口径隔离", "https://degeo-windows.example.test/")
+    q = "有哪些服务？"
+    qid = _question(merchant_id, q, "brand")
+    db = SessionLocal()
+    try:
+        first, second = [MonitorBatch(merchant_id=merchant_id, status="completed") for _ in range(2)]
+        db.add_all([first, second])
+        db.flush()
+        for batch, question_id, platform, web, family in (
+            (first, None, "qwen-web-search", True, None),
+            (first, None, "doubao-web-search", True, None),
+            (second, qid, "qwen-web-search", True, "brand_direct"),
+            (second, qid, "doubao-web-search", False, "organic"),
+        ):
+            db.add(MonitorRun(merchant_id=merchant_id, batch_id=batch.id, question_id=question_id,
+                              prompt_text=q, platform=platform, web_search=web, status="succeeded",
+                              evidence={"question_snapshot": {"family": family, "question_type": "brand"} if family else {},
+                                        "mention": not web, "positive": not web, "cited": True, "official_cite": False}))
+        db.commit()
+        assert not _questions_for_job(db, merchant_id, first.id)
+        assert paired_compare_tool(db, merchant_id)["paired_n"] == 0
+        assert diagnose_exposure(db, merchant_id, None, q)["valid_n"] == 0
+        assert diagnose_exposure(db, merchant_id, qid, q, batch_id=first.id)["valid_n"] == 0
+        exposure = diagnose_exposure(db, merchant_id, qid, q)
+        assert exposure["valid_n"] == 1 and exposure["pooled_valid_n"] == 3
+        assert exposure["mention_n"] == exposure["cite_n"] == 0
+        assert exposure["offline_succeeded_n"] == 1
+        vis = summarize_visibility(db, merchant_id)
+        assert vis["valid_n"] == 3 and vis["unlinked_n"] == 2
+        slices = {row["label"]: row for row in vis["segments"]}
+        assert slices["品牌直问"]["valid_n"] == 1
+        assert slices["品牌口径未知"]["valid_n"] == 2
+        assert slices["自然问句"]["recommend_rate"] is None
+        assert slices["品牌直问"]["recommend_rate"] == 0
+        response = client.post("/api/degeo/jobs", json={"merchant_id": merchant_id, "batch_id": first.id, "wait": True}).json()
+        assert response["total"] == 0 and response["task_count"] == 0
+        scope = response["report"]["merchant_view"]["monitor_scope"]
+        assert scope["valid_n"] == scope["unlinked_n"] == 2
+        assert scope["offline_succeeded_n"] == 0
+        assert client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question": "覆盖题库的自由提问"}).json()["runs"][0]["question_id"] is None
+        db.expire_all()
+        assert db.get(MonitorQuestion, qid).intent_p == ""
+    finally:
+        db.close()
+        _purge(merchant_id)
+
+
+def test_retrieval_miss_checks_item_identity_even_after_retry(monkeypatch) -> None:
+    merchant_id = _merchant("测试检索漏召", "https://degeo-miss.example.test/")
+    try:
+        library_id, _ = _library(merchant_id)
+        _passage(library_id, merchant_id, "客服电话 400-010-1000。", "contact")
+        with SessionLocal() as db:
+            db.add(KnowledgeItem(library_id=library_id, kind="contact", content="客服电话 400-010-1000。",
+                                 review_status="confirmed", freshness_status="fresh", source_class="manual"))
+            db.commit()
+        def unrelated(*args, **kwargs):
+            return {"hits": [{"id": "other", "layer": "kb", "content": "客服电话是多少？"}], "evidence_ids": []}
+        monkeypatch.setattr("app.degeo.planner.search_knowledge", unrelated)
+        monkeypatch.setattr("app.degeo.retrieve.search_knowledge", unrelated)
+        run = client.post("/api/degeo/run", json={"merchant_id": merchant_id, "question": "客服电话是多少？"}).json()["runs"][0]
+        assert run["retrieve_calls"] > 1
+        assert run["judge"]["verdict"] == "retrieve_gap"
+        assert run["judge"]["sufficient"] and run["judge"]["next_action"] == "act"
+        assert any(action["type"] == "clarify_entity" and action["abc"] == "B" for action in run["actions"])
+        assert all(action["abc"] != "A" for action in run["actions"])
+    finally:
+        _purge(merchant_id)
+
+
+def test_merge_preserves_peak_and_run_local_references_across_jobs() -> None:
+    merchant_id = _merchant("测试贡献来源", "https://degeo-merge-score.example.test/")
+    db = SessionLocal()
+    try:
+        jobs = [DegeoJob(merchant_id=merchant_id, status="running", current_step="running") for _ in range(2)]
+        db.add_all(jobs)
+        db.commit()
+        for index, score in enumerate((8, 36, 8)):
+            payload = {
+                "merchant_id": merchant_id, "scene": "口碑与评价", "question_text": f"问题{index}",
+                "judge": {"scene_kind": "reputation"},
+                "evidence": [{"id": "E1", "table": "page_passages", "row_id": f"source{index}"}],
+                "actions": [{"type": "investigate", "abc": "C", "claim": f"依据{index}",
+                             "priority": score, "evidence_ids": ["E1"]}],
+            }
+            saved = upsert_from_run(db, payload, jobs[int(index == 2)].id)
+        assert saved[0].priority == 36
+        all_tasks = client.get("/api/degeo/tasks", params={"merchant_id": merchant_id}).json()
+        assert len(all_tasks) == 1
+        task = all_tasks[0]
+        assert task["priority"] == 36 and task["description"] == "依据1"
+        assert sorted(row["priority"] for row in task["contributions"]) == [8, 8, 36]
+        assert set(task["evidence_refs"]) == {f"page_passages:source{i}" for i in range(3)}
+        scoped = client.get("/api/degeo/tasks", params={"merchant_id": merchant_id, "job_id": jobs[1].id}).json()[0]
+        assert scoped["priority"] == 8
+        assert scoped["contributing_questions"] == ["问题2"]
+        assert scoped["evidence_refs"] == ["page_passages:source2"]
     finally:
         db.close()
         _purge(merchant_id)

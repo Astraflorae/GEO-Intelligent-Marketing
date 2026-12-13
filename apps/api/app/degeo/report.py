@@ -27,6 +27,7 @@ MERCHANT_ORDER = (
     "major_issues",
     "recommended_fixes",
     "unresolved",
+    "next_step",
 )
 
 
@@ -35,7 +36,7 @@ def _platforms(visibility: dict[str, Any], excerpts: list[dict[str, Any]]) -> di
     web = visibility.get("web") or {}
     offline = visibility.get("offline") or {}
     return {
-        "note": "千问/豆包只统计已存 succeeded 联网样本。一侧 unconfigured 记未测，不是不推荐。DeepSeek 仍是离线对照。",
+        "note": "联网平台成功样本与非联网对照分列，未配置不代表不推荐。",
         "web": {
             "valid_n": web.get("valid_n") if isinstance(web, dict) else visibility.get("valid_n"),
             "mention_rate": web.get("mention_rate") if isinstance(web, dict) else visibility.get("mention_rate"),
@@ -124,6 +125,12 @@ def _gaps(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "scene": run.get("scene"),
                 "question": run.get("question_text"),
                 "verdict": run.get("verdict"),
+                "run_id": run.get("id"),
+                "question_id": run.get("question_id"),
+                "candidates": dual.get("candidates") or [],
+                "candidate_total": dual.get("candidate_total"),
+                "duplicate_layers": dual.get("duplicate_layers"),
+                "independent_source_n": dual.get("independent_source_n"),
                 "headline": run.get("merchant_headline") or MERCHANT_VERDICT.get(str(run.get("verdict") or ""), ""),
                 "label": (run.get("judge") or {}).get("label"),
                 "reason": ((run.get("judge") or {}).get("uncertainty") or {}).get("reason") or "",
@@ -247,9 +254,12 @@ def _conclusions(
 ) -> list[str]:
     valid_n = int(visibility.get("valid_n") or 0)
     lines = [
-        f"{merchant.get('name') or '该商家'}：本次按已存监测与已采集子集分析，不是整站普查，也不会自动改官网。",
-        f"有效监测样本 {valid_n} 条，场景 {len(runs)} 条，任务 {len(tasks)} 条。",
+        f"{merchant.get('name') or '该商家'}：分析 {len(runs)} 个问题，"
+        f"{sum(1 for r in runs if (r.get('judge') or {}).get('sufficient'))} 个有可核对的事实，整理出 {len(tasks)} 项任务。",
+        f"有效联网样本 {valid_n} 条。只分析已存数据，不自动改官网。" if valid_n else "暂无有效联网样本，不能判断品牌是否被推荐。",
     ]
+    if visibility.get("unlinked_n"):
+        lines.append(f"{visibility['unlinked_n']} 条有效联网记录没有题目编号，仅计入整体表现，不参与逐题判断。")
     coverage = site_coverage_state(crawl, knowledge, runs)
     lines.append(coverage["line"])
     rep = [run for run in runs if (run.get("scene") == "口碑与评价" or (run.get("judge") or {}).get("scene_kind") == "reputation")]
@@ -258,7 +268,7 @@ def _conclusions(
         lines.append("口碑场景只有主题相近或公司自评/荣誉/品牌名，不能当成消费者口碑已经覆盖。")
     covered = [run for run in runs if run.get("verdict") == "covered"]
     if covered:
-        lines.append(f"{len(covered)} 个场景有可核对的官网与知识库事实（产品/联系方式等真阳性仍保留）。")
+        lines.append(f"{len(covered)} 个场景在官网与知识库均有可核对事实，同源摘录不重复计数。")
     if grouped.get("internal_kb"):
         lines.append("系统知识库任务只用于核对内部条目，不是曝光提升方案。")
     if not tasks:
@@ -310,7 +320,7 @@ def _major_issues(gaps: list[dict[str, Any]], weak: list[dict[str, Any]]) -> lis
                 "scene": item.get("scene"),
                 "verdict": "monitor_weak",
                 "headline": item.get("observation"),
-                "reason": "只根据 succeeded 样本描述监测表现，未配置不是未被推荐。",
+                "reason": f"仅基于本题 {item['valid_n']} 条有效联网样本，未配置不代表未被推荐。",
                 "related": None,
                 "supports_fact": None,
                 "sufficient": None,
@@ -366,13 +376,26 @@ def build_report(
     ]
     merchant_view = {
         "schema": REPORT_SCHEMA,
+        "policy_version": "facts-v2 · readiness-impact-v1",
+        "next_step": (
+            "请先核对监测批次与题库的关联，或在题库中准备消费者问题。" if not runs else
+            "请先处理优先任务，再按验收条件核对结果。未决事实需补充来源，不能直接发布。" if frozen_tasks else
+            "请核对证据与未决事项，必要时补充资料后重新分析。"
+        ),
         "order": list(MERCHANT_ORDER),
         "conclusions": _conclusions(
             merchant=merchant, visibility=visibility, crawl=crawl, knowledge=knowledge, runs=runs, tasks=frozen_tasks, grouped=stream_grouped
         ),
         "monitor_scope": {
             "valid_n": valid_n,
-            "unconfigured_n": visibility.get("unconfigured_n") or (visibility.get("data_quality") or {}).get("unconfigured_n"),
+            "unconfigured_n": visibility.get("unconfigured_n", (visibility.get("data_quality") or {}).get("unconfigured_n")),
+            "segments": visibility.get("segments") or [],
+            "platform_names": visibility.get("platform_names") or [],
+            "unlinked_n": visibility.get("unlinked_n"),
+            "search_requested_n": visibility.get("search_requested_n"),
+            "mention_rate": visibility.get("mention_rate") if valid_n else None,
+            "recommend_rate": visibility.get("recommend_rate") if valid_n else None,
+            "official_cite_rate": visibility.get("official_cite_rate") if valid_n else None,
             "total": visibility.get("total"),
             "question_n": len(runs),
             "task_n": len(frozen_tasks),
@@ -380,7 +403,7 @@ def build_report(
             "web_capable_succeeded_n": visibility.get("web_capable_succeeded_n"),
             "search_executed_n": visibility.get("search_executed_n"),
             "offline_succeeded_n": visibility.get("offline_succeeded_n"),
-            "note": "valid_n 只计 succeeded 联网窗口，不等于 search_executed。未配置 ≠ 未推荐。per-question 窗口与 pooled 窗口分列，不能静默改分母。技术诊断不是监测样本的原因。",
+            "note": "有效样本只计联网平台调用成功的回答，并非每次都实际执行搜索。逐题仅计题目编号与题文均一致的样本。网站诊断分不能解释推荐率。",
             "platforms": _platforms(visibility, excerpts),
         },
         "major_issues": _major_issues(gaps, weak),
@@ -457,7 +480,7 @@ def build_report(
                 "note": "技术诊断与知识缺口分列。诊断 10 项只读，权重未改。",
             },
             "executable_tasks": abc_grouped,
-            "priorities": sorted(frozen_tasks, key=lambda item: int(item.get("priority") or 0), reverse=True)[:12],
+            "priorities": frozen_tasks[:12],
             "unresolved": unresolved_rows,
         },
         "abc_label": ABC_LABEL,

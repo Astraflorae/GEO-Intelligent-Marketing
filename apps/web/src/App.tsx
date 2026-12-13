@@ -5,6 +5,8 @@ import { AppShell } from "./components/AppShell";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DiagnosisPage } from "./pages/DiagnosisPage";
+import { EvaluationPage } from "./pages/EvaluationPage";
+import { HelpPage } from "./pages/HelpPage";
 import { KnowledgePage } from "./pages/KnowledgePage";
 import { MerchantsPage } from "./pages/MerchantsPage";
 import { MonitorDebugPage } from "./pages/MonitorDebugPage";
@@ -15,11 +17,16 @@ import { MonitorsPage } from "./pages/MonitorsPage";
 import { OptimizePage } from "./pages/OptimizePage";
 import { QaPage } from "./pages/QaPage";
 import { RetrievalPage } from "./pages/RetrievalPage";
-import { StoreProvider } from "./store";
+import { StoreProvider, useMerchant } from "./store";
 import { ArtPlayground } from "./visual/ArtPlayground";
 import { InkStage } from "./visual/InkStage";
 import type { LandscapeTone } from "./visual/prefs";
 import { VisualProvider } from "./visual/VisualProvider";
+
+function OptimizeView({ view }: { view: "merchant" | "tasks" | "research" }) {
+  const { merchantId, setMerchantId } = useMerchant();
+  return <OptimizePage key={`${view}:${merchantId || ""}`} view={view} merchantId={merchantId ?? ""} onMerchantChange={setMerchantId} />;
+}
 
 const pages: Record<string, ReactNode> = {
   "/": <DashboardPage />,
@@ -33,8 +40,12 @@ const pages: Record<string, ReactNode> = {
   "/knowledge": <KnowledgePage />,
   "/retrieval": <RetrievalPage />,
   "/qa": <QaPage />,
-  "/optimize": <OptimizePage />,
+  "/optimize": <OptimizeView view="merchant" />,
+  "/tasks": <OptimizeView view="tasks" />,
+  "/evaluation": <EvaluationPage />,
   "/analytics": <AnalyticsPage />,
+  "/research": <OptimizeView view="research" />,
+  "/help": <HelpPage />,
   "/art": <ArtPlayground />,
 };
 
@@ -53,11 +64,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <VisualProvider>
-        <StoreProvider>
-          <BrowserRouter>
+        <BrowserRouter>
+          <StoreProvider>
             <Shell collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
-          </BrowserRouter>
-        </StoreProvider>
+          </StoreProvider>
+        </BrowserRouter>
       </VisualProvider>
     </MotionConfig>
   );

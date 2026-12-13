@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
 import {
   createItem,
   clearLibrary,
@@ -23,9 +22,10 @@ import {
   type KnowledgeGraphPayload,
   type KnowledgeLibrary,
 } from "../api/knowledge";
-import { listMerchants, type Merchant } from "../api/merchants";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { MerchantSelect } from "../components/MerchantSelect";
 import { ease, knowledgeMotion } from "../motion";
+import { useMerchant } from "../store";
 import { KnowledgeGraph } from "../visual/kg/KnowledgeGraph";
 import { PageFrame } from "../visual/PageFrame";
 
@@ -59,9 +59,7 @@ function modeLabel(mode: string) {
 
 export function KnowledgePage() {
   const reduce = useReducedMotion();
-  const [params, setParams] = useSearchParams();
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState(params.get("merchant") ?? "");
+  const { merchantId, merchant } = useMerchant();
   const [library, setLibrary] = useState<KnowledgeLibrary | null>(null);
   const [job, setJob] = useState<CrawlJob | null>(null);
   const [jobs, setJobs] = useState<CrawlJob[]>([]);
@@ -88,44 +86,67 @@ export function KnowledgePage() {
   const [dialogBusy, setDialogBusy] = useState(false);
 
   useEffect(() => {
-    listMerchants({})
-      .then((rows) => {
-        setMerchants(rows);
-        setMerchantId((current) => current || params.get("merchant") || rows[0]?.id || "");
-      })
-      .catch(() => setError("商家目录暂时无法读取。"));
-  }, [params]);
-
-  useEffect(() => {
-    if (!merchantId) return;
-    const next = new URLSearchParams(params);
-    if (next.get("merchant") !== merchantId) {
-      next.set("merchant", merchantId);
-      setParams(next, { replace: true });
+    if (!merchantId) {
+      setLibrary(null);
+      setJob(null);
+      setJobs([]);
+      setGraph(null);
+      setItems([]);
+      setConflicts([]);
+      return;
     }
+    let alive = true;
+    const expected = merchantId;
     setError("");
     getLibrary(merchantId)
       .then((row) => {
+        if (!alive || expected !== merchantId) return;
         setLibrary(row);
         setJob(row.latest_job);
       })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识库没有读到。"));
+      .catch((reason: unknown) => {
+        if (alive && expected === merchantId) setError(reason instanceof Error ? reason.message : "知识库没有读到。");
+      });
     listJobs(merchantId)
-      .then(setJobs)
-      .catch(() => setJobs([]));
+      .then((rows) => {
+        if (alive && expected === merchantId) setJobs(rows);
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setJobs([]);
+      });
     getKnowledgeGraph(merchantId)
-      .then(setGraph)
-      .catch(() => setGraph(null));
+      .then((row) => {
+        if (alive && expected === merchantId) setGraph(row);
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setGraph(null);
+      });
+    return () => {
+      alive = false;
+    };
   }, [merchantId]);
 
   useEffect(() => {
     if (!merchantId) return;
+    let alive = true;
+    const expected = merchantId;
     listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status })
-      .then(setItems)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识条目没有读到。"));
+      .then((rows) => {
+        if (alive && expected === merchantId) setItems(rows);
+      })
+      .catch((reason: unknown) => {
+        if (alive && expected === merchantId) setError(reason instanceof Error ? reason.message : "知识条目没有读到。");
+      });
     listConflicts(merchantId)
-      .then(setConflicts)
-      .catch(() => setConflicts([]));
+      .then((rows) => {
+        if (alive && expected === merchantId) setConflicts(rows);
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setConflicts([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [merchantId, kind, status, query, section, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
 
   useEffect(() => {
@@ -281,22 +302,12 @@ export function KnowledgePage() {
       <PageFrame
         kicker="KNOWLEDGE"
         title="商家知识库"
-        lede="条目只来自官网摘录或手工录入。关系图默认商家与页面；知识条目按真实 page_id 展开。只画采集边与冲突组，不编造语义实体边。"
+        lede={`${merchant ? `当前商家 ${merchant.name}。` : "请先选择商家。"}条目只来自官网摘录或手工录入。关系图默认商家与页面；知识条目按真实 page_id 展开。只画采集边与冲突组，不编造语义实体边。`}
       >
 
       <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
-        <select
-          value={merchantId}
-          onChange={(event) => setMerchantId(event.target.value)}
-          className="border-b border-line bg-transparent py-2 text-sm text-ink outline-none"
-        >
-          {merchants.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted">{library?.site || "选择商家后读取官网"}</p>
+        <MerchantSelect allowAll={false} emptyLabel="请选择商家" />
+        <p className="min-w-0 flex-1 truncate text-sm text-muted">{merchantId ? library?.site || "选择商家后读取官网" : "全部商家总览不混合知识库。"}</p>
         <button type="button" disabled={!merchantId || submitting || running} onClick={begin} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine disabled:opacity-60">
           {running ? `采集中 ${done}/${found || "?"}` : job ? "重新采集" : "开始采集"}
         </button>
