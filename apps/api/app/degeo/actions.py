@@ -338,6 +338,7 @@ def instantiate(
         if (kb_doc.get("review_status") == "confirmed" and kb_doc.get("freshness_status") == "fresh"
                 and kb_doc.get("source_class") in {"manual", "official_site", "same_brand_host"}
                 and kb_doc.get("id") and kb_doc.get("table") and kb_doc.get("excerpt") and not kb_doc.get("reject_reasons")
+                and kb_doc.get("supports_fact") and dual.get("fact_kb")
                 and not dual.get("conflict") and not dual.get("duplicate_layers") and judge_out.get("sufficient")
                 and dual.get("scene_kind") != "reputation"):
             actions.append(

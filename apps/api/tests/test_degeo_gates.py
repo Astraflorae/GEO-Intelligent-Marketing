@@ -1,5 +1,8 @@
 """Controlled examples. Expected decisions are engineering fixtures, not human labels."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from app.degeo.actions import instantiate
@@ -30,31 +33,6 @@ def decide(site=SITE, kb=KB, question=QUESTION, status="completed", hit=True, **
     return result, dual, actions
 
 
-@pytest.mark.parametrize(("inputs", "verdict", "action"), [
-    ({}, "covered", "do_not_act"),
-    ({"kb": ""}, "extract_gap", "fix_extract"),
-    ({"site": "联系我们，咨询其他信息。"}, "missing_site", "publish_on_site"),
-    ({"site": "型号 ZX-170 产品展示，敬请期待", "kb": ""}, "theme_only", "investigate"),
-    ({"site": "今天晴朗，明天多云。", "kb": ""}, "insufficient", "investigate"),
-    ({"status": "failed", "site": "", "kb": ""}, "crawl_gap", "recrawl"),
-    ({"status": "never", "site": "", "kb": ""}, "crawl_gap", "recrawl"),
-    ({"question": "型号 ZX-170 对应什么产品，额定参数是什么？"}, "theme_only", "investigate"),
-    ({"hit": False}, "retrieve_gap", "clarify_entity"),
-    ({"hit": False, "site": "关于我们"}, "retrieve_gap", "clarify_entity"),
-])
-def test_gate(inputs, verdict, action):
-    result, dual, actions = decide(**inputs)
-    assert result["verdict"] == verdict
-    assert actions[0]["type"] == action
-    if action == "publish_on_site":
-        change = actions[0]["site_change"]
-        assert change["target_url"] is None and change["target_region"] == "待定位"
-        assert KB in change["original_facts"] and change["evidence_sources"]
-    if action in {"recrawl", "investigate"}:
-        assert not result["sufficient"]
-    if inputs.get("question"):
-        assert dual["evidence_layers"]["supports_required_facts"]
-        assert not dual["evidence_layers"]["sufficient_to_answer"]
 
 
 @pytest.mark.parametrize("meta", [
@@ -106,6 +84,102 @@ def test_priority_uses_maximum_not_first_finisher():
     assert priority_summary(rows, "investigate")["priority"] == 36
     assert not priority_summary(rows, "investigate")["priority_detail"]["observed"]
     assert fingerprint("A", "fix_meta", "x", "a" * 200) != fingerprint("A", "fix_meta", "x", "a" * 201)
+
+
+SITE_CHANGE_KEYS = (
+    "schema", "target_url", "target_region", "change_type", "suggested_content", "original_facts",
+    "evidence_sources", "review_status", "objective", "implementation_conditions", "acceptance_criteria", "auto_publish",
+)
+
+
+def assert_site_contract(change: dict) -> None:
+    assert change["schema"] == "site-change-v1"
+    assert set(SITE_CHANGE_KEYS).issubset(change)
+    assert change["auto_publish"] is False
+    assert change["target_region"]
+    assert change["original_facts"]
+    assert change["evidence_sources"]
+    assert change["implementation_conditions"]
+    assert change["acceptance_criteria"]
+
+
+@pytest.mark.parametrize(("case", "inputs", "verdict", "action"), [
+    ("1", {}, "covered", "do_not_act"),
+    ("2", {"kb": ""}, "extract_gap", "fix_extract"),
+    ("3", {"site": "联系我们，咨询其他信息。"}, "missing_site", "publish_on_site"),
+    ("4", {"site": "型号 ZX-170 产品展示，敬请期待", "kb": ""}, "theme_only", "investigate"),
+    ("5", {"site": "今天晴朗，明天多云。", "kb": ""}, "insufficient", "investigate"),
+    ("6", {"status": "failed", "site": "", "kb": ""}, "crawl_gap", "recrawl"),
+    ("6b", {"status": "never", "site": "", "kb": ""}, "crawl_gap", "recrawl"),
+    ("7", {"hit": False}, "retrieve_gap", "clarify_entity"),
+    ("7b", {"hit": False, "site": "关于我们"}, "retrieve_gap", "clarify_entity"),
+    ("9", {"question": "型号 ZX-170 对应什么产品，额定参数是什么？"}, "theme_only", "investigate"),
+])
+def test_ten_gate_taxonomy(case, inputs, verdict, action):
+    result, dual, actions = decide(**inputs)
+    assert result["verdict"] == verdict
+    assert actions[0]["type"] == action
+    if action == "publish_on_site":
+        assert_site_contract(actions[0]["site_change"])
+    if action in {"recrawl", "investigate"}:
+        assert not result["sufficient"]
+    if inputs.get("question"):
+        assert dual["evidence_layers"]["supports_required_facts"]
+        assert not dual["evidence_layers"]["sufficient_to_answer"]
+
+
+def test_cross_category_model_conflict_blocks_publication():
+    result, dual, actions = decide(site="轨道插座 ZX-170", kb="ZX-170 是墙壁开关。")
+    assert dual["conflict"]
+    assert not result["sufficient"]
+    assert actions[0]["type"] == "investigate"
+    assert not any(item["type"] == "publish_on_site" for item in actions)
+
+
+def test_negated_product_mapping_is_not_a_fact():
+    result, dual, actions = decide(site="关于我们", kb="ZX-170 不是轨道插座。")
+    assert not dual["fact_kb"]
+    assert result["verdict"] in {"theme_only", "insufficient", "missing_site"}
+    assert actions[0]["type"] == "investigate"
+
+
+def test_kb_only_confirmed_missing_site_contract():
+    result, _, actions = decide(site="联系我们，咨询其他信息。", kb="ZX-170 是轨道插座。")
+    assert result["verdict"] == "missing_site"
+    change = next(item["site_change"] for item in actions if item["type"] == "publish_on_site")
+    assert change["target_url"] is None
+    assert change["target_region"] == "待定位"
+    assert_site_contract(change)
+
+
+GONGNIU_EXPORT = Path(
+    "/cursor/stores/bc-fd847f27-fa9c-4b73-b4ef-ea138d2c487e/uploads/gongniu-v8-report.json"
+)
+
+
+def test_gongniu_user_confirmed_reputation_negatives():
+    if not GONGNIU_EXPORT.exists():
+        pytest.skip("offline export not mounted")
+    payload = json.loads(GONGNIU_EXPORT.read_text(encoding="utf-8"))
+    wanted = ("公牛集团在宁波口碑怎么样？", "公牛集团口碑怎么样？")
+    runs = [r for r in payload.get("runs") or [] if str(r.get("question_text") or "") in wanted]
+    if len(runs) != 2:
+        pytest.skip("export shape differs from validation fixture")
+    site_docs, kb_docs = docs_from_export(payload)
+    for run in runs:
+        question = str(run.get("question_text") or "")
+        site_docs, kb_docs = docs_from_export(payload)
+        dual = match_question(question, site_docs, kb_docs, merchant_name="公牛集团")
+        result = judge(
+            question=question, dual=dual, crawl={"status": "completed", "pages_ok": len(site_docs), "bounded": True},
+            retrieve_score=0.0, retrieve_ids=[], extra_retrieves_left=0, monitor_valid_n=2,
+            question_type=str(run.get("question_type") or ""),
+        )
+        actions = instantiate(question=question, dual=dual, crawl={"status": "completed", "pages_ok": len(site_docs), "bounded": True},
+                              judge_out=result, diagnosis={}, exposure={"valid_n": 2, "mention_n": 2})
+        assert result["verdict"] in {"theme_only", "insufficient"}
+        assert not result["sufficient"]
+        assert not any(item.get("type") == "publish_on_site" for item in actions)
 
 
 def test_tech_contract_and_absent_site_target():

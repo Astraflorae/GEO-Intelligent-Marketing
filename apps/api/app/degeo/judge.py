@@ -140,7 +140,7 @@ def judge(
     elif label == "extract_gap" and dual.get("sufficient_site") and evidence_ids:
         next_action = "act"
         sufficient = True
-    elif label == "missing_site" and dual.get("sufficient_kb") and evidence_ids:
+    elif label == "missing_site" and dual.get("sufficient_kb") and dual.get("fact_kb") and evidence_ids:
         next_action = "act"
         sufficient = True
     elif label == "crawl_gap":

@@ -11,10 +11,13 @@ from sqlalchemy.orm import Session
 
 from app.degeo.facts import (
     AWARD_ONLY_RE,
+    MODEL_RE,
     SELF_DESCRIPTION_RE,
     claim_class,
     evaluate_layers,
     fact_hits,
+    model_product_claims,
+    product_model_conflict,
 )
 from app.degeo.labels import MAX_EVIDENCE, TAU_KB, TAU_SITE
 from app.degeo.scenes import Scene, detect_scene
@@ -266,6 +269,11 @@ def match_documents(
         row["supports_fact"] and row.get("review_status") != "rejected"
         and (row.get("trust_status") == "conflict" or row.get("conflict_group_id")) for row in items
     )
+    if scene.kind == "products" and MODEL_RE.search(question):
+        site_hit = next((row for row in sites if row.get("supports_fact")), None)
+        kb_hit = next((row for row in items if row.get("supports_fact")), None)
+        if site_hit and kb_hit and product_model_conflict(site_hit["excerpt"], kb_hit["excerpt"], question):
+            conflict = True
     if conflict:
         for row in sites + items:
             if row["supports_fact"]:

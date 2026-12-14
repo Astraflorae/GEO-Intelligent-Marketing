@@ -140,6 +140,31 @@ def _model_scope(text: str, model: str) -> str:
     return ""
 
 
+def model_product_claims(text: str, model: str) -> set[str]:
+    """Positive model-to-product bindings only. Negations do not count as facts."""
+    scope = _model_scope(text, model) or text
+    if model.casefold() not in scope.casefold():
+        return set()
+    if re.search(r"不是.{0,16}(?:轨道插座|墙壁开关|转换器|排插|断路器|插座|开关)", scope):
+        return set()
+    if re.search(rf"{re.escape(model)}\s*(?:是|为|对应)\s*[\u4e00-\u9fff]{{0,16}}(?:{PRODUCT_NAME_RE.pattern})", scope, re.I):
+        return set(PRODUCT_NAME_RE.findall(scope))
+    if re.search(rf"(?:{PRODUCT_NAME_RE.pattern})\s*{re.escape(model)}(?![a-z0-9-])", scope, re.I):
+        return set(PRODUCT_NAME_RE.findall(scope))
+    return set()
+
+
+def product_model_conflict(left: str, right: str, question: str) -> bool:
+    claims: list[set[str]] = []
+    for blob in (left, right):
+        row_claims: set[str] = set()
+        for model in MODEL_RE.findall(question):
+            row_claims |= model_product_claims(blob, model)
+        if row_claims:
+            claims.append(row_claims)
+    return len(claims) > 1 and not set.intersection(*claims)
+
+
 def evaluate_layers(
     scene: Scene,
     text: str,
@@ -245,11 +270,7 @@ def evaluate_layers(
     if scene.kind == "price" and not related and not any(cue in blob for cue in ("价格", "参考价", "单价", "售价")):
         hits = []
     if scene.kind == "products" and models:
-        # Bind the model to its product, not to an unrelated neighbouring catalog entry.
-        hits = [model for model in models if re.search(
-            rf"(?:{PRODUCT_NAME_RE.pattern})\s*{re.escape(model)}(?![a-z0-9-])|{re.escape(model)}\s*(?:是|为|对应)?[\u4e00-\u9fff]{{0,6}}(?:{PRODUCT_NAME_RE.pattern})",
-            blob, re.I,
-        )]
+        hits = [model for model in models if model_product_claims(blob, model)]
     layers.supports_fact = bool(hits)
     if scene.kind == "products" and models and len(hits) != len(models):
         layers.reject_reasons.append("缺少可核对的型号与产品名称对应关系")

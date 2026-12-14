@@ -826,6 +826,34 @@ def test_retrieval_miss_checks_item_identity_even_after_retry(monkeypatch) -> No
         _purge(merchant_id)
 
 
+def test_missing_site_task_persists_site_change_contract() -> None:
+    merchant_id = _merchant("测试任务契约", "https://degeo-contract.example.test/", "零售")
+    try:
+        library_id, _ = _library(merchant_id)
+        _passage(library_id, merchant_id, "公司荣誉与发展历程。", "history")
+        with SessionLocal() as db:
+            db.add(KnowledgeItem(
+                library_id=library_id, kind="products", content="ZX-170 是轨道插座。",
+                review_status="confirmed", freshness_status="fresh", source_class="manual",
+                trust_status="manual", source_url="https://example.test/manual",
+            ))
+            db.commit()
+        _question(merchant_id, "型号 ZX-170 对应什么产品？", "product_rec")
+        job = client.post("/api/degeo/jobs", json={"merchant_id": merchant_id, "wait": True}).json()
+        publish = next(item for item in client.get("/api/degeo/tasks", params={"merchant_id": merchant_id}).json()
+                       if item["action_type"] == "publish_on_site")
+        change = publish["site_change"]
+        assert change["schema"] == "site-change-v1"
+        assert change["target_url"] is None and change["target_region"] == "待定位"
+        assert change["auto_publish"] is False
+        assert change["original_facts"] and change["evidence_sources"] and change["review_status"]
+        assert change["objective"] and change["implementation_conditions"] and change["acceptance_criteria"]
+        assert publish["abc"] == "A"
+        assert job["task_count"] >= 1
+    finally:
+        _purge(merchant_id)
+
+
 def test_merge_preserves_peak_and_run_local_references_across_jobs() -> None:
     merchant_id = _merchant("测试贡献来源", "https://degeo-merge-score.example.test/")
     db = SessionLocal()
