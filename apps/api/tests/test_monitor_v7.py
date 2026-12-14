@@ -167,8 +167,9 @@ def test_platforms_endpoint_and_unconfigured_batch() -> None:
     assert experiment.status_code == 201
     organic = client.post(
         "/api/monitoring/questions/generate",
-        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
+        json={"merchant_id": merchant_id, "location": "杭州", "product": "冷萃", "include_brand": False},
     )
+    assert organic.status_code == 200 and organic.json(), organic.text
     qid = organic.json()[0]["id"]
     stubbed = client.post(
         "/api/monitoring/batches",

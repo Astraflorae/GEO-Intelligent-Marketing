@@ -6,6 +6,7 @@ import { useMerchant } from "../store";
 import { getBatch, getCompare, listBatches, type MonitorBatch, type PlatformCompare } from "../api/monitoring";
 import { HistoryLinkPanel } from "../components/HistoryLinkPanel";
 import { MonitorBatchControls } from "../components/MonitorBatchControls";
+import { MonitorHistoryReviewPanel } from "../components/MonitorHistoryReviewPanel";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 import { rise } from "../motion";
 
@@ -13,7 +14,7 @@ export function MonitorHistoryPage() {
   const { merchantId } = useMerchant();
   const [batches, setBatches] = useState<MonitorBatch[]>([]);
   const [active, setActive] = useState<MonitorBatch | null>(null);
-  const [error, setError] = useState("");
+  const [error] = useState("");
   const [filter, setFilter] = useState("");
   const [compare, setCompare] = useState<PlatformCompare | null>(null);
 
@@ -86,6 +87,7 @@ export function MonitorHistoryPage() {
                 <MonitorBatchControls merchantId={merchantId} batch={active} onChange={setActive} />
               </div>
               <HistoryLinkPanel merchantId={merchantId} batchId={active?.id} />
+              <MonitorHistoryReviewPanel batch={active} />
               <BatchMetrics batch={active} />
               <input
                 value={filter}

@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -26,7 +26,7 @@ from app.models import (
     MonitoringPrompt,
     MonitoringTask,
 )
-from app.monitor.adapters import admit_platforms, describe_platforms, key_present, platform_by_id
+from app.monitor.adapters import describe_platforms, key_present, platform_by_id
 from app.monitor.cost import estimate_runs
 from app.monitor.ark import ark_settings, mask_key as mask_ark
 from app.monitor.dashscope import dashscope_settings, mask_key as mask_dashscope
@@ -55,6 +55,15 @@ from app.monitor.questions import (
     llm_organic,
     usable,
 )
+from app.monitor.confirmation import consume, issue
+from app.monitor.execution_scope import (
+    build_batch_scope,
+    build_connection_scope,
+    build_generate_scope,
+    build_retry_scope,
+    build_run_scope,
+)
+from app.monitor.fake_adapter import FakeSearchAdapter
 from app.monitor.service import create_runs, recompute_merchant_runs, request_cancel, spawn_batch
 from app.schemas import TaskIn, TaskOut
 
@@ -142,10 +151,13 @@ class ConnectionTestIn(BaseModel):
     platform: str = "qwen-web-search"
     live: bool = False
     debug: bool = False
+    confirmed: StrictBool = False
+    confirmation_token: str | None = None
+    preview: bool = False
 
 
 @router.post("/connection-test")
-def connection_test(body: ConnectionTestIn) -> dict:
+def connection_test(body: ConnectionTestIn, db: Session = Depends(get_db)) -> dict:
     spec = platform_by_id(body.platform)
     if spec is None:
         raise HTTPException(status_code=422, detail="未知平台。")
@@ -184,16 +196,27 @@ def connection_test(body: ConnectionTestIn) -> dict:
             "reasoning_effort": cfg.get("reasoning_effort"),
         }
         payload["note"] = "调试：检查服务端 ARK 环境变量，默认不调用付费接口。live=true 才会发请求。"
+    if body.preview and not body.live:
+        scope = build_connection_scope(body.platform)
+        payload["preview"] = issue(db, scope)
+        payload["ok"] = configured
+        return payload
     if not body.live:
         payload["ok"] = configured
         return payload
+    if body.confirmed is not True:
+        raise HTTPException(status_code=409, detail="连接测试 live 模式需要先预览并确认。请用 preview=true 获取 confirmation_token。")
     if body.platform not in {"qwen-web-search", "qwen-chat", "doubao-web-search", "doubao-chat"}:
         raise HTTPException(status_code=422, detail="连接测试目前只覆盖通义与豆包官方接口。")
     if not configured:
         raise HTTPException(status_code=422, detail="尚未配置对应平台密钥，未发起请求。")
     from app.monitor.adapters import build_adapter
 
-    result = build_adapter(body.platform).search("连接测试：回复一个字「好」。")
+    scope = build_connection_scope(body.platform)
+    consume(db, scope, confirmed=body.confirmed is True, token=body.confirmation_token)
+    db.commit()
+    adapter = FakeSearchAdapter(body.platform) if settings.monitor_fake_adapters else build_adapter(body.platform)
+    result = adapter.search("连接测试：回复一个字「好」。")
     payload["live"] = True
     payload["called"] = True
     payload["ok"] = result.status == "succeeded"
@@ -301,6 +324,9 @@ class GenerateIn(BaseModel):
     family: str = "organic"
     replace: bool = False
     source: str = "auto"
+    preview: bool = False
+    confirmed: StrictBool = False
+    confirmation_token: str | None = None
 
 
 def _question_out(row: MonitorQuestion) -> dict:
@@ -473,14 +499,12 @@ def _persist_drafts(
 
 
 @router.post("/questions/generate")
-def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
+def generate(body: GenerateIn, db: Session = Depends(get_db)):
     merchant = db.get(Merchant, str(body.merchant_id))
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
-    if body.source == "llm":
-        raise HTTPException(status_code=409, detail="未确认的模型扩展不会发起调用。默认只根据已确认知识或人工依据离线生成。")
     task_id = str(body.task_id) if body.task_id else None
-    if body.replace:
+    if body.replace and body.source not in {"llm", "llm_extension"}:
         statement = delete(MonitorQuestion).where(
             MonitorQuestion.merchant_id == merchant.id,
             MonitorQuestion.bank_status == "draft",
@@ -498,14 +522,40 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
     family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
     llm_rows = None
     source = "knowledge" if materials.review == "confirmed_kb" else "human"
-    if body.source == "llm_extension":
-        if not settings.monitor_llm_extension:
+    if body.source in {"llm", "llm_extension"}:
+        scope = build_generate_scope(
+            db,
+            merchant_id=merchant.id,
+            source=body.source,
+            family=family,
+            product=product,
+            location=location,
+            audience=audience,
+            replace=body.replace,
+        )
+        if body.preview:
+            return issue(db, scope)
+        if body.source == "llm_extension" and not settings.monitor_llm_extension:
             raise HTTPException(status_code=409, detail="模型扩展未开启。设置 MONITOR_LLM_EXTENSION=1 后才可调用。")
-        confirmed = load_confirmed_version(db, merchant.id)
-        if confirmed is None:
+        if body.source == "llm_extension" and load_confirmed_version(db, merchant.id) is None:
             raise HTTPException(status_code=409, detail="模型扩展需要先有已确认题库版本。")
+        if body.confirmed is not True:
+            raise HTTPException(status_code=409, detail="未确认的模型扩展不会发起调用。默认只根据已确认知识或人工依据离线生成。")
+        consume(db, scope, confirmed=body.confirmed is True, token=body.confirmation_token)
+        db.commit()
+        if body.replace:
+            statement = delete(MonitorQuestion).where(
+                MonitorQuestion.merchant_id == merchant.id,
+                MonitorQuestion.bank_status == "draft",
+            )
+            if task_id:
+                statement = statement.where(MonitorQuestion.task_id == task_id)
+            db.execute(statement)
+            db.commit()
+            existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+            existing_texts = [row.text for row in existing]
         llm_rows = llm_organic(merchant, {"products": materials.product_classes}, location, audience, product)
-        source = "llm_extension"
+        source = body.source
     if family == "organic" and not product and not location and not materials.competitors and not materials.scenes:
         version = open_draft_version(db, merchant, source=source, refuse_reason="依据不足：需要已确认品类、地点、场景或竞品，或由人工填写。")
         db.commit()
@@ -634,12 +684,58 @@ class BatchIn(BaseModel):
     merchant_id: UUID
     task_id: UUID | None = None
     question_ids: list[UUID] = Field(default_factory=list)
+    version_id: UUID | None = None
     platforms: list[str] = Field(default_factory=list)
     experiment_id: UUID | None = None
     include_offline_control: bool = False
+    repeats: int = Field(default=1, ge=1, le=5)
+    trial: bool = False
     start: bool = True
     concurrency_mode: str = "adaptive"
     concurrency_target: int = DEFAULT_TARGET
+    preview: bool = False
+    confirmed: StrictBool = False
+    confirmation_token: str | None = None
+
+
+class EstimateIn(BatchIn):
+    batch_id: UUID | None = None
+    action: str = "batch_start"
+    platform: str | None = None
+
+
+class PaidConfirmIn(BaseModel):
+    preview: bool = False
+    confirmed: StrictBool = False
+    confirmation_token: str | None = None
+
+
+def _scope_from_estimate(body: EstimateIn, db: Session) -> dict:
+    action = (body.action or "batch_start").strip()
+    if action == "connection_test":
+        if not body.platform:
+            raise HTTPException(status_code=422, detail="请指定平台。")
+        return build_connection_scope(body.platform)
+    if action == "batch_retry":
+        if body.batch_id is None:
+            raise HTTPException(status_code=422, detail="请指定批次。")
+        return build_retry_scope(db, str(body.batch_id))
+    if action == "batch_run":
+        if body.batch_id is None:
+            raise HTTPException(status_code=422, detail="请指定批次。")
+        return build_run_scope(db, str(body.batch_id))
+    return build_batch_scope(
+        db,
+        action="batch_start",
+        merchant_id=str(body.merchant_id),
+        question_ids=[str(item) for item in body.question_ids],
+        platforms=body.platforms,
+        version_id=str(body.version_id) if body.version_id else None,
+        repeats=body.repeats,
+        trial=body.trial,
+        include_offline_control=body.include_offline_control,
+        batch_id=str(body.batch_id) if body.batch_id else None,
+    )
 
 
 def _run_out(run: MonitorRun) -> dict:
@@ -761,39 +857,35 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
     task = _load_task(str(body.task_id), db) if body.task_id else None
-    if body.question_ids:
-        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.id.in_([str(item) for item in body.question_ids]))))
-    elif task is not None:
-        questions = list(task.questions) or [
-            MonitorQuestion(merchant_id=merchant.id, task_id=task.id, question_type="industry_rec", text=prompt.prompt_text, sort_order=i)
-            for i, prompt in enumerate(task.prompts)
-        ]
-        if task.questions:
-            questions = list(task.questions)
-        else:
-            for item in questions:
-                db.add(item)
-            db.flush()
-    else:
-        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     platforms = body.platforms or ([item.platform_name for item in task.platforms] if task else [])
-    live, control, error = admit_platforms(platforms, include_offline_control=body.include_offline_control)
-    if error:
-        raise HTTPException(status_code=422, detail=error)
-    admitted = live + control
-    if not questions or not admitted:
-        raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。未配置或未实现的适配器不能进入监测队列。")
-    cost = estimate_runs(admitted, len(questions))
-    if cost["runs"] > settings.monitor_max_runs_per_batch:
+    scope = build_batch_scope(
+        db,
+        action="batch_start",
+        merchant_id=merchant.id,
+        question_ids=[str(item) for item in body.question_ids],
+        platforms=platforms,
+        version_id=str(body.version_id) if body.version_id else None,
+        repeats=body.repeats,
+        trial=body.trial,
+        include_offline_control=body.include_offline_control,
+    )
+    if body.preview:
+        return issue(db, scope)
+    if body.start and scope["live_platforms"]:
+        consume(db, scope, confirmed=body.confirmed is True, token=body.confirmation_token)
+        db.commit()
+    if scope["runs"] > settings.monitor_max_runs_per_batch:
         raise HTTPException(
             status_code=422,
-            detail=f"本批 {cost['runs']} 次调用超过上限（{settings.monitor_max_runs_per_batch} 次）。请减少问题或平台。",
+            detail=f"本批 {scope['runs']} 次调用超过上限（{settings.monitor_max_runs_per_batch} 次）。请减少问题、重复次数或平台。",
         )
-    if cost["estimated_cny"] > settings.monitor_budget_cny:
+    if scope.get("estimated_cny") is not None and scope["estimated_cny"] > settings.monitor_budget_cny:
         raise HTTPException(
             status_code=422,
-            detail=f"预估 {cost['estimated_cny']} 元超过预算上限（{settings.monitor_budget_cny} 元）。未发起调用。",
+            detail=f"预估 {scope['estimated_cny']} 元超过预算上限（{settings.monitor_budget_cny} 元）。未发起调用。",
         )
+    questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.id.in_(scope["question_ids"]))))
+    admitted = scope["platforms"]
     experiment_id = str(body.experiment_id) if body.experiment_id else None
     mode = "fixed" if body.concurrency_mode == "fixed" else "adaptive"
     target = clamp_target(body.concurrency_target)
@@ -806,10 +898,17 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
         experiment_id=experiment_id,
         concurrency_mode=mode,
         concurrency_target=target,
+        repeats=scope["repeats"],
+        confirmation_scope=scope,
     )
+    cost = estimate_runs(scope["live_platforms"] + [p for p in scope["platforms"] if p not in scope["live_platforms"]], len(questions))
+    cost["runs"] = scope["runs"]
+    cost["estimated_cny"] = scope.get("estimated_cny")
     cost["saved"] = True
-    cost["offline_control"] = control
-    cost["live"] = live
+    cost["offline_control"] = [p for p in scope["platforms"] if p not in scope["live_platforms"]]
+    cost["live"] = scope["live_platforms"]
+    cost["confirmation_scope"] = scope
+    cost["trial"] = scope["trial"]
     stored = db.get(MonitorBatch, batch.id)
     if stored is not None:
         stored.cost = cost
@@ -821,36 +920,47 @@ def start_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/batches/estimate")
-def estimate_batch(body: BatchIn, db: Session = Depends(get_db)) -> dict:
-    merchant = db.get(Merchant, str(body.merchant_id))
-    if merchant is None:
-        raise HTTPException(status_code=404, detail="商家不存在。")
-    if body.question_ids:
-        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.id.in_([str(item) for item in body.question_ids]))))
-    else:
-        questions = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
-    live, control, error = admit_platforms(body.platforms, include_offline_control=body.include_offline_control)
-    if error:
-        raise HTTPException(status_code=422, detail=error)
-    admitted = live + control
-    if not questions or not admitted:
-        raise HTTPException(status_code=422, detail="请选择问题和已连接的平台。")
-    cost = estimate_runs(admitted, len(questions))
-    cost["live"] = live
-    cost["offline_control"] = control
-    cost["question_count"] = len(questions)
-    cost["over_budget"] = cost["estimated_cny"] > settings.monitor_budget_cny
-    cost["over_runs"] = cost["runs"] > settings.monitor_max_runs_per_batch
-    return cost
+def estimate_batch(body: EstimateIn, db: Session = Depends(get_db)) -> dict:
+    scope = _scope_from_estimate(body, db)
+    if body.preview:
+        return issue(db, scope)
+    payload = {
+        "runs": scope["runs"],
+        "estimated_cny": scope.get("estimated_cny"),
+        "cost_unknown": scope.get("cost_unknown", False),
+        "budget_cny": settings.monitor_budget_cny,
+        "max_runs": settings.monitor_max_runs_per_batch,
+        "question_count": scope.get("question_count", 0),
+        "repeats": scope.get("repeats", 1),
+        "over_budget": bool(scope.get("estimated_cny") is not None and scope["estimated_cny"] > settings.monitor_budget_cny),
+        "over_runs": scope["runs"] > settings.monitor_max_runs_per_batch,
+        "note": scope.get("cost_note", ""),
+        "live": scope.get("live_platforms", []),
+        "offline_control": [p for p in scope.get("platforms", []) if p not in scope.get("live_platforms", [])],
+        "merchant_name": scope.get("merchant_name"),
+        "version_label": scope.get("version_label"),
+        "web_search_enabled": scope.get("web_search_enabled"),
+        "trial": scope.get("trial", False),
+        "version_id": scope.get("version_id"),
+        "bank_version_id": scope.get("bank_version_id"),
+    }
+    return payload
 
 
 @router.post("/batches/{batch_id}/run")
-def run_saved_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+def run_saved_batch(batch_id: str, body: PaidConfirmIn | None = None, db: Session = Depends(get_db)) -> dict:
+    body = body or PaidConfirmIn()
     batch = db.get(MonitorBatch, batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="批次不存在。")
     if batch.status not in {"queued", "cancelled", "failed"}:
         raise HTTPException(status_code=409, detail="当前批次不能开始运行。")
+    scope = build_run_scope(db, batch_id)
+    if body.preview:
+        return issue(db, scope)
+    if scope.get("live_platforms"):
+        consume(db, scope, confirmed=body.confirmed is True, token=body.confirmation_token)
+        db.commit()
     spawn_batch(batch.id)
     return _batch_out(batch, merchant_name=_merchant_name(db, batch.merchant_id))
 
@@ -904,10 +1014,17 @@ def cancel_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/batches/{batch_id}/retry")
-def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
+def retry_batch(batch_id: str, body: PaidConfirmIn | None = None, db: Session = Depends(get_db)) -> dict:
+    body = body or PaidConfirmIn()
     batch = db.get(MonitorBatch, batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="批次不存在。")
+    scope = build_retry_scope(db, batch_id)
+    if body.preview:
+        return issue(db, scope)
+    if scope.get("live_platforms"):
+        consume(db, scope, confirmed=body.confirmed is True, token=body.confirmation_token)
+        db.commit()
     runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
     reset = 0
     for run in runs:
@@ -919,7 +1036,8 @@ def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
         run.error_code = ""
         run.request_id = ""
         run.http_status = None
-        run.evidence = {}
+        evidence = run.evidence or {}
+        run.evidence = {key: evidence[key] for key in ("family", "eval_kind", "question_snapshot") if key in evidence}
         reset += 1
     if reset == 0:
         raise HTTPException(status_code=409, detail="没有失败项可重试。成功结果不会重新调用。")
@@ -933,6 +1051,28 @@ def retry_batch(batch_id: str, db: Session = Depends(get_db)) -> dict:
     payload = _batch_out(batch, merchant_name=_merchant_name(db, batch.merchant_id))
     payload["retried"] = reset
     return payload
+
+
+@router.get("/batches/{batch_id}/reuse")
+def batch_reuse_hint(batch_id: str, db: Session = Depends(get_db)) -> dict:
+    batch = db.get(MonitorBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id)))
+    succeeded = sum(1 for item in runs if item.status == "succeeded")
+    scope = (batch.cost or {}).get("confirmation_scope") or {}
+    return {
+        "batch_id": batch_id,
+        "merchant_id": batch.merchant_id,
+        "succeeded_runs": succeeded,
+        "total_runs": len(runs),
+        "view_only": True,
+        "counts_as_new_sample": False,
+        "note": "查看或导出本批历史结果不产生新监测，也不会计入新的独立实验样本。只有确认并执行 run/retry 才会发起新的付费调用。",
+        "version_label": scope.get("version_label"),
+        "version_id": scope.get("version_id") or batch.bank_version_id,
+        "confirmation_scope": scope,
+    }
 
 
 @router.get("/runs")

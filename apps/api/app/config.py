@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     monitor_concurrency_default: int = Field(default=8, validation_alias=AliasChoices("MONITOR_CONCURRENCY_DEFAULT"))
     monitor_concurrency_max: int = Field(default=16, validation_alias=AliasChoices("MONITOR_CONCURRENCY_MAX"))
     monitor_llm_extension: bool = Field(default=False, validation_alias=AliasChoices("MONITOR_LLM_EXTENSION"))
+    monitor_fake_adapters: bool = Field(default=False, validation_alias=AliasChoices("MONITOR_FAKE_ADAPTERS"))
 
     model_config = SettingsConfigDict(env_file=str(API_ROOT / ".env"), extra="ignore")
 

@@ -277,6 +277,34 @@ class MonitorRun(Base):
     batch: Mapped[MonitorBatch] = relationship(back_populates="runs")
 
 
+class MonitorHistoryLink(Base):
+    __tablename__ = "monitor_history_links"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="uq_monitor_history_links_run"),
+        CheckConstraint(
+            "reliability in ('preview', 'same_text', 'unmatched', 'conflict', 'confirmed', 'rolled_back')",
+            name="ck_monitor_history_links_reliability",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("monitor_runs.id", ondelete="CASCADE"), nullable=False)
+    batch_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_batches.id", ondelete="SET NULL"), nullable=True, index=True)
+    question_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_questions.id", ondelete="SET NULL"), nullable=True, index=True)
+    reliability: Mapped[str] = mapped_column(String(20), nullable=False, server_default="unmatched", index=True)
+    match_kind: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    prompt_text: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    platform: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    model: Mapped[str] = mapped_column(String(80), nullable=False, server_default="")
+    reasons: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    candidate_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    audit: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rolled_back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class DiagnosisReport(Base):
     __tablename__ = "diagnosis_reports"
     __table_args__ = (

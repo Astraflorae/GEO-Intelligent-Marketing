@@ -247,10 +247,10 @@ def test_permission_error_pauses_remaining_and_retry_skips_success(monkeypatch) 
     client.post("/api/monitoring/questions/clear", params={"merchant_id": merchant_id})
     generated = client.post(
         "/api/monitoring/questions/generate",
-        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
+        json={"merchant_id": merchant_id, "location": "权限测试镇", "product": "冷萃", "include_brand": False},
     )
     ids = [row["id"] for row in generated.json()[:2]]
-    assert len(ids) == 2
+    assert len(ids) == 2, generated.text
     created = client.post(
         "/api/monitoring/batches",
         json={"merchant_id": merchant_id, "question_ids": ids, "platforms": ["qwen-web-search"], "start": False},
@@ -290,7 +290,12 @@ def test_permission_error_pauses_remaining_and_retry_skips_success(monkeypatch) 
     assert all("离线对照" not in (row["web_search_label"] or "") for row in body["runs"])
     assert body["metrics"]["web"]["valid_n"] == 0
     assert body["metrics"]["web"]["failed_n"] == 2
-    retried = client.post(f"/api/monitoring/batches/{batch_id}/retry")
+    retry_preview = client.post(f"/api/monitoring/batches/{batch_id}/retry", json={"preview": True})
+    assert retry_preview.status_code == 200, retry_preview.text
+    retried = client.post(
+        f"/api/monitoring/batches/{batch_id}/retry",
+        json={"confirmed": True, "confirmation_token": retry_preview.json()["confirmation_token"]},
+    )
     assert retried.status_code == 200
     assert retried.json()["retried"] == 2
 
