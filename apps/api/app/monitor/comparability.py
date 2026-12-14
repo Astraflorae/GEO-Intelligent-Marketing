@@ -30,7 +30,15 @@ def _web_mode(row: dict) -> str:
 def fingerprint(runs: Iterable[dict]) -> dict:
     rows = [row for row in runs if isinstance(row, dict)]
     prompts = tuple(sorted({_text(row) for row in rows if _text(row)}))
-    question_ids = tuple(sorted({str(row.get("question_id") or "") for row in rows if row.get("question_id")}))
+    question_ids = tuple(
+        sorted(
+            {
+                str(row.get("official_question_id") or row.get("question_id") or "")
+                for row in rows
+                if row.get("official_question_id") or row.get("question_id")
+            }
+        )
+    )
     platforms = tuple(sorted({_platform_model(row) for row in rows if row.get("platform")}))
     merchants = tuple(sorted({str(row.get("merchant_id") or "") for row in rows if row.get("merchant_id")}))
     versions = tuple(sorted({_scoring(row) for row in rows}))

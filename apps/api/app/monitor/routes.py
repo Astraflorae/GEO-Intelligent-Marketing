@@ -17,6 +17,7 @@ from app.db import get_db
 from app.models import (
     BrandAlias,
     Merchant,
+    MonitorBankVersion,
     MonitorBatch,
     MonitorExperiment,
     MonitorQuestion,
@@ -32,6 +33,20 @@ from app.monitor.dashscope import dashscope_settings, mask_key as mask_dashscope
 from app.monitor.errors import OUTCOME_LABEL, run_outcome, web_search_label
 from app.monitor.limits import DEFAULT_TARGET, clamp_target
 from app.monitor.comparability import report as comparability_report
+from app.monitor.bank import (
+    collect_materials,
+    confirmed_question_ids,
+    freeze_snapshot,
+    industry_fit,
+    infer_eval_kind,
+    load_confirmed_version,
+    open_draft_version,
+    question_snapshot,
+    similar_against,
+    version_out,
+)
+from app.monitor.evals import summarize_eval_kinds
+from app.monitor.history_links import annotate_run_dicts
 from app.monitor.metrics import chart_payload, paired_compare, summarize
 from app.monitor.questions import (
     contains_placeholder,
@@ -272,6 +287,8 @@ class QuestionIn(BaseModel):
     product: str = ""
     location: str = ""
     version: int = 1
+    eval_kind: str = ""
+    rationale: str = ""
 
 
 class GenerateIn(BaseModel):
@@ -287,6 +304,7 @@ class GenerateIn(BaseModel):
 
 
 def _question_out(row: MonitorQuestion) -> dict:
+    snap = question_snapshot(row)
     return {
         "id": row.id,
         "merchant_id": row.merchant_id,
@@ -301,17 +319,37 @@ def _question_out(row: MonitorQuestion) -> dict:
         "sort_order": row.sort_order,
         "intent_p": row.intent_p or "",
         "intent_q": row.intent_q or "",
+        "eval_kind": snap["eval_kind"],
+        "family": snap["family"],
+        "bank_status": getattr(row, "bank_status", "") or "legacy",
+        "bank_version_id": getattr(row, "bank_version_id", None),
+        "rationale": getattr(row, "rationale", "") or "",
+        "evidence": getattr(row, "evidence", None) or {},
+        "similar_warning": getattr(row, "similar_warning", None) or [],
+        "industry_fit": getattr(row, "industry_fit", "") or "",
+        "confirmed_at": row.confirmed_at.isoformat() if getattr(row, "confirmed_at", None) else "",
         "created_at": row.created_at.isoformat() if row.created_at else "",
+        "snapshot": snap,
     }
 
 
 @router.get("/questions")
-def list_questions(merchant_id: str = "", task_id: str = "", db: Session = Depends(get_db)) -> list[dict]:
+def list_questions(
+    merchant_id: str = "",
+    task_id: str = "",
+    bank_version_id: str = "",
+    bank_status: str = "",
+    db: Session = Depends(get_db),
+) -> list[dict]:
     statement = select(MonitorQuestion).order_by(MonitorQuestion.sort_order, MonitorQuestion.created_at)
     if merchant_id:
         statement = statement.where(MonitorQuestion.merchant_id == merchant_id)
     if task_id:
         statement = statement.where(MonitorQuestion.task_id == task_id)
+    if bank_version_id:
+        statement = statement.where(MonitorQuestion.bank_version_id == bank_version_id)
+    if bank_status:
+        statement = statement.where(MonitorQuestion.bank_status == bank_status)
     return [_question_out(row) for row in db.scalars(statement)]
 
 
@@ -329,6 +367,10 @@ def create_question(body: QuestionIn, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=422, detail="问题里不要写入「未填写」或「主力产品」这类占位词。")
     if not body.include_brand_name and merchant.name and merchant.name in text and body.question_type != "brand":
         raise HTTPException(status_code=422, detail="自然问句不应包含商家名。品牌直问请单独生成。")
+    eval_kind = body.eval_kind if body.eval_kind in {"organic", "compare", "brand_fact", "reputation"} else infer_eval_kind(
+        body.question_type, body.include_brand_name, text
+    )
+    draft = open_draft_version(db, merchant, source="human")
     question = MonitorQuestion(
         merchant_id=str(body.merchant_id),
         task_id=str(body.task_id) if body.task_id else None,
@@ -339,6 +381,11 @@ def create_question(body: QuestionIn, db: Session = Depends(get_db)) -> dict:
         product=body.product.strip(),
         location=body.location.strip(),
         version=body.version,
+        eval_kind=eval_kind,
+        bank_status="draft",
+        bank_version_id=draft.id,
+        rationale=body.rationale.strip() or "人工录入。",
+        industry_fit=industry_fit(merchant.industry, body.product, body.location),
     )
     db.add(question)
     db.commit()
@@ -351,6 +398,8 @@ def update_question(question_id: str, body: QuestionIn, db: Session = Depends(ge
     question = db.get(MonitorQuestion, question_id)
     if question is None:
         raise HTTPException(status_code=404, detail="问题不存在。")
+    if getattr(question, "bank_status", "") == "confirmed":
+        raise HTTPException(status_code=409, detail="已确认题目不能直接改。请生成新草稿版本。")
     question.question_type = body.question_type
     question.text = body.text.strip()
     question.include_brand_name = body.include_brand_name
@@ -359,6 +408,11 @@ def update_question(question_id: str, body: QuestionIn, db: Session = Depends(ge
     question.location = body.location.strip()
     question.version = body.version
     question.task_id = str(body.task_id) if body.task_id else None
+    question.eval_kind = body.eval_kind if body.eval_kind in {"organic", "compare", "brand_fact", "reputation"} else infer_eval_kind(
+        body.question_type, body.include_brand_name, question.text
+    )
+    if body.rationale.strip():
+        question.rationale = body.rationale.strip()
     db.commit()
     db.refresh(question)
     return _question_out(question)
@@ -369,28 +423,47 @@ def delete_question(question_id: str, db: Session = Depends(get_db)) -> Response
     question = db.get(MonitorQuestion, question_id)
     if question is None:
         raise HTTPException(status_code=404, detail="问题不存在。")
+    if getattr(question, "bank_status", "") == "confirmed":
+        raise HTTPException(status_code=409, detail="已确认题目不能删除。请归档版本。")
     db.delete(question)
     db.commit()
     return Response(status_code=204)
 
 
-def _persist_drafts(db: Session, merchant: Merchant, task_id: str | None, drafts: list[dict], existing_texts: list[str]) -> list[MonitorQuestion]:
+def _persist_drafts(
+    db: Session,
+    merchant: Merchant,
+    task_id: str | None,
+    drafts: list[dict],
+    existing_texts: list[str],
+    version: MonitorBankVersion,
+) -> list[MonitorQuestion]:
     created: list[MonitorQuestion] = []
     unique = dedupe(drafts, existing_texts)
     for draft in unique:
         text = str(draft["text"])
         if contains_placeholder(text):
             continue
+        include = bool(draft["include_brand_name"])
+        qtype = str(draft["question_type"])
+        similar = similar_against(text, existing_texts)
         question = MonitorQuestion(
             merchant_id=merchant.id,
             task_id=task_id,
-            question_type=str(draft["question_type"]),
+            question_type=qtype,
             text=text,
-            include_brand_name=bool(draft["include_brand_name"]),
+            include_brand_name=include,
             audience=str(draft.get("audience") or ""),
             product=str(draft.get("product") or ""),
             location=str(draft.get("location") or ""),
             sort_order=int(draft.get("sort_order") or 0),
+            eval_kind=str(draft.get("eval_kind") or infer_eval_kind(qtype, include, text)),
+            bank_status="draft",
+            bank_version_id=version.id,
+            rationale=str(draft.get("rationale") or ""),
+            evidence=draft.get("evidence") if isinstance(draft.get("evidence"), dict) else {"item_ids": []},
+            similar_warning=similar,
+            industry_fit=industry_fit(merchant.industry, str(draft.get("product") or ""), str(draft.get("location") or "")),
         )
         db.add(question)
         created.append(question)
@@ -404,22 +477,39 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
     merchant = db.get(Merchant, str(body.merchant_id))
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
+    if body.source == "llm":
+        raise HTTPException(status_code=409, detail="未确认的模型扩展不会发起调用。默认只根据已确认知识或人工依据离线生成。")
     task_id = str(body.task_id) if body.task_id else None
     if body.replace:
-        statement = delete(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)
+        statement = delete(MonitorQuestion).where(
+            MonitorQuestion.merchant_id == merchant.id,
+            MonitorQuestion.bank_status == "draft",
+        )
         if task_id:
             statement = statement.where(MonitorQuestion.task_id == task_id)
         db.execute(statement)
         db.commit()
     existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     existing_texts = [row.text for row in existing]
-    location = usable(body.location) or usable(merchant.city)
+    materials = collect_materials(db, merchant)
+    location = usable(body.location) or usable(materials.city) or usable(merchant.city)
     audience = usable(body.audience)
-    product = usable(body.product)
+    product = usable(body.product) or (materials.product_classes[0] if materials.product_classes else "")
     family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
     llm_rows = None
-    if family == "organic" and body.source == "llm":
-        llm_rows = llm_organic(merchant, {}, location, audience, product)
+    source = "knowledge" if materials.review == "confirmed_kb" else "human"
+    if body.source == "llm_extension":
+        if not settings.monitor_llm_extension:
+            raise HTTPException(status_code=409, detail="模型扩展未开启。设置 MONITOR_LLM_EXTENSION=1 后才可调用。")
+        confirmed = load_confirmed_version(db, merchant.id)
+        if confirmed is None:
+            raise HTTPException(status_code=409, detail="模型扩展需要先有已确认题库版本。")
+        llm_rows = llm_organic(merchant, {"products": materials.product_classes}, location, audience, product)
+        source = "llm_extension"
+    if family == "organic" and not product and not location and not materials.competitors and not materials.scenes:
+        version = open_draft_version(db, merchant, source=source, refuse_reason="依据不足：需要已确认品类、地点、场景或竞品，或由人工填写。")
+        db.commit()
+        raise HTTPException(status_code=422, detail=version.refuse_reason)
     drafts = generate_questions(
         industry=merchant.industry,
         location=location,
@@ -428,22 +518,83 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)) -> list[dict]:
         brand=merchant.name,
         include_brand=family == "brand_direct",
         family=family,
-        kb_products=[],
+        kb_products=materials.product_classes,
         llm_rows=llm_rows,
         existing=existing_texts,
+        competitors=materials.competitors,
+        scenes=materials.scenes,
+        item_ids=materials.item_ids,
     )
-    created = _persist_drafts(db, merchant, task_id, drafts, existing_texts)
+    if not drafts:
+        return []
+    version = open_draft_version(db, merchant, source=source)
+    created = _persist_drafts(db, merchant, task_id, drafts, existing_texts, version)
     return [_question_out(row) for row in created]
 
 
 @router.post("/questions/clear")
 def clear_questions(merchant_id: str, task_id: str = "", db: Session = Depends(get_db)) -> dict:
-    statement = delete(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant_id)
+    statement = delete(MonitorQuestion).where(
+        MonitorQuestion.merchant_id == merchant_id,
+        MonitorQuestion.bank_status == "draft",
+    )
     if task_id:
         statement = statement.where(MonitorQuestion.task_id == task_id)
     result = db.execute(statement)
     db.commit()
     return {"deleted": result.rowcount or 0}
+
+
+@router.get("/bank-versions")
+def list_bank_versions(merchant_id: str, status: str = "", db: Session = Depends(get_db)) -> list[dict]:
+    statement = select(MonitorBankVersion).where(MonitorBankVersion.merchant_id == merchant_id).order_by(MonitorBankVersion.version_number.desc())
+    if status:
+        statement = statement.where(MonitorBankVersion.status == status)
+    rows = list(db.scalars(statement).all())
+    return [version_out(row) for row in rows]
+
+
+@router.get("/bank-versions/{version_id}")
+def get_bank_version(version_id: str, db: Session = Depends(get_db)) -> dict:
+    version = db.get(MonitorBankVersion, version_id)
+    if version is None:
+        raise HTTPException(status_code=404, detail="题库版本不存在。")
+    questions = list(
+        db.scalars(
+            select(MonitorQuestion)
+            .where(MonitorQuestion.bank_version_id == version.id)
+            .order_by(MonitorQuestion.sort_order)
+        ).all()
+    )
+    return version_out(version, questions)
+
+
+@router.post("/bank-versions/{version_id}/confirm")
+def confirm_bank_version(version_id: str, db: Session = Depends(get_db)) -> dict:
+    version = db.get(MonitorBankVersion, version_id)
+    if version is None:
+        raise HTTPException(status_code=404, detail="题库版本不存在。")
+    if version.status == "confirmed":
+        return version_out(version)
+    questions = list(
+        db.scalars(
+            select(MonitorQuestion)
+            .where(MonitorQuestion.bank_version_id == version.id, MonitorQuestion.bank_status == "draft")
+            .order_by(MonitorQuestion.sort_order)
+        ).all()
+    )
+    if not questions:
+        raise HTTPException(status_code=422, detail="没有可确认的草稿题目。")
+    now = datetime.now(timezone.utc)
+    version.status = "confirmed"
+    version.confirmed_at = now
+    for row in questions:
+        row.bank_status = "confirmed"
+        row.confirmed_at = now
+    version.snapshot = freeze_snapshot(version, questions)
+    db.commit()
+    db.refresh(version)
+    return version_out(version, questions)
 
 
 class AliasIn(BaseModel):
@@ -553,6 +704,9 @@ def _run_out(run: MonitorRun) -> dict:
         "competitor_recommend": evidence.get("competitor_recommend"),
         "official_cite": evidence.get("official_cite"),
         "family": evidence.get("family"),
+        "eval_kind": evidence.get("eval_kind") or (evidence.get("question_snapshot") or {}).get("eval_kind"),
+        "question_snapshot": evidence.get("question_snapshot") or {},
+        "official_question_id": run.question_id,
         "timing": evidence.get("timing") or {},
         "scoring_version": evidence.get("scoring_version"),
         "brands": evidence.get("brands") or [],
@@ -590,6 +744,8 @@ def _batch_out(batch: MonitorBatch, merchant_name: str = "") -> dict:
         "error_message": batch.error_message,
         "cancel_warning": runtime.get("cancel_billing_warning") or "",
         "cost": batch.cost or {},
+        "bank_version_id": getattr(batch, "bank_version_id", None),
+        "question_snapshot": getattr(batch, "question_snapshot", None) or {},
         "status_label": {"queued": "排队中", "running": "运行中", "completed": "已完成", "cancelled": "已取消", "failed": "失败"}.get(
             batch.status, batch.status
         ),
@@ -812,6 +968,7 @@ def _filter_runs(
         except ValueError:
             pass
     rows = [_run_out(row) for row in db.scalars(statement).all()]
+    annotate_run_dicts(db, rows)
     if family:
         rows = [row for row in rows if row.get("family") == family]
     return rows
@@ -827,6 +984,7 @@ def metrics(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
         "valid_n_note": "valid_n 仅 succeeded 且 web_search=true",
     }
     payload = summarize(runs, scope=scope)
+    payload["eval_kinds"] = summarize_eval_kinds(runs)
     payload["empty"] = payload.get("empty", payload["valid_n"] == 0)
     payload["label"] = "历史累计监测"
     return payload
@@ -843,6 +1001,7 @@ def charts(
 ) -> dict:
     runs = _filter_runs(db, merchant_id=merchant_id, batch_id=batch_id, platform=platform, family=family, since=since)
     payload = chart_payload(runs, merchant_scoped=bool(merchant_id))
+    payload["eval_kinds"] = summarize_eval_kinds(runs)
     payload["scope"] = {
         "label": "历史累计监测" if not batch_id else "指定批次",
         "merchant_id": merchant_id or None,
@@ -874,6 +1033,7 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
         latest_row = db.get(MonitorBatch, batches[0]["id"])
         if latest_row is not None and (not merchant_id or latest_row.merchant_id == merchant_id):
             latest_runs = [_run_out(row) for row in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == latest_row.id))]
+            annotate_run_dicts(db, latest_runs)
             latest_metrics = summarize(
                 latest_runs,
                 scope={
@@ -883,6 +1043,7 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
                     "merchant_scope": "single",
                 },
             )
+            latest_metrics["eval_kinds"] = summarize_eval_kinds(latest_runs)
             latest = {
                 **_batch_out(latest_row, merchant_name=_merchant_name(db, latest_row.merchant_id)),
                 "runs": latest_runs,
@@ -890,6 +1051,11 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
             }
     scoped_runs = _filter_runs(db, merchant_id=merchant_id)
     comparability = comparability_report(scoped_runs, merchant_scoped=bool(merchant_id))
+    confirmed = None
+    if merchant_id:
+        version = load_confirmed_version(db, merchant_id)
+        if version is not None:
+            confirmed = version_out(version)
     return {
         "metrics": metrics_body,
         "historical": {"label": "历史累计监测", "metrics": metrics_body, "valid_n": metrics_body.get("valid_n")},
@@ -897,6 +1063,8 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
         "batches": batches,
         "platforms": describe_platforms(),
         "comparability": comparability,
+        "confirmed_bank": confirmed,
+        "confirmed_question_ids": confirmed_question_ids(db, merchant_id) if merchant_id else [],
     }
 
 

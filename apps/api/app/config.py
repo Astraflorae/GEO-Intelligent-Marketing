@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     monitor_budget_cny: float = Field(default=5.0, validation_alias=AliasChoices("MONITOR_BUDGET_CNY"))
     monitor_concurrency_default: int = Field(default=8, validation_alias=AliasChoices("MONITOR_CONCURRENCY_DEFAULT"))
     monitor_concurrency_max: int = Field(default=16, validation_alias=AliasChoices("MONITOR_CONCURRENCY_MAX"))
+    monitor_llm_extension: bool = Field(default=False, validation_alias=AliasChoices("MONITOR_LLM_EXTENSION"))
 
     model_config = SettingsConfigDict(env_file=str(API_ROOT / ".env"), extra="ignore")
 

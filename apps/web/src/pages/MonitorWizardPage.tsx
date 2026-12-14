@@ -1,23 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
-  cancelBatch,
   clearQuestions,
+  confirmBankVersion,
   deleteQuestion,
-  estimateBatch,
   generateQuestions,
-  getBatch,
+  listBankVersions,
   listPlatforms,
   listQuestions,
-  retryBatch,
-  runBatch,
-  startBatch,
   updateQuestion,
-  type MonitorBatch,
+  type BankVersion,
   type MonitorQuestion,
   type MonitoringPlatform,
 } from "../api/monitoring";
-import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
+import { MonitorExecution } from "../components/MonitorExecution";
 import { WIZARD_STEPS } from "../monitor/display";
 import { useMerchant } from "../store";
 
@@ -28,6 +24,13 @@ const TYPE_LABEL: Record<string, string> = {
   product_rec: "产品推荐",
   competitor: "竞品",
   decision: "决策",
+};
+
+const KIND_LABEL: Record<string, string> = {
+  organic: "自然问",
+  compare: "对比",
+  brand_fact: "品牌事实",
+  reputation: "口碑",
 };
 
 export function MonitorWizardPage() {
@@ -44,13 +47,19 @@ export function MonitorWizardPage() {
   const [draftText, setDraftText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [estimate, setEstimate] = useState<{ estimated_cny: number; runs: number; note: string; over_budget?: boolean; over_runs?: boolean } | null>(null);
-  const [active, setActive] = useState<MonitorBatch | null>(null);
   const [concurrency, setConcurrency] = useState("auto");
+  const [draftVersion, setDraftVersion] = useState<BankVersion | null>(null);
+  const [confirmed, setConfirmed] = useState<BankVersion | null>(null);
 
   function reloadQuestions() {
     if (!merchantId) return;
     listQuestions({ merchantId }).then(setQuestions).catch(() => setQuestions([]));
+    listBankVersions(merchantId, "draft")
+      .then((rows) => setDraftVersion(rows[0] ?? null))
+      .catch(() => setDraftVersion(null));
+    listBankVersions(merchantId, "confirmed")
+      .then((rows) => setConfirmed(rows[0] ?? null))
+      .catch(() => setConfirmed(null));
   }
 
   useEffect(() => {
@@ -66,12 +75,6 @@ export function MonitorWizardPage() {
     reloadQuestions();
   }, [merchantId]);
 
-  useEffect(() => {
-    if (!active || !["queued", "running"].includes(active.status)) return;
-    const timer = window.setInterval(() => getBatch(active.id).then(setActive), 1200);
-    return () => window.clearInterval(timer);
-  }, [active?.id, active?.status]);
-
   function generate(family: "organic" | "brand_direct", replace = false) {
     setBusy(true);
     setError("");
@@ -85,52 +88,12 @@ export function MonitorWizardPage() {
       replace,
     })
       .then(() => reloadQuestions())
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "生成失败。"))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "生成失败。依据不足时请确认知识或人工填写品类/地点。"))
       .finally(() => setBusy(false));
   }
 
-  function goCost() {
-    setBusy(true);
-    setError("");
-    estimateBatch({
-      merchant_id: merchantId,
-      question_ids: questions.map((item) => item.id),
-      platforms: chosen,
-      include_offline_control: offline,
-    })
-      .then((row) => {
-        setEstimate(row);
-        setStep(3);
-      })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "费用预估失败。"))
-      .finally(() => setBusy(false));
-  }
-
-  function begin(start: boolean) {
-    setBusy(true);
-    setError("");
-    startBatch({
-      merchant_id: merchantId,
-      question_ids: questions.map((item) => item.id),
-      platforms: chosen,
-      include_offline_control: offline,
-      start,
-      concurrency_mode: concurrency === "auto" ? "adaptive" : "fixed",
-      concurrency_target: concurrency === "auto" ? 8 : Number(concurrency),
-    })
-      .then((row) => {
-        if (start) {
-          return getBatch(row.id);
-        }
-        return row;
-      })
-      .then((row) => {
-        setActive(row);
-        setStep(start ? 5 : 4);
-      })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "未能保存或开跑。"))
-      .finally(() => setBusy(false));
-  }
+  const confirmedIds = confirmed?.question_ids ?? [];
+  const versionId = confirmed?.id ?? "";
 
   return (
     <div>
@@ -138,7 +101,7 @@ export function MonitorWizardPage() {
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">NEW MONITOR</p>
           <h1 className="mt-2 text-4xl font-semibold text-ink">新建监测</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">按步骤完成：确认商家、设问题、选平台、确认费用后开始。未完成的联网任务不会显示成离线对照。</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">先按已确认知识生成并确认题库，再选平台。执行入口只接受已确认版本的题目编号。</p>
         </div>
         <Link to="/monitors" className="text-sm text-pine">
           返回结果
@@ -181,14 +144,14 @@ export function MonitorWizardPage() {
 
       {step === 1 ? (
         <section className="mt-8 rounded-[28px] bg-jade p-6">
-          <p className="text-sm text-muted">写消费者会搜的句子。只有品牌直问才写入店名。</p>
+          <p className="text-sm text-muted">按已确认知识或人工填写的品类、地点、场景生成。不会用行业标签套模板，也不会编造型号和认证。</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             <label className="text-xs text-muted">
               人群（可空）
               <input value={audience} onChange={(event) => setAudience(event.target.value)} className="mt-1 w-full border-b border-line bg-transparent py-1 text-sm text-ink outline-none" />
             </label>
             <label className="text-xs text-muted">
-              品类（可空）
+              品类（知识不足时请人工填）
               <input value={product} onChange={(event) => setProduct(event.target.value)} className="mt-1 w-full border-b border-line bg-transparent py-1 text-sm text-ink outline-none" />
             </label>
             <label className="text-xs text-muted">
@@ -204,7 +167,7 @@ export function MonitorWizardPage() {
               生成品牌直问
             </button>
             <button type="button" disabled={busy} onClick={() => generate("organic", true)} className="text-sm text-pine">
-              重新生成
+              重新生成草稿
             </button>
             <button
               type="button"
@@ -215,13 +178,17 @@ export function MonitorWizardPage() {
               }}
               className="text-sm text-muted"
             >
-              清空题库
+              清空草稿
             </button>
           </div>
           <ul className="mt-4 space-y-3">
             {questions.map((item) => (
               <li key={item.id} className="border-t border-line pt-3 text-sm">
                 <span className="text-xs text-pine">{TYPE_LABEL[item.question_type] ?? item.question_type}</span>
+                {item.eval_kind ? <span className="ml-2 text-xs text-muted">{KIND_LABEL[item.eval_kind] ?? item.eval_kind}</span> : null}
+                <span className="ml-2 text-xs text-muted">
+                  {item.bank_status === "confirmed" ? "已确认" : item.bank_status === "legacy" ? "历史" : "草稿"}
+                </span>
                 {editing === item.id ? (
                   <div className="mt-2 flex gap-2">
                     <input value={draftText} onChange={(event) => setDraftText(event.target.value)} className="w-full border-b border-line bg-transparent py-1 outline-none" />
@@ -243,28 +210,51 @@ export function MonitorWizardPage() {
                 ) : (
                   <p>{item.text}</p>
                 )}
-                <div className="mt-1 flex gap-3 text-xs text-muted">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditing(item.id);
-                      setDraftText(item.text);
-                    }}
-                  >
-                    编辑
-                  </button>
-                  <button type="button" onClick={() => deleteQuestion(item.id).then(() => reloadQuestions())}>
-                    删除
-                  </button>
-                </div>
+                {item.rationale ? <p className="mt-1 text-xs text-muted">依据：{item.rationale}</p> : null}
+                {item.similar_warning && item.similar_warning.length > 0 ? <p className="mt-1 text-xs text-[#9a5a4a]">与已有问句相近。</p> : null}
+                {item.industry_fit === "needs_review" ? <p className="mt-1 text-xs text-[#9a5a4a]">行业匹配待人工核对。</p> : null}
+                {item.bank_status !== "confirmed" ? (
+                  <div className="mt-1 flex gap-3 text-xs text-muted">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(item.id);
+                        setDraftText(item.text);
+                      }}
+                    >
+                      编辑
+                    </button>
+                    <button type="button" onClick={() => deleteQuestion(item.id).then(() => reloadQuestions())}>
+                      删除
+                    </button>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" onClick={() => setStep(0)} className="text-sm text-muted">
               上一步
             </button>
-            <button type="button" disabled={questions.length === 0} onClick={() => setStep(2)} className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-50">
+            <button
+              type="button"
+              disabled={busy || !draftVersion}
+              onClick={() => {
+                if (!draftVersion) return;
+                setBusy(true);
+                confirmBankVersion(draftVersion.id)
+                  .then((row) => {
+                    setConfirmed(row);
+                    reloadQuestions();
+                  })
+                  .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "确认失败。"))
+                  .finally(() => setBusy(false));
+              }}
+              className="rounded-full border border-ink px-4 py-2 text-sm disabled:opacity-50"
+            >
+              确认本题库
+            </button>
+            <button type="button" disabled={confirmedIds.length === 0} onClick={() => setStep(2)} className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-50">
               下一步：选择平台
             </button>
           </div>
@@ -290,24 +280,6 @@ export function MonitorWizardPage() {
             <input type="checkbox" checked={offline} onChange={(event) => setOffline(event.target.checked)} />
             同时跑离线对照（同一模型不联网，单独统计）
           </label>
-          <div className="mt-6 flex gap-3">
-            <button type="button" onClick={() => setStep(1)} className="text-sm text-muted">
-              上一步
-            </button>
-            <button type="button" disabled={busy || chosen.length === 0} onClick={goCost} className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-50">
-              下一步：确认费用
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {step === 3 ? (
-        <section className="mt-8 rounded-[28px] bg-jade p-6">
-          <p className="text-3xl font-semibold text-ink">{estimate?.estimated_cny ?? "—"} 元</p>
-          <p className="mt-2 text-sm text-muted">
-            约 {estimate?.runs ?? 0} 次调用 · {questions.length} 条问题。预估不是账单。
-          </p>
-          {estimate?.over_budget || estimate?.over_runs ? <p className="mt-3 text-sm text-[#9a5a4a]">超出上限，请减少问题或平台后再开始。</p> : null}
           <details className="mt-5 text-sm text-muted">
             <summary className="cursor-pointer text-pine">高级：并发（普通使用保持自动）</summary>
             <p className="mt-2 text-xs">自动模式从低并发爬升，稳定后最高 16。固定 1 为串行对照。不会提高调用次数或预算上限。</p>
@@ -319,69 +291,19 @@ export function MonitorWizardPage() {
               <option value="16">固定 16</option>
             </select>
           </details>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" onClick={() => setStep(2)} className="text-sm text-muted">
+          <div className="mt-6 flex gap-3">
+            <button type="button" onClick={() => setStep(1)} className="text-sm text-muted">
               上一步
             </button>
-            <button type="button" disabled={busy} onClick={() => begin(false)} className="rounded-full border border-ink px-4 py-2 text-sm disabled:opacity-50">
-              先保存批次
-            </button>
-            <button type="button" disabled={busy || estimate?.over_budget || estimate?.over_runs} onClick={() => begin(true)} className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-50">
-              确认并开始监测
+            <button type="button" disabled={chosen.length === 0 || confirmedIds.length === 0} onClick={() => setStep(3)} className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-50">
+              下一步：确认费用
             </button>
           </div>
         </section>
       ) : null}
 
-      {step === 4 && active ? (
-        <section className="mt-8 rounded-[28px] bg-ink p-6 text-[#e7f0ea]">
-          <p className="text-[11px] tracking-[0.18em] text-gold">批次已保存</p>
-          <p className="mt-3 text-sm">预估 {active.cost?.estimated_cny ?? estimate?.estimated_cny} 元。尚未运行。</p>
-          <button type="button" onClick={() => runBatch(active.id).then((row) => { setActive(row); setStep(5); })} className="mt-5 rounded-full bg-gold px-4 py-2 text-sm text-ink">
-            开始监测
-          </button>
-        </section>
-      ) : null}
-
-      {step === 5 && active ? (
-        <section className="mt-8 rounded-[28px] bg-ink p-6 text-[#e7f0ea]">
-          <p className="text-[11px] tracking-[0.18em] text-gold">报告</p>
-          <p className="mt-3 text-3xl font-semibold text-gold">{active.progress}%</p>
-          <p className="mt-1 text-xs text-[#b7c9be]">
-            {active.status_label} · {active.current_step}
-          </p>
-          <BatchLiveBar batch={active} />
-          <div className="mt-4 flex flex-wrap gap-3">
-            {active.status === "queued" ? (
-              <button type="button" onClick={() => runBatch(active.id).then(setActive)} className="text-xs text-gold">
-                开始运行
-              </button>
-            ) : null}
-            <button type="button" onClick={() => cancelBatch(active.id).then(setActive)} className="text-xs text-gold">
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                retryBatch(active.id)
-                  .then(setActive)
-                  .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "没有失败项可重试。"))
-              }
-              className="text-xs text-[#b7c9be]"
-            >
-              只重试失败项
-            </button>
-            <Link to="/monitors" className="text-xs text-[#b7c9be]">
-              回到监测首页
-            </Link>
-          </div>
-          <BatchMetrics batch={active} />
-          <ul className="mt-4 max-h-[28rem] space-y-3 overflow-auto text-xs">
-            {(active.runs ?? []).map((run) => (
-              <MonitorRunPanel key={run.id} run={run} />
-            ))}
-          </ul>
-        </section>
+      {step >= 3 ? (
+        <MonitorExecution merchantId={merchantId} versionId={versionId} questionIds={confirmedIds} platforms={chosen} includeOffline={offline} concurrency={concurrency} />
       ) : null}
     </div>
   );

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { getBatch, getCharts, getOverview, recomputeMetrics, type MonitorBatch, type MonitorCharts, type MonitorMetrics } from "../api/monitoring";
 import { useMerchant } from "../store";
 import { Skeleton, Toast } from "../components/EmptyState";
+import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel, VisibilityCard } from "../components/MonitorRunPanel";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { monitorMotion } from "../motion";
@@ -104,6 +105,8 @@ export function MonitorsPage() {
           技术调试
         </Link>
       </div>
+
+      {!loading ? <EvalKindsPanel metrics={metrics} /> : null}
 
       <section className="mt-8 grid gap-4 lg:grid-cols-2">
         {loading ? <Skeleton className="h-52" /> : <VisibilityCard title="历史累计监测" metrics={metrics} />}

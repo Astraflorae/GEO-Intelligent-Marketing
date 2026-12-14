@@ -30,6 +30,8 @@ from app.models import (
     MonitorRun,
     PagePassage,
 )
+from app.monitor.evals import summarize_eval_kinds
+from app.monitor.history_links import annotate_run_dicts, effective_question_ids
 from app.monitor.metrics import paired_compare, summarize
 from app.retrieval.hybrid import retrieve_hybrid
 
@@ -349,6 +351,9 @@ def list_questions(db: Session, merchant_id: str, tracer: Tracer | None = None) 
                 "audience": row.audience,
                 "product": row.product,
                 "location": row.location,
+                "eval_kind": getattr(row, "eval_kind", None) or ("brand_fact" if row.question_type == "brand" or row.include_brand_name else "organic"),
+                "bank_status": getattr(row, "bank_status", "") or "legacy",
+                "bank_version_id": getattr(row, "bank_version_id", None),
                 "family": "brand_direct" if row.question_type == "brand" or row.include_brand_name else "organic",
                 "scene": intent.get("scene") or "",
                 "scene_kind": intent.get("scene_kind") or "",
@@ -397,6 +402,8 @@ def _run_row(run: MonitorRun) -> dict[str, Any]:
         "competitor_mention": evidence.get("competitor_mention"),
         "competitor_recommend": evidence.get("competitor_recommend"),
         "rank": evidence.get("rank"),
+        "eval_kind": snapshot.get("eval_kind") or evidence.get("eval_kind"),
+        "official_question_id": run.question_id,
         "family": family if family in {"organic", "brand_direct"} else "unknown",
     }
 
@@ -475,7 +482,9 @@ def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = 
     started = perf_counter()
     runs = _monitor_rows(db, merchant_id, batch_id)
     rows = [_run_row(run) for run in runs]
+    annotate_run_dicts(db, rows)
     summary = summarize(rows)
+    summary["eval_kinds"] = summarize_eval_kinds(rows)
     summary["segments"] = _segments(rows, summary)
     summary["batch_id"] = batch_id
     summary["platform_names"] = sorted({r.platform for r in runs if r.web_search})
@@ -520,10 +529,12 @@ def summarize_visibility(db: Session, merchant_id: str, tracer: Tracer | None = 
 def paired_compare_tool(db: Session, merchant_id: str, tracer: Tracer | None = None, batch_id: str | None = None) -> dict[str, Any]:
     started = perf_counter()
     runs = _monitor_rows(db, merchant_id, batch_id)
+    official = effective_question_ids(db, runs)
     buckets: dict[tuple, list] = defaultdict(list)
     for run in runs:
-        if run.web_search and run.question_id and run.status == "succeeded":
-            buckets[(run.batch_id, run.question_id, run.prompt_text)].append(_run_row(run))
+        qid = official.get(run.id)
+        if run.web_search and qid and run.status == "succeeded":
+            buckets[(run.batch_id, qid, run.prompt_text)].append(_run_row(run))
     pairs = []
     for (batch, _, _), group in buckets.items():
         if len({r["platform"] for r in group}) != len(group):

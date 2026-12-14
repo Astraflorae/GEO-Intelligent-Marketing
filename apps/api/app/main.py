@@ -14,6 +14,7 @@ from app.merchants import router as merchants_router
 from app.retrieval.routes import router as retrieval_router
 from app.models import CrawlJob, DiagnosisReport, MonitorBatch, MonitorRun
 from app.monitoring import router as monitoring_router
+from app.monitor.history_routes import router as history_router
 from app.qa.routes import router as qa_router
 from app.degeo.routes import router as degeo_router
 
@@ -55,6 +56,7 @@ app.add_middleware(
 )
 app.include_router(merchants_router, prefix="/api")
 app.include_router(monitoring_router, prefix="/api")
+app.include_router(history_router, prefix="/api")
 app.include_router(diagnosis_router, prefix="/api")
 app.include_router(knowledge_router, prefix="/api")
 app.include_router(retrieval_router, prefix="/api")

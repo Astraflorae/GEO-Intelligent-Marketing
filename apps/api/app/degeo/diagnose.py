@@ -17,6 +17,7 @@ from app.degeo.tools import _run_row
 from app.degeo.traces import Tracer
 from app.diagnosis.rules import DISCLAIMER, RULE_VERSION
 from app.models import MonitorRun
+from app.monitor.history_links import effective_question_ids
 
 S1_KEYS = ("reachability", "https", "robots", "ai_crawlers")
 
@@ -33,7 +34,8 @@ def diagnose_exposure(
     if batch_id:
         statement = statement.where(MonitorRun.batch_id == batch_id)
     pooled = list(db.scalars(statement).all())
-    runs = [r for r in pooled if question_id and r.question_id == question_id]
+    official = effective_question_ids(db, pooled)
+    runs = [r for r in pooled if question_id and official.get(r.id) == question_id]
     succeeded = [run for run in runs if run.status == "succeeded" and run.web_search]
     pooled_succeeded = [run for run in pooled if run.status == "succeeded" and run.web_search]
     # Free-form research can show missing platform configuration, never claim a measured result.

@@ -62,9 +62,7 @@ def test_never_splices_placeholders_and_dedupes() -> None:
         brand="南山茶事",
         include_brand=False,
     )
-    blob = " ".join(str(row["text"]) for row in rows)
-    assert "未填写" not in blob
-    assert "主力产品" not in blob
+    assert rows == []
     brand_rows = generate_questions(
         industry="餐饮",
         location="杭州",

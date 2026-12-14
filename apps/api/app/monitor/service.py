@@ -106,6 +106,7 @@ def apply_extraction(
         search_sources=result.search_sources,
         merchant_site=merchant_site,
     )
+    previous = run.evidence if isinstance(run.evidence, dict) else {}
     evidence = evidence_dict(extracted)
     evidence["adapter"] = {
         "status": result.status,
@@ -122,6 +123,12 @@ def apply_extraction(
     evidence["scoring_version"] = SCORING_VERSION
     if family:
         evidence["family"] = family
+    elif previous.get("family"):
+        evidence["family"] = previous["family"]
+    if previous.get("eval_kind"):
+        evidence["eval_kind"] = previous["eval_kind"]
+    if previous.get("question_snapshot"):
+        evidence["question_snapshot"] = previous["question_snapshot"]
     if timing:
         evidence["timing"] = timing
     run.evidence = evidence
@@ -547,8 +554,23 @@ def create_runs(
     )
     db.add(batch)
     db.flush()
+    from app.monitor.bank import batch_manifest, infer_eval_kind, question_snapshot
+
+    version_id = getattr(questions[0], "bank_version_id", None) if questions else None
+    if hasattr(batch, "bank_version_id"):
+        batch.bank_version_id = version_id
+    if hasattr(batch, "question_snapshot"):
+        batch.question_snapshot = batch_manifest(
+            merchant_id=merchant_id,
+            version_id=version_id or "",
+            questions=questions,
+            platforms=platforms,
+            web_search=any(bool(platform_by_id(item) and platform_by_id(item).web_search) for item in platforms),
+        )
     for question in questions:
         family = "brand_direct" if question.include_brand_name else "organic"
+        snap = question_snapshot(question)
+        eval_kind = snap.get("eval_kind") or infer_eval_kind(question.question_type, bool(question.include_brand_name), question.text)
         for platform in platforms:
             spec = platform_by_id(platform)
             web = bool(spec.web_search) if spec else False
@@ -563,7 +585,7 @@ def create_runs(
                     web_search=web,
                     search_requested=web,
                     status="queued",
-                    evidence={"family": family},
+                    evidence={"family": family, "eval_kind": eval_kind, "question_snapshot": snap},
                 )
             )
     db.commit()

@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ComparePanel } from "../components/ComparePanel";
 import { useMerchant } from "../store";
-import { cancelBatch, getBatch, getCompare, listBatches, retryBatch, type MonitorBatch, type PlatformCompare } from "../api/monitoring";
+import { getBatch, getCompare, listBatches, type MonitorBatch, type PlatformCompare } from "../api/monitoring";
+import { HistoryLinkPanel } from "../components/HistoryLinkPanel";
+import { MonitorBatchControls } from "../components/MonitorBatchControls";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel } from "../components/MonitorRunPanel";
 import { rise } from "../motion";
 
@@ -80,22 +82,10 @@ export function MonitorHistoryPage() {
                 {active.status_label} · {active.current_step}
               </p>
               <BatchLiveBar batch={active} />
-              <div className="mt-4 flex gap-3">
-                <button type="button" onClick={() => cancelBatch(active.id).then(setActive)} className="pressable text-xs text-gold">
-                  取消
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    retryBatch(active.id)
-                      .then(setActive)
-                      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "没有失败项可重试。"))
-                  }
-                  className="pressable text-xs text-[#b7c9be]"
-                >
-                  只重试失败项
-                </button>
+              <div className="mt-4">
+                <MonitorBatchControls merchantId={merchantId} batch={active} onChange={setActive} />
               </div>
+              <HistoryLinkPanel merchantId={merchantId} batchId={active?.id} />
               <BatchMetrics batch={active} />
               <input
                 value={filter}

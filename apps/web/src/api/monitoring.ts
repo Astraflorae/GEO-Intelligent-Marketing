@@ -54,6 +54,13 @@ export type MonitorQuestion = {
   version: number;
   intent_p?: string;
   intent_q?: string;
+  eval_kind?: string;
+  family?: string;
+  bank_status?: string;
+  bank_version_id?: string | null;
+  rationale?: string;
+  similar_warning?: string[];
+  industry_fit?: string;
 };
 
 export type MonitorBatch = {
@@ -176,6 +183,19 @@ export type MonitorMetrics = MonitorMetricSlice & {
   official_cite_rate?: number | null;
   label?: string;
   platforms?: Record<string, MonitorMetricSlice>;
+  eval_kinds?: Record<string, MonitorMetricSlice & { note?: string; verdict?: string; accuracy?: string; metrics?: Record<string, number | string | null> }>;
+};
+
+export type BankVersion = {
+  id: string;
+  merchant_id: string;
+  version_number: number;
+  status: string;
+  source: string;
+  refuse_reason?: string;
+  question_ids: string[];
+  questions: MonitorQuestion[];
+  confirmed_at?: string;
 };
 
 export type MonitorComparability = {
@@ -269,8 +289,23 @@ export function generateQuestions(body: {
   include_brand: boolean;
   family?: string;
   replace?: boolean;
+  source?: string;
 }) {
   return request<MonitorQuestion[]>("/api/monitoring/questions/generate", jsonInit("POST", body));
+}
+
+export function listBankVersions(merchantId: string, status = "") {
+  const search = new URLSearchParams({ merchant_id: merchantId });
+  if (status) search.set("status", status);
+  return request<BankVersion[]>(`/api/monitoring/bank-versions?${search}`);
+}
+
+export function getBankVersion(id: string) {
+  return request<BankVersion>(`/api/monitoring/bank-versions/${id}`);
+}
+
+export function confirmBankVersion(id: string) {
+  return request<BankVersion>(`/api/monitoring/bank-versions/${id}/confirm`, { method: "POST" });
 }
 
 export function updateQuestion(id: string, body: Partial<MonitorQuestion> & { merchant_id: string; question_type: string; text: string }) {

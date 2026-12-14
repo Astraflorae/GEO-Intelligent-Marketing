@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, Uuid, func, text
+from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -42,6 +43,7 @@ class Merchant(Base):
         order_by="BrandAlias.sort_order",
     )
     monitor_questions: Mapped[list["MonitorQuestion"]] = relationship(back_populates="merchant")
+    bank_versions: Mapped[list["MonitorBankVersion"]] = relationship(back_populates="merchant")
     degeo_runs: Mapped[list["DegeoRun"]] = relationship(back_populates="merchant")
     degeo_jobs: Mapped[list["DegeoJob"]] = relationship(back_populates="merchant")
     degeo_tasks: Mapped[list["DegeoTask"]] = relationship(back_populates="merchant")
@@ -118,6 +120,8 @@ class MonitoringPlatform(Base):
 
 
 QUESTION_TYPES = ("brand", "industry_rec", "geo_rec", "product_rec", "competitor", "decision")
+EVAL_KINDS = ("organic", "compare", "brand_fact", "reputation")
+BANK_STATUSES = ("draft", "confirmed", "archived", "legacy")
 RUN_STATUSES = ("queued", "running", "succeeded", "failed", "unconfigured", "cancelled")
 BATCH_STATUSES = ("queued", "running", "completed", "cancelled", "failed")
 
@@ -133,12 +137,41 @@ class BrandAlias(Base):
     merchant: Mapped[Merchant] = relationship(back_populates="aliases")
 
 
+class MonitorBankVersion(Base):
+    __tablename__ = "monitor_bank_versions"
+    __table_args__ = (
+        UniqueConstraint("merchant_id", "version_number", name="uq_monitor_bank_versions_merchant_n"),
+        CheckConstraint("status in ('draft', 'confirmed', 'archived')", name="ck_monitor_bank_versions_status"),
+        CheckConstraint("source in ('knowledge', 'human', 'llm_extension', 'export_unreviewed')", name="ck_monitor_bank_versions_source"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="draft", index=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, server_default="knowledge")
+    refuse_reason: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    merchant: Mapped[Merchant] = relationship(back_populates="bank_versions")
+    questions: Mapped[list["MonitorQuestion"]] = relationship(back_populates="bank_version")
+
+
 class MonitorQuestion(Base):
     __tablename__ = "monitor_questions"
     __table_args__ = (
         CheckConstraint(
             "question_type in ('brand', 'industry_rec', 'geo_rec', 'product_rec', 'competitor', 'decision')",
             name="ck_monitor_questions_type",
+        ),
+        CheckConstraint(
+            "eval_kind in ('organic', 'compare', 'brand_fact', 'reputation')",
+            name="ck_monitor_questions_eval_kind",
+        ),
+        CheckConstraint(
+            "bank_status in ('draft', 'confirmed', 'archived', 'legacy')",
+            name="ck_monitor_questions_bank_status",
         ),
     )
 
@@ -155,9 +188,18 @@ class MonitorQuestion(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     intent_p: Mapped[str] = mapped_column(String(8), nullable=False, server_default="")
     intent_q: Mapped[str] = mapped_column(String(8), nullable=False, server_default="")
+    eval_kind: Mapped[str] = mapped_column(String(32), nullable=False, server_default="organic", index=True)
+    bank_status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="legacy", index=True)
+    bank_version_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_bank_versions.id", ondelete="SET NULL"), nullable=True, index=True)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    evidence: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=sql_text("'{}'::jsonb"))
+    similar_warning: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=sql_text("'[]'::jsonb"))
+    industry_fit: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     merchant: Mapped[Merchant] = relationship(back_populates="monitor_questions")
     task: Mapped[MonitoringTask | None] = relationship(back_populates="questions")
+    bank_version: Mapped[MonitorBankVersion | None] = relationship(back_populates="questions")
 
 
 class MonitorExperiment(Base):
@@ -186,6 +228,8 @@ class MonitorBatch(Base):
     total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     done: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     error_message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    bank_version_id: Mapped[str | None] = mapped_column(ForeignKey("monitor_bank_versions.id", ondelete="SET NULL"), nullable=True, index=True)
+    question_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     cost: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     concurrency_mode: Mapped[str] = mapped_column(String(20), nullable=False, server_default="adaptive")
     concurrency_target: Mapped[int] = mapped_column(Integer, nullable=False, server_default="8")

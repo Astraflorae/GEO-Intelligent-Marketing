@@ -152,11 +152,11 @@ def _questions_for_job(db: Session, merchant_id: str, batch_id: str | None) -> l
     listed = list_questions(db, merchant_id, None)
     rows = list(listed.get("questions") or [])
     if batch_id:
-        run_keys = {
-            (run.question_id, run.prompt_text)
-            for run in db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all()
-            if run.question_id
-        }
+        from app.monitor.history_links import effective_question_ids
+
+        pooled = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all())
+        official = effective_question_ids(db, pooled)
+        run_keys = {(official.get(run.id), run.prompt_text) for run in pooled if official.get(run.id)}
         rows = [row for row in rows if (row["id"], row["text"]) in run_keys]
     return rows[:MAX_JOB_QUESTIONS]
 

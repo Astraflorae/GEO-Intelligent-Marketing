@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCharts, getOverview, type MonitorBatch, type MonitorCharts, type MonitorComparability, type MonitorMetrics } from "../api/monitoring";
+import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { recommendHeadline } from "../metrics";
@@ -66,6 +67,7 @@ export function EvaluationPage() {
             </p>
             <p className="mt-2 text-xs leading-6 text-muted">{rec.note}</p>
             <MetricExplain metrics={metrics} />
+            <EvalKindsPanel metrics={metrics} />
           </section>
           <section className="jade-glass-report p-5">
             <p className="text-[11px] tracking-[0.16em] text-muted">历史对比</p>

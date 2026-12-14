@@ -6,6 +6,7 @@ import { getCharts, getOverview, type MonitorBatch, type MonitorCharts, type Mon
 import { GeoProgress } from "../components/GeoProgress";
 import { CountUp } from "../components/CountUp";
 import { Skeleton } from "../components/EmptyState";
+import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { recommendHeadline } from "../metrics";
@@ -125,6 +126,7 @@ export function DashboardPage() {
                   </p>
                   <p className="mt-2 text-xs leading-6 text-muted">{rec.note}</p>
                   <MetricExplain metrics={metrics} />
+                  <EvalKindsPanel metrics={metrics} />
                 </>
               )}
             </MagnetCard>

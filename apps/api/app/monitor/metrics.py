@@ -202,7 +202,7 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
     rows = list(runs)
     buckets: dict[str, dict[str, dict]] = defaultdict(dict)
     for row in rows:
-        key = str(row.get("question_id") or row.get("prompt_text") or "")
+        key = str(row.get("official_question_id") or row.get("question_id") or row.get("prompt_text") or "")
         if not key:
             continue
         buckets[key][str(row.get("platform") or "")] = row
