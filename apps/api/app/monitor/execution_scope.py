@@ -65,6 +65,25 @@ def cost_preview(platforms: list[str], question_count: int, repeats: int) -> dic
     estimated = estimate["estimated_cny"]
     if repeats > 1 and estimated is not None:
         estimated = round(float(estimated) * repeats, 4)
+    if settings.monitor_fake_adapters:
+        return {
+            "runs": total_runs,
+            "repeats": max(1, repeats),
+            "question_count": question_count,
+            "estimated_cny": None,
+            "cost_unknown": True,
+            "cost_note": "隔离假适配器：费用未知，不虚构金额，也不会向外网发起付费请求。",
+            "platforms_detail": [
+                {
+                    "id": spec.id,
+                    "name": spec.name,
+                    "web_search": spec.web_search,
+                    "paid": spec.paid,
+                }
+                for spec in (platform_by_id(pid) for pid in admitted)
+                if spec
+            ],
+        }
     return {
         "runs": total_runs,
         "repeats": max(1, repeats),

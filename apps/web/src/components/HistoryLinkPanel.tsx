@@ -136,7 +136,7 @@ export function HistoryLinkPanel({
       <p className="text-[11px] tracking-[0.16em] text-gold">历史关联</p>
       <p className="mt-1">{body?.note || "只读预览。同文探索不计正式统计。用户确认后才写入关联。"}</p>
       <p className="text-[11px] text-[#8aa394]">
-        本机 Windows 未连接。导出材料只读，默认不回填。正式 {counts.official_n ?? 0} · 同文 {counts.same_text_n ?? 0} · 冲突{" "}
+        导出材料只读，默认不回填。正式 {counts.official_n ?? 0} · 同文 {counts.same_text_n ?? 0} · 冲突{" "}
         {counts.conflict_n ?? 0} · 未匹配 {counts.unmatched_n ?? 0} · 可确认 {counts.eligible_n ?? 0}
       </p>
       {error ? <p className="text-[#d7a39a]">{error}</p> : null}

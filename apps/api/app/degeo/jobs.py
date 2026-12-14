@@ -31,7 +31,7 @@ from app.degeo.tools import (
     summarize_visibility,
 )
 from app.degeo.traces import Tracer
-from app.models import DegeoJob, Merchant, MonitorBatch, MonitorRun
+from app.models import DegeoJob, Merchant, MonitorBatch, MonitorQuestion, MonitorRun
 
 _lock = Lock()
 
@@ -77,6 +77,13 @@ def _job_out(row: DegeoJob, db: Session | None = None) -> dict[str, Any]:
             if isinstance(exec_tasks, dict):
                 task_n = sum(len(exec_tasks.get(key) or []) for key in ("A", "B", "C"))
     historic = row.status in {"completed", "failed", "cancelled"}
+    data_scope_note = ""
+    if db is not None and isinstance(report, dict):
+        qids = [str(item.get("question_id") or "") for item in (report.get("runs") or []) if item.get("question_id")]
+        if qids:
+            drafts = set(db.scalars(select(MonitorQuestion.id).where(MonitorQuestion.id.in_(qids), MonitorQuestion.bank_status == "draft")).all())
+            if drafts:
+                data_scope_note = "本报告含未确认草稿问句，不能当作正式监测范围。未改写历史报告正文。"
     return {
         "id": row.id,
         "merchant_id": row.merchant_id,
@@ -109,6 +116,8 @@ def _job_out(row: DegeoJob, db: Session | None = None) -> dict[str, Any]:
         "live_api": False,
         "geo_uplift": None,
         "ok": True,
+        "data_scope_anomaly": bool(data_scope_note),
+        "data_scope_note": data_scope_note,
     }
 
 
@@ -151,13 +160,19 @@ def _is_cancel(db: Session, job_id: str) -> bool:
 def _questions_for_job(db: Session, merchant_id: str, batch_id: str | None) -> list[dict[str, Any]]:
     listed = list_questions(db, merchant_id, None)
     rows = list(listed.get("questions") or [])
-    if batch_id:
-        from app.monitor.history_links import effective_question_ids
+    from app.monitor.history_links import effective_question_ids
 
-        pooled = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == batch_id, MonitorRun.merchant_id == merchant_id)).all())
-        official = effective_question_ids(db, pooled)
-        run_keys = {(official.get(run.id), run.prompt_text) for run in pooled if official.get(run.id)}
-        rows = [row for row in rows if (row["id"], row["text"]) in run_keys]
+    run_stmt = select(MonitorRun).where(MonitorRun.merchant_id == merchant_id)
+    if batch_id:
+        run_stmt = run_stmt.where(MonitorRun.batch_id == batch_id)
+    pooled = list(db.scalars(run_stmt).all())
+    official = effective_question_ids(db, pooled)
+    allowed = {qid for qid in official.values() if qid}
+    if allowed:
+        rows = [row for row in rows if row.get("id") in allowed]
+    elif pooled:
+        # History exists but no official IDs: do not append unmonitored drafts.
+        rows = []
     return rows[:MAX_JOB_QUESTIONS]
 
 
@@ -198,7 +213,8 @@ def _analyze_question(
         if _is_cancel(db, job_id):
             return {"cancelled": True, "question_text": question.get("text")}
         persist(db, payload)
-        upsert_from_run(db, payload, job_id)
+        if not payload.get("trial") and (question.get("bank_status") or "legacy") != "draft":
+            upsert_from_run(db, payload, job_id)
         return payload
     except Exception as exc:  # noqa: BLE001 — per-question failure must not kill the job
         db.rollback()
@@ -365,7 +381,12 @@ def execute_job(job_id: str) -> dict[str, Any]:
         _mark(pipeline, 7, "done", "证据充分性、事实核对与摘录")
         _mark(pipeline, 8, "done", "条件工具，不是每次全量调用")
         tasks = list_tasks(db, merchant_id, job_id)
-        _mark(pipeline, 9, "done", f"合并后 {len(tasks)} 条任务")
+        lifecycle_n = {"new": 0, "existing": 0, "recurring": 0, "investigate": 0, "done": 0, "invalid": 0}
+        for task in tasks:
+            extra = task.get("extra") if isinstance(task.get("extra"), dict) else {}
+            key = str(task.get("lifecycle") or extra.get("lifecycle") or "existing")
+            lifecycle_n[key] = lifecycle_n.get(key, 0) + 1
+        _mark(pipeline, 9, "done", f"合并后 {len(tasks)} 条任务（新增 {lifecycle_n['new']}，复用 {lifecycle_n['existing']}）")
         report = build_report(
             merchant=merchant,
             crawl=crawl,
@@ -379,6 +400,16 @@ def execute_job(job_id: str) -> dict[str, Any]:
             pipeline=pipeline,
             tools_used=tools_used,
         )
+        report["task_accounting"] = {
+            "report_projected_n": len(tasks),
+            "db_new_n": lifecycle_n["new"],
+            "db_reused_n": lifecycle_n["existing"],
+            "db_recurring_n": lifecycle_n["recurring"],
+            "investigate_n": lifecycle_n["investigate"],
+            "done_n": sum(1 for task in tasks if task.get("status") == "done"),
+            "invalid_n": sum(1 for task in tasks if task.get("status") == "skipped"),
+            "note": "报告列出本次分析看到的事项（含沿用已有待处理）。数据库只为新指纹插入行，所以报告 12 项可以对应库只增 5 条：差的是复用/合并/复发，不是漏写。",
+        }
         job.report = dict(report)
         flag_modified(job, "report")
         job.pipeline = list(pipeline)

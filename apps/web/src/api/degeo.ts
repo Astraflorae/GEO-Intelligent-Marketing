@@ -139,6 +139,8 @@ export type DegeoRun = {
   latency_ms: number;
   auto_publish: boolean;
   live_api: boolean;
+  trial?: boolean;
+  research_trial?: boolean;
 };
 
 export type DegeoSession = {

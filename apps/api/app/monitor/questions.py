@@ -109,6 +109,41 @@ def kb_context(db: Session, merchant: Merchant) -> dict[str, list[str]]:
     return {"products": products[:8], "intro": intro[:4], "places": places[:4]}
 
 
+GENERIC_OBJECTS = ("选择", "选购", "东西", "相关品类")
+VAGUE_MARKERS = (
+    "有哪些选择值得考虑",
+    "哪几家选择更方便靠谱",
+    "选购该看什么",
+    "有哪些选择",
+    "哪几家选择",
+)
+
+
+def is_vague_question(text: str, product: str = "") -> bool:
+    """True when the ask has no explicit object or category. Not a site/extract task."""
+    blob = (text or "").strip()
+    goods = usable(product)
+    if not blob:
+        return True
+    if any(marker in blob for marker in VAGUE_MARKERS):
+        return True
+    if not goods and any(token in blob for token in GENERIC_OBJECTS) and "哪些" in blob:
+        return True
+    return False
+
+
+def quality_ok(row: dict[str, object]) -> bool:
+    text = str(row.get("text") or "")
+    product = str(row.get("product") or "")
+    if is_vague_question(text, product):
+        return False
+    if contains_placeholder(text):
+        return False
+    if any(token in text for token in GENERIC_OBJECTS) and not usable(product):
+        return False
+    return True
+
+
 def _eval_kind(question_type: str, include_brand: bool, text: str) -> str:
     if question_type == "competitor":
         return "compare"
@@ -145,6 +180,45 @@ def _row(
     }
 
 
+def _demand_domain(product: str, scenes: list[str] | None = None) -> str:
+    """Infer consumer demand from materials. Never hardcode a merchant name."""
+    blob = f"{usable(product)} {' '.join(usable(item) for item in (scenes or []))}"
+    electrical = ("插座", "开关", "电工", "电路", "转换器", "排插", "电线", "断路器", "墙插")
+    tea = ("茶", "咖啡", "饮", "奶茶", "果茶", "茶席", "茶点", "烘焙", "甜品")
+    if any(token in blob for token in electrical):
+        return "electrical"
+    if any(token in blob for token in tea):
+        return "beverage"
+    return "generic"
+
+
+def _organic_frames(*, goods: str, city: str, who: str, scene: str, domain: str) -> dict[str, str]:
+    who_bit = f"适合{who}的" if who else ""
+    if domain == "electrical":
+        return {
+            "industry_rec": f"家庭用电场景里哪些{who_bit}{goods}更稳妥？",
+            "geo_rec": f"{city}做电路改造时去哪买{goods}更方便？" if city else f"做电路改造时去哪买{goods}更方便？",
+            "product_rec": f"{scene}时{goods}该看哪些公开参数？" if scene else f"家用{goods}选购该核对哪些公开参数？",
+            "competitor": f"常见{goods}在安装和安全说明上有什么差别？",
+            "decision": f"{who}第一次给家里换{goods}该核对什么？" if who else f"第一次给家里换{goods}该核对什么？",
+        }
+    if domain == "beverage":
+        return {
+            "industry_rec": f"想喝{who_bit}{goods}时有哪些口味或茶底值得考虑？" if "茶" in goods or "饮" in goods else f"想点{who_bit}{goods}时有哪些选择更对口？",
+            "geo_rec": f"{city}附近哪家{goods}更方便？" if city else f"附近哪家{goods}更方便？",
+            "product_rec": f"{scene}时点{goods}该怎么选？" if scene else f"点{goods}时该看配料还是茶底？",
+            "competitor": f"不同品牌的{goods}在茶底和配料上有什么差别？",
+            "decision": f"{who}第一次点{goods}该看什么？" if who else f"第一次点{goods}该看什么？",
+        }
+    return {
+        "industry_rec": f"{city}有哪些{who_bit}{goods}值得考虑？" if city else f"有哪些{who_bit}{goods}值得考虑？",
+        "geo_rec": f"{city}附近哪几家{goods}更方便靠谱？" if city else f"附近哪几家{goods}更方便靠谱？",
+        "product_rec": f"{scene}时哪些{goods}更合适？" if scene else f"哪些{goods}口碑更好？",
+        "competitor": f"{city}常见的{goods}品牌有什么差别？" if city else f"常见的{goods}品牌有什么差别？",
+        "decision": f"{who}第一次在{city}选{goods}该看什么？" if who and city else f"第一次选{goods}该看什么？",
+    }
+
+
 def rule_organic(
     *,
     industry: str,
@@ -164,77 +238,47 @@ def rule_organic(
     names = [usable(item) for item in (competitors or []) if usable(item)]
     scene = usable((scenes or [""])[0] if scenes else "")
     ids = item_ids or []
-    if not goods and not city and not names and not scene and not who:
+    if not goods:
         return []
-    who_bit = f"适合{who}的" if who else ""
+    domain = _demand_domain(goods, scenes)
+    frames = _organic_frames(goods=goods, city=city, who=who, scene=scene, domain=domain)
     rows: list[dict[str, object]] = []
-    if goods or city:
-        if city and goods:
-            rows.append(
-                _row(
-                    question_type="industry_rec",
-                    text=f"{city}有哪些{who_bit}{goods}值得考虑？",
-                    include_brand=False,
-                    audience=who,
-                    product=goods,
-                    location=city,
-                    rationale="品类与地点来自已确认知识或人工填写，不是行业标签模板。",
-                    evidence_item_ids=ids,
-                )
-            )
-        elif goods:
-            rows.append(
-                _row(
-                    question_type="industry_rec",
-                    text=f"有哪些{who_bit}{goods}值得考虑？",
-                    include_brand=False,
-                    audience=who,
-                    product=goods,
-                    location=city,
-                    rationale="品类来自已确认知识或人工填写。",
-                    evidence_item_ids=ids,
-                )
-            )
-        elif city:
-            rows.append(
-                _row(
-                    question_type="industry_rec",
-                    text=f"{city}有哪些{who_bit}选择值得考虑？" if who else f"{city}有哪些选择值得考虑？",
-                    include_brand=False,
-                    audience=who,
-                    product=goods,
-                    location=city,
-                    rationale="仅有地点依据，未使用行业套话。品类不足时请人工补。",
-                    evidence_item_ids=ids,
-                )
-            )
-    if city:
-        noun = goods or "选择"
-        rows.append(
-            _row(
-                question_type="geo_rec",
-                text=f"{city}附近哪几家{noun}更方便靠谱？",
-                include_brand=False,
-                audience=who,
-                product=goods,
-                location=city,
-                rationale="地域问句只使用材料中的地点。",
-                evidence_item_ids=ids,
-            )
+    rows.append(
+        _row(
+            question_type="industry_rec",
+            text=frames["industry_rec"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="品类来自商家资料或人工填写，句式按消费需求分域，不是行业标签模板。",
+            evidence_item_ids=ids,
         )
-    if goods:
-        rows.append(
-            _row(
-                question_type="product_rec",
-                text=f"哪些{goods}口碑更好？" if not scene else f"{scene}时哪些{goods}更合适？",
-                include_brand=False,
-                audience=who,
-                product=goods,
-                location=city,
-                rationale="产品问句只使用材料中的品类或场景，不编造型号参数。",
-                evidence_item_ids=ids,
-            )
+    )
+    rows.append(
+        _row(
+            question_type="geo_rec",
+            text=frames["geo_rec"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="地域问句使用材料中的地点与品类。",
+            evidence_item_ids=ids,
         )
+    )
+    rows.append(
+        _row(
+            question_type="product_rec",
+            text=frames["product_rec"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="产品问句只使用材料中的品类或场景，不编造型号参数。",
+            evidence_item_ids=ids,
+        )
+    )
     if names:
         left, right = names[0], names[1] if len(names) > 1 else "同类"
         topic = goods or "产品"
@@ -250,40 +294,32 @@ def rule_organic(
                 evidence_item_ids=ids,
             )
         )
-    elif goods or city:
-        topic = goods or "选择"
+    else:
         rows.append(
             _row(
                 question_type="competitor",
-                text=f"{city}常见的{topic}品牌有什么差别？" if city else f"常见的{topic}品牌有什么差别？",
+                text=frames["competitor"],
                 include_brand=False,
                 audience=who,
                 product=goods,
                 location=city,
-                rationale="无登记竞品时只问品类或地点差别，不点名未证实品牌。",
+                rationale="无登记竞品时只问品类差别，不点名未证实品牌。",
                 evidence_item_ids=ids,
             )
         )
-    if goods or city:
-        if who and city and goods:
-            decision = f"{who}第一次在{city}选{goods}该看什么？"
-        elif goods:
-            decision = f"第一次选{goods}该看什么？"
-        else:
-            decision = f"第一次在{city}选购该看什么？"
-        rows.append(
-            _row(
-                question_type="decision",
-                text=decision,
-                include_brand=False,
-                audience=who,
-                product=goods,
-                location=city,
-                rationale="决策问句不写入未审核的认证、质保或评分。",
-                evidence_item_ids=ids,
-            )
+    rows.append(
+        _row(
+            question_type="decision",
+            text=frames["decision"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="决策问句不写入未审核的认证、质保或评分。",
+            evidence_item_ids=ids,
         )
-    return [row for row in rows if not contains_placeholder(str(row["text"]))]
+    )
+    return [row for row in rows if not contains_placeholder(str(row["text"])) and quality_ok(row)]
 
 
 def rule_brand_direct(*, brand: str, location: str, audience: str, product: str = "", competitors: list[str] | None = None) -> list[dict[str, object]]:
@@ -462,6 +498,8 @@ def generate_questions(
     by_type: dict[str, list[dict[str, object]]] = {key: [] for key in ORGANIC_TYPES}
     rest: list[dict[str, object]] = []
     for row in merged:
+        if not quality_ok(row):
+            continue
         kind = str(row["question_type"])
         if kind in by_type and len(by_type[kind]) == 0:
             by_type[kind].append(row)

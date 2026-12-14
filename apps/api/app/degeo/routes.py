@@ -107,6 +107,8 @@ def _run_out(row: DegeoRun) -> dict:
         "live_api": False,
         "semantic_edges": 0,
         "geo_uplift": None,
+        "trial": bool((row.snapshot or {}).get("trial") or not row.job_id),
+        "research_trial": bool((row.snapshot or {}).get("trial") or not row.job_id),
     }
 
 

@@ -21,6 +21,7 @@ from app.degeo.labels import (
 )
 from app.degeo.scenes import detect_scene
 from app.knowledge.limits import MAX_PAGES
+from app.monitor.questions import is_vague_question
 
 
 def classify_gap(
@@ -58,6 +59,10 @@ def classify_gap(
     elif site_ok and kb_ok and retrieve_score < tau_retrieve and "supporting_kb_ids" not in dual:
         return "retrieve_gap"
     if site_ok and not kb_ok:
+        if not (dual.get("sufficient_site") or fact_site or (not requires_fact and m_site >= tau_site)):
+            return "insufficient"
+        if requires_fact and not fact_site:
+            return "insufficient"
         return "extract_gap"
     if not site_ok and kb_ok:
         return "missing_site"
@@ -99,7 +104,27 @@ def judge(
     tau_kb: float = TAU_KB,
     tau_retrieve: float = TAU_RETRIEVE,
     question_type: str = "",
+    product: str = "",
 ) -> dict[str, Any]:
+    if is_vague_question(question, product):
+        return {
+            "sufficient": False,
+            "gaps": [],
+            "evidence_ids": [],
+            "uncertainty": {"reason": "问句没有明确产品、服务或事实需求，不能据此判断抽取缺口或改站。", "n": monitor_valid_n},
+            "next_action": "abstain",
+            "label": "insufficient",
+            "verdict": "insufficient",
+            "merchant_headline": "请先完善问题对象与品类",
+            "question_incomplete": True,
+            "scene": "",
+            "scene_kind": "",
+            "scores": {"match_site": 0, "match_kb": 0, "retrieve": 0, "tau_site": tau_site, "tau_kb": tau_kb, "tau_retrieve": tau_retrieve},
+            "max_gap_retrieve": MAX_GAP_RETRIEVE,
+            "schema": "jianyin-s2g-rules-v2",
+            "note": "模糊问句前置拦截，未改阈值。",
+            "evidence_layers": {"retrieved_or_related": False, "supports_required_facts": False, "sufficient_to_answer": False},
+        }
     scene = detect_scene(question, question_type)
     slot = dual.get("scene_kind") or scene.kind
     category = scene.category

@@ -5,11 +5,14 @@ import {
   confirmBankVersion,
   deleteQuestion,
   generateQuestions,
+  getBusinessProfile,
   listBankVersions,
   listPlatforms,
   listQuestions,
+  saveBusinessProfile,
   updateQuestion,
   type BankVersion,
+  type BusinessProfile,
   type MonitorQuestion,
   type MonitoringPlatform,
 } from "../api/monitoring";
@@ -50,6 +53,8 @@ export function MonitorWizardPage() {
   const [concurrency, setConcurrency] = useState("auto");
   const [draftVersion, setDraftVersion] = useState<BankVersion | null>(null);
   const [confirmed, setConfirmed] = useState<BankVersion | null>(null);
+  const [profile, setProfile] = useState<BusinessProfile | null>(null);
+  const [profileDraft, setProfileDraft] = useState("");
 
   function reloadQuestions() {
     if (!merchantId) return;
@@ -60,6 +65,12 @@ export function MonitorWizardPage() {
     listBankVersions(merchantId, "confirmed")
       .then((rows) => setConfirmed(rows[0] ?? null))
       .catch(() => setConfirmed(null));
+    getBusinessProfile(merchantId)
+      .then((row) => {
+        setProfile(row);
+        setProfileDraft((row.product_classes ?? []).join("、"));
+      })
+      .catch(() => setProfile(null));
   }
 
   useEffect(() => {
@@ -87,8 +98,14 @@ export function MonitorWizardPage() {
       family,
       replace,
     })
-      .then(() => reloadQuestions())
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "生成失败。依据不足时请确认知识或人工填写品类/地点。"))
+      .then((payload) => {
+        if (!Array.isArray(payload)) {
+          if (payload.hint) setError(payload.hint);
+          if (payload.profile) setProfile(payload.profile);
+        }
+        reloadQuestions();
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "生成失败。依据不足时请到知识库补充摘录或在本页填写品类。"))
       .finally(() => setBusy(false));
   }
 
@@ -101,7 +118,7 @@ export function MonitorWizardPage() {
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">NEW MONITOR</p>
           <h1 className="mt-2 text-4xl font-semibold text-ink">新建监测</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">先按已确认知识生成并确认题库，再选平台。执行入口只接受已确认版本的题目编号。</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">先看业务画像再生成四类草稿。官网高可信未确认摘录只辅助画像，正式监测只吃已确认题库版本。</p>
         </div>
         <Link to="/monitors" className="text-sm text-pine">
           返回结果
@@ -144,7 +161,41 @@ export function MonitorWizardPage() {
 
       {step === 1 ? (
         <section className="mt-8 rounded-[28px] bg-jade p-6">
-          <p className="text-sm text-muted">按已确认知识或人工填写的品类、地点、场景生成。不会用行业标签套模板，也不会编造型号和认证。</p>
+          <p className="text-sm text-muted">先看业务画像，再生成四类草稿。官网高可信未确认摘录只辅助画像与草稿，不会当成已确认事实。不会用行业标签套模板，也不会编造型号和认证。</p>
+          {profile ? (
+            <div className="mt-4 rounded-2xl bg-white/70 p-4 text-sm">
+              <p className="text-xs text-pine">商家业务画像{profile.unconfirmed_used ? " · 含未确认官网摘录" : ""}</p>
+              <p className="mt-1 text-ink">品类 {(profile.product_classes ?? []).join("、") || "尚未识别"}</p>
+              <p className="mt-1 text-muted">场景 {(profile.scenes ?? []).join("、") || "—"} · 地点 {(profile.locations ?? []).join("、") || "—"} · 竞品 {(profile.competitors ?? []).join("、") || "—"}</p>
+              {profile.hint ? <p className="mt-2 text-xs text-[#9a5a4a]">{profile.hint}</p> : null}
+              <label className="mt-3 block text-xs text-muted">
+                修改品类（顿号分隔）
+                <input value={profileDraft} onChange={(event) => setProfileDraft(event.target.value)} className="mt-1 w-full border-b border-line bg-transparent py-1 text-sm text-ink outline-none" />
+              </label>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={busy || !merchantId}
+                  onClick={() => {
+                    setBusy(true);
+                    saveBusinessProfile({
+                      merchant_id: merchantId,
+                      product_classes: profileDraft.split(/[、,，]/).map((item) => item.trim()).filter(Boolean),
+                    })
+                      .then((row) => setProfile(row))
+                      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "画像没有保存。"))
+                      .finally(() => setBusy(false));
+                  }}
+                  className="text-xs text-pine"
+                >
+                  保存画像
+                </button>
+                <Link to="/knowledge" className="text-xs text-pine">
+                  去知识库补充摘录
+                </Link>
+              </div>
+            </div>
+          ) : null}
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             <label className="text-xs text-muted">
               人群（可空）

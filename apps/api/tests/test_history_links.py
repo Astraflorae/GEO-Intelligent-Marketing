@@ -246,7 +246,7 @@ def test_gongniu_export_readonly_no_backfill() -> None:
     assert body["backfill"] is False
     assert body["auto_filled_n"] == 0
     assert body["windows_local_db"] is False
-    assert body["local_windows_connected"] is False
+    assert body["local_windows_connected"] is None
     assert body["counts"]["missing_question_id_n"] == 14
     assert body["counts"]["official_n"] == 14
     assert body["counts"]["same_text_n"] == 14

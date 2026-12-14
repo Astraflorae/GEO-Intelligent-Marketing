@@ -199,6 +199,10 @@ def _row_out(row: DegeoTask, job_id: str | None = None) -> dict[str, Any]:
         "unconfigured_platforms": (row.extra or {}).get("unconfigured_platforms") or [],
         "monitor_scope": (row.extra or {}).get("monitor_scope") or "",
         "site_change": (row.extra or {}).get("site_change"),
+        "lifecycle": (row.extra or {}).get("lifecycle") or ("done" if row.status == "done" else "new"),
+        "lifecycle_label": (row.extra or {}).get("lifecycle_label") or TASK_STATUS_LABEL.get(row.status, row.status),
+        "data_scope_note": (row.extra or {}).get("data_scope_note") or "",
+        "data_scope_anomaly": bool((row.extra or {}).get("data_scope_anomaly")),
     }
     rows = (row.extra or {}).get("contributions") or []
     if job_id:
@@ -246,6 +250,7 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
         existing = db.scalar(lookup)
         contribution = _contribution(payload, item, job_id)
         evidence = contribution["evidence_refs"]
+        draft_mix = (payload.get("bank_status") == "draft") or bool(payload.get("draft_mixed"))
         extra_fields = {
             "stream": item.get("stream"),
             "auto_publish": False,
@@ -265,10 +270,21 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             "contributing_run_ids": [str(payload.get("id"))] if payload.get("id") else [],
             "monitor_scope": item.get("monitor_scope") or "",
             "unconfigured_platforms": list(item.get("unconfigured_platforms") or []),
+            "data_scope_note": "本任务来源含未确认草稿问句，不能当作正式监测范围。未改写历史。" if draft_mix else "",
+            "data_scope_anomaly": draft_mix,
         }
         if existing:
             frozen = existing.status in {"done", "skipped"}
             extra = _merge_extra(existing, extra_fields, job_id, evidence, frozen)
+            if existing.status == "done":
+                extra["lifecycle"] = "recurring"
+                extra["lifecycle_label"] = "已处理后再出现，提示复发，未自动重开"
+            elif existing.status == "skipped":
+                extra["lifecycle"] = "invalid"
+                extra["lifecycle_label"] = "已失效或需重新核查，未自动重开"
+            else:
+                extra["lifecycle"] = "existing"
+                extra["lifecycle_label"] = "已存在待处理，本次复用未新增行"
             existing.extra = extra
             existing.updated_at = datetime.now(timezone.utc)
             db.add(existing)
@@ -294,7 +310,10 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             verify_later=VERIFY_LATER,
             status="pending",
             evidence=evidence,
-            extra={**extra_fields, "job_ids": [job_id] if job_id else []},
+            extra={**extra_fields, "job_ids": [job_id] if job_id else [], "lifecycle": "investigate" if action_type == "investigate" else "new",
+                   "lifecycle_label": "尚未具备执行条件的调查" if action_type == "investigate" else "本次分析新增",
+                   "data_scope_note": extra_fields.get("data_scope_note") or "",
+                   "data_scope_anomaly": bool(extra_fields.get("data_scope_anomaly"))},
         )
         db.add(row)
         try:
@@ -306,7 +325,17 @@ def upsert_from_run(db: Session, payload: dict[str, Any], job_id: str | None) ->
             if not existing:
                 raise
             frozen = existing.status in {"done", "skipped"}
-            existing.extra = _merge_extra(existing, extra_fields, job_id, evidence, frozen)
+            extra = _merge_extra(existing, extra_fields, job_id, evidence, frozen)
+            if existing.status == "done":
+                extra["lifecycle"] = "recurring"
+                extra["lifecycle_label"] = "已处理后再出现，提示复发，未自动重开"
+            elif existing.status == "skipped":
+                extra["lifecycle"] = "invalid"
+                extra["lifecycle_label"] = "已失效或需重新核查，未自动重开"
+            else:
+                extra["lifecycle"] = "existing"
+                extra["lifecycle_label"] = "已存在待处理，本次复用未新增行"
+            existing.extra = extra
             existing.updated_at = datetime.now(timezone.utc)
             db.commit()
             saved.append(existing)

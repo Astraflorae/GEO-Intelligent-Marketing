@@ -109,7 +109,7 @@ def _payload(*, merchant_id: str, batch_id: str, write: bool, rows: list[dict[st
         "same_text": buckets[SAME_TEXT],
         "conflict": buckets[CONFLICT],
         "unmatched": buckets[UNMATCHED],
-        "local_windows_connected": False,
+        "local_windows_connected": None,
     }
     if extra:
         body.update(extra)

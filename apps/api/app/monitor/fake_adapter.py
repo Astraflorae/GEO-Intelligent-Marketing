@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import time
+
 from app.monitor.adapters import AdapterResult
 from app.monitor.catalog import KIND_WEB_API, platform_by_id
 
@@ -13,6 +16,9 @@ class FakeSearchAdapter:
             raise ValueError("unknown platform")
 
     def search(self, prompt: str) -> AdapterResult:
+        delay_ms = float(os.environ.get("MONITOR_FAKE_DELAY_MS") or 0)
+        if delay_ms > 0:
+            time.sleep(delay_ms / 1000)
         web = self.spec.web_search
         return AdapterResult(
             status="succeeded",

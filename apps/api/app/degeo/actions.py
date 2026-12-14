@@ -212,6 +212,20 @@ def instantiate(
     question: str,
 ) -> list[dict[str, Any]]:
     actions: list[dict[str, Any]] = []
+    if judge_out.get("question_incomplete"):
+        actions.append(
+            _action(
+                "investigate",
+                "问句没有明确产品、服务或事实需求。请先完善问题，不要据此改官网或做知识抽取。",
+                list(judge_out.get("evidence_ids") or []),
+                layer="monitor",
+                scores={"s": 0.0, "c": 0.2, "e": 0.0, "g": 0.0, "r": 0.0, "k": 1 / 3, "u": 0.1, "sigma": 1.0},
+                stream="monitor",
+                scene=str(judge_out.get("scene") or ""),
+                title="完善监测问题后再分析",
+            )
+        )
+        return actions
     label = str(judge_out.get("label") or "unknown")
     verdict = str(judge_out.get("verdict") or label)
     scene = str(judge_out.get("scene") or dual.get("scene") or "")

@@ -80,17 +80,21 @@ export function MonitorBatchControls({
   return (
     <div className="mt-4">
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={() => cancelBatch(current.id).then(onChange)} className="pressable text-xs text-gold">
-          取消
-        </button>
+        {["queued", "running"].includes(batch.status) ? (
+          <button type="button" disabled={busy} onClick={() => cancelBatch(current.id).then(onChange)} className="pressable text-xs text-gold">
+            取消
+          </button>
+        ) : null}
         {["queued", "cancelled", "failed"].includes(batch.status) ? (
           <button type="button" disabled={busy} onClick={openRun} className="pressable text-xs text-[#b7c9be]">
             确认后运行
           </button>
         ) : null}
-        <button type="button" disabled={busy} onClick={openRetry} className="pressable text-xs text-[#b7c9be]">
-          确认后只重试失败项
-        </button>
+        {batch.status === "failed" || (batch.fail ?? 0) > 0 ? (
+          <button type="button" disabled={busy} onClick={openRetry} className="pressable text-xs text-[#b7c9be]">
+            确认后只重试失败项
+          </button>
+        ) : null}
       </div>
       {error ? <p className="mt-2 text-xs text-[#e8b4a8]">{error}</p> : null}
       <MonitorConfirmPanel preview={preview} checked={checked} onChecked={setChecked} />

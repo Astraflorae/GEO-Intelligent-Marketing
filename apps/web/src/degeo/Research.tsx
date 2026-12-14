@@ -73,7 +73,7 @@ export function Research({ merchant }: { merchant: Merchant }) {
           value={text} disabled={running} onChange={event => { setQuestionId(""); setText(event.target.value); }} />}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="dg-primary" disabled={disabled} onClick={run}>{running ? "正在运行…" : "运行单问"}</button>
-          <span role="status">{running ? "正在分析，请勿重复提交。" : fresh ? "单问已完成，已保存运行记录。" : "运行后会新增一条记录，不改写历史。"}</span>
+          <span role="status">{running ? "正在分析，请勿重复提交。" : fresh ? "单问已完成，已保存运行记录。研究试验，不计入正式监测表现。" : "运行后会新增一条试验记录，不改写历史，也不计入正式监测。"}</span>
         </div>
         {questions.error && <Alert retry={questions.retry}>题库读取失败。{questions.error}</Alert>}
         {error && <Alert>{error}</Alert>}
@@ -102,7 +102,7 @@ export function Research({ merchant }: { merchant: Merchant }) {
                   <span>{row.status} · {row.method} · {row.engine_version}</span>
                   <span>创建 {jobTime(row.created_at)} · {row.latency_ms ?? "—"} ms</span>
                   <span>完成 {jobTime(row.finished_at)}</span>
-                  <span>{row.job_id ? "商家分析" : "单问"} · {platforms(row)} · 有效样本 {String(row.diagnosis?.exposure?.valid_n ?? "—")}</span>
+                  <span>{row.job_id ? "商家分析" : "单问"}{row.trial || row.research_trial || !row.job_id ? " · 研究试验" : ""} · {platforms(row)} · 有效样本 {String(row.diagnosis?.exposure?.valid_n ?? "—")}</span>
                   <span>{row.merchant_headline || row.verdict || row.judge?.label}</span>
                 </button>
               </li>
@@ -149,7 +149,8 @@ function Run({ run, historic }: { run: DegeoRun; historic?: boolean }) {
   return (
     <div className="space-y-5">
       <section className="jade-glass-report space-y-2 p-5">
-        <p className="text-pine">{historic ? "历史快照" : "本次结果"} · {run.method} · {run.engine_version} · {run.status}</p>
+        <p className="text-pine">{historic ? "历史快照" : "本次结果"} · {run.method} · {run.engine_version} · {run.status}{run.trial || run.research_trial || !run.job_id ? " · 研究试验" : ""}</p>
+        {run.trial || run.research_trial || !run.job_id ? <p className="text-xs text-pine">研究试验，不计入正式监测表现，也不生成正式优化任务。</p> : null}
         <h2>{run.question_text}</h2>
         <p>{gapHeadline(judge?.label || "unknown", judge?.uncertainty?.crawl_bounded, run.verdict || judge?.verdict)} · {run.verdict || judge?.label}</p>
         <p>场景 {run.scene || run.intent?.scene || "—"} · P/Q {run.intent?.intent_p || "—"}/{run.intent?.intent_q || "—"} · {NEXT_LABEL[judge?.next_action] || judge?.next_action}</p>

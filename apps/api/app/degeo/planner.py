@@ -16,6 +16,7 @@ from app.degeo.evidence import dual_match
 from app.degeo.features import build_row
 from app.degeo.intent import label_intent
 from app.degeo.judge import judge
+from app.monitor.questions import is_vague_question
 from app.degeo.labels import MAX_GAP_RETRIEVE, MAX_QUESTIONS, MAX_TOOL_STEPS, METHOD_DEGEO, TAU_KB, TAU_SITE
 from app.degeo.retrieve import gap_guided, retrieve_score
 from app.degeo.tools import (
@@ -126,6 +127,7 @@ def plan_one(
         extra_retrieves_left=extra_left,
         monitor_valid_n=exposure.get("valid_n"),
         question_type=str(question.get("question_type") or ""),
+        product=str(question.get("product") or ""),
     )
     extra_hits, extra_used, extra_score = gap_guided(db, merchant_id, text, judged, tracer, extra_left,
                                                     supporting_ids=set(dual.get("supporting_kb_ids", [])))
@@ -143,7 +145,22 @@ def plan_one(
             extra_retrieves_left=0,
             monitor_valid_n=exposure.get("valid_n"),
             question_type=str(question.get("question_type") or ""),
+            product=str(question.get("product") or ""),
         )
+    if is_vague_question(text, str(question.get("product") or "")):
+        judged = {
+            **judged,
+            "sufficient": False,
+            "label": "insufficient",
+            "verdict": "insufficient",
+            "next_action": "abstain",
+            "question_incomplete": True,
+            "merchant_headline": "请先完善问题对象与品类，再判断官网或知识库缺口。",
+        }
+        judged["uncertainty"] = {
+            **(judged.get("uncertainty") or {}),
+            "reason": "问句没有明确产品、服务或事实需求，不能据此生成改站或抽取任务。",
+        }
     baseline = agentgeo_baseline(diagnosis if diagnosis.get("ok") else {}, dual, exposure, TAU_SITE, TAU_KB)
     actions = instantiate(
         judge_out=judged,
@@ -254,7 +271,12 @@ def plan_one(
         "knowledge_counts": {"items": knowledge.get("item_total"), "passages": knowledge.get("passages"), "semantic_edges": 0},
         "auto_publish": False,
         "live_api": False,
+        "trial": not bool(job_id),
+        "research_trial": not bool(job_id),
     }
+    if payload.get("trial"):
+        snapshot["trial"] = True
+        snapshot["note"] = "研究试验。不计入正式监测表现，也不生成正式优化任务。"
     return payload
 
 
@@ -313,7 +335,7 @@ def run_merchant(
         knowledge = list_knowledge(db, merchant_id, tracer)
     listed = {"questions": [], "ok": True}
     if questions is None:
-        listed = list_questions(db, merchant_id, tracer)
+        listed = list_questions(db, merchant_id, tracer, include_drafts=not bool(job_id), trial=not bool(job_id))
         questions = _question_list(listed, question_id, question_text)
         if question_id and not questions:
             return {"ok": False, "error": "问题不存在或不属于该商家。", "runs": []}

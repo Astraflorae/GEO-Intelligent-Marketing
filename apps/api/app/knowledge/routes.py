@@ -17,6 +17,7 @@ from app.knowledge.limits import KIND_KEYS, KINDS, REVIEW_STATES, SOURCE_CLASSES
 from app.knowledge.concurrency import DEFAULT_CONCURRENCY, clamp_crawl_concurrency
 from app.knowledge.service import execute_job, load_job, refresh_conflicts, request_cancel
 from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage
+from app.monitor.admission import admission_label, admission_tier
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -121,6 +122,8 @@ class ItemOut(BaseModel):
     section_title: str = ""
     section_path: str = ""
     entity_key: str = ""
+    admission_tier: int = 3
+    admission_label: str = "weak_or_conflict"
 
 
 class ConflictOut(BaseModel):
@@ -256,6 +259,8 @@ def _item_out(item: KnowledgeItem) -> ItemOut:
         section_title=getattr(item, "section_title", "") or "",
         section_path=getattr(item, "section_path", "") or "",
         entity_key=getattr(item, "entity_key", "") or "",
+        admission_tier=admission_tier(item),
+        admission_label=admission_label(admission_tier(item)),
     )
 
 
@@ -633,6 +638,7 @@ def list_items(
     section: str = "",
     page_id: UUID | None = None,
     orphans: bool = False,
+    tier: int | None = None,
     db: Session = Depends(get_db),
 ) -> list[ItemOut]:
     merchant = _merchant(db, merchant_id)
@@ -674,7 +680,10 @@ def list_items(
             | (KnowledgeItem.freshness_status == "stale")
         )
     cap = 400 if page_id is not None or orphans else 200
-    return [_item_out(item) for item in db.scalars(statement.limit(cap)).all()]
+    rows = [_item_out(item) for item in db.scalars(statement.limit(cap)).all()]
+    if tier is not None:
+        rows = [row for row in rows if row.admission_tier == tier]
+    return rows
 
 
 @router.get("/conflicts", response_model=list[ConflictOut])
@@ -778,6 +787,12 @@ class BatchDeleteIn(BaseModel):
     confirm: str = ""
 
 
+class BatchReviewIn(BaseModel):
+    item_ids: list[UUID] = Field(min_length=1, max_length=80)
+    review_status: str
+    confirm: str = ""
+
+
 class ClearIn(BaseModel):
     merchant_id: UUID
     scope: str
@@ -792,6 +807,28 @@ class ClearOut(BaseModel):
     deleted_library: bool
     kept_confirmed_items: int
     note: str
+
+
+@router.post("/items/batch-review")
+def batch_review_items(payload: BatchReviewIn, db: Session = Depends(get_db)) -> dict:
+    if payload.review_status not in REVIEW_STATES:
+        raise HTTPException(status_code=422, detail="审核状态不正确。")
+    if payload.review_status == "confirmed" and payload.confirm != "确认审核所选条目":
+        raise HTTPException(status_code=422, detail="批量确认必须输入「确认审核所选条目」，且只作用于明确勾选的条目。不会把全部待审标为已确认。")
+    ids = [str(item_id) for item_id in payload.item_ids]
+    rows = list(db.scalars(select(KnowledgeItem).where(KnowledgeItem.id.in_(ids))).all())
+    if not rows:
+        raise HTTPException(status_code=404, detail="没有找到要审核的知识。")
+    libraries = {item.library_id for item in rows}
+    for item in rows:
+        item.review_status = payload.review_status
+        item.version += 1
+        item.updated_at = datetime.now(UTC)
+    db.flush()
+    for library_id in libraries:
+        _refresh_and_score(db, library_id)
+    db.commit()
+    return {"updated": len(rows), "review_status": payload.review_status, "all_pending_untouched": True}
 
 
 @router.post("/items/batch-delete")

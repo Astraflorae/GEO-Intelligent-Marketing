@@ -280,6 +280,36 @@ export function listQuestions(params: { merchantId?: string; taskId?: string }) 
   return request<MonitorQuestion[]>(`/api/monitoring/questions${query ? `?${query}` : ""}`);
 }
 
+export type GenerateQuestionsResult =
+  | MonitorQuestion[]
+  | {
+      ok?: boolean;
+      questions?: MonitorQuestion[];
+      hint?: string;
+      missing?: string[];
+      profile?: BusinessProfile;
+      refill?: { knowledge?: boolean; human_product?: boolean };
+    };
+
+export type BusinessProfile = {
+  brand?: string;
+  industry?: string;
+  city?: string;
+  product_classes?: string[];
+  scenes?: string[];
+  locations?: string[];
+  competitors?: string[];
+  review?: string;
+  unconfirmed_used?: boolean;
+  confirmed_item_n?: number;
+  auxiliary_item_n?: number;
+  notes?: string[];
+  missing?: string[];
+  hint?: string;
+  user_edited?: boolean;
+  user_confirmed?: boolean;
+};
+
 export function generateQuestions(body: {
   merchant_id: string;
   task_id?: string;
@@ -291,7 +321,22 @@ export function generateQuestions(body: {
   replace?: boolean;
   source?: string;
 }) {
-  return request<MonitorQuestion[]>("/api/monitoring/questions/generate", jsonInit("POST", body));
+  return request<GenerateQuestionsResult>("/api/monitoring/questions/generate", jsonInit("POST", body));
+}
+
+export function getBusinessProfile(merchantId: string) {
+  return request<BusinessProfile>(`/api/monitoring/profile?merchant_id=${encodeURIComponent(merchantId)}`);
+}
+
+export function saveBusinessProfile(body: {
+  merchant_id: string;
+  product_classes?: string[];
+  scenes?: string[];
+  locations?: string[];
+  competitors?: string[];
+  confirmed?: boolean;
+}) {
+  return request<BusinessProfile>("/api/monitoring/profile", jsonInit("POST", body));
 }
 
 export function listBankVersions(merchantId: string, status = "") {

@@ -14,6 +14,7 @@ import {
   listItems,
   listJobs,
   retryFailedJob,
+  reviewItems,
   startJob,
   updateItem,
   type CrawlJob,
@@ -31,8 +32,16 @@ import { PageFrame } from "../visual/PageFrame";
 type KnowledgeDialog =
   | { kind: "item"; item: KnowledgeItem }
   | { kind: "batch" }
+  | { kind: "review"; status: KnowledgeItem["review_status"] }
   | { kind: "clear"; scope: "items" | "passages" | "crawls" | "all" }
   | { kind: "job"; jobId: string };
+
+const TIER_LABEL: Record<number, string> = {
+  1: "已确认事实",
+  2: "官网高可信未确认",
+  3: "来源不明/过期/冲突",
+  4: "已拒绝",
+};
 
 const REVIEW: Record<KnowledgeItem["review_status"], string> = {
   pending: "待审核",
@@ -68,6 +77,9 @@ export function KnowledgePage() {
   const [attentionOnly, setAttentionOnly] = useState(true);
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
+  const [sourceClass, setSourceClass] = useState("");
+  const [freshness, setFreshness] = useState("");
+  const [tier, setTier] = useState<number | "">("");
   const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
   const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [humanOpen, setHumanOpen] = useState("");
@@ -129,7 +141,7 @@ export function KnowledgePage() {
     if (!merchantId) return;
     let alive = true;
     const expected = merchantId;
-    listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status })
+    listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined })
       .then((rows) => {
         if (alive && expected === merchantId) setItems(rows);
       })
@@ -146,7 +158,7 @@ export function KnowledgePage() {
     return () => {
       alive = false;
     };
-  }, [merchantId, kind, status, query, section, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
+  }, [merchantId, kind, status, query, section, attentionOnly, sourceClass, freshness, tier, library?.updated_at, job?.status, job?.pages_done]);
 
   useEffect(() => {
     if (!merchantId) return;
@@ -324,6 +336,9 @@ export function KnowledgePage() {
         <p className="mt-2 text-xs text-pine">结构化知识 {(library?.counts.pending ?? 0) + (library?.counts.confirmed ?? 0) + (library?.counts.rejected ?? 0) + (library?.counts.needs_review ?? 0)} 条 · 需关注 {library?.counts.attention ?? 0} 条 · 冲突 {library?.counts.conflict ?? 0} 条 · 人工已确认 {library?.counts.confirmed ?? 0} 条 · 网页正文 {library?.passage_count ?? 0} 块 · 采集 {library?.job_count ?? 0} 次</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={selected.length === 0} onClick={removeSelected} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除所选结构化知识</button>
+          <button type="button" disabled={selected.length === 0} onClick={() => setDialog({ kind: "review", status: "confirmed" })} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">审核所选为已确认</button>
+          <button type="button" disabled={selected.length === 0} onClick={() => setDialog({ kind: "review", status: "needs_review" })} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">标记所选需核实</button>
+          <button type="button" disabled={selected.length === 0} onClick={() => setDialog({ kind: "review", status: "rejected" })} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">拒绝所选</button>
           <button type="button" onClick={() => clearScope("items")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空结构化知识</button>
           <button type="button" onClick={() => clearScope("passages")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空网页正文</button>
           <button type="button" onClick={() => clearScope("crawls")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空采集历史</button>
@@ -403,6 +418,36 @@ export function KnowledgePage() {
 
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索知识内容" className="mt-4 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
       <input value={section} onChange={(event) => setSection(event.target.value)} placeholder="按栏目标题筛选" className="mt-2 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
+      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        <select value={status} onChange={(event) => { setStatus(event.target.value); setAttentionOnly(false); }} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">审核状态</option>
+          <option value="pending">待审核</option>
+          <option value="confirmed">已确认</option>
+          <option value="needs_review">需要核实</option>
+          <option value="rejected">已拒绝</option>
+        </select>
+        <select value={sourceClass} onChange={(event) => setSourceClass(event.target.value)} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">来源</option>
+          <option value="official_site">官网</option>
+          <option value="same_brand_host">同品牌主机</option>
+          <option value="manual">手工</option>
+          <option value="off_site">站外</option>
+          <option value="unknown">未知来源</option>
+        </select>
+        <select value={freshness} onChange={(event) => setFreshness(event.target.value)} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">时效</option>
+          <option value="fresh">较新</option>
+          <option value="aging">偏旧</option>
+          <option value="stale">过期</option>
+        </select>
+        <select value={tier === "" ? "" : String(tier)} onChange={(event) => setTier(event.target.value ? Number(event.target.value) : "")} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">准入分层</option>
+          <option value="1">已确认事实</option>
+          <option value="2">官网高可信未确认</option>
+          <option value="3">来源不明/过期/冲突</option>
+          <option value="4">已拒绝</option>
+        </select>
+      </div>
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold text-ink">已采集网页</h2>
@@ -467,7 +512,7 @@ export function KnowledgePage() {
                     />
                     <button type="button" onClick={() => { setOpenId(open ? "" : item.id); setDraft(item.content); }} className="flex w-full items-start justify-between gap-4 text-left">
                     <span>
-                      <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天</span>
+                      <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天 · {TIER_LABEL[item.admission_tier ?? 3] ?? REVIEW[item.review_status]}</span>
                       <span className="mt-1 block text-sm leading-6 text-ink">{item.content}</span>
                     </span>
                     <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>
@@ -628,6 +673,39 @@ export function KnowledgePage() {
               setItems(itemRows);
             })
             .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "清空没有完成。"))
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "review"}
+        title="审核所选知识"
+        body={
+          dialog?.kind === "review"
+            ? `只审核已勾选的 ${selected.length} 条，不会把全部待审标为已确认。本次操作：${REVIEW[dialog.status]}。`
+            : ""
+        }
+        phrase={dialog?.kind === "review" && dialog.status === "confirmed" ? "确认审核所选条目" : undefined}
+        danger={dialog?.kind === "review" && dialog.status === "confirmed"}
+        secondConfirm={dialog?.kind === "review" && dialog.status === "confirmed"}
+        confirmLabel="审核所选"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind !== "review") return;
+          const reviewStatus = dialog.status;
+          setDialogBusy(true);
+          reviewItems(selected, reviewStatus, reviewStatus === "confirmed" ? "确认审核所选条目" : "")
+            .then((result) => {
+              setNotice(`已更新 ${result.updated} 条为${REVIEW[reviewStatus]}。未勾选的待审条目未改动。`);
+              setSelected([]);
+              setDialog(null);
+              return Promise.all([getLibrary(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined })]);
+            })
+            .then(([libraryRow, itemRows]) => {
+              setLibrary(libraryRow);
+              setItems(itemRows);
+            })
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "批量审核没有完成。"))
             .finally(() => setDialogBusy(false));
         }}
       />

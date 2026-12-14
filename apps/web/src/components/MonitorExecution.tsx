@@ -55,6 +55,11 @@ export function MonitorExecution({
   }, [platforms?.join(",")]);
 
   useEffect(() => {
+    setPreview(null);
+    setChecked(false);
+  }, [chosen.join(","), repeats, trial, includeOffline, versionId, questionIds.join(",")]);
+
+  useEffect(() => {
     if (!active || !["queued", "running"].includes(active.status)) return;
     const timer = window.setInterval(() => getBatch(active.id).then(setActive), 1200);
     return () => window.clearInterval(timer);

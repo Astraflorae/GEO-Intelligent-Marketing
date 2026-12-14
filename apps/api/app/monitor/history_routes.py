@@ -24,7 +24,7 @@ class HistoryWriteIn(BaseModel):
 
 @router.get("/health")
 def health() -> dict[str, object]:
-    return {"status": "ok", "write": False, "local_windows_connected": False}
+    return {"status": "ok", "write": False}
 
 
 @router.get("/inspect")

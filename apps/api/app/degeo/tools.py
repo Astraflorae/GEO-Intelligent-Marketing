@@ -333,11 +333,20 @@ def search_knowledge(
     return out
 
 
-def list_questions(db: Session, merchant_id: str, tracer: Tracer | None = None) -> dict[str, Any]:
+def list_questions(
+    db: Session,
+    merchant_id: str,
+    tracer: Tracer | None = None,
+    *,
+    include_drafts: bool = False,
+    trial: bool = False,
+) -> dict[str, Any]:
     started = perf_counter()
     rows = db.scalars(
         select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant_id).order_by(MonitorQuestion.sort_order)
     ).all()
+    if not include_drafts and not trial:
+        rows = [row for row in rows if (getattr(row, "bank_status", None) or "legacy") != "draft"]
     questions = []
     for row in rows:
         intent = label_intent(row.question_type, row.text, row.product, row.location, row.audience, row.include_brand_name)

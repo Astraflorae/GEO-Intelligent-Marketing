@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Competitor, KnowledgeItem, KnowledgeLibrary, Merchant, MonitorBankVersion, MonitorQuestion
+from app.monitor.admission import admission_tier, may_use_for_profile
 from app.monitor.questions import semantic_near, usable
 
 BANK_SNAPSHOT_SCHEMA = "jianyin-question-bank-v1"
@@ -38,9 +39,11 @@ class BankMaterials:
     decisions: list[str] = field(default_factory=list)
     competitors: list[str] = field(default_factory=list)
     item_ids: list[str] = field(default_factory=list)
+    auxiliary_item_ids: list[str] = field(default_factory=list)
     review: str = "insufficient"
     missing: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    profile_unconfirmed: bool = False
 
 
 def infer_eval_kind(question_type: str, include_brand: bool, text: str) -> str:
@@ -202,18 +205,22 @@ def collect_materials(db: Session, merchant: Merchant) -> BankMaterials:
         materials.missing.append("没有知识库。")
         _finish_review(materials)
         return materials
-    items = db.scalars(
-        select(KnowledgeItem).where(KnowledgeItem.library_id == library.id, KnowledgeItem.review_status == "confirmed")
-    ).all()
-    if not items:
-        materials.missing.append("没有已确认的知识条目。未审核摘录不能当生成依据。")
+    stored = db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)).all()
+    usable_items = [item for item in stored if may_use_for_profile(item)]
+    if not usable_items:
+        materials.missing.append("没有可用于识别主营业务的知识。请补充已确认条目，或保留官网来源、证据充分的待审摘录。已拒绝、过期和冲突条目不会用于生成。")
         _finish_review(materials)
         return materials
-    for item in items:
+    for item in usable_items:
         snippet = (item.content or "").strip()
         if not snippet:
             continue
-        materials.item_ids.append(item.id)
+        tier = admission_tier(item)
+        if tier == 1:
+            materials.item_ids.append(item.id)
+        else:
+            materials.auxiliary_item_ids.append(item.id)
+            materials.profile_unconfirmed = True
         first = snippet.split("\n", 1)[0][:40]
         if item.kind == "products":
             _push(materials.product_classes, first)
@@ -227,6 +234,8 @@ def collect_materials(db: Session, merchant: Merchant) -> BankMaterials:
             _push(materials.decisions, first)
         elif item.kind in {"introduction", "industry"}:
             _push(materials.scenes, first)
+    if materials.profile_unconfirmed:
+        materials.notes.append("部分依据来自官网高可信但尚未人工确认的摘录，只用于业务画像和草稿，不能当作已确认事实。")
     _finish_review(materials)
     return materials
 
@@ -297,12 +306,37 @@ def _finish_review(materials: BankMaterials) -> None:
     if materials.review not in {"confirmed_kb", "export_unreviewed", "human"}:
         if materials.item_ids and (materials.product_classes or materials.competitors or materials.locations):
             materials.review = "confirmed_kb"
+        elif materials.auxiliary_item_ids and (materials.product_classes or materials.competitors or materials.locations):
+            materials.review = "official_unconfirmed"
         elif materials.product_classes or materials.competitors or materials.locations:
             materials.review = materials.review if materials.review != "insufficient" else "human"
         else:
             materials.review = "insufficient"
             if not materials.missing:
-                materials.missing.append("缺少已确认品类、场景、地点或真实竞品。请人工补依据，不要用行业标签套模板。")
+                materials.missing.append("缺少可识别的品类、场景、地点或真实竞品。请到知识库补充官网摘录或人工填写品类，不要用行业标签套模板。")
+
+
+def profile_from_materials(materials: BankMaterials) -> dict:
+    return {
+        "brand": materials.brand,
+        "industry": materials.industry,
+        "city": materials.city,
+        "product_classes": list(materials.product_classes),
+        "scenes": list(materials.scenes),
+        "locations": list(materials.locations),
+        "competitors": list(materials.competitors),
+        "review": materials.review,
+        "unconfirmed_used": bool(materials.profile_unconfirmed),
+        "confirmed_item_n": len(materials.item_ids),
+        "auxiliary_item_n": len(materials.auxiliary_item_ids),
+        "notes": list(materials.notes),
+        "missing": list(materials.missing),
+        "hint": (
+            ""
+            if materials.product_classes
+            else "还没有识别出明确品类。请在知识库确认官网摘录，或在生成页填写品类后再试。仅有城市时不会生成空泛问句。"
+        ),
+    }
 
 
 def similar_against(text: str, existing: list[str]) -> list[str]:

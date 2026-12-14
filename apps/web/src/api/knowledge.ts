@@ -66,6 +66,8 @@ export type KnowledgeItem = {
   section_title?: string;
   section_path?: string;
   entity_key?: string;
+  admission_tier?: number;
+  admission_label?: string;
 };
 
 export type KnowledgeConflict = {
@@ -224,6 +226,7 @@ export function listItems(
     section?: string;
     page_id?: string;
     orphans?: boolean;
+    tier?: number;
   },
 ) {
   const search = new URLSearchParams({ merchant_id: merchantId });
@@ -237,7 +240,15 @@ export function listItems(
   if (filters.min_credibility) search.set("min_credibility", String(filters.min_credibility));
   if (filters.page_id) search.set("page_id", filters.page_id);
   if (filters.orphans) search.set("orphans", "true");
+  if (filters.tier) search.set("tier", String(filters.tier));
   return request<KnowledgeItem[]>(`/api/knowledge/items?${search.toString()}`);
+}
+
+export function reviewItems(ids: string[], reviewStatus: string, confirm = "") {
+  return request<{ updated: number; review_status: string; all_pending_untouched: boolean }>("/api/knowledge/items/batch-review", {
+    method: "POST",
+    body: JSON.stringify({ item_ids: ids, review_status: reviewStatus, confirm }),
+  });
 }
 
 export function listConflicts(merchantId: string) {

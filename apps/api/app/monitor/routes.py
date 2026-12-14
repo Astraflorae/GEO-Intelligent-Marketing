@@ -41,6 +41,7 @@ from app.monitor.bank import (
     infer_eval_kind,
     load_confirmed_version,
     open_draft_version,
+    profile_from_materials,
     question_snapshot,
     similar_against,
     version_out,
@@ -425,7 +426,32 @@ def update_question(question_id: str, body: QuestionIn, db: Session = Depends(ge
     if question is None:
         raise HTTPException(status_code=404, detail="问题不存在。")
     if getattr(question, "bank_status", "") == "confirmed":
-        raise HTTPException(status_code=409, detail="已确认题目不能直接改。请生成新草稿版本。")
+        merchant = db.get(Merchant, question.merchant_id)
+        if merchant is None:
+            raise HTTPException(status_code=404, detail="商家不存在。")
+        draft = open_draft_version(db, merchant, source="human")
+        forked = MonitorQuestion(
+            merchant_id=question.merchant_id,
+            task_id=str(body.task_id) if body.task_id else question.task_id,
+            question_type=body.question_type,
+            text=body.text.strip(),
+            include_brand_name=body.include_brand_name,
+            audience=body.audience.strip(),
+            product=body.product.strip(),
+            location=body.location.strip(),
+            version=int(question.version or 1) + 1,
+            eval_kind=body.eval_kind if body.eval_kind in {"organic", "compare", "brand_fact", "reputation"} else infer_eval_kind(
+                body.question_type, body.include_brand_name, body.text
+            ),
+            bank_status="draft",
+            bank_version_id=draft.id,
+            rationale=body.rationale.strip() or "由已确认题目另开新版本，不覆盖历史题文。",
+            industry_fit=industry_fit(merchant.industry, body.product, body.location),
+        )
+        db.add(forked)
+        db.commit()
+        db.refresh(forked)
+        return {**_question_out(forked), "forked_from": question.id}
     question.question_type = body.question_type
     question.text = body.text.strip()
     question.include_brand_name = body.include_brand_name
@@ -516,12 +542,28 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
     existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     existing_texts = [row.text for row in existing]
     materials = collect_materials(db, merchant)
+    draft_row = db.scalar(
+        select(MonitorBankVersion)
+        .where(MonitorBankVersion.merchant_id == merchant.id, MonitorBankVersion.status == "draft")
+        .order_by(MonitorBankVersion.version_number.desc())
+    )
+    saved = ((draft_row.snapshot or {}).get("business_profile") if draft_row is not None else None) or {}
+    if isinstance(saved, dict):
+        if saved.get("product_classes"):
+            materials.product_classes = [str(item) for item in saved["product_classes"] if str(item).strip()]
+        if saved.get("scenes"):
+            materials.scenes = [str(item) for item in saved["scenes"] if str(item).strip()]
+        if saved.get("locations"):
+            materials.locations = [str(item) for item in saved["locations"] if str(item).strip()]
+        if saved.get("competitors"):
+            materials.competitors = [str(item) for item in saved["competitors"] if str(item).strip()]
+    profile = profile_from_materials(materials)
     location = usable(body.location) or usable(materials.city) or usable(merchant.city)
     audience = usable(body.audience)
     product = usable(body.product) or (materials.product_classes[0] if materials.product_classes else "")
     family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
     llm_rows = None
-    source = "knowledge" if materials.review == "confirmed_kb" else "human"
+    source = "knowledge" if materials.review in {"confirmed_kb", "official_unconfirmed"} else "human"
     if body.source in {"llm", "llm_extension"}:
         scope = build_generate_scope(
             db,
@@ -556,10 +598,16 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
             existing_texts = [row.text for row in existing]
         llm_rows = llm_organic(merchant, {"products": materials.product_classes}, location, audience, product)
         source = body.source
-    if family == "organic" and not product and not location and not materials.competitors and not materials.scenes:
-        version = open_draft_version(db, merchant, source=source, refuse_reason="依据不足：需要已确认品类、地点、场景或竞品，或由人工填写。")
-        db.commit()
-        raise HTTPException(status_code=422, detail=version.refuse_reason)
+    if family == "organic" and not product:
+        hint = profile.get("hint") or "还没有明确品类，不能生成空泛监测问句。请到知识库补充官网摘录或在本页填写品类。"
+        return {
+            "ok": False,
+            "questions": [],
+            "hint": hint,
+            "missing": materials.missing,
+            "profile": profile,
+            "refill": {"knowledge": True, "human_product": True},
+        }
     drafts = generate_questions(
         industry=merchant.industry,
         location=location,
@@ -578,8 +626,55 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
     if not drafts:
         return []
     version = open_draft_version(db, merchant, source=source)
+    snap = dict(version.snapshot or {})
+    snap["business_profile"] = profile
+    snap["materials_review"] = materials.review
+    version.snapshot = snap
     created = _persist_drafts(db, merchant, task_id, drafts, existing_texts, version)
     return [_question_out(row) for row in created]
+
+
+class ProfileIn(BaseModel):
+    merchant_id: UUID
+    product_classes: list[str] = Field(default_factory=list)
+    scenes: list[str] = Field(default_factory=list)
+    locations: list[str] = Field(default_factory=list)
+    competitors: list[str] = Field(default_factory=list)
+    confirmed: StrictBool = False
+
+
+@router.get("/profile")
+def get_profile(merchant_id: str, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, merchant_id)
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    materials = collect_materials(db, merchant)
+    return profile_from_materials(materials)
+
+
+@router.post("/profile")
+def save_profile(body: ProfileIn, db: Session = Depends(get_db)) -> dict:
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    materials = collect_materials(db, merchant)
+    profile = profile_from_materials(materials)
+    if body.product_classes:
+        profile["product_classes"] = [item.strip() for item in body.product_classes if item.strip()][:12]
+    if body.scenes:
+        profile["scenes"] = [item.strip() for item in body.scenes if item.strip()][:12]
+    if body.locations:
+        profile["locations"] = [item.strip() for item in body.locations if item.strip()][:12]
+    if body.competitors:
+        profile["competitors"] = [item.strip() for item in body.competitors if item.strip()][:12]
+    profile["user_edited"] = True
+    profile["user_confirmed"] = bool(body.confirmed)
+    version = open_draft_version(db, merchant, source="human" if body.confirmed else "knowledge")
+    snap = dict(version.snapshot or {})
+    snap["business_profile"] = profile
+    version.snapshot = snap
+    db.commit()
+    return profile
 
 
 @router.post("/questions/clear")
@@ -826,8 +921,8 @@ def _batch_out(batch: MonitorBatch, merchant_name: str = "") -> dict:
         "current_step": batch.current_step,
         "total": batch.total,
         "done": batch.done,
-        "waiting": runtime.get("waiting"),
-        "running": runtime.get("running"),
+        "waiting": 0 if batch.status in {"completed", "cancelled", "failed"} else runtime.get("waiting"),
+        "running": 0 if batch.status in {"completed", "cancelled", "failed"} else runtime.get("running"),
         "success": runtime.get("success"),
         "fail": runtime.get("fail"),
         "actual_concurrency": runtime.get("actual_concurrency") or 0,

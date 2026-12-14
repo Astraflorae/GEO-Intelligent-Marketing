@@ -624,6 +624,8 @@ def availability_of(spec: PlatformSpec) -> str:
     if not spec.implemented:
         return "unimplemented"
     if spec.live_eligible or spec.offline_control:
+        if settings.monitor_fake_adapters:
+            return "connected"
         return "connected" if key_present(spec) else "needs_config"
     return "unimplemented"
 
