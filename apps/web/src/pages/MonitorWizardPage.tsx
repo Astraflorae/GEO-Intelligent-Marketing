@@ -37,6 +37,11 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 export function MonitorWizardPage() {
+  const { merchantId } = useMerchant();
+  return <MerchantWizard key={merchantId} />;
+}
+
+function MerchantWizard() {
   const { merchantId, merchant } = useMerchant();
   const [step, setStep] = useState(0);
   const [platforms, setPlatforms] = useState<MonitoringPlatform[]>([]);
@@ -49,6 +54,7 @@ export function MonitorWizardPage() {
   const [editing, setEditing] = useState("");
   const [draftText, setDraftText] = useState("");
   const [error, setError] = useState("");
+  const [generationNote, setGenerationNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [concurrency, setConcurrency] = useState("auto");
   const [draftVersion, setDraftVersion] = useState<BankVersion | null>(null);
@@ -89,6 +95,7 @@ export function MonitorWizardPage() {
   function generate(family: "organic" | "brand_direct", replace = false) {
     setBusy(true);
     setError("");
+    setGenerationNote("");
     generateQuestions({
       merchant_id: merchantId,
       audience,
@@ -102,6 +109,11 @@ export function MonitorWizardPage() {
         if (!Array.isArray(payload)) {
           if (payload.hint) setError(payload.hint);
           if (payload.profile) setProfile(payload.profile);
+        } else {
+          const scope = product.trim() ? "本次填写的品类只用于出题，业务画像单独保存。" : "";
+          setGenerationNote(payload.length
+            ? `已生成 ${payload.length} 条草稿。${scope}`
+            : "没有可新增的题目，原有草稿已保留。");
         }
         reloadQuestions();
       })
@@ -118,7 +130,7 @@ export function MonitorWizardPage() {
         <div>
           <p className="text-[11px] tracking-[0.22em] text-pine">NEW MONITOR</p>
           <h1 className="mt-2 text-4xl font-semibold text-ink">新建监测</h1>
-          <p className="mt-2 max-w-xl text-sm text-muted">先看业务画像再生成四类草稿。官网高可信未确认摘录只辅助画像，正式监测只吃已确认题库版本。</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">先看业务画像再生成四类草稿。未确认的官网摘录只辅助画像，正式监测只使用已确认的题库版本。</p>
         </div>
         <Link to="/monitors" className="text-sm text-pine">
           返回结果
@@ -217,21 +229,29 @@ export function MonitorWizardPage() {
             <button type="button" disabled={busy || !merchantId} onClick={() => generate("brand_direct")} className="rounded-full border border-ink px-4 py-2 text-sm disabled:opacity-50">
               生成品牌直问
             </button>
-            <button type="button" disabled={busy} onClick={() => generate("organic", true)} className="text-sm text-pine">
+            <button type="button" disabled={busy || !!editing} onClick={() => generate("organic", true)} className="text-sm text-pine">
               重新生成草稿
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || !!editing}
               onClick={() => {
+                if (!window.confirm("清空当前商家的全部草稿？手写和修改过的草稿也会删除，已确认题目会保留。")) return;
                 setBusy(true);
-                clearQuestions(merchantId).then(() => reloadQuestions()).finally(() => setBusy(false));
+                setError("");
+                setGenerationNote("");
+                clearQuestions(merchantId)
+                  .then(() => reloadQuestions())
+                  .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "清空失败。"))
+                  .finally(() => setBusy(false));
               }}
               className="text-sm text-muted"
             >
               清空草稿
             </button>
           </div>
+          <p className="mt-2 text-xs text-muted">重新生成只替换本次任务里未经编辑的自动自然问句和对比题。手写题、已修改的题目和品牌直问会保留。</p>
+          {generationNote ? <p role="status" className="mt-2 text-sm text-pine">{generationNote}</p> : null}
           <ul className="mt-4 space-y-3">
             {questions.map((item) => (
               <li key={item.id} className="border-t border-line pt-3 text-sm">
@@ -257,6 +277,7 @@ export function MonitorWizardPage() {
                     >
                       保存
                     </button>
+                    <button type="button" onClick={() => setEditing("")} className="text-xs text-muted">取消</button>
                   </div>
                 ) : (
                   <p>{item.text}</p>

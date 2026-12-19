@@ -466,6 +466,9 @@ def update_question(question_id: str, body: QuestionIn, db: Session = Depends(ge
     )
     if body.rationale.strip():
         question.rationale = body.rationale.strip()
+    if question.bank_status == "draft":
+        # A human save takes ownership even when the draft started as a rule or model suggestion.
+        question.evidence = {**(question.evidence or {}), "draft_origin": "edited"}
     db.commit()
     db.refresh(question)
     return _question_out(question)
@@ -490,6 +493,7 @@ def _persist_drafts(
     drafts: list[dict],
     existing_texts: list[str],
     version: MonitorBankVersion,
+    replace_ids: set[str],
 ) -> list[MonitorQuestion]:
     created: list[MonitorQuestion] = []
     unique = dedupe(drafts, existing_texts)
@@ -500,6 +504,7 @@ def _persist_drafts(
         include = bool(draft["include_brand_name"])
         qtype = str(draft["question_type"])
         similar = similar_against(text, existing_texts)
+        evidence = draft.get("evidence") if isinstance(draft.get("evidence"), dict) else {"item_ids": []}
         question = MonitorQuestion(
             merchant_id=merchant.id,
             task_id=task_id,
@@ -514,13 +519,29 @@ def _persist_drafts(
             bank_status="draft",
             bank_version_id=version.id,
             rationale=str(draft.get("rationale") or ""),
-            evidence=draft.get("evidence") if isinstance(draft.get("evidence"), dict) else {"item_ids": []},
+            evidence={**evidence, "draft_origin": "generated"},
             similar_warning=similar,
             industry_fit=industry_fit(merchant.industry, str(draft.get("product") or ""), str(draft.get("location") or "")),
         )
         db.add(question)
         created.append(question)
         existing_texts.append(text)
+    if not created:
+        db.rollback()
+        return []
+    if replace_ids:
+        # Delete only rows still owned by the generator at write time. If a concurrent
+        # edit or confirmation won, keep the whole original batch and let the user reload.
+        deleted = db.execute(delete(MonitorQuestion).where(
+            MonitorQuestion.merchant_id == merchant.id,
+            MonitorQuestion.bank_status == "draft",
+            MonitorQuestion.task_id == task_id,
+            MonitorQuestion.id.in_(replace_ids),
+            MonitorQuestion.evidence["draft_origin"].astext == "generated",
+        ).execution_options(synchronize_session=False))
+        if deleted.rowcount != len(replace_ids):
+            db.rollback()
+            raise HTTPException(status_code=409, detail="草稿已有变动，未替换。请刷新后再试。")
     db.commit()
     return created
 
@@ -604,7 +625,9 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
     existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
     replace_ids = {
         row.id for row in existing
-        if body.replace and row.bank_status == "draft" and (not task_id or row.task_id == task_id)
+        if body.replace and row.bank_status == "draft" and row.task_id == task_id
+        and row.include_brand_name == (family == "brand_direct")
+        and (row.evidence or {}).get("draft_origin") == "generated"
     }
     existing_texts = [row.text for row in existing if row.id not in replace_ids]
     drafts = generate_questions(
@@ -625,18 +648,12 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
     )
     if not drafts:
         return []
-    if replace_ids:
-        db.execute(delete(MonitorQuestion).where(
-            MonitorQuestion.merchant_id == merchant.id,
-            MonitorQuestion.bank_status == "draft",
-            MonitorQuestion.id.in_(replace_ids),
-        ))
     version = open_draft_version(db, merchant, source=source)
     snap = dict(version.snapshot or {})
     snap["business_profile"] = profile
     snap["materials_review"] = materials.review
     version.snapshot = snap
-    created = _persist_drafts(db, merchant, task_id, drafts, existing_texts, version)
+    created = _persist_drafts(db, merchant, task_id, drafts, existing_texts, version, replace_ids)
     return [_question_out(row) for row in created]
 
 

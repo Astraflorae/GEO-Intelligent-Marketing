@@ -112,6 +112,51 @@ def test_partial_product_does_not_erase_drafts_or_send_a_prompt(merchant, monkey
     assert not {q["id"] for q in replaced} & {q["id"] for q in rows}
 
 
+def test_regeneration_only_replaces_untouched_suggestions_from_its_own_family(merchant):
+    def current():
+        return {q["id"]: q["text"] for q in client.get(
+            f"{PREFIX}/questions", params={"merchant_id": merchant["id"]}).json()}
+
+    body = dict(merchant_id=merchant["id"], question_type="decision", text="大连哪里能看本月新上架的办公设备？")
+    saved = client.post(f"{PREFIX}/questions", json=body)
+    assert saved.status_code == 201, saved.text
+    manual_id = saved.json()["id"]
+    generated = drafts(merchant, product="无线鼠标")
+    changed_id = generated[0]["id"]
+    edited = "长时间办公如何判断自己更适合哪种鼠标尺寸？"
+    update = client.put(f"{PREFIX}/questions/{changed_id}", json=dict(body, text=edited))
+    assert update.status_code == 200
+    brand = drafts(merchant, product="无线鼠标", include_brand=True)
+    assert brand
+    expected = {manual_id: body["text"], changed_id: edited, **{q["id"]: q["text"] for q in brand}}
+    new = drafts(merchant, product="无线鼠标", replace=True)
+    assert new and current() == {**expected, **{q["id"]: q["text"] for q in new}}
+    assert not {q["id"] for q in generated[1:]} & current().keys()
+
+
+def test_concurrent_manual_change_aborts_replacement(merchant, monkeypatch):
+    from app.models import MonitorQuestion
+    from app.monitor import routes
+
+    first = drafts(merchant, product="无线鼠标")
+    saved_id = first[-1]["id"]
+    original = routes.generate_questions
+    def edit_during_generation(**kwargs):
+        with SessionLocal() as db:
+            changed = db.get(MonitorQuestion, saved_id)
+            changed.evidence = {**changed.evidence, "draft_origin": "edited"}
+            changed.text = "保留并发保存的手工题"
+            db.commit()
+        return original(**kwargs)
+    monkeypatch.setattr(routes, "generate_questions", edit_during_generation)
+    result = client.post(f"{PREFIX}/questions/generate",
+                         json=dict(merchant_id=merchant["id"], product="无线鼠标", replace=True))
+    assert result.status_code == 409
+    rows = client.get(f"{PREFIX}/questions", params={"merchant_id": merchant["id"]}).json()
+    assert {q["id"] for q in rows} == {q["id"] for q in first}
+    assert next(q["text"] for q in rows if q["id"] == saved_id) == "保留并发保存的手工题"
+
+
 def test_profile_only_reuses_explicit_manual_fields_and_never_stale_automatic_ones(merchant):
     merchant_id = merchant["id"]
     with SessionLocal() as db:
