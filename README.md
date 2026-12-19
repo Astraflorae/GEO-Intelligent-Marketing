@@ -21,6 +21,8 @@ npm.cmd --prefix apps/web run build
 
 准备真实实验时先看[资料收集单](docs/delivery/evidence_request.md)和[封存前预检](research/reports/intake_engineering.md)。截至 2026-12-19，无线鼠标正式实验仍为 0/90。软著和竞赛见[团队核对稿](docs/delivery/filing/README.md)。
 
+本机研究可从[两轮真实生成的虚构餐饮演练](research/reports/local_rehearsal.md)入手。解压成果包即可离线核对每次输入、回答和来源。另有[受控执行说明](research/reports/controlled_run.md)，仅限材料权限、独立封存、编辑版本和运行许可全部核准后使用。
+
 [验收表与测试入口](docs/acceptance.md) · [隔离安装](docs/clean_install.md) · [操作手册](docs/delivery/user_acceptance.md) · [案例与署名](research/datasets/open_examples_v1/README.md) · [研发阶段报告](docs/delivery/stage_report.md) · [无线鼠标数据缺口](research/reports/data_readiness.md)
 
 ## 诚实边界

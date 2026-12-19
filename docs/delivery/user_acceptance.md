@@ -110,6 +110,12 @@ py -3.14 -I -B -S -X utf8 apps/api/scripts/build_pilot_view.py 逐题核查.html
 
 ## 8. 交给队友复核
 
+成果包另有两轮虚构餐饮问答。进入解压后的 `project` 目录，运行以下命令。不用加载模型，也不接触团队业务数据。输出结尾的 `same_inputs`、`same_answers`、`same_token_counts` 均应为 18。核查角标与来源为何会不一致，请看[逐题记录](../../research/reports/local_rehearsal.md)。
+
+```powershell
+py -3.14 -I -S -B -X utf8 apps/api/scripts/audit_rehearsal.py ../checks/local-rehearsal --compare ../checks/local-repeat
+```
+
 下列命令会启动新的临时数据库和本机浏览器测试。第二条用于重新制作演示视频，依赖系统的 FFmpeg 与 FFprobe，会更新同名成片。若要保留旧版，先归档。
 
 ```powershell

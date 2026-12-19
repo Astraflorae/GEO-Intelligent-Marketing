@@ -4,6 +4,8 @@
 
 ## 运行
 
+最新重建记录在 `.local/goal/clean-79e8c2b01441/verification.json`。274 个源文件的清单 SHA-256 为 `3bf5cda2b0e481f0ff18be4dd9708277f008704847a38e0af5f0c24ee25132b3`，10 个步骤全部通过，保留 17 张截图、两份离线复算文件，源文件无漂移。一次解压测试遇到本机端口无法绑定。临时库现改为初始化后再分配端口，只有日志明确显示回环地址绑定失败、未创建监听端口且不存在运行中的服务器标记时才会重试，最多三次。其他错误会直接报告。[测试](../apps/api/tests/test_isolated_start.py)覆盖上述边界。
+
 两期对照版在 `.local/goal/clean-4b62ed6685b6/verification.json` 通过复验。274 份应用源文件的清单 SHA-256 为 `c412e54c004aa117e340e35476f3cdd452ff59cd1c6cd4307ce1edf4670f2ae0`。使用本机缓存重装 55 个 Python 包和锁定的前端依赖，迁移至 `202612190025`，构建后通过 1440 与 390 像素宽度的 Edge 流程。保留 17 张截图和两份供[复算](../research/reports/paired_monitoring.md)的练习记录，源文件无漂移。分别测试时段、蓝牙和接收器补句与撤销、冲突拒绝、两期顺序、失败原因、分组变化及回答跳转。该版本只验证本地交付路径。
 
 上一版事实核查快照位于 `.local/goal/clean-03e925790082/verification.json`，清单 SHA-256 为 `a4fa9462dee0202617d8a466846b5bdf90aa647b330d7190a9eb3e9992a8c4ff`，含 266 份应用源文件与 13 张截图。[申请准备材料](delivery/filing/README.md)的源码盘点仍以该快照为例，未指定正式登记版本。
