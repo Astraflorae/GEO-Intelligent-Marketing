@@ -64,8 +64,14 @@ export function MonitorRunPanel({ run, debug = false }: { run: MonitorRun; debug
         <Metric label="首位推荐" on={run.first_recommend ?? (run.first_place && run.positive)} pending={incomplete} />
         <Metric label="正面评价" on={run.positive_sentiment} pending={incomplete} />
         <Metric label="负向" on={run.negative} pending={incomplete} />
-        <Metric label="含引用" on={run.cited} pending={incomplete} />
-        <Metric label="官网引用" on={run.official_cite} pending={incomplete} />
+        {run.citation_verifiable === false && !incomplete ? (
+          <span className="rounded-lg bg-white/10 px-2 py-1 text-xs text-gold">历史来源不足，引用和官网归属无法核实</span>
+        ) : (
+          <>
+            <Metric label="含引用" on={run.cited} pending={incomplete} />
+            <Metric label="官网引用" on={run.official_cite} pending={incomplete} />
+          </>
+        )}
         <Metric label="竞品提及" on={run.competitor_mention} pending={incomplete} />
       </div>
       {open ? (
@@ -89,7 +95,7 @@ export function MonitorRunPanel({ run, debug = false }: { run: MonitorRun; debug
             </ol>
           ) : null}
           <Sources title="检索来源（平台返回，不等于引用）" items={sources} />
-          <Sources title="回答引用的网址（需另行核实是否支持具体说法）" items={cited} />
+          {run.citation_verifiable !== false && <Sources title="回答引用的网址（需另行核实是否支持具体说法）" items={cited} />}
           {run.merchant_id && !incomplete && run.web_search && run.search_executed && run.answer?.trim() && (
             <Link className="inline-block text-sm text-gold underline underline-offset-4"
               to={"/evaluation?" + new URLSearchParams({ merchant_id: run.merchant_id, review: "claims", claim_run: run.id })}>

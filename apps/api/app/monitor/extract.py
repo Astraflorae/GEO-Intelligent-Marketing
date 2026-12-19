@@ -49,6 +49,7 @@ class Extraction:
     competitor_mention: bool = False
     competitor_recommend: bool = False
     official_cite: bool = False
+    citation_verifiable: bool = True
     scoring_version: str = SCORING_VERSION
     scoring_catalog: dict = field(default_factory=dict)
     events: list[dict] = field(default_factory=list)
@@ -141,7 +142,7 @@ def extract_answer(
     result = Extraction(
         citation_urls=urls, cited=bool(urls), official_cite=official,
         scoring_catalog={"aliases": sorted(targets), "competitors": sorted(rivals),
-                         "official_host": official_host(merchant_site)},
+                         "official_host": official_host(merchant_site), "citation_mapping": "source-checked-v1"},
         citation_evidence={"url_present": has_url, "mapped": bool(urls), "official_domain": official,
                            "claim_support": None},
         legacy_v71=_legacy(body, brand_aliases, competitor_names, citation_payload,

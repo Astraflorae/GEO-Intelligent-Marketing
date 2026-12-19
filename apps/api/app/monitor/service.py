@@ -16,6 +16,7 @@ from app.db import SessionLocal
 from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
 from app.monitor import paired_mentions as cues
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
+from app.monitor.dashscope import CITE_RE, cited_from_answer
 from app.monitor.evals import EVAL_KINDS, eval_kind_of
 from app.monitor.fake_adapter import FakeSearchAdapter
 from app.monitor.cost import actual_cost
@@ -171,6 +172,40 @@ def apply_extraction(
     run.evidence = evidence
 
 
+def _saved_citations(run: MonitorRun, previous: dict) -> tuple[list, bool, str]:
+    """Replay the adapter mapping, never promote an old last-match-wins URL to current evidence."""
+    raw = run.cited_urls if isinstance(run.cited_urls, list) else []
+    original = (previous.get("audit") or {}).get("original") or {}
+    saved = raw or (original.get("flags") or {}).get("cited_urls") or previous.get("cited_urls") or []
+    old = bool(saved or previous.get("official_cite") or previous.get("citation_verifiable") is False)
+    platform = getattr(run, "platform", "")
+    adapter = previous.get("adapter")
+    protocol = adapter.get("protocol") if isinstance(adapter, dict) else None
+    if platform == "qwen-web-search" or protocol == "dashscope-native":
+        # Qwen also saved the search result indexes in citations. Conflicting copies
+        # must remain ambiguous even if the first copy alone would yield a hit.
+        sources = [s for entries in (run.search_sources, previous.get("search_sources"), run.citations)
+                   if isinstance(entries, list) for s in entries if isinstance(s, dict)]
+        markers = {int(m[1]) for m in CITE_RE.finditer(run.answer) if len(m[1]) <= 10}
+        matched = {s["url"] for s in sources if (idx := str(s.get("index"))).isascii()
+                   and idx.isdecimal() and len(idx) <= 10 and int(idx) in markers
+                   and isinstance(s.get("url"), str) and s["url"]}
+        if (old and (not matched or any(not isinstance(url, str) or url not in matched for url in saved))
+                or (markers and not sources and previous.get("citation_verifiable") is not True)):
+            return [], False, "missing_indexed_sources"
+        return cited_from_answer(run.answer, sources), True, "qwen_indexed_sources"
+    if platform == "doubao-web-search" or protocol == "ark-responses":
+        # Ark stores its explicit url_citation annotations separately from the result pool.
+        urls = [s["url"] for s in (run.citations or [])
+                if isinstance(s, dict) and isinstance(s.get("url"), str) and s["url"].strip()]
+        if old and (not urls or any(url not in urls for url in saved)):
+            return [], False, "missing_url_annotations"
+        return urls, True, "ark_url_annotations"
+    if old:
+        return [], False, "unknown_mapping_protocol"
+    return [], True, "no_citation"
+
+
 def recompute_run_from_saved(
     run: MonitorRun,
     brand_aliases: list[str],
@@ -181,18 +216,25 @@ def recompute_run_from_saved(
     if run.status != "succeeded" or not (run.answer or "").strip():
         return False
     previous = dict(run.evidence or {})
+    mapped, verifiable, mapping = _saved_citations(run, previous)
     extracted = extract_answer(
         run.answer,
         brand_aliases=brand_aliases,
         competitor_names=competitors,
         citation_payload=run.citations,
-        cited_urls=run.cited_urls,
+        cited_urls=mapped,
         search_sources=run.search_sources,
         merchant_site=merchant_site,
     )
     evidence = evidence_dict(extracted)
+    evidence["citation_verifiable"] = verifiable
+    evidence["cited_urls"] = extracted.citation_urls
+    evidence["citation_evidence"]["mapping"] = mapping
+    if not verifiable:
+        evidence.update(cited=None, official_cite=None)
+        evidence["citation_evidence"].update(mapped=None, official_domain=None)
     for key in ("adapter", "timing", "family", "eval_kind", "question_snapshot", "prompt_classification",
-                "search_sources", "cited_urls"):
+                "search_sources"):
         if key in previous:
             evidence[key] = previous[key]
     _classify_prompt(evidence, getattr(run, "prompt_text", "") or "", brand_aliases, competitors)
@@ -203,8 +245,10 @@ def recompute_run_from_saved(
         "previous_flags": {key: previous.get(key) for key in (
             "mention", "positive", "positive_sentiment", "negative", "first_place", "first_recommend",
             "rank", "mention_rank", "recommend_rank", "competitor_mention", "competitor_recommend",
-            "cited", "official_cite", "citation_urls", "scoring_catalog", "family", "eval_kind",
+            "cited", "official_cite", "citation_urls", "cited_urls", "citation_verifiable",
+            "scoring_catalog", "family", "eval_kind",
         )},
+        "stored_cited_urls": run.cited_urls,
     }
     # Preserve the original pre-migration evidence across repeated manual recomputations.
     audit = previous.get("audit") or {}

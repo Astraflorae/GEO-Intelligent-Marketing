@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.models import MonitorRun
 from app.monitor import extract_v71
 from app.monitor.adapters import AdapterResult
 from app.monitor.comparability import align
@@ -12,6 +13,7 @@ from app.monitor.evals import summarize_eval_kinds
 from app.monitor.extract import SCORING_VERSION, evidence_dict, extract_answer
 from app.monitor.metrics import chart_payload, paired_compare, summarize
 from app.monitor.paired_mentions import score_mentions
+from app.monitor.routes import _run_out
 from app.monitor.service import apply_extraction, recompute_run_from_saved
 
 
@@ -171,6 +173,82 @@ def test_manual_recomputation_keeps_original_flags_and_answer_without_adapters()
         original = run.evidence["audit"]["original"]
         assert original["scoring_version"] == extract_v71.SCORING_VERSION
         assert original["flags"]["positive"] and original["flags"]["cited"]
+
+
+def _saved_run(sources, *, platform="qwen-web-search", citations=None):
+    return MonitorRun(
+        merchant_id="m", batch_id="b", question_id="q", prompt_text="附近有什么？",
+        status="succeeded", model="test-model", platform=platform, kind="web_search_api",
+        web_search=True, search_requested=True, search_executed=True, answer="松涧小厨在附近[1]。",
+        search_sources=sources, citations=citations or [], cited_urls=[SITE],
+        evidence=dict(mention=True, cited=True, official_cite=True, cited_urls=[SITE],
+                      family="brand_direct", eval_kind="brand_fact", scoring_version=extract_v71.SCORING_VERSION),
+    )
+
+
+def test_recompute_replays_ambiguous_qwen_indexes_and_preserves_raw_audit():
+    sources = [dict(index=1, url="https://other.test"), dict(index="1", url=SITE)]
+    run = _saved_run(sources, citations=[sources[-1]])
+    for _ in range(2):
+        assert recompute_run_from_saved(run, TARGETS, RIVALS, SITE)
+        row = _run_out(run)
+        assert run.cited_urls == [SITE] and run.search_sources == sources
+        assert row["citation_verifiable"] and row["cited_urls"] == []
+        assert not row["cited"] and not row["official_cite"]
+        assert not chart_payload([row])["citation_domains"]
+        current = _extract(run.answer, cited_urls=cited_from_answer(run.answer, sources))
+        assert row["evidence"]["scoring_catalog"] == current.scoring_catalog
+        assert row["evidence"]["audit"]["original"]["flags"]["official_cite"]
+        assert row["evidence"]["audit"]["stored_cited_urls"] == [SITE]
+        assert summarize([row])["visibility_score"] == 35
+    previous_catalog = dict(current.scoring_catalog)
+    previous_catalog.pop("citation_mapping")
+    earlier = dict(row, evidence={**row["evidence"], "scoring_catalog": previous_catalog})
+    assert not align([row], [earlier])[0]
+
+
+@pytest.mark.parametrize("platform,sources", [
+    ("qwen-web-search", []),
+    ("qwen-web-search", [dict(index=2, url=SITE)]),
+    ("qwen-web-search", [dict(index=1, url="https://other.test")]),
+    ("doubao-web-search", [dict(index=1, url=SITE)]),
+    ("unknown", []),
+])
+def test_unverifiable_urls_do_not_create_positives_negatives_or_trends(platform, sources):
+    run = _saved_run(sources, platform=platform)
+    for _ in range(2):
+        assert recompute_run_from_saved(run, TARGETS, RIVALS, SITE)
+        row = _run_out(run)
+        assert row["citation_verifiable"] is False and row["cited"] is row["official_cite"] is None
+        assert not row["cited_urls"] and run.cited_urls == [SITE]
+        report = summarize([row])
+        assert report["valid_n"] == report["citation_unverified_n"] == 1
+        assert report["citation_valid_n"] == 0 and report["mention_n"] == 1
+        assert report["citation_rate"] is report["official_cite_rate"] is report["visibility_score"] is None
+        assert summarize_eval_kinds([row])["brand_fact"]["metrics"]["cite"] is None
+        assert not align([row], [row])[0]
+        repeated = [dict(row, batch_id=f"batch-{i}", created_at=f"2026-12-0{i}") for i in (1, 2, 3)]
+        assert not chart_payload(repeated)["draw_trend"]
+        pairs = [dict(row, platform=name) for name in ("qwen-web-search", "doubao-web-search")]
+        assert not paired_compare(pairs)["paired_n"]
+
+
+@pytest.mark.parametrize("platform,citations", [
+    ("qwen-web-search", [dict(index=1, url=SITE)]),
+    ("doubao-web-search", [dict(url=SITE)]),
+])
+def test_restored_annotation_and_qualified_citation_denominators(platform, citations):
+    runs = [_saved_run([], platform=platform, citations=annotations) for annotations in (citations, [])]
+    for run in runs:
+        assert recompute_run_from_saved(run, TARGETS, RIVALS, SITE)
+    eligible, unknown = map(_run_out, runs)
+    assert eligible["cited_urls"] == [SITE] and eligible["official_cite"]
+    assert summarize([eligible])["visibility_score"] == 50
+    body = summarize([eligible, unknown])
+    assert body["citation_valid_n"] == body["citation_unverified_n"] == 1
+    assert body["valid_n"] == 2 and body["citation_rate"] == body["official_cite_rate"] == 1
+    assert body["visibility_score"] is None
+    assert summarize_eval_kinds([eligible, unknown])["brand_fact"]["metrics"]["cite"] == 1
 
 
 @pytest.mark.parametrize("prompt,kind,family,reason", [

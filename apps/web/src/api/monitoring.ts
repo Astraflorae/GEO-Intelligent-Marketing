@@ -134,6 +134,7 @@ export type MonitorRun = {
   positive_sentiment?: boolean | null;
   negative?: boolean;
   cited?: boolean;
+  citation_verifiable?: boolean;
   rank?: number | null;
   mention_rank?: number | null;
   recommend_rank?: number | null;
@@ -145,6 +146,7 @@ export type MonitorRun = {
 };
 
 export type ScoringScope = {
+  citation_unverified_n?: number;
   scoring_version?: string | null;
   scoring_versions?: Record<string, number>;
   legacy_n?: number;
@@ -175,6 +177,7 @@ export type MonitorMetricSlice = ScoringScope & {
   competitor_gap_n?: number;
   official_cite_n?: number;
   citation_n?: number;
+  citation_valid_n?: number;
   incomplete_n?: number;
   note?: string;
   avg_latency_ms?: number | null;

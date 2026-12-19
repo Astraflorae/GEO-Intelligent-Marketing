@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 
-from app.monitor.comparability import catalog_key, scoring_version, report as comparability_report
+from app.monitor.comparability import catalog_key, citation_verifiable, scoring_version, report as comparability_report
 from app.monitor.dashscope import citation_host
 from app.monitor.extract import SCORING_VERSION
 
@@ -87,8 +87,10 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     invalid_flags = sum(1 for row in succeeded if
                         (row.get("positive") and not row.get("mention")) or
                         (row.get("first_recommend") and not _is_recommend(row)))
-    cite_n = sum(1 for row in succeeded if row.get("cited"))
-    official_n = sum(1 for row in succeeded if row.get("official_cite"))
+    traceable = [row for row in succeeded if citation_verifiable(row)]
+    citation_valid_n = len(traceable)
+    cite_n = sum(1 for row in traceable if row.get("cited"))
+    official_n = sum(1 for row in traceable if row.get("official_cite"))
     competitor_m = sum(1 for row in succeeded if row.get("competitor_mention"))
     competitor_r = sum(1 for row in succeeded if row.get("competitor_recommend"))
     ranks = [int(row["rank"]) for row in succeeded if row.get("rank")]
@@ -96,13 +98,13 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     mention_rate = _rate(mention_n, valid_n)
     recommend_rate = _rate(recommend_n, valid_n)
     first_rate = _rate(first_n, valid_n)
-    citation_rate = _rate(cite_n, valid_n)
-    official_cite_rate = _rate(official_n, valid_n)
+    citation_rate = _rate(cite_n, citation_valid_n)
+    official_cite_rate = _rate(official_n, citation_valid_n)
     competitor_mention_rate = _rate(competitor_m, valid_n)
     competitor_recommend_rate = _rate(competitor_r, valid_n)
     visibility = None
     parts = None
-    if valid_n and not versions["mixed_versions"]:
+    if valid_n and not versions["mixed_versions"] and citation_valid_n == valid_n:
         mention_term = WEIGHTS["mention"] * (mention_rate or 0)
         recommend_term = WEIGHTS["recommend"] * (recommend_rate or 0)
         first_term = WEIGHTS["first_recommend"] * (first_rate or 0)
@@ -143,6 +145,8 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "first_place_n": first_n,
         "first_recommend_n": first_n,
         "citation_n": cite_n,
+        "citation_valid_n": citation_valid_n,
+        "citation_unverified_n": valid_n - citation_valid_n,
         "official_cite_n": official_n,
         "mention_rate": mention_rate,
         "recommend_rate": recommend_rate,
@@ -162,7 +166,9 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "actual_cost_cny": round(sum(costs), 4) if costs else 0,
         "estimated_cost_cny": round(sum(estimated), 4) if estimated else 0,
         "web_search_success_rate": _rate(web_ok, web_req) if web_req else None,
-        "visibility_explain": ("成功回答使用了不同计分版本，仅列示历史统计，暂停综合评分和趋势比较。"
+        "visibility_explain": ("部分旧回答无法核对引用，暂停综合评分和趋势比较。"
+                               if citation_valid_n < valid_n else
+                               "成功回答使用了不同计分版本，仅列示历史统计，暂停综合评分和趋势比较。"
                                if versions["mixed_versions"] else None)
         if visibility is None
         else (
@@ -201,6 +207,8 @@ def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
         "first_place_rate": web["first_recommend_rate"],
         "first_recommend_rate": web["first_recommend_rate"],
         "citation_rate": web["citation_rate"],
+        "citation_valid_n": web["citation_valid_n"],
+        "citation_unverified_n": web["citation_unverified_n"],
         "official_cite_rate": web["official_cite_rate"],
         "competitor_mention_rate": web["competitor_mention_rate"],
         "competitor_recommend_rate": web["competitor_recommend_rate"],
@@ -257,7 +265,8 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
         if len(plats[left]) != 1 or len(plats[right]) != 1:
             continue
         a, b = plats[left][0], plats[right][0]
-        if scoring_version(a) != scoring_version(b) or catalog_key(a) != catalog_key(b):
+        if (scoring_version(a) != scoring_version(b) or catalog_key(a) != catalog_key(b)
+                or not citation_verifiable(a) or not citation_verifiable(b)):
             scoring_excluded += 1
             continue
         left_rows.append(a)
@@ -317,7 +326,7 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
         "right_metrics": summarize_slice(right_rows),
         "empty": len(pairs) == 0,
         "note": ("按同商家、同批次、同题配对。两边均需唯一成功回答。"
-                 f"计分版本或商家配置不一致排除 {scoring_excluded} 对。"
+                 f"因版本、商家配置不同或引用缺失排除 {scoring_excluded} 对。"
                  "版本未知或汇总跨版本时仅供查阅。"),
     }
 
@@ -379,7 +388,7 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
     domains = Counter()
     source_domains = Counter()
     for row in succeeded:
-        for url in row.get("cited_urls") or []:
+        for url in (row.get("cited_urls") or []) if citation_verifiable(row) else []:
             host = citation_host(url)
             if host:
                 domains[host] += 1

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from app.monitor.comparability import citation_verifiable
 from app.monitor.metrics import SUCCESS, summarize_slice
 
 EVAL_KINDS = ("organic", "compare", "brand_fact", "reputation")
@@ -88,12 +89,12 @@ def summarize_brand_fact(rows: Iterable[dict]) -> dict:
     succeeded = [row for row in items if row.get("status") == SUCCESS]
     valid_n = len(succeeded)
     coverage_n = sum(1 for row in succeeded if row.get("mention"))
-    cite_n = sum(1 for row in succeeded if row.get("official_cite") or row.get("cited"))
+    cite_n = sum(1 for row in succeeded if citation_verifiable(row) and (row.get("official_cite") or row.get("cited")))
     source_n = sum(1 for row in succeeded if row.get("search_executed") or row.get("search_sources"))
     body["eval_kind"] = "brand_fact"
     body["coverage_rate"] = round(coverage_n / valid_n, 4) if valid_n else None
     body["source_rate"] = round(source_n / valid_n, 4) if valid_n else None
-    body["cite_rate"] = round(cite_n / valid_n, 4) if valid_n else None
+    body["cite_rate"] = round(cite_n / body["citation_valid_n"], 4) if body["citation_valid_n"] else None
     body["accuracy"] = UNVERIFIED if valid_n else UNKNOWN
     body["metrics"] = {
         "coverage": body["coverage_rate"],

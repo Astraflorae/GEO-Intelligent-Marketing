@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { MonitorMetricSlice, MonitorMetrics } from "../api/monitoring";
-import { scoringVersion, sentimentSummary, versionWarning } from "../monitor/display";
+import { citationCount, scoringVersion, sentimentSummary, versionWarning } from "../monitor/display";
 
 export function MetricSummary({ scope }: { scope?: MonitorMetricSlice | null }) {
   if (!scope?.valid_n) return null;
@@ -8,7 +8,12 @@ export function MetricSummary({ scope }: { scope?: MonitorMetricSlice | null }) 
   return (
     <div className="space-y-1 text-xs leading-6 [overflow-wrap:anywhere]">
       {warning && <p role="note" className="rounded-xl bg-[#fff2d8] px-3 py-2 text-[#78471d]">{warning}</p>}
-      <p>{sentimentSummary(scope)} · 含引用的回答 {scope.citation_n ?? "—"} / {scope.valid_n}</p>
+      <p>{sentimentSummary(scope)} · 含引用的回答 {citationCount(scope)}</p>
+      {!!scope.citation_unverified_n && (
+        <p role="note" className="rounded-xl bg-[#fff2d8] px-3 py-2 text-[#78471d]">
+          {scope.citation_unverified_n} 条历史回答缺少可核对的来源记录，已从引用和官网引用的分母中排除。暂不显示综合分。
+        </p>
+      )}
     </div>
   );
 }
@@ -18,7 +23,7 @@ export function MetricExplain({ metrics, dark = false }: { metrics?: MonitorMetr
   const scope = metrics?.web ?? metrics;
   const weights = scope?.weights;
   const parts = scope?.visibility_parts;
-  const mixed = !!scope && scoringVersion(scope) === "mixed";
+  const mixed = !!scope && (scoringVersion(scope) === "mixed" || !!scope.citation_unverified_n);
   const rows = [
     ["提及", "mention", scope?.mention_n],
     ["正向推荐", "recommend", scope?.recommend_n],
@@ -46,7 +51,8 @@ export function MetricExplain({ metrics, dark = false }: { metrics?: MonitorMetr
                 {rows.map(([name, key, count]) => (
                   <tr key={key}>
                     <th scope="row" className="text-left font-normal text-pine">{name}</th>
-                    <td>{count != null && scope.valid_n ? `${count} / ${scope.valid_n}` : "—"}</td>
+                    <td>{key === "official_cite" ? citationCount(scope, count ?? null) :
+                      count != null && scope.valid_n ? `${count} / ${scope.valid_n}` : "—"}</td>
                     {!mixed && <>
                       <td>{weights?.[key] ?? (key === "first_recommend" ? weights?.first_place : null) ?? "—"}</td>
                       <td>{parts?.[key]?.toFixed(2) ?? "—"}</td>

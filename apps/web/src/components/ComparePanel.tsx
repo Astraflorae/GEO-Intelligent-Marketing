@@ -16,6 +16,9 @@ export function ComparePanel({ compare }: { compare: PlatformCompare | null }) {
     return <EmptyState title="还没有成对成功样本。" body={compare?.note || "同一计分版本下，同一题在两个平台都成功后才会并排对比。"} />;
   }
   const version = comparableVersion(compare.left_metrics);
+  if (compare.left_metrics.citation_unverified_n || compare.right_metrics.citation_unverified_n) {
+    return <EmptyState title="部分回答的引用记录无法核实。" body="保留原始回答，暂不对比这两组数据。" />;
+  }
   if (!version || version !== comparableVersion(compare.right_metrics)) {
     return <EmptyState title="无法核对为同一计分版本。" body="不同版本或缺少版本的回答不做跨平台对照。" />;
   }

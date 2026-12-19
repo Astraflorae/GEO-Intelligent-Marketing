@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  asSources, batchCaption, canDrawTrend, comparabilityCopy, comparableVersion, familyLabel, formatShanghai,
+  asSources, batchCaption, canDrawTrend, citationCount, comparabilityCopy, comparableVersion, familyLabel, formatShanghai,
   mappedUrls, metricLabel, ratesConsistent, sentimentSummary, shanghaiDay, versionWarning, visibilityScore, WIZARD_STEPS,
 } from "./display.ts";
 // Frontend regression: wizard copy and source shaping.
@@ -51,6 +51,14 @@ assert.match(versionWarning({ scoring_version: null }), /计分版本未知/);
 assert.equal(visibilityScore(mixed), null);
 assert.equal(visibilityScore({ ...current, valid_n: 0 }), null);
 assert.equal(visibilityScore(current), 0);
+const gaps = { ...current, citation_n: 1, citation_valid_n: 2, citation_unverified_n: 1 };
+assert.equal(citationCount(gaps), "1 / 2");
+assert.equal(citationCount(gaps, 0), "0 / 2");
+assert.equal(citationCount({ ...old, citation_n: 1 }), "1 / 2");
+assert.equal(citationCount({ ...gaps, citation_valid_n: 0 }), "—");
+assert.equal(visibilityScore(gaps), null);
+assert.equal(canDrawTrend(gaps), false);
+assert.deepEqual(mappedUrls({ ...stored, citation_verifiable: false }), []);
 assert.equal(visibilityScore(old), 35);
 assert.equal(sentimentSummary(mixed), "正面评价 33.3%（1 / 3）");
 assert.equal(sentimentSummary(old), "正面评价未记录");

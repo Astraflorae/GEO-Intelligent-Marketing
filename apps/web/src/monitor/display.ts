@@ -17,6 +17,7 @@ export function sourceUrl(item: SearchSource) {
 }
 
 export function mappedUrls(run: MonitorRun) {
+  if (run.citation_verifiable === false) return [];
   // Older extraction stored ordinary links alongside citations in evidence.citation_urls.
   const urls = run.evidence?.citation_evidence ? run.evidence.citation_urls : run.cited_urls;
   return Array.isArray(urls) ? urls.filter((url): url is string => typeof url === "string") : [];
@@ -64,8 +65,13 @@ export function versionWarning(scope: ScoringScope) {
 }
 
 export function visibilityScore(scope?: MonitorMetricSlice | null) {
-  if (!scope?.valid_n || scoringVersion(scope) === "mixed") return null;
+  if (!scope?.valid_n || scope.citation_unverified_n || scoringVersion(scope) === "mixed") return null;
   return scope.visibility_score;
+}
+
+export function citationCount(scope: MonitorMetricSlice, count: number | null | undefined = scope.citation_n) {
+  const valid = scope.citation_valid_n ?? scope.valid_n;
+  return valid && count != null ? `${count} / ${valid}` : "—";
 }
 
 export function sentimentSummary(scope: MonitorMetricSlice) {
@@ -123,7 +129,7 @@ export type Comparability = {
 };
 
 export function canDrawTrend(charts?: ScoringScope & { draw_trend?: boolean; scope?: { merchant_id?: string | null; merchant_scope?: string } } | null) {
-  if (!charts?.draw_trend || !comparableVersion(charts)) return false;
+  if (!charts?.draw_trend || charts.citation_unverified_n || !comparableVersion(charts)) return false;
   if (charts.scope?.merchant_scope === "all") return false;
   if (!charts.scope?.merchant_id) return false;
   return true;

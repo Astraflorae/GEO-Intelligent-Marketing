@@ -31,6 +31,11 @@ def catalog_key(row: dict) -> str:
     return json.dumps(catalog, sort_keys=True, ensure_ascii=False) if catalog else ""
 
 
+def citation_verifiable(row: dict) -> bool:
+    evidence = row.get("evidence") if isinstance(row.get("evidence"), dict) else {}
+    return row.get("citation_verifiable", evidence.get("citation_verifiable")) is not False
+
+
 def _web_mode(row: dict) -> str:
     return "web" if row.get("web_search") else "offline"
 
@@ -63,6 +68,7 @@ def fingerprint(runs: Iterable[dict]) -> dict:
         "platforms": platforms,
         "scoring": tuple(item for item in versions if item),
         "catalogs": tuple(sorted({catalog_key(row) for row in rows})),
+        "citations_verifiable": all(map(citation_verifiable, rows)),
         "scoring_missing": (not versions) or any(not item for item in versions),
         "modes": modes,
         "verifiable_bank": bool(units) and all(qid or text for qid, text, *_ in units),
@@ -111,6 +117,8 @@ def align(left: Iterable[dict], right: Iterable[dict]) -> tuple[bool, list[str]]
         reasons.append("统计口径或计分版本不同，不能直接比较。")
     if a["catalogs"] != b["catalogs"] or len(a["catalogs"]) > 1:
         reasons.append("商家别名、竞品或官网配置不一致，不能直接比较。")
+    if not (a["citations_verifiable"] and b["citations_verifiable"]):
+        reasons.append("旧回答缺少可核对的引用来源，不能直接比较。")
     if a["modes"] != b["modes"]:
         reasons.append("联网与离线口径不同，不能直接比较。")
     if not reasons and a["units"] != b["units"]:
@@ -165,6 +173,9 @@ def report(runs: Iterable[dict], *, merchant_scoped: bool) -> dict:
         reasons.append("商家别名、竞品或官网配置不一致，不能直接比较。")
     keys = {_key(fingerprint(group)) for group in by_batch.values()} if by_batch else set()
     unverifiable = any(not r.get("batch_id") or not r.get("merchant_id") for r in succeeded)
+    if not all(map(citation_verifiable, succeeded)):
+        unverifiable = True
+        reasons.append("旧回答缺少可核对的引用来源，不能直接比较。")
     for group in by_batch.values():
         fp = fingerprint(group)
         if not fp["verifiable_bank"] or not fp["verifiable_platform"] or fp["scoring_missing"]:
