@@ -66,7 +66,7 @@ SOURCES = {
     "apps/api/app/qa": "__init__.py adapter.py grounding.py routes.py service.py",
     "apps/api/app/research": "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
     "apps/api/app/retrieval": (
-        "__init__.py adapt.py diagnostics.py embedder.py evidence_builder.py hybrid.py query_processor.py "
+        "__init__.py adapt.py diagnostics.py dietary.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
     ),
     "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py paired_practice.py demo_web.py",

@@ -14,6 +14,7 @@ from app.knowledge.domains import hostname, registrable_domain
 from app.knowledge.limits import RETRIEVAL_SNIPPET_CHARS
 from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, RetrievalQuery
 from app.retrieval.diagnostics import ChannelStats
+from app.retrieval.dietary import flag_partial, food_leads, keep_dishes, strict_diet
 from app.retrieval.embedder import embed_query, embedding_status
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import merchant_mentions, process_query
@@ -113,6 +114,8 @@ def retrieve_adaptive(
                 hit.rank = index
             missing = [name for name in mentions if not any(h.merchant_id == by_name[name] for h in hits)]
             message = "已按商家分别检索。" + ("未展示证据的商家有 " + "、".join(missing) if missing else "")
+            if any(h.match_method == "dietary_lead" for h in hits):
+                message += " 部分商家仅有配料线索，尚不能确认是否排除了所有动物性成分。"
             paths = [o.diagnostics["route"] for o in outcomes]
             return RetrievalOutcome(process_query(question, []), hits, message, {
                 "route": {"channel": "comparison", "reason": "逐家限定证据范围，同一排名的结果交替显示。",
@@ -167,6 +170,28 @@ def retrieve_adaptive(
             attempts.append("keyword")
             channel = "keyword"
             reason += " 已按短词组补充查找。"
+    if strict_diet(question) and not route.conflicts_only:
+        if not route.relations:
+            scoped = keep_dishes(result.hits, question)
+            if len(scoped) < len(result.hits):
+                result.hits = scoped
+                result.diagnostics = {**(result.diagnostics or {}), "structured_after_filter":
+                                      sum(h.source_kind == "item" for h in scoped)}
+                reason += " 已排除不符的餐品类别或编号。"
+                if not scoped:
+                    result.message = "未找到匹配餐品类别或编号的配料资料。"
+        if not result.hits and channel in {"keyword", "hybrid", "vector"} and not route.relations:
+            result.hits = food_leads(db, processed, merchant_id, kind, confirmed_only, limit)
+            if result.hits:
+                if attempts[-1] != "keyword":
+                    attempts.append("keyword")
+                channel = "keyword"
+                result.diagnostics = {**(result.diagnostics or {}), "structured_after_filter": len(result.hits)}
+                reason += " 原查询未命中，按饮食相关词查找同一范围内的餐品资料。"
+                result.message = "请核对餐品名称、适用门店与配料说明。"
+        if flag_partial(result.hits, question):
+            result.message = "以下资料可供核对，尚不能确认餐品排除了全部动物性成分。"
+            reason += " 部分资料未明确覆盖全部成分，仅保留为线索。"
     result.diagnostics = {
         **(result.diagnostics or {}),
         "route": {"channel": channel, "reason": reason, "attempts": attempts,

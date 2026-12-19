@@ -147,7 +147,7 @@ export function QaPage() {
       <PageFrame
         kicker="ASSISTANT"
         title="智能问答"
-        lede="先走同一套知识检索，再生成自然语言回答。可追问。来源默认收起。有部分证据时只答已覆盖的内容；没有任何证据才拒答。检索原文请到知识检索。"
+        lede="先查商家资料，再回答问题。可继续追问，展开来源核对原文。关联到资料后，仍需逐项核实回答是否准确。"
       >
       {provider && !provider.configured ? (
         <p className="mt-4 rounded-[20px] bg-jade px-4 py-3 text-sm leading-6 text-ink">尚未开通问答模型。请联系管理员完成配置后再提问，这里不会返回伪造的回答。</p>
@@ -360,14 +360,15 @@ function answerState(item: DraftMessage) {
   if (item.streaming) return STAGE[item.liveStage || ""] || STAGE[item.liveStatus || ""] || "正在查询知识库";
   if (item.status === "failed") return "回答失败";
   if (item.status === "unconfigured") return "尚未配置模型";
-  if (item.status === "no_knowledge" || item.content.includes("当前知识库没有找到可靠资料")) return "证据不足";
+  if (item.refuse_reason === "partial_dietary_evidence") return "仅有配料线索";
+  if (item.refuse_reason === "conflicting_evidence") return "资料存在冲突";
+  if (item.refuse_reason === "bad_citation") return "引用未通过核对";
+  if (item.status === "no_knowledge" || item.refuse_reason === "no_knowledge") return "证据不足";
   const cited = item.sources.filter((source) => source.cited);
-  if (item.content.includes("其余没有资料") || item.content.includes("没有资料")) return "部分依据";
-  const mentionsConflict = item.content.includes("冲突") && !item.content.includes("不存在冲突") && !item.content.includes("未发现冲突") && !item.content.includes("无冲突");
-  if (mentionsConflict) return "资料存在冲突";
-  if (item.content.includes("资料已过期")) return "资料可能过期";
-  if (item.trust === "unverified" || item.refuse_reason === "bad_citation") return "未能关联证据，不能视为已证实";
-  if (cited.some((source) => (source.source_class || "") === "official_site")) return "已引用官网资料";
+  if (item.refuse_reason === "stale_only" || cited.some((source) => source.freshness_status === "stale")) return "资料可能过期";
+  if (item.trust === "unverified") return "依据待核实";
+  if (cited.some((source) => (source.source_class || "") === "official_site")) return "已关联官网资料";
+  if (cited.length > 0) return "已关联资料";
   return item.status === "completed" ? "已生成回答" : STATUS[item.status as keyof typeof STATUS] ?? item.status;
 }
 
@@ -408,7 +409,7 @@ function AssistantBody({
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-jade px-3 py-1 text-ink">{answerState(item)}</span>
-        {item.streaming ? <span className="text-muted">引用尚未核对</span> : item.sources.length > 0 ? <span className="text-muted">已检索 {item.sources.length} 条，引用 {cited} 条</span> : null}
+        {item.streaming ? <span className="text-muted">引用尚未核对</span> : item.sources.length > 0 ? <span className="text-muted">候选 {item.sources.length} 条{item.timings?.llm_prompt_hits !== undefined ? `，送入模型 ${item.timings.llm_prompt_hits} 条` : ""}，关联 {cited} 条</span> : null}
         {item.timings && Object.keys(item.timings).length > 0 ? (
           <span className="text-muted">
             {[
@@ -453,13 +454,13 @@ function EvidenceDrawer({ message, onClose }: { message: DraftMessage | null; on
     <Drawer open={Boolean(message)} title="回答依据" kicker="证据" onClose={onClose}>
       {message ? (
         <div className="grid gap-4">
-          <p className="text-sm text-muted">来源默认收起。展开后可以看到完整原文。</p>
+          <p className="text-sm text-muted">展开可查看检索原文。系统根据资料编号或摘录匹配关联来源，无法据此确认每条结论都得到支持。</p>
           {message.sources.map((source, index) => {
             const key = `${source.item_id ?? "source"}-${index}`;
             const open = openId === key;
             return (
               <article key={key} className="rounded-2xl bg-jade/60 px-4 py-3">
-                <p className="text-xs text-pine">{source.cited ? "本次回答引用" : "检索到，未被引用"} · {source.source_kind === "passage" || source.kind === "passage" ? "网页正文" : "结构化知识"} · {source.kind_label} · 可信度 {source.credibility_score ?? 0}</p>
+                <p className="text-xs text-pine">{source.cited ? "回答关联" : "检索到，未关联"} · {source.source_kind === "passage" || source.kind === "passage" ? "网页正文" : "结构化知识"} · {source.kind_label} · 可信度 {source.credibility_score ?? 0}</p>
                 <p className="mt-2 text-sm text-ink">{source.merchant_name}</p>
                 <p className="mt-1 break-all text-xs text-muted">{source.source_url || "没有网页来源"}</p>
                 <p className="mt-2 text-sm text-ink">{source.snippet || excerpt(source.content, 160)}</p>

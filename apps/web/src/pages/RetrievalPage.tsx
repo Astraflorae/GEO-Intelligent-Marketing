@@ -16,7 +16,7 @@ import { useMerchant } from "../store";
 
 type RetrievalDialog = "history" | "histories" | null;
 
-const METHODS = { adaptive: "自适应", keyword: "关键词", vector: "向量", hybrid: "混合", graph: "知识图谱", combined: "多条件检索", comparison: "多商家对比" } as const;
+const METHODS = { adaptive: "自适应", keyword: "关键词", vector: "向量", hybrid: "混合", graph: "知识图谱", combined: "多条件检索", dietary_lead: "配料线索", comparison: "多商家对比" } as const;
 type Method = "adaptive" | "keyword" | "vector" | "hybrid";
 const methodName = (key?: string) => METHODS[key as keyof typeof METHODS] ?? key ?? "未记录";
 const freshness: Record<string, string> = { fresh: "时效正常", aging: "即将过期", stale: "已过期" };
@@ -175,7 +175,7 @@ function MerchantRetrieval({ merchantId }: { merchantId: string }) {
                 <button type="button" onClick={() => setOpenId(open ? "" : item.item_id)} className="flex w-full items-start justify-between gap-4 text-left">
                   <span>
                     <span className="text-xs text-pine">{item.merchant_name} · {item.kind_label} · {hostOf(item.source_url)} · 可信度 {item.credibility_score ?? 0} · {freshness[item.freshness_status ?? ""] ?? "时效未知"} · {item.updated_at.slice(0, 16).replace("T", " ")}</span>
-                    <span className="ml-2 text-xs font-semibold text-ink">{item.has_conflict || item.trust_status === "conflict" ? "来源冲突" : item.review_status === "confirmed" ? "已确认" : "待核实"}</span>
+                    <span className="ml-2 text-xs font-semibold text-ink">{item.has_conflict || item.trust_status === "conflict" ? "来源冲突" : item.match_method === "dietary_lead" ? "配料线索，成分待核实" : item.review_status === "confirmed" ? "已确认" : "待核实"}</span>
                     <span className="mt-2 block text-base leading-7 text-ink">
                       <Highlight text={excerpt(item.snippet || item.content, 160)} terms={item.matched_terms} />
                     </span>
@@ -186,6 +186,7 @@ function MerchantRetrieval({ merchantId }: { merchantId: string }) {
                   {open ? (
                     <motion.div key="detail" initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease }} className="overflow-hidden">
                       <div className="mt-4 border-t border-line pt-4 text-sm leading-6">
+                        {item.match_method === "dietary_lead" ? <p className="mb-2 text-xs text-muted">仅供核对配料，不能确认全部成分。</p> : null}
                         {item.match_method === "graph" ? <p className="mb-2 text-xs text-pine">{[item.merchant_name, item.kind_label, item.entity_key || item.section_title, hostOf(item.source_url)].filter(Boolean).join(" → ")}</p> : null}
                         <p className="text-xs text-muted">摘要</p>
                         <p className="mt-1 text-ink"><Highlight text={item.snippet || excerpt(item.content, 160)} terms={item.matched_terms} /></p>

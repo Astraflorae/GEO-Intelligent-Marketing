@@ -32,6 +32,7 @@ from app.qa.grounding import (
     continue_messages,
     context_messages,
     finalize,
+    prepare_evidence,
     visible_answer,
 )
 from app.retrieval.adapt import classify_intent, llm_hits
@@ -76,6 +77,9 @@ def answer_events(
     timings["search_ms"] = int((time.perf_counter() - search_at) * 1000)
     yield "status", {"status": "retrieving", "model_name": "", "stage": "adaptive", "timings": timings}
     hits, low_cred = select_qa_hits(outcome.hits, min_credibility)
+    # A lower-ranked lead may be the only sign that the ingredient evidence is incomplete.
+    dietary = [hit for hit in outcome.hits if hit.match_method == "dietary_lead"]
+    hits.extend(lead for lead in dietary if lead not in hits)
     yield "sources", {"sources": [_source_payload(hit, False) for hit in hits]}
     provider = getattr(model, "provider", "") or provider_name()
     if not hits:
@@ -93,15 +97,29 @@ def answer_events(
                                   hits, ids, "conflicting_evidence", "", timings)
         yield "done", message
         return
+    if dietary:
+        content = "现有资料不足以确认全部动物性成分都已排除。请展开来源核对餐品名称和配料说明。"
+        message = _save_assistant(db, conversation, content, "completed", "unverified", "", "",
+                                  hits, [], "partial_dietary_evidence", "", timings)
+        yield "done", message
+        return
     if model is None:
         message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider, timings)
         yield "done", message
         return
-    yield "status", {"status": "generating", "model_name": model.name, "stage": "llm", "timings": timings}
     intent, requested = classify_intent(question)
     packed = llm_hits(hits, intent, requested)
+    scope = prepare_evidence(packed, candidates=hits)
+    timings["llm_prompt_hits"] = len(scope.hits)
+    if not scope.hits:
+        content = "检索到了候选资料，但本轮没有可放入模型并核对引用的正文片段。请展开资料查看。"
+        message = _save_assistant(db, conversation, content, "completed", "unverified", "", "",
+                                  hits, [], "bad_citation", "", timings)
+        yield "done", message
+        return
+    yield "status", {"status": "generating", "model_name": model.name, "stage": "llm", "timings": timings}
     history = _recent_history(db, conversation.id, user.id)
-    messages = context_messages(question, packed, conflict_kinds(hits), low_cred, history)
+    messages = context_messages(question, scope, disputed, low_cred, history)
     buf = _StreamBuf()
     gen_at = time.perf_counter()
     deadline = gen_at + max(8.0, float(settings.llm_timeout_seconds))
@@ -113,8 +131,10 @@ def answer_events(
             timings["llm_continues"] = continues
             partial = visible_answer(buf.raw) or buf.raw
             if not partial.strip():
-                packed = packed[: max(3, len(packed) // 2)]
-                messages = context_messages(question, packed, conflict_kinds(hits), low_cred, history)
+                shorter = list(scope.hits[: max(3, len(scope.hits) // 2)])
+                scope = prepare_evidence(shorter, candidates=hits)
+                timings["llm_prompt_hits"] = len(scope.hits)
+                messages = context_messages(question, scope, disputed, low_cred, history)
                 buf = _StreamBuf()
                 yield from _stream_visible(model, messages, buf, gen_at, deadline, timings)
                 continue
@@ -128,7 +148,7 @@ def answer_events(
     timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
     timings["llm_reasoning_chars"] = int(getattr(model, "last_reasoning_chars", 0) or 0)
     parse_at = time.perf_counter()
-    answer, trust, cited, _note, refuse_reason = finalize(buf.raw, hits)
+    answer, trust, cited, _note, refuse_reason = finalize(buf.raw, scope)
     timings["parse_ms"] = int((time.perf_counter() - parse_at) * 1000)
     timings["citation_ms"] = timings["parse_ms"]
     if getattr(model, "last_finish_reason", "") == "length" and answer:
@@ -137,13 +157,9 @@ def answer_events(
             answer = f"{answer}\n{notice}"
     if low_cred and LOW_CRED_HINT[:4] not in answer and "可信度不足" not in answer and "不能当作已核实事实" not in answer:
         answer = f"{answer}\n{LOW_CRED_HINT}".strip()
-    operating = any(hit.kind in OPERATING_KINDS for hit in hits)
-    only_stale = operating and hits and all(hit.freshness_status == "stale" or hit.kind not in OPERATING_KINDS for hit in hits) and any(
-        hit.kind in OPERATING_KINDS and hit.freshness_status == "stale" for hit in hits
-    )
-    if only_stale and not any(hit.kind in OPERATING_KINDS and hit.freshness_status != "stale" for hit in hits):
-        if refuse_reason == "":
-            refuse_reason = "stale_only"
+    operating = [hit for hit in scope.hits if hit.kind in OPERATING_KINDS]
+    if not refuse_reason and operating and all(hit.freshness_status == "stale" for hit in operating):
+        refuse_reason = "stale_only"
     yield "status", {"status": "checking", "model_name": model.name, "stage": "citation", "timings": timings}
     message = _save_assistant(db, conversation, answer, "completed", trust, model.name, "", hits, cited, refuse_reason, provider, timings)
     yield "done", message

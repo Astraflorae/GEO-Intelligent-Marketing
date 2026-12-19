@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, undefer
 
+from app.knowledge.conflicts import _DAY, _days, _normal
 from app.models import KnowledgeItem, KnowledgeLibrary, Merchant
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import ProcessedQuery, SearchTerm
@@ -50,6 +51,23 @@ def choose_route(question: str, kind: str, confirmed: bool, scoped: bool) -> Rou
     return Route("hybrid", "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。")
 
 
+_CHILD_SEAT = re.compile(r"(?:儿童|宝宝|婴儿|幼儿|小孩|孩子).{0,10}?(?:座椅|餐椅|高脚椅|椅子|椅)|高脚椅")
+_EXCEPT = re.compile(rf"(?:(?:除|除了)(?:{_DAY.pattern})以?外|(?:{_DAY.pattern})除外)")
+
+
+def _scope_days(text: str) -> set:
+    normalized = re.sub(r"(?<=[明今昨后前])天天(?=气)", "日天气", _normal(text).replace(" ", ""))
+    normalized = re.sub(r"(周|星期|礼拜)六[、和及](日|天)", r"\1六、\1\2", normalized)
+    excluded = set()
+    for match in _EXCEPT.finditer(normalized):
+        excluded.update(_days(match[0]))
+    declared = _days(_EXCEPT.sub("", normalized))
+    if not excluded:
+        return declared
+    # Distinguish an explicitly excluded day from an unspecified schedule.
+    return ((declared or set(range(7))) - excluded) or {"no_regular_day"}
+
+
 def phrase_evidence(db: Session, processed: ProcessedQuery, merchant_id: str,
                     confirmed_only: bool, limit: int, exclude: tuple[str, ...] = ()) -> list[EvidenceHit]:
     """Recover short anchors from long unsegmented Chinese clauses after an empty lookup."""
@@ -62,6 +80,9 @@ def phrase_evidence(db: Session, processed: ProcessedQuery, merchant_id: str,
     tokens = dict.fromkeys(gram for phrase in re.findall(r"[\u4e00-\u9fff]{2,}", text)
                            for gram in re.findall(r"(?=([\u4e00-\u9fff]{2}))", phrase)
                            if not re.search(r"[的了和吗有与在能给为]", gram))
+    seat = bool(exclude and _CHILD_SEAT.search(processed.raw))
+    if seat:
+        tokens = dict.fromkeys(("餐椅", "座椅", "高脚椅", "椅子", "儿童椅", "宝宝椅", "婴儿椅", *tokens))
     if not tokens:
         return []
     partial = ProcessedQuery(processed.raw, processed.normalized, processed.merchant_hint,
@@ -73,6 +94,8 @@ def phrase_evidence(db: Session, processed: ProcessedQuery, merchant_id: str,
     ranked = []
     for candidate in candidates:
         fact = candidate.item
+        if seat and not _CHILD_SEAT.search(fact.content):
+            continue
         matched = [word for word in partial.content_terms if word in fact.content]
         if not matched:
             continue
@@ -108,24 +131,25 @@ def graph_lookup(db: Session, processed: ProcessedQuery, merchant_id: str, route
     else:
         query = query.where(~in_conflict, item.freshness_status != "stale")
 
-    # A weekend question must not silently use an explicitly weekday-only fact.
-    weekend = r"周末|周六|周日|星期六|星期日|星期天|周天|双休日"
-    weekdays = r"工作日|周一至周五|周一到周五|星期一至星期五"
-    when = re.search(weekend, processed.raw)
-    requested, other = (weekend, weekdays) if when else (weekdays, weekend)
-    if "hours" in route.relations and re.search(requested, processed.raw) and not re.search(other, processed.raw):
-        query = query.where(or_(item.kind != "hours", ~item.content.regexp_match(other),
-                                item.content.regexp_match(requested + "|每天|每日")))
-
     rows = db.execute(query.order_by((item.review_status == "confirmed").desc(),
                                      item.credibility_score.desc(), item.updated_at.desc(), item.id).limit(250))
     ranked = []
     for fact, mid, name, site in rows:
         blob = f"{fact.content} {fact.entity_key} {fact.section_title}".casefold()
+        # Use the same weekday/range interpretation as conflict detection. A store
+        # name containing 天天 must not turn a Sunday-only fact into daily hours.
+        day_score = 0
+        if fact.kind == "hours":
+            requested = _scope_days(processed.raw.replace(name, " "))
+            available = _scope_days(fact.content.replace(name, " ")) or _scope_days((fact.section_title or "").replace(name, " "))
+            if requested and available:
+                if requested.isdisjoint(available):
+                    continue
+                day_score = len(requested & available) / len(requested)
         matches = [term for term in processed.content_terms if term.casefold() in blob]
         score = (0.4 + 0.2 * (fact.review_status == "confirmed") + 0.15 * fact.credibility_score / 100
                  + 0.1 * min(1, len(matches) / max(1, len(processed.content_terms)))
-                 + 0.15 * bool(re.search(requested, processed.raw) and re.search(requested, blob)))
+                 + 0.15 * day_score)
         ranked.append(Ranked(Candidate(fact, mid, name, 0, site), round(score, 4), matches, fact.credibility_score))
     ranked.sort(key=lambda row: -row.score)
     hits = build(ranked, limit)
