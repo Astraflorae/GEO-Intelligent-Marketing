@@ -23,6 +23,32 @@ def archive(entries, manifest=None):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_scoped_qa_is_required_only_for_newer_application(self):
+        self.assertEqual(vd.check_scoped_qa(None, {"11-双行业逐题核查.html": "old"}), 0)
+        for marker in (vd.SCOPE_PAGE, "project/apps/api/app/qa/scoped_facts.py",
+                       vd.SCOPE_ROOT + "after.json"):
+            with self.assertRaisesRegex(ValueError, "incomplete scoped QA"):
+                vd.check_scoped_qa(None, {marker: "present"})
+
+    def test_scoped_qa_records_and_inputs_are_bound_to_the_viewer(self):
+        from scripts.scoped_qa_view import render
+        root = Path(__file__).resolve().parents[4]
+        data = {"project/" + name: (root / name).read_bytes() for name in (
+            "apps/api/scripts/check_scoped_qa.py", "apps/api/scripts/scoped_qa_view.py",
+            "apps/api/app/qa/scoped_facts.py", "apps/api/app/knowledge/warranty.py",
+            "research/reports/scoped_qa.md", "research/fixtures/scoped_qa/before.json",
+            "research/fixtures/scoped_qa/after.json", "research/fixtures/constraint_dev/dining.json",
+            "research/fixtures/constraint_dev/mouse.json")}
+        data[vd.SCOPE_PAGE] = render().encode()
+        with archive(data) as bundle:
+            self.assertEqual(vd.check_scoped_qa(bundle, vd.check_archive(bundle)), 24)
+        for key in (vd.SCOPE_PAGE, vd.SCOPE_ROOT + "before.json", vd.SCOPE_ROOT + "after.json",
+                    "project/apps/api/scripts/check_scoped_qa.py",
+                    "project/research/fixtures/constraint_dev/dining.json"):
+            with self.subTest(key=key), archive({**data, key: b"{}"}) as altered:
+                with self.assertRaisesRegex(ValueError, "scoped QA"):
+                    vd.check_scoped_qa(altered, vd.check_archive(altered))
+
     def test_legacy_delivery_and_missing_new_study(self):
         self.assertEqual(vd.check_constraints(None, {"03-实验复算.zip": "old"}), 0)
         for marker in ("11-双行业逐题核查.html", "12-双行业陈述核查.zip",

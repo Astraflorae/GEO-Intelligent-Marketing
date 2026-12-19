@@ -277,6 +277,39 @@ def check_constraints(archive, members):
     return len(checksums)
 
 
+SCOPE_PAGE = "13-问答分流回放.html"
+SCOPE_ROOT = "project/research/fixtures/scoped_qa/"
+SCOPE_RECORDS = {
+    "before.json": "d8745adca630262e40959b3d973e2c81f2f735678dd2f124e2837cb076b81e9d",
+    "after.json": "0332d5239ffa2c9fc4fa3d6e28a7197045e65e81c69fd3e87dbcc52b18031016",
+}
+
+
+def check_scoped_qa(archive, members):
+    # Never run a viewer or Python script from an incoming ZIP.
+    runner = "project/apps/api/scripts/check_scoped_qa.py"
+    required = {runner, SCOPE_PAGE, "project/apps/api/scripts/scoped_qa_view.py",
+                "project/apps/api/app/qa/scoped_facts.py", "project/apps/api/app/knowledge/warranty.py",
+                "project/research/reports/scoped_qa.md", *(SCOPE_ROOT + k for k in SCOPE_RECORDS)}
+    if not required.intersection(members):
+        return 0
+    require(required <= members.keys(), "incomplete scoped QA study")
+    require(members[SCOPE_PAGE] == "510c5a105e0edcf262e8038069e80c2e6bf2b9d9ec0a96990446250197911add",
+            "scoped QA viewer mismatch")
+
+    def normalized(name):
+        return digest(archive.read(name).replace(b"\r\n", b"\n"))
+
+    for name, expected in SCOPE_RECORDS.items():
+        data = read_json(archive, SCOPE_ROOT + name)
+        require(canonical(data) == expected, "scoped QA trace mismatch")
+        require(data["script"] == normalized(runner), "scoped QA runner mismatch")
+        for fixture, checksum in data["inputs"].items():
+            require(normalized("project/research/fixtures/constraint_dev/" + fixture) == checksum,
+                    "scoped QA development input mismatch")
+    return len(data["rows"])
+
+
 def verify(path, expected=None):
     require(path.is_file() and path.stat().st_size <= 256_000_000, "missing or oversized file")
     data = path.read_bytes()
@@ -292,6 +325,7 @@ def verify(path, expected=None):
         files = check_sources(archive, members)
         study_files = check_study(archive, members)
         claim_files = check_constraints(archive, members)
+        scoped_pairs = check_scoped_qa(archive, members)
         for run in ("local-rehearsal", "local-repeat"):
             base = f"checks/{run}/"
             summary = read_json(archive, base + "summary.json")
@@ -302,7 +336,7 @@ def verify(path, expected=None):
                     "missing original trial code")
     return dict(integrity_verified=True, external_hash_checked=expected is not None, sha256=checksum,
                 manifest_entries=len(members), study_entries=study_files, application_sources=files,
-                claim_study_entries=claim_files)
+                claim_study_entries=claim_files, scoped_qa_pairs=scoped_pairs)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,9 @@
 
 ## 先看演示
 
-最新的[双行业陈述核查](research/reports/constraint_check.md)记录了一次失败的判断实验。六种方法在 24 道合成开发题上均只答对 8 道。新版团队包内打开「11-双行业逐题核查.html」，搜索 d02 和 m02，核对停止接单时间与型号错位。另有 [72 次事后探查](research/fixtures/constraint_probe/protocol.md)。这些结果没有计入正式推荐率实验。
+打开团队包中的「13-问答分流回放.html」，选择 d02、m02、m09，可逐条查看[问答如何核对接单时间、鼠标型号与保修条件](research/reports/scoped_qa.md)。新旧两版各处理 24 道合成开发题，本轮抵达模型入口即停止。m01 和 m10 暴露了复合题证据齐全仍未作答的局限。
+
+此前的[双行业陈述核查](research/reports/constraint_check.md)记录了一次失败的判断实验。六种方法在 24 道合成开发题上均只答对 8 道。新版团队包内打开「11-双行业逐题核查.html」，搜索 d02 和 m02，核对停止接单时间与型号错位。另有 [72 次事后探查](research/fixtures/constraint_probe/protocol.md)。这些结果没有计入正式推荐率实验。
 
 收到团队复核压缩包后，解压并双击「08-五例实测.html」可直接查看五组回答及来源，见[离线演示](research/reports/public_case_view.md)。另有[73 秒录屏](research/reports/public_case_video.md)。在源码目录中可按下文启动完整系统。
 

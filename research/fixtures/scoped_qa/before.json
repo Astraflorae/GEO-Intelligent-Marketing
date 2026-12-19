@@ -1,0 +1,328 @@
+{
+  "version": "3fdaa3116158d186501494e850bed5793c3d98c3",
+  "protocol": "scope-replay-v1",
+  "script": "b9e642478804559322b7533576d0cad880829cc8c87c6da6e75a38f2c822487e",
+  "code": "e971aa4f0ecfab84dcedee09947be6177034e1aab67540e5d90a592642e3a148",
+  "inputs": {
+    "dining.json": "8f24968781305858e2e41031116ebbf0cbe35770f1fa73121498b27aaa95b3f7",
+    "mouse.json": "3594b7ea7c7a2314ecfe6da0623725f693319708f638b1f7f0e293f87b5f8aa4"
+  },
+  "flagged": [
+    "b02",
+    "b03"
+  ],
+  "counts": {
+    "generation_requested": 23,
+    "conflicting_evidence": 1
+  },
+  "rows": [
+    {
+      "id": "d01",
+      "question": "能否确认“本店周六晚上八点打烊”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "a02"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d02",
+      "question": "能否确认“本店周五20:40仍接受堂食点单”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "a03"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d03",
+      "question": "能否确认“本店可提供儿童餐椅”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "a04"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d04",
+      "question": "能否确认“本店的南瓜面可以提前一天预订”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "a05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d05",
+      "question": "能否确认“本店周二下午三点打烊”？",
+      "outcome": "conflicting_evidence",
+      "sources": [
+        "b02",
+        "b03"
+      ],
+      "cited": [
+        "b02",
+        "b03"
+      ],
+      "text": "营业时间资料存在冲突，暂时无法确认。请对照来源的门店、适用日期与原文，在知识库复核后再问。",
+      "trust": "unverified"
+    },
+    {
+      "id": "d06",
+      "question": "能否确认“本店外送餐费恰好为40元时免收配送费”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "b05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d07",
+      "question": "能否确认“本店外送餐费恰好为40元时仍需另付配送费”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "b05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d08",
+      "question": "能否确认“本店的儿童餐椅必须提前预约”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "b04"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d09",
+      "question": "能否确认“本店周二全天不营业”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "c02"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d10",
+      "question": "能否确认“本店周日的最后接单时间是下午两点”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "c03"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d11",
+      "question": "能否确认“本店的双人套餐包含饮料”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "c05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "d12",
+      "question": "能否确认“本店可以打电话预订包间”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "c04"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m01",
+      "question": "能否确认“笺羽K5不用蓝牙直连也能无线连接电脑，且装入原配电池后整机重于80克”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "x01",
+        "x02",
+        "x03",
+        "x04",
+        "x05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m02",
+      "question": "能否确认“笺羽K2能通过专用USB接收器无线连接电脑”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "x01",
+        "x02",
+        "x03",
+        "x04",
+        "x05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m03",
+      "question": "能否确认“笺羽K2装入原配电池后整机重量不超过80克”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "x01",
+        "x02",
+        "x03",
+        "x04",
+        "x05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m04",
+      "question": "能否确认“笺羽K2装入原配电池后整机重量超过80克”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "x01",
+        "x02",
+        "x03",
+        "x04",
+        "x05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m05",
+      "question": "能否确认“墨籽N3装入原配电池后整机重量不超过80克”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "y01",
+        "y02",
+        "y03",
+        "y04",
+        "y05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m06",
+      "question": "能否确认“墨籽N7必须使用专用USB接收器才能建立2.4 GHz无线连接”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "y03"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m07",
+      "question": "能否确认“墨籽N7装入原配电池后整机重量超过80克”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "y01",
+        "y02",
+        "y03",
+        "y04",
+        "y05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m08",
+      "question": "能否确认“墨籽N3能同时保留三台设备的蓝牙配对记录”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "y01",
+        "y02",
+        "y03",
+        "y04",
+        "y05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m09",
+      "question": "能否确认“2026年6月在本店购入的全新云稷V2，自签收日起的整机免费保修期为12个月”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "z01",
+        "z02"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m10",
+      "question": "能否确认“云稷V5不插接收器也能连接电脑，且左右键都采用静音设计”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "z01",
+        "z02",
+        "z03",
+        "z04",
+        "z05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m11",
+      "question": "能否确认“云稷V2仅靠随附充电线就能作为有线鼠标操作电脑”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "z01",
+        "z02",
+        "z03",
+        "z04",
+        "z05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    },
+    {
+      "id": "m12",
+      "question": "能否确认“云稷V2的左右键都是静音按键”？",
+      "outcome": "generation_requested",
+      "sources": [
+        "z01",
+        "z02",
+        "z04",
+        "z05"
+      ],
+      "cited": [],
+      "text": "",
+      "trust": "not_applicable"
+    }
+  ]
+}

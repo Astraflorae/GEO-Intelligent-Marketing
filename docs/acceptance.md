@@ -13,8 +13,8 @@
 
 | 学校承诺 | 现有依据与缺口 | 下一步和验收证据 |
 | --- | --- | --- |
-| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 281 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
-| 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
+| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 283 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
+| 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据。产品页与 FAQ 的[同型号保修冲突](../apps/api/tests/test_warranty_flow.py)可成组复核，拒绝一方后仍保留另一方待核 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
 | 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)第八轮首条命中 24/24，固定混合 18/24。[按陈述核对](../research/reports/retrieval_support.md)时，首条只能为 16 题提供全部直接事实的必要证据 | 素面资料仍不能保证所有配料符合要求。用独立问题与获准真实资料复测，保留所有版本 |
 | 多模型监测与 GEO Score | [监测计分](../research/reports/monitor_scoring.md)区分实体、推荐、好评、实际引用、官网归属与检索候选，阻断口径不一致的趋势。可见性按联网模式下成功的回答计算，引用分母剔除无法核实的记录，存在这类缺失时不报综合分。[逐句核查](../apps/api/tests/test_claim_reviews.py)仅统计明确执行搜索的成功回答，分开计算事实准确和引用支持 | 等待获准的实测。按同一模型和题集重复监测，人工核实事实及适用日期。核查代号为自报，团队本地使用需保证访问权限 |
 | 同题前后比较 | [两期对照](../research/reports/paired_monitoring.md)分平台核对同题、版本、参数、重复和缺失，用 64 条虚构记录验证导出和复算 | 对真实商家先固定参照、时间窗和分析方案。观察结果须与受控实验分开 |
@@ -28,8 +28,9 @@
 
 ## 研究程序与核查范围
 
+- [问答生成前核查](../research/reports/scoped_qa.md)使用相同的 24 道开发题。进入生成阶段的题从 23 道变为 16 道，另有 2 道直接引用原文、2 道提示冲突、4 道条件不足。其中 m01、m10 有足够证据仍未作答。未执行模型，未计入正式结果。
 - [双行业陈述核查](../research/reports/constraint_check.md)固定了 24 道合成题与六法输入。首轮 144 次本机回答全部选择支持，均为 8/24。自适应集齐了 17/18 题的必要资料，逐字核引仍放过 13/16 次错误断言。关图与固定混合只比完整自适应少一题严格命中。另列 72 次事后探查。未测真实平台，不能将范围限定的判断脚本当作应用完整问答。
-- [无线鼠标题库](../apps/api/tests/test_mouse_monitor.py)与[产品事实核实](../apps/api/tests/test_degeo_mouse_gates.py)已覆盖手写与跨任务草稿保护、充电器串项、不同型号、DPI 及电池数量，未覆盖全部产品条件。保修期冲突漏标仍待处理。当前问答与监测不能代替人工核对。
+- [无线鼠标题库](../apps/api/tests/test_mouse_monitor.py)与[产品事实核实](../apps/api/tests/test_degeo_mouse_gates.py)已覆盖手写与跨任务草稿保护、充电器串项、不同型号、DPI 及电池数量，未覆盖全部产品条件。合成例 m09 的保修期冲突已能识别，复杂多段例外仍待人工核实。当前问答与监测不能代替人工核对。
 
 - [选材工作页](../research/reports/mouse_coverage.md)按 4 种三品牌组合复算，13 类字段最多横跨两个品牌。已核查[候选主机](../research/reports/mouse_terms_review.md)与[替代来源](../research/reports/open_mouse_sources.md)，无新增授权。两道草案单列[连接和称重规则复核](../research/reports/mouse_draft_rules.md)。[双人核对](../research/reports/mouse_notes.md)按事实编号并排回收，尚未收到真实笔记。
 - [逐条来源核查](../research/reports/mouse_source_audit.md)覆盖 45 条候选事实，保留 M520 等型号差异，未批准全文及改写权。[封存前预检](../research/reports/intake_engineering.md)可只读复算差额，当前资料不符合准入条件。
