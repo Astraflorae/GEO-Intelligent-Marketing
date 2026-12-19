@@ -28,6 +28,7 @@
 
 ## 研究程序与核查范围
 
+- [选材工作页](../research/reports/mouse_coverage.md)按 4 种三品牌组合复算，13 类字段最多横跨两个品牌。已核查[候选主机](../research/reports/mouse_terms_review.md)与[替代来源](../research/reports/open_mouse_sources.md)，无新增授权。两道草案单列[连接和称重规则复核](../research/reports/mouse_draft_rules.md)。[双人核对](../research/reports/mouse_notes.md)按事实编号并排回收，尚未收到真实笔记。
 - [逐条来源核查](../research/reports/mouse_source_audit.md)覆盖 45 条候选事实，保留 M520 等型号差异，未批准全文及改写权。[封存前预检](../research/reports/intake_engineering.md)可只读复算差额，当前资料不符合准入条件。
 - [餐饮重复试验](../research/reports/pilot_qa.md)新增 54 次本机模型生成。仅一道开发题在 A 和 D 间确实收到不同的输入，未证明增益。此前 96 条回答的[盲审工具](../research/reports/blind_review.md)已验证，实际人工审核 0 条。
 - 规则诊断第三轮同题匹配 28/28，含 11 题拒判。关闭路由仍为 28/28。组合证据为推断同店时需人工核实。
@@ -64,6 +65,8 @@ Remove-Item Env:GEO_REVIEW_BROWSER
 & apps/api/.venv/Scripts/python.exe -I -B -S -X utf8 apps/api/scripts/measure_cases.py
 & apps/api/.venv/Scripts/python.exe -I -S -X utf8 apps/api/scripts/package_study.py
 & apps/api/.venv/Scripts/python.exe -I -S apps/api/scripts/build_review_sheet.py
+& apps/api/.venv/Scripts/python.exe -I -B -S -X utf8 apps/api/scripts/build_mouse_map.py
+& apps/api/.venv/Scripts/python.exe -I -B -S -X utf8 apps/api/scripts/build_mouse_map.py --check
 npm.cmd --prefix apps/web run test:monitor
 npm.cmd --prefix apps/web run test:kg
 npm.cmd --prefix apps/web run test:degeo

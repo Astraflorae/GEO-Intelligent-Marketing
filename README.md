@@ -21,6 +21,8 @@ npm.cmd --prefix apps/web run build
 
 在 `demo_web.py` 后加 `--practice` 可打开终端中的「虚构核查练习」和「两期对照练习」。练习使用虚构商家和临时数据库，无需模型密钥。可检查同题前后回答、失败分母、参照题与[离线复算](research/reports/paired_monitoring.md)。[副本审核](research/reports/scoped_copy_engineering.md)另含餐饮时段和无线鼠标连接条件的补句与拒绝示例。
 
+缺少资料时，可打开[无线鼠标选材页](research/reports/mouse_coverage.md)，切换品牌组合和开发题，下载待核事项。收到两人的事实复核笔记后，用[离线比较工具](research/reports/mouse_notes.md)逐项检查分歧。选材和复核均不会自动批准样本。
+
 准备真实实验时先看[资料收集单](docs/delivery/evidence_request.md)和[封存前预检](research/reports/intake_engineering.md)。截至 2026-12-19，无线鼠标正式实验仍为 0/90。软著和竞赛见[团队核对稿](docs/delivery/filing/README.md)。
 
 本机研究可从[两轮真实生成的虚构餐饮演练](research/reports/local_rehearsal.md)入手。解压成果包即可离线核对每次输入、回答和来源。另有[受控执行说明](research/reports/controlled_run.md)，仅限材料权限、独立封存、编辑版本和运行许可全部核准后使用。
