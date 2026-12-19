@@ -216,6 +216,7 @@ export function getKnowledgeGraph(merchantId: string, jobId?: string) {
 export function listItems(
   merchantId: string,
   filters: {
+    item_ids?: string[];
     kind?: string;
     status?: string;
     q?: string;
@@ -230,6 +231,8 @@ export function listItems(
   },
 ) {
   const search = new URLSearchParams({ merchant_id: merchantId });
+  if (filters.item_ids?.length === 0) return Promise.resolve<KnowledgeItem[]>([]);
+  filters.item_ids?.forEach((id) => search.append("item_ids", id));
   if (filters.kind) search.set("kind", filters.kind);
   if (filters.status) search.set("status", filters.status);
   if (filters.q) search.set("q", filters.q);

@@ -353,7 +353,7 @@ def evaluate_layers(
     scopes = [_model_scope(blob, model) for model in models] if models else [blob]
     if re.search("规格|额定|参数", question) and not re.search("DPI|分辨率", question, re.I) and not all(re.search(r"\d+\s*(?:安培|伏特|[AVW])(?![A-Za-z])", scope) for scope in scopes):
         layers.reject_reasons.append("型号名称不能证明具体规格或额定参数")
-    if re.search("适用范围|在售|保修|认证|安全效果|适用场景", question):
+    if re.search("适用范围|在售|保修|质保|认证|安全效果|适用场景", question):
         layers.reject_reasons.append("适用性、销售或保障条件仍需另行核实")
     if scene.kind == "products" and re.search("畅销|爆款", question) and not re.search("畅销|爆款|销量", blob):
         layers.reject_reasons.append("产品名称不能证明销量")

@@ -54,7 +54,7 @@ SOURCES = {
     "apps/api/app/knowledge": (
         "__init__.py concurrency.py conflicts.py credibility.py discover.py display.py domains.py "
         "extract_info.py freshness.py graph_org.py limits.py ocr.py passages.py reserved.py routes.py "
-        "service.py source_class.py"
+        "service.py source_class.py warranty.py"
     ),
     "apps/api/app/llm": "__init__.py base.py deepseek.py mock.py openai.py openai_compat.py qwen.py",
     "apps/api/app/monitor": (
@@ -63,7 +63,7 @@ SOURCES = {
         "history_inspect.py history_links.py history_routes.py limits.py metrics.py questions.py routes.py "
         "paired.py paired_mentions.py paired_stats.py scheduler.py service.py"
     ),
-    "apps/api/app/qa": "__init__.py adapter.py grounding.py routes.py service.py",
+    "apps/api/app/qa": "__init__.py adapter.py grounding.py routes.py scoped_facts.py service.py",
     "apps/api/app/research": "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
     "apps/api/app/retrieval": (
         "__init__.py adapt.py diagnostics.py dietary.py embedder.py evidence_builder.py hybrid.py query_processor.py "

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, undefer
 
+from app.knowledge import warranty
 from app.knowledge.conflicts import _DAY, _days, _normal
 from app.models import KnowledgeItem, KnowledgeLibrary, Merchant
 from app.retrieval.evidence_builder import EvidenceHit, build
@@ -35,7 +36,12 @@ _FACTS = {
 
 def choose_route(question: str, kind: str, confirmed: bool, scoped: bool) -> Route:
     relations = tuple(k for k, cue in _FACTS.items() if re.search(cue, question))
-    if re.search(r"冲突|矛盾|说法不同|不一致", question):
+    audit = bool(re.search(r"冲突|矛盾|说法不同|不一致", question))
+    if (scoped and warranty.TERM.search(question) and len(warranty.models(question)) == 1
+            and (not kind or kind in warranty.KINDS)):
+        return Route("graph", "核对同一型号和适用条件的保修说明，保留争议来源。",
+                     (kind,) if kind else warranty.KINDS, audit)
+    if audit:
         return Route("graph", "沿冲突关系核查来源，保留互相矛盾的证据。", (kind,) if kind else relations, True)
     complex_query = re.search(r"对比|区别|哪家|推荐|比较|适合|性价比|口碑|优缺点|分别|能否|需要|是否提供", question)
     if scoped and relations and not complex_query and (not kind or kind in relations):
@@ -126,15 +132,26 @@ def graph_lookup(db: Session, processed: ProcessedQuery, merchant_id: str, route
     if confirmed:
         query = query.where(item.review_status == "confirmed")
     in_conflict = or_(item.conflict_group_id.is_not(None), item.trust_status == "conflict")
+    policy_lookup = (warranty.TERM.search(processed.raw) and len(warranty.models(processed.raw)) == 1
+                     and route.relations and set(route.relations) <= set(warranty.KINDS))
+    if policy_lookup:
+        # Apply the SKU and conditions before the ordinary top-k. Do not let
+        # unrelated high-scoring products obscure the other side of a dispute.
+        query = query.where(or_(item.content.contains("保修"), item.content.contains("质保")))
     if route.conflicts_only:
         query = query.where(in_conflict)
+    elif policy_lookup:
+        query = query.where(or_(in_conflict, item.freshness_status != "stale"))
     else:
         query = query.where(~in_conflict, item.freshness_status != "stale")
 
-    rows = db.execute(query.order_by((item.review_status == "confirmed").desc(),
-                                     item.credibility_score.desc(), item.updated_at.desc(), item.id).limit(250))
+    query = query.order_by((item.review_status == "confirmed").desc(),
+                           item.credibility_score.desc(), item.updated_at.desc(), item.id)
+    rows = db.execute(query.execution_options(yield_per=128) if policy_lookup else query.limit(250))
     ranked = []
     for fact, mid, name, site in rows:
+        if policy_lookup and not warranty.eligible(fact.content, processed.raw):
+            continue
         blob = f"{fact.content} {fact.entity_key} {fact.section_title}".casefold()
         # Use the same weekday/range interpretation as conflict detection. A store
         # name containing 天天 must not turn a Sunday-only fact into daily hours.
@@ -152,6 +169,9 @@ def graph_lookup(db: Session, processed: ProcessedQuery, merchant_id: str, route
                  + 0.15 * day_score)
         ranked.append(Ranked(Candidate(fact, mid, name, 0, site), round(score, 4), matches, fact.credibility_score))
     ranked.sort(key=lambda row: -row.score)
+    if policy_lookup:
+        ranked.sort(key=lambda row: not (row.candidate.item.conflict_group_id
+                                         or row.candidate.item.trust_status == "conflict"))
     hits = build(ranked, limit)
     for hit in hits:
         hit.match_method = "graph"
@@ -162,4 +182,6 @@ def graph_lookup(db: Session, processed: ProcessedQuery, merchant_id: str, route
         message = "以下证据存在冲突，需要人工核对。" if hits else "当前范围内未发现已标记的冲突。"
     else:
         message = "按商家与知识类型找到以下来源，待审核内容请核实后使用。" if hits else "没有符合条件的有效属性证据。"
+    if policy_lookup and any(h.conflict_group_id or h.trust_status == "conflict" for h in hits):
+        message = "保修期资料存在冲突，请核对型号、购买条件和起算日。"
     return RetrievalOutcome(processed, hits, message, diagnostics)

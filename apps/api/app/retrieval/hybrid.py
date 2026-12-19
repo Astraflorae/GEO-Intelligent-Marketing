@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.knowledge import warranty
 from app.knowledge.credibility import make_snippet, score_passage
 from app.knowledge.domains import hostname, registrable_domain
 from app.knowledge.limits import RETRIEVAL_SNIPPET_CHARS
@@ -170,6 +171,21 @@ def retrieve_adaptive(
             attempts.append("keyword")
             channel = "keyword"
             reason += " 已按短词组补充查找。"
+    if (not route.conflicts_only and not warranty.TERM.search(question)
+            and warranty.models(question)):
+        # A shared SKU alone does not make a warranty clause evidence for
+        # connectivity, weight or other product features.
+        scoped_hits = [h for h in result.hits if not (
+            h.kind in warranty.KINDS and warranty.parse_policy(h.content))]
+        if len(scoped_hits) != len(result.hits):
+            result.hits = scoped_hits
+            for index, hit in enumerate(scoped_hits, 1):
+                hit.rank = index
+            result.diagnostics = {**(result.diagnostics or {}), "structured_after_filter":
+                                  sum(h.source_kind == "item" for h in scoped_hits)}
+            reason += " 已排除仅说明保修期的资料。"
+            if not scoped_hits:
+                result.message = "只找到保修资料，缺少所问属性的证据。"
     if strict_diet(question) and not route.conflicts_only:
         if not route.relations:
             scoped = keep_dishes(result.hits, question)

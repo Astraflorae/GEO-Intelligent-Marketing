@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 
 from app.diagnosis.extract import content_units
+from app.knowledge import warranty
 from app.knowledge.limits import PRODUCT_ITEM_CAP
 
 PRODUCT_HEADING = re.compile(r"产品|服务|美食|菜品|项目|茶饮")
@@ -102,6 +103,9 @@ class _Reader(HTMLParser):
         self.process: list[tuple[str, str]] = []
         self.products: list[tuple[str, str]] = []
         self.schedule_lines: list[str] = []
+        self.policy_lines: list[tuple[str, str, str]] = []
+        self.policy_context: list[str] = []
+        self.headings: dict[str, str] = {}
         self.box = False
         self.box_class = ""
         self.chrome = 0
@@ -152,6 +156,17 @@ class _Reader(HTMLParser):
             return
         if tag in {"h1", "h2", "h3", "h4", "p", "div", "td", "li", "article", "figcaption"}:
             self.schedule_lines.append(text[:500])
+        if (tag in {"p", "li", "div", "article"} and not self.chrome
+                and len(text) <= 159 and warranty.parse_policy(text)):
+            # Work from a complete block, before the list/FAQ length caps.
+            # Never attach a question's SKU to an answer that omits it.
+            title = self.summary if self.in_details else self.heading
+            if all(warranty.neutral_heading(t, text) for t in (*self.headings.values(), title)):
+                faq = self.in_details or bool(re.search("常见问题|FAQ|问答", title, re.I))
+                self.policy_lines.append(("faq" if faq else "products", text, title or "售后保修"))
+        if tag in {"h1", "h2", "h3", "h4"}:
+            self.headings = {k: v for k, v in self.headings.items() if k < tag}
+            self.headings[tag] = text
         if tag == "title" and not self.title:
             self.title = text[:200]
         elif tag == "h1" and len(self.h1) < 4:
@@ -182,6 +197,8 @@ class _Reader(HTMLParser):
                 self.process.append((self.heading, text[:240]))
 
     def handle_data(self, data: str) -> None:
+        if not self.skip and not self.chrome:
+            self.policy_context.append(data)
         if self.skip or self.capture is None:
             return
         self.buffer.append(data)
@@ -240,8 +257,8 @@ def extract_items(html: str) -> list[ItemDraft]:
     if 1 < len(brand) <= 20:
         evidence = reader.site_name or (reader.h1[0] if reader.h1 else reader.title)
         found.append(ItemDraft("brand_name", brand, evidence or brand, "品牌名称", "品牌名称", _entity_key(brand)))
-    intro = _longest(reader.paragraphs)
-    if not intro and content_units(reader.description) >= 12:
+    intro = _longest([line for line in reader.paragraphs if not warranty.TERM.search(line)])
+    if not intro and content_units(reader.description) >= 12 and not warranty.TERM.search(reader.description):
         intro = reader.description
     if intro and content_units(intro) >= 12:
         found.append(ItemDraft("introduction", intro[:240], intro[:240], "品牌介绍", "品牌介绍", _entity_key(intro[:40])))
@@ -255,7 +272,27 @@ def extract_items(html: str) -> list[ItemDraft]:
     if history:
         found.append(ItemDraft("history", history[:240], history[:240], "品牌历史", "品牌历史", _entity_key(history[:40])))
     products: list[str] = []
+    policy_faqs = set()
+    # Do not sever a rule from an exception elsewhere on the same page.
+    # For ambiguous layouts preserve the page as a lead for manual review.
+    has_exception = re.search(r"仅限|除外|另见|例外|不适用|不含|详见|仅适用|限于|以.{1,60}?为准|海外版|国行版|港版|"
+                              r"特殊情况|另行|须满足|需要满足|不包括|分地区|仅对|部分地区|仅面向",
+                              "".join(reader.policy_context))
+    for kind, text, heading in ([] if has_exception else reader.policy_lines):
+        if kind == "products":
+            if len(products) >= PRODUCT_ITEM_CAP or text in products:
+                continue
+            products.append(text)
+        else:
+            if len(policy_faqs) >= 8 or text in policy_faqs:
+                continue
+            policy_faqs.add(text)
+        policy = warranty.parse_policy(text)
+        key = f"{policy.group_kind}:{policy.months}"
+        found.append(ItemDraft(kind, text, text, heading, heading, key))
     for heading, text in reader.lists:
+        if len(products) >= PRODUCT_ITEM_CAP:
+            break
         if PRODUCT_HEADING.search(heading) and _product_label(text, heading) and text not in products:
             products.append(text)
             found.append(_product_draft(text, heading, f"{heading}：{text}"))
@@ -263,6 +300,8 @@ def extract_items(html: str) -> list[ItemDraft]:
             break
     named = [(name, heading) for name, heading in reader.products] + [(name, "结构化产品") for name in _json_ld_products(html)]
     for name, heading in named:
+        if len(products) >= PRODUCT_ITEM_CAP:
+            break
         if name not in products and _product_label(name, heading):
             products.append(name)
             section = heading if heading and PRODUCT_SECTION.search(heading) else heading
@@ -310,6 +349,10 @@ def extract_items(html: str) -> list[ItemDraft]:
         faqs.append((match.group(1), match.group(2)))
     seen_faq: set[str] = set()
     for question, answer in faqs:
+        if len(seen_faq) + len(policy_faqs) >= 8:
+            break
+        if answer in policy_faqs:
+            continue
         content = f"{question} {answer}".strip()
         if content in seen_faq:
             continue
@@ -388,7 +431,7 @@ def is_nav_junk(text: str, section: str = "") -> bool:
 
 def _product_label(text: str, section: str = "") -> bool:
     value = _clean(text)
-    if not (1 < len(value) <= 30) or value.casefold() in SOCIAL_PRODUCTS:
+    if not (1 < len(value) <= 30) or value.casefold() in SOCIAL_PRODUCTS or warranty.TERM.search(value):
         return False
     lowered = value.casefold()
     if is_nav_junk(value, section):

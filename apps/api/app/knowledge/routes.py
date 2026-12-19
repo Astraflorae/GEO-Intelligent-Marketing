@@ -4,7 +4,7 @@ import threading
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload, undefer
@@ -639,6 +639,7 @@ def list_items(
     page_id: UUID | None = None,
     orphans: bool = False,
     tier: int | None = None,
+    item_ids: list[UUID] | None = Query(default=None, min_length=1, max_length=200),
     db: Session = Depends(get_db),
 ) -> list[ItemOut]:
     merchant = _merchant(db, merchant_id)
@@ -670,6 +671,9 @@ def list_items(
         statement = statement.where(KnowledgeItem.section_title.contains(section.strip()))
     if page_id is not None:
         statement = statement.where(KnowledgeItem.page_id == str(page_id))
+    if item_ids is not None:
+        # Review a fixed group even when one disposition resolves the conflict.
+        statement = statement.where(KnowledgeItem.id.in_([str(key) for key in item_ids]))
     if orphans:
         statement = statement.where(KnowledgeItem.page_id.is_(None))
     if attention:
@@ -702,8 +706,8 @@ def list_conflicts(merchant_id: UUID, db: Session = Depends(get_db)) -> list[Con
         ConflictOut(
             id=row.id,
             library_id=row.library_id,
-            kind=row.kind,
-            kind_label=labels.get(row.kind, row.kind),
+            kind="warranty" if row.kind.startswith("warranty:") else row.kind,
+            kind_label="保修期" if row.kind.startswith("warranty:") else labels.get(row.kind, row.kind),
             item_ids=list(row.item_ids or []),
             normalized_values=list(row.normalized_values or []),
             created_at=row.created_at,
@@ -746,7 +750,12 @@ def update_item(item_id: UUID, payload: ItemUpdate, db: Session = Depends(get_db
         content = " ".join(payload.content.split())
         if not content:
             raise HTTPException(status_code=422, detail="知识内容不能为空。")
-        item.content = content[:4000]
+        if content != item.content:
+            if payload.review_status == "confirmed":
+                raise HTTPException(status_code=422, detail="请先保存修改，核对原始摘录后再确认。")
+            if item.review_status == "confirmed":
+                item.review_status = "needs_review"
+            item.content = content
         changed = True
     if payload.review_status is not None:
         if payload.review_status not in REVIEW_STATES:

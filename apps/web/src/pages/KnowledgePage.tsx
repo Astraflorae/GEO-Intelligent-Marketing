@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createItem,
   clearLibrary,
@@ -28,6 +28,9 @@ import { ease, knowledgeMotion } from "../motion";
 import { useMerchant } from "../store";
 import { KnowledgeGraph } from "../visual/kg/KnowledgeGraph";
 import { PageFrame } from "../visual/PageFrame";
+
+const REVIEW_BATCH = 100;
+type ReviewGroup = { label: string; ids: string[]; page: number };
 
 type KnowledgeDialog =
   | { kind: "item"; item: KnowledgeItem }
@@ -86,6 +89,8 @@ function MerchantKnowledge() {
   const [freshness, setFreshness] = useState("");
   const [tier, setTier] = useState<number | "">("");
   const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
+  const [group, setGroup] = useState<ReviewGroup | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [humanOpen, setHumanOpen] = useState("");
   const [openId, setOpenId] = useState("");
@@ -102,19 +107,35 @@ function MerchantKnowledge() {
   const [dialog, setDialog] = useState<KnowledgeDialog | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
 
+  // Reviewing one side can close a conflict. Keep the IDs captured on entry
+  // until the user returns to their original filters or switches merchant.
+  const filters = useMemo(() => group
+    ? { item_ids: group.ids.slice(group.page * REVIEW_BATCH, (group.page + 1) * REVIEW_BATCH) }
+    : { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined },
+  [group, kind, status, query, section, attentionOnly, sourceClass, freshness, tier]);
+  const [listed, setListed] = useState<{ filters: typeof filters; error: string } | null>(null);
+  const loadingItems = !!merchantId && listed?.filters !== filters;
+  const listError = !loadingItems && listed?.error;
+
+  function changeGroup(next: ReviewGroup | null) {
+    setSelected([]);
+    setOpenId("");
+    setHumanOpen("");
+    setConfirmDelete("");
+    setNotice("");
+    setError("");
+    setItems([]);
+    setGroup(next);
+    window.requestAnimationFrame(() => {
+      document.getElementById(next ? "group-review" : "knowledge-filters")?.focus();
+    });
+  }
+
   useEffect(() => {
-    if (!merchantId) {
-      setLibrary(null);
-      setJob(null);
-      setJobs([]);
-      setGraph(null);
-      setItems([]);
-      setConflicts([]);
-      return;
-    }
+    // KnowledgePage remounts this component (including its group) for each merchant.
+    if (!merchantId) return;
     let alive = true;
     const expected = merchantId;
-    setError("");
     getLibrary(merchantId)
       .then((row) => {
         if (!alive || expected !== merchantId) return;
@@ -147,12 +168,19 @@ function MerchantKnowledge() {
     if (!merchantId) return;
     let alive = true;
     const expected = merchantId;
-    listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined })
+    listItems(merchantId, filters)
       .then((rows) => {
-        if (alive && expected === merchantId) setItems(rows);
+        if (!alive || expected !== merchantId) return;
+        setItems(rows);
+        setListed({ filters, error: "" });
+        const visible = new Set(rows.map((row) => row.id));
+        setSelected((current) => current.filter((id) => visible.has(id)));
       })
       .catch((reason: unknown) => {
-        if (alive && expected === merchantId) setError(reason instanceof Error ? reason.message : "知识条目没有读到。");
+        if (!alive || expected !== merchantId) return;
+        setItems([]);
+        setSelected([]);
+        setListed({ filters, error: reason instanceof Error ? reason.message : "知识条目没有读到。" });
       });
     listConflicts(merchantId)
       .then((rows) => {
@@ -164,7 +192,7 @@ function MerchantKnowledge() {
     return () => {
       alive = false;
     };
-  }, [merchantId, kind, status, query, section, attentionOnly, sourceClass, freshness, tier, library?.updated_at, job?.status, job?.pages_done]);
+  }, [merchantId, filters, library?.updated_at, job?.status, job?.pages_done]);
 
   useEffect(() => {
     if (!merchantId) return;
@@ -216,32 +244,43 @@ function MerchantKnowledge() {
   }
 
   function review(item: KnowledgeItem, reviewStatus: KnowledgeItem["review_status"]) {
+    if (reviewing) return;
+    setReviewing(true);
     setError("");
+    setNotice("");
     updateItem(item.id, { review_status: reviewStatus })
       .then((row) => {
         setItems((current) => current.map((entry) => (entry.id === row.id ? row : entry)));
-        setNotice(`已保存为${REVIEW[row.review_status]}。`);
+        setNotice(group ? `审核状态已更新为“${REVIEW[row.review_status]}”。` : `已保存为${REVIEW[row.review_status]}。`);
         return getLibrary(merchantId);
       })
       .then(setLibrary)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "审核没有保存。"));
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "审核没有保存。"))
+      .finally(() => setReviewing(false));
   }
 
   function saveContent(item: KnowledgeItem) {
+    if (reviewing) return;
     const content = draft.trim();
     if (!content) {
       setError("知识内容不能为空。");
       return;
     }
+    setReviewing(true);
+    setError("");
+    setNotice("");
     updateItem(item.id, { content })
       .then((row) => {
         setItems((current) => current.map((entry) => (entry.id === row.id ? row : entry)));
         setOpenId("");
-        setNotice("修改已保存。原始摘录仍留在这条知识上。");
+        setNotice(item.review_status === "confirmed" && row.review_status === "needs_review"
+          ? "修改已保存，条目已转为“需要核实”。请对照保留的原始摘录重新确认。"
+          : "修改已保存。原始摘录仍留在这条知识上。");
         return getLibrary(merchantId);
       })
       .then(setLibrary)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "修改没有保存。"));
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "修改没有保存。"))
+      .finally(() => setReviewing(false));
   }
 
   function remove(item: KnowledgeItem) {
@@ -350,8 +389,8 @@ function MerchantKnowledge() {
           </button>
         ) : null}
       </div>
-      {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
-      {notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
+      {!group && error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
+      {!group && notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
 
       <section className="jade-glass mt-6 px-5 py-4">
         <h2 className="text-sm font-semibold text-ink">资料管理</h2>
@@ -406,16 +445,16 @@ function MerchantKnowledge() {
             </div>
           ) : null}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => { setAttentionOnly(true); setStatus(""); }} className={`rounded-[24px] px-4 py-4 text-left ${attentionOnly && !status ? "bg-ink text-white" : "bg-white text-ink"}`}>
+        <fieldset disabled={!!group} className="grid grid-cols-2 gap-3 disabled:opacity-50">
+          <button type="button" onClick={() => { setSelected([]); setAttentionOnly(true); setStatus(""); }} className={`rounded-[24px] px-4 py-4 text-left ${attentionOnly && !status ? "bg-ink text-white" : "bg-white text-ink"}`}>
             <span className="block text-2xl font-semibold">{library?.counts.attention ?? 0}</span>
             <span className="mt-1 block text-xs">需关注</span>
           </button>
-          <button type="button" onClick={() => { setAttentionOnly(false); setStatus(""); }} className={`rounded-[24px] px-4 py-4 text-left ${!attentionOnly && !status ? "bg-ink text-white" : "bg-white text-ink"}`}>
+          <button type="button" onClick={() => { setSelected([]); setAttentionOnly(false); setStatus(""); }} className={`rounded-[24px] px-4 py-4 text-left ${!attentionOnly && !status ? "bg-ink text-white" : "bg-white text-ink"}`}>
             <span className="block text-2xl font-semibold">{(library?.counts.pending ?? 0) + (library?.counts.confirmed ?? 0) + (library?.counts.rejected ?? 0) + (library?.counts.needs_review ?? 0)}</span>
             <span className="mt-1 block text-xs">全部</span>
           </button>
-        </div>
+        </fieldset>
       </div>
 
       <section className="jade-glass mt-6 p-5 kg-frame">
@@ -426,13 +465,14 @@ function MerchantKnowledge() {
         </div>
       </section>
 
+      <div id="knowledge-filters" tabIndex={-1} hidden={!!group} onChangeCapture={() => setSelected([])}>
       <div className="mt-8 flex gap-2 overflow-x-auto pb-2">
-        <button type="button" onClick={() => setKind("")} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
+        <button type="button" onClick={() => { setSelected([]); setKind(""); }} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
           {kind === "" ? <motion.span layoutId="kind-chip" className="absolute inset-0 rounded-full bg-jade" transition={{ duration: reduce ? 0 : 0.35, ease }} /> : null}
           <span className="relative">全部</span>
         </button>
         {(library?.kinds ?? []).map((item) => (
-          <button key={item.key} type="button" onClick={() => setKind(item.key)} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
+          <button key={item.key} type="button" onClick={() => { setSelected([]); setKind(item.key); }} className="relative shrink-0 rounded-full px-3 py-1 text-sm text-ink">
             {kind === item.key ? <motion.span layoutId="kind-chip" className="absolute inset-0 rounded-full bg-jade" transition={{ duration: reduce ? 0 : 0.35, ease }} /> : null}
             <span className="relative">{item.title}{item.absent ? " · 未发现" : ` · ${item.count}`}</span>
           </button>
@@ -509,17 +549,66 @@ function MerchantKnowledge() {
           <ul className="mt-3 divide-y divide-line">
             {conflicts.map((row) => (
               <li key={row.id} className="py-3">
-                <p className="text-sm text-ink">{row.kind_label} · {row.item_ids.length} 条</p>
-                <p className="mt-1 text-xs text-pine">{row.normalized_values.join(" / ")}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-ink" id={"conflict-" + row.id}>{row.kind_label} · {row.item_ids.length} 条</p>
+                  <button
+                    type="button"
+                    aria-describedby={"conflict-" + row.id}
+                    disabled={!row.item_ids.length || savingManual || reviewing || dialogBusy}
+                    onClick={() => changeGroup({ label: row.kind_label, ids: [...row.item_ids], page: 0 })}
+                    className="rounded-full bg-ink px-4 py-2 text-xs text-white disabled:opacity-50"
+                  >
+                    复核这一组
+                  </button>
+                </div>
+                <p className="mt-1 text-xs leading-5 text-pine [overflow-wrap:anywhere]">{row.normalized_values.join(" / ")}</p>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
+      </div>
+
+      {group ? (
+        <section id="group-review" tabIndex={-1} aria-label="冲突组复核" className="mt-8 rounded-[24px] bg-jade px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-ink">复核{group.label} · 共 {group.ids.length} 条</h2>
+            <button type="button" disabled={reviewing || dialogBusy} onClick={() => changeGroup(null)} className="rounded-full border border-pine px-4 py-2 text-xs text-pine disabled:opacity-50">
+              退出复核，恢复筛选
+            </button>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-ink">原筛选已暂停。即使冲突解除，本组其余条目也会保留在此处，方便逐条核对。</p>
+          {group.ids.length > REVIEW_BATCH ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <span>第 {group.page + 1} / {Math.ceil(group.ids.length / REVIEW_BATCH)} 批，每批最多 {REVIEW_BATCH} 条。换批后清除勾选。</span>
+              {[-1, 1].map((step) => (
+                <button
+                  type="button" key={step}
+                  disabled={loadingItems || reviewing || dialogBusy || group.page + step < 0 || (group.page + step) * REVIEW_BATCH >= group.ids.length}
+                  onClick={() => changeGroup({ ...group, page: group.page + step })}
+                  className="rounded-full bg-white px-3 py-1 text-pine disabled:opacity-50"
+                >{step < 0 ? "上一批" : "下一批"}</button>
+              ))}
+            </div>
+          ) : null}
+          {error ? <p role="alert" className="mt-2 text-sm text-[#9a5a4a]">{error}</p> : null}
+          {notice ? <p role="status" className="mt-2 text-sm text-pine">{notice}</p> : null}
+        </section>
+      ) : null}
 
       <section className="mt-10">
         <h2 className="text-lg font-semibold text-ink">知识条目</h2>
-        <ul className="mt-4 grid gap-3">
+        {loadingItems ? <p role="status" className="mt-2 text-sm text-pine">正在读取条目…</p> : null}
+        {listError ? (
+          <p role="alert" className="mt-2 text-sm text-[#9a5a4a]">
+            {listError}
+            {group ? <button type="button" className="ml-3 text-pine" onClick={() => changeGroup({ ...group })}>重试</button> : null}
+          </p>
+        ) : null}
+        {group && !loadingItems && !listError && items.length < (filters.item_ids?.length ?? 0) ? (
+          <p className="mt-2 text-sm text-muted">本批可查看 {items.length} 条，其余条目已移除或不可访问。</p>
+        ) : null}
+        <ul key={group?.page ?? "filtered"} aria-busy={loadingItems} className="mt-4 grid gap-3">
           <AnimatePresence initial={false}>
             {items.map((item) => {
               const open = openId === item.id;
@@ -528,6 +617,7 @@ function MerchantKnowledge() {
                   <div id={"knowledge-" + item.id} className="flex items-start gap-3 [overflow-wrap:anywhere]">
                     <input
                       type="checkbox"
+                      disabled={loadingItems || reviewing}
                       className="mt-1"
                       checked={selected.includes(item.id)}
                       aria-label={`选择 ${item.kind_label}`}
@@ -535,10 +625,17 @@ function MerchantKnowledge() {
                     />
                     <button type="button" onClick={() => { setOpenId(open ? "" : item.id); setDraft(item.content); }} className="flex w-full items-start justify-between gap-4 text-left">
                     <span>
-                      <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天 · {TIER_LABEL[item.admission_tier ?? 3] ?? REVIEW[item.review_status]}</span>
+                      {group ? (
+                        <>
+                          <span className="mr-2 inline-block rounded-full bg-jade px-2 py-1 text-xs font-medium text-ink">{REVIEW[item.review_status]}</span>
+                          <span className="text-xs text-pine">{item.kind_label} · {SOURCE[item.source_class] ?? item.source_class}{item.conflict_group_id ? " · 存在冲突" : ""}</span>
+                        </>
+                      ) : (
+                        <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天 · {TIER_LABEL[item.admission_tier ?? 3] ?? REVIEW[item.review_status]}</span>
+                      )}
                       <span className="mt-1 block text-sm leading-6 text-ink">{item.content}</span>
                     </span>
-                    <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>
+                    <span className="shrink-0 text-xs text-muted">{open ? "收起" : "证据"}</span>
                   </button>
                   </div>
                   <AnimatePresence initial={false}>
@@ -549,8 +646,9 @@ function MerchantKnowledge() {
                           <p className="break-all text-ink">{item.source_url || "没有网页来源"}</p>
                           <p className="mt-3 text-xs text-muted">原始摘录</p>
                           <p className="text-pine">{item.evidence}</p>
-                          <label className="mt-4 block text-xs text-muted">修改内容</label>
-                          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-1 w-full rounded-2xl bg-jade px-3 py-2 text-sm text-ink outline-none" rows={3} />
+                          <label htmlFor={"edit-" + item.id} className="mt-4 block text-xs text-muted">修改内容</label>
+                          {item.review_status === "confirmed" ? <p className="text-xs text-muted">修改已确认的内容后，需要重新核实。</p> : null}
+                          <textarea id={"edit-" + item.id} value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-1 w-full rounded-2xl bg-jade px-3 py-2 text-sm text-ink outline-none" rows={3} />
                           {item.credibility_reasons?.length ? (
                             <div className="mt-3">
                               <p className="text-xs text-muted">分数说明</p>
@@ -562,17 +660,18 @@ function MerchantKnowledge() {
                             </div>
                           ) : null}
                           <div className="mt-3 flex flex-wrap gap-2">
-                            <button type="button" onClick={() => saveContent(item)} className="rounded-full bg-ink px-3 py-1 text-xs text-white">保存修改</button>
+                            <button type="button" disabled={reviewing || loadingItems} onClick={() => saveContent(item)} className="rounded-full bg-ink px-3 py-1 text-xs text-white disabled:opacity-50">保存修改</button>
                             <button type="button" onClick={() => remove(item)} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">{confirmDelete === item.id ? "确认删除" : "删除"}</button>
                             <button type="button" onClick={() => setHumanOpen((current) => (current === item.id ? "" : item.id))} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">{humanOpen === item.id ? "收起人工标记" : "人工标记"}</button>
                           </div>
                           {humanOpen === item.id ? (
-                            <div className="mt-2 flex flex-wrap gap-2">
+                            <fieldset disabled={reviewing || loadingItems} className="mt-2 flex flex-wrap gap-2 disabled:opacity-50">
                               <button type="button" onClick={() => review(item, "confirmed")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">确认</button>
                               <button type="button" onClick={() => review(item, "needs_review")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">需核实</button>
                               <button type="button" onClick={() => review(item, "rejected")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">拒绝</button>
                               <button type="button" onClick={() => review(item, "pending")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">待审核</button>
-                            </div>
+                              {reviewing ? <span role="status" className="text-xs text-muted">正在保存…</span> : null}
+                            </fieldset>
                           ) : null}
                         </div>
                       </motion.div>
@@ -583,10 +682,10 @@ function MerchantKnowledge() {
             })}
           </AnimatePresence>
         </ul>
-        {items.length === 0 ? <p className="mt-4 text-sm text-muted">{kind && library?.kinds.find((item) => item.key === kind)?.absent ? "这个分类还没有可靠来源，没有生成条目。" : "当前筛选下没有知识条目。"}</p> : null}
+        {!group && !loadingItems && !listError && items.length === 0 ? <p className="mt-4 text-sm text-muted">{kind && library?.kinds.find((item) => item.key === kind)?.absent ? "这个分类还没有可靠来源，没有生成条目。" : "当前筛选下没有知识条目。"}</p> : null}
       </section>
 
-      <section className="mt-10 rounded-[28px] bg-jade p-6">
+      <section hidden={!!group} className="mt-10 rounded-[28px] bg-jade p-6">
         <h2 className="text-lg font-semibold text-ink">手工录入</h2>
         <p className="mt-2 text-sm text-pine">只保存你写下的内容，不会替你补全其他字段。</p>
         <fieldset disabled={savingManual} className="min-w-0">
@@ -689,7 +788,7 @@ function MerchantKnowledge() {
               setSelected([]);
               setJob(null);
               setDialog(null);
-              return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status })]);
+              return Promise.all([getLibrary(merchantId), listJobs(merchantId), listItems(merchantId, filters)]);
             })
             .then(([libraryRow, jobRows, itemRows]) => {
               setLibrary(libraryRow);
@@ -724,7 +823,7 @@ function MerchantKnowledge() {
               setNotice(`已更新 ${result.updated} 条为${REVIEW[reviewStatus]}。未勾选的待审条目未改动。`);
               setSelected([]);
               setDialog(null);
-              return Promise.all([getLibrary(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined })]);
+              return Promise.all([getLibrary(merchantId), listItems(merchantId, filters)]);
             })
             .then(([libraryRow, itemRows]) => {
               setLibrary(libraryRow);

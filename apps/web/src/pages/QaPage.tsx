@@ -150,7 +150,7 @@ export function QaPage() {
         lede="先查商家资料，再回答问题。可继续追问，展开来源核对原文。关联到资料后，仍需逐项核实回答是否准确。"
       >
       {provider && !provider.configured ? (
-        <p className="mt-4 rounded-[20px] bg-jade px-4 py-3 text-sm leading-6 text-ink">尚未开通问答模型。请联系管理员完成配置后再提问，这里不会返回伪造的回答。</p>
+        <p className="mt-4 rounded-[20px] bg-jade px-4 py-3 text-sm leading-6 text-ink">尚未配置问答模型。仍可核对部分商家资料原文、查看资料冲突。需要模型生成的回答，请先联系管理员完成配置。</p>
       ) : null}
       {provider?.configured ? <p className="mt-4 text-sm text-pine">当前模型 {provider.model_name}</p> : null}
 
@@ -361,12 +361,14 @@ function answerState(item: DraftMessage) {
   if (item.status === "failed") return "回答失败";
   if (item.status === "unconfigured") return "尚未配置模型";
   if (item.refuse_reason === "partial_dietary_evidence") return "仅有配料线索";
-  if (item.refuse_reason === "conflicting_evidence") return "资料存在冲突";
+  if (item.refuse_reason === "conflicting_evidence" || item.refuse_reason === "conflicting_scoped_evidence") return "资料存在冲突";
+  if (item.refuse_reason === "insufficient_scoped_evidence") return "核对条件不足";
   if (item.refuse_reason === "bad_citation") return "引用未通过核对";
   if (item.status === "no_knowledge" || item.refuse_reason === "no_knowledge") return "证据不足";
   const cited = item.sources.filter((source) => source.cited);
   if (item.refuse_reason === "stale_only" || cited.some((source) => source.freshness_status === "stale")) return "资料可能过期";
   if (item.trust === "unverified") return "依据待核实";
+  if ((item.timings?.rule_evidence_hits ?? 0) > 0) return "已核对原文";
   if (cited.some((source) => (source.source_class || "") === "official_site")) return "已关联官网资料";
   if (cited.length > 0) return "已关联资料";
   return item.status === "completed" ? "已生成回答" : STATUS[item.status as keyof typeof STATUS] ?? item.status;

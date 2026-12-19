@@ -17,6 +17,7 @@ from app.knowledge.discover import CrawlProgress, PageDraft, crawl_site
 from app.knowledge.passages import sync_ocr_passages, sync_passages
 from app.knowledge.credibility import score_library
 from app.knowledge.conflicts import conflict_components
+from app.knowledge import warranty
 from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary
 from app.retrieval.embedder import warmup as warmup_embedder
 
@@ -256,8 +257,9 @@ def refresh_conflicts(db: Session, library_id: str) -> None:
     statement = select(KnowledgeItem).where(KnowledgeItem.library_id == library_id).order_by(KnowledgeItem.id)
     # Migration 0010 calls this backfill before 0012 creates the two optional columns.
     columns = {column["name"] for column in inspect(db.connection()).get_columns("knowledge_items")}
-    if {"entity_key", "section_title"} <= columns:
-        statement = statement.options(undefer(KnowledgeItem.entity_key), undefer(KnowledgeItem.section_title))
+    if {"entity_key", "section_title", "section_path"} <= columns:
+        statement = statement.options(undefer(KnowledgeItem.entity_key), undefer(KnowledgeItem.section_title),
+                                      undefer(KnowledgeItem.section_path))
     items = db.scalars(statement).all()
     active = db.scalars(select(KnowledgeConflict).where(
         KnowledgeConflict.library_id == library_id, KnowledgeConflict.resolved_at.is_(None),
@@ -266,7 +268,9 @@ def refresh_conflicts(db: Session, library_id: str) -> None:
     # Evaluate each role/time separately, then persist only the affected IDs.
     affected: dict[str, list[KnowledgeItem]] = {}
     for indices in conflict_components(items):
-        affected.setdefault(items[indices[0]].kind, []).extend(items[i] for i in indices)
+        first = items[indices[0]]
+        policy = warranty.parse_policy(first.content) if first.kind in warranty.KINDS else None
+        affected.setdefault(policy.group_kind if policy else first.kind, []).extend(items[i] for i in indices)
     existing = {row.kind: row for row in active}
     assignments = {}
     for kind, members in affected.items():

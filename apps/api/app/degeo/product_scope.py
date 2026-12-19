@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from app.knowledge import warranty
+
 MODEL_RE = re.compile(r"(?<![a-z0-9])(?!dpi\d)[a-z]+(?:-[a-z]*)?\d[\da-z-]*(?![a-z0-9])", re.I)
 MOUSE = r"(?:无线|有线|蓝牙)?鼠标(?!垫|包|脚贴|接收器|充电器|配件)"
 PRODUCT_NAME_RE = re.compile(r"插座|开关|转换器|排插|断路器|数据线|充电器|茶饮|套餐|" + MOUSE)
@@ -35,6 +37,13 @@ def mouse_request(question: str) -> bool:
 
 def catalog_conflict(question: str, entries: list[str]) -> bool:
     """Do not hide a conflict behind a higher-ranked item or a different product name."""
+    if warranty.TERM.search(question):
+        lengths = {}
+        for text in entries:
+            if warranty.eligible(text, question) and (policy := warranty.parse_policy(text)):
+                lengths.setdefault(policy.scope, set()).add(policy.months)
+        if any(len(values) > 1 for values in lengths.values()):
+            return True
     for model in set(MODEL_RE.findall(question)):
         products, denied = set(), set()
         for text in entries:

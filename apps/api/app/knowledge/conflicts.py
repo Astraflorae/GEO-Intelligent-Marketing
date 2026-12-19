@@ -8,6 +8,7 @@ from collections import defaultdict
 from itertools import combinations
 
 from app.knowledge.limits import CONFLICT_KINDS
+from app.knowledge import warranty
 
 
 _DAY = re.compile(r"工作日|周末|双休日|(?:法定)?节假日|每天|每日|天天|(?:周|星期|礼拜)[一二三四五六日天]"
@@ -162,7 +163,17 @@ def conflict_components(items) -> list[list[int]]:
     """Connected sets of contradictory rows. One row can carry several facts."""
     buckets = defaultdict(lambda: defaultdict(set))
     for index, item in enumerate(items):
-        if item.kind in CONFLICT_KINDS and getattr(item, "review_status", "") != "rejected":
+        if getattr(item, "review_status", "") == "rejected":
+            continue
+        if item.kind in warranty.KINDS:
+            # A policy may be stated in a catalog and again in its FAQ.
+            # Different products are not alternatives to a single-valued field.
+            policy = warranty.parse_policy(item.content)
+            if policy and all(warranty.neutral_heading(vars(item).get(attr) or "", item.content)
+                              for attr in ("section_title", "section_path")):
+                owner = getattr(item, "merchant_id", None) or getattr(item, "library_id", None)
+                buckets[(owner, "warranty", policy.scope)][index].add(policy.months)
+        elif item.kind in CONFLICT_KINDS:
             for key, value in _facts(item):
                 buckets[key][index].add(value)
 

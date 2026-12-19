@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 
+from app.knowledge import warranty
 from app.knowledge.limits import BASELINE_TOP_K, QA_LLM_HIT_CAP
 from app.retrieval.evidence_builder import EvidenceHit
 
 COUNT_CUE = re.compile(r"列出|列举|哪[些几]|都卖|畅销|热销|爆款|卖什么|商品|产品|饮品")
-COUNT_N = re.compile(r"(?:前|列出|列举)?\s*(\d{1,2})\s*(?:个|款|种|条|项)")
+COUNT_N = re.compile(r"(?:前|列出|列举)?\s*(\d{1,2})\s*(?:个(?!\s*(?:月|工作日|小时|星期|礼拜|自然日))|款|种|条|项)")
 PROCESS_CUE = re.compile(r"流程|步骤|如何加盟|怎样加盟|怎么加盟|申请加盟|加盟申请")
 SUMMARY_CUE = re.compile(r"介绍一下|总结|概述|综合|定位|品牌介绍")
 PROCESS_ORDER = ("申请", "面试", "资质", "选址", "签约", "合同", "培训", "装修", "开业")
@@ -16,6 +17,8 @@ PROCESS_ORDER = ("申请", "面试", "资质", "选址", "签约", "合同", "�
 
 def classify_intent(question: str) -> tuple[str, int | None]:
     text = question.strip()
+    if warranty.TERM.search(text) and len(warranty.models(text)) == 1:
+        return "fact", None
     numbered = COUNT_N.search(text)
     requested = int(numbered.group(1)) if numbered else None
     if 0 < (requested or 0) <= 40 and requested is not None:

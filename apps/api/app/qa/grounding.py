@@ -113,14 +113,18 @@ def continue_messages(messages: list[dict[str, str]], partial: str) -> list[dict
     ]
 
 
-def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:
+def conflicting_hits(hits: list[EvidenceHit]) -> list[EvidenceHit]:
     # One side of a known conflict may be absent from a truncated top-k.
     observed = {i for group in conflict_components(hits) for i in group}
-    return list(dict.fromkeys(
-        hit.kind for i, hit in enumerate(hits)
+    return [
+        hit for i, hit in enumerate(hits)
         if hit.review_status != "rejected"
         and (i in observed or hit.conflict_group_id or hit.trust_status == "conflict")
-    ))
+    ]
+
+
+def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:
+    return list(dict.fromkeys(hit.kind for hit in conflicting_hits(hits)))
 
 
 CITED_SPLIT = re.compile(r"(?:^|\n)[ \t]*(?:CITED|引用条目)\s*[:：]\s*", re.I)

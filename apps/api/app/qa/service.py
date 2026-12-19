@@ -9,8 +9,9 @@ from datetime import UTC, datetime
 from app.config import settings
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, selectinload, undefer
 
+from app.knowledge import warranty
 from app.knowledge.credibility import make_snippet
 from app.knowledge.limits import (
     CONTEXT_SNIPPET_CHARS,
@@ -21,22 +22,25 @@ from app.knowledge.limits import (
     RETRIEVAL_SNIPPET_CHARS,
 )
 from app.llm import provider_name
-from app.models import ChatMessage, Conversation, MessageSource
+from app.models import ChatMessage, Conversation, KnowledgeItem, KnowledgeLibrary, Merchant, MessageSource
 from app.qa.adapter import LanguageModel, ModelCallError
 from app.qa.grounding import (
     LOW_CRED_HINT,
     LABELS,
     NO_KNOWLEDGE,
     UNCONFIGURED,
-    conflict_kinds,
+    conflicting_hits,
     continue_messages,
     context_messages,
     finalize,
     prepare_evidence,
     visible_answer,
 )
+from app.qa.scoped_facts import related_clause, rule_scope, scoped_reply
 from app.retrieval.adapt import classify_intent, llm_hits
-from app.retrieval.evidence_builder import EvidenceHit
+from app.retrieval.evidence_builder import EvidenceHit, build
+from app.retrieval.ranker import Ranked
+from app.retrieval.retriever import Candidate
 from app.retrieval.hybrid import search_for_answer
 
 
@@ -47,6 +51,74 @@ def select_qa_hits(hits: list[EvidenceHit], min_credibility: int | None = None) 
         return kept, False
     ranked = sorted(hits, key=lambda hit: hit.credibility_score, reverse=True)[:3]
     return ranked, bool(ranked)
+
+
+def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confirmed_only: bool,
+                  hits: list[EvidenceHit]) -> tuple[list[EvidenceHit], bool]:
+    """Check for counterevidence outside the first lexical matches before quoting.
+
+    Display additional rows only within the user's filters. A clipped or
+    filtered exception can veto an answer without being quoted or exposed.
+    """
+    request = rule_scope(question)
+    if not merchant_id or not hits or not request or warranty.TERM.search(question):
+        return [], False
+    _, code = request
+    kinds = ("products", "faq") if code else ("hours", "faq")
+    existing = {hit.item_id for hit in hits if hit.source_kind == "item"}
+    query = (select(KnowledgeItem, Merchant.name, Merchant.site)
+             .join(KnowledgeLibrary, KnowledgeLibrary.id == KnowledgeItem.library_id)
+             .join(Merchant, Merchant.id == KnowledgeLibrary.merchant_id)
+             .options(undefer(KnowledgeItem.section_title), undefer(KnowledgeItem.section_path),
+                      undefer(KnowledgeItem.entity_key))
+             .where(Merchant.id == merchant_id, KnowledgeItem.review_status != "rejected",
+                    KnowledgeItem.kind.in_(kinds))
+             .order_by(KnowledgeItem.id))
+    extra = []
+    incomplete = False
+    for fact, name, site in db.execute(query.execution_options(yield_per=128)):
+        if not related_clause(fact.content, code):
+            continue
+        if ((kind and kind != fact.kind) or (confirmed_only and fact.review_status != "confirmed")
+                or len(fact.content) >= RETRIEVAL_SNIPPET_CHARS
+                or " ".join(fact.content.split()) != " ".join((fact.evidence or "").split())):
+            incomplete = True
+        if fact.id in existing or (kind and kind != fact.kind) or (confirmed_only and fact.review_status != "confirmed"):
+            continue
+        if len(extra) >= 12:
+            incomplete = True
+            break
+        # These are supplemental checks, never assigned a lexical relevance score.
+        extra.append(Ranked(Candidate(fact, merchant_id, name, 0, site), 0, [], fact.credibility_score))
+    additions = build(extra, len(extra))
+    for index, hit in enumerate(additions, len(hits) + 1):
+        hit.rank = index
+        hit.match_method = "scoped_check"
+    return additions, incomplete
+
+
+def _warranty_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> tuple[str, list[str], str]:
+    unknown = ("资料不足以确定这项保修期。请核对型号、购买渠道、日期、适用部件和起算日。",
+               [], "insufficient_scoped_evidence")
+    if not merchant_id or not hits or len(warranty.models(question)) != 1:
+        return unknown
+    policies = set()
+    for hit in hits:
+        if (hit.source_kind != "item" or hit.kind not in warranty.KINDS or hit.merchant_id != merchant_id
+                or hit.review_status != "confirmed" or hit.freshness_status != "fresh"
+                or hit.credibility_score < QA_MIN_CREDIBILITY
+                or not warranty.neutral_heading(hit.section_title, hit.content)
+                or not warranty.neutral_heading(hit.section_path, hit.content)
+                or not warranty.duration_question(hit.content, question)):
+            return unknown
+        policy = warranty.parse_policy(hit.content)
+        if policy is None:
+            return unknown
+        policies.add(policy)
+    if len(policies) != 1:
+        return unknown
+    hit = hits[0]
+    return f"已核对的保修原文为“{hit.content}”\n请按引文中的购买条件和起算日核对。", [hit.item_id], ""
 
 
 def answer_events(
@@ -73,26 +145,33 @@ def answer_events(
     yield "status", {"status": "retrieving", "model_name": "", "stage": "intent"}
     search_at = time.perf_counter()
     outcome = search_for_answer(db, question, merchant_id, kind, confirmed_only)
+    additions, incomplete = _review_scope(db, question, merchant_id, kind, confirmed_only, outcome.hits)
+    if additions:
+        outcome.hits.extend(additions)
+        timings["rule_extra_hits"] = len(additions)
     timings.update((outcome.diagnostics or {}).get("stages") or {})
     timings["search_ms"] = int((time.perf_counter() - search_at) * 1000)
     yield "status", {"status": "retrieving", "model_name": "", "stage": "adaptive", "timings": timings}
     hits, low_cred = select_qa_hits(outcome.hits, min_credibility)
     # A lower-ranked lead may be the only sign that the ingredient evidence is incomplete.
     dietary = [hit for hit in outcome.hits if hit.match_method == "dietary_lead"]
-    hits.extend(lead for lead in dietary if lead not in hits)
+    conflicts = conflicting_hits(outcome.hits)
+    hits.extend(lead for lead in dietary + conflicts if lead not in hits)
     yield "sources", {"sources": [_source_payload(hit, False) for hit in hits]}
     provider = getattr(model, "provider", "") or provider_name()
     if not hits:
         message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider, timings)
         yield "done", message
         return
-    disputed = conflict_kinds(hits)
+    disputed = list(dict.fromkeys(hit.kind for hit in conflicts))
     if disputed:
         # Do not stream a model's choice and only append a warning afterwards.
         # A truncated result may contain only one side of an open conflict.
         names = "、".join(LABELS.get(k, k) for k in disputed)
         content = f"{names}资料存在冲突，暂时无法确认。请对照来源的门店、适用日期与原文，在知识库复核后再问。"
-        ids = [hit.item_id for hit in hits if hit.kind in disputed]
+        if warranty.TERM.search(question) and all(warranty.parse_policy(h.content) for h in conflicts):
+            content = "保修期资料存在冲突，暂时无法确认。请核对型号、购买渠道、适用日期和起算日，在知识库复核后再问。"
+        ids = [hit.item_id for hit in conflicts]
         message = _save_assistant(db, conversation, content, "completed", "unverified", "", "",
                                   hits, ids, "conflicting_evidence", "", timings)
         yield "done", message
@@ -103,13 +182,36 @@ def answer_events(
                                   hits, [], "partial_dietary_evidence", "", timings)
         yield "done", message
         return
+    intent, requested = classify_intent(question)
+    packed = llm_hits(hits, intent, requested)
+    scope = prepare_evidence(packed, candidates=hits)
+    # Only quote if the entire evidence is visible and the identifier unique.
+    # Never drop an inconvenient exception to make a rule applicable.
+    # Inspect low-ranked candidates too. A lower score is not permission to
+    # disregard a contradictory source. Only displayed items can be cited.
+    if warranty.TERM.search(question):
+        total = (outcome.diagnostics or {}).get("structured_candidates", 0)
+        reply = _warranty_reply(question, outcome.hits if total <= len(outcome.hits) else [], merchant_id)
+    else:
+        reply = scoped_reply(question, outcome.hits, merchant_id)
+    if reply is not None:
+        content, ids, reason = reply
+        visible = {(h.item_id, h.content) for h in scope.hits}
+        if ids and (low_cred or incomplete or any(sum(h.item_id == i for h in outcome.hits) != 1 for i in ids)
+                    or any((h.item_id, h.content) not in visible or
+                           " ".join(h.content.split()) != " ".join((h.evidence or "").split())
+                           for h in outcome.hits if h.item_id in ids)):
+            content = "未能核对完整、可信的原文，请展开资料确认适用条件。"
+            ids, reason = [], "insufficient_scoped_evidence"
+        timings["rule_evidence_hits"] = len(ids)
+        message = _save_assistant(db, conversation, content, "completed", "unverified" if reason else "grounded",
+                                  "", "", hits, ids, reason, "local_evidence", timings)
+        yield "done", message
+        return
     if model is None:
         message = _save_assistant(db, conversation, UNCONFIGURED, "unconfigured", "not_applicable", "", "", hits, [], "unconfigured", provider, timings)
         yield "done", message
         return
-    intent, requested = classify_intent(question)
-    packed = llm_hits(hits, intent, requested)
-    scope = prepare_evidence(packed, candidates=hits)
     timings["llm_prompt_hits"] = len(scope.hits)
     if not scope.hits:
         content = "检索到了候选资料，但本轮没有可放入模型并核对引用的正文片段。请展开资料查看。"
@@ -280,6 +382,8 @@ def message_payload(message: ChatMessage) -> dict[str, object]:
         "error_message": message.error_message,
         "refuse_reason": message.refuse_reason,
         "provider": message.provider,
+        "timings": ({"rule_evidence_hits": sum(s.cited for s in message.sources)}
+                    if message.provider == "local_evidence" else {}),
         "created_at": message.created_at.isoformat(),
         "sources": [
             {
