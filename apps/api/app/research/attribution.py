@@ -184,9 +184,24 @@ def _label(labels, task, row, question, urls):
                         "citations": by_id})
         details.append({"claim_id": cid, "claim_text": claim["quote"], "start": start, "end": end,
                         "links": links, "adopted_fact_ids": sorted(facts)})
-    _require(used == {m["start"] for m in task["markers"]}, "unassigned or invented citation")
+    # A model can append [S1] even to an explicit refusal with no claim.
+    # Such a marker still needs two reviewers, but has nothing to support.
+    unattached = labels.get("unattached_markers", [])
+    _require(isinstance(unattached, list) and (not unattached or (labels["refused"] and not claims)),
+             "unattached markers require a pure refusal")
+    by_start = {m["start"]: m for m in task["markers"]}
+    orphans = []
+    for entry in unattached:
+        _require(isinstance(entry, dict) and set(entry) == {"start", "reason"}
+                 and type(entry["start"]) is int and entry["start"] in by_start
+                 and entry["start"] not in used and _text(entry["reason"]), "invalid refusal marker")
+        used.add(entry["start"])
+        orphans.append({**by_start[entry["start"]], "reason": entry["reason"]})
+    _require(used == set(by_start), "unassigned or invented citation")
     result = {"refused": labels["refused"], "mentioned": mentioned, "recommended": recommended,
               "adopted_fact_ids": sorted(adopted), "claims": results}
+    if orphans:
+        result["unattached_markers"] = orphans
     target_ids = {key for key in sources if mapping[key]["document_id"] == row["target_document_id"]}
     ev._judgements({**row, **result}, target_ids, set(question["fact_ids"]))
     return result, details
@@ -259,7 +274,8 @@ def adjudicate(plan, audit, contexts, answers, reviews):
         else:
             result, detail = initial[0]
         row.update(result, task_hash=task["task_hash"], review_hash=canonical_hash(review))
-        evidence.append({"probe_id": pid, "review": review, "claims": detail, "disagreement": disagree})
+        evidence.append({"probe_id": pid, "review": review, "claims": detail, "disagreement": disagree,
+                         **({"unattached_markers": result["unattached_markers"]} if "unattached_markers" in result else {})})
     return {
         "results": list(ledger.values()), "evidence": evidence,
         "summary": {

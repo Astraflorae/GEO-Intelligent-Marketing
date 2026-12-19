@@ -40,6 +40,46 @@ class AttributionTests(unittest.TestCase):
     def evaluate(self):
         return attr.adjudicate(self.plan, self.audit, self.contexts, self.answers, self.reviews)
 
+    def refusal(self):
+        self.item(self.answers, "D")["answer"] = "无法确定。[S2][S999]"
+        task = self.item(self.tasks(), "D")
+        review = self.item(self.reviews, "D")
+        review["task_hash"] = task["task_hash"]
+        review.pop("decision", None)
+        for rater in review["reviews"]:
+            rater["labels"] = dict(
+                refused=True, claims=[], mentions=[], no_claim_reason="仅表达无法回答",
+                unattached_markers=[dict(start=m["start"], reason="拒答后无主张可挂接") for m in task["markers"]])
+        return self.labels("D")
+
+    def test_stray_markers_on_pure_refusal_never_score(self):
+        self.refusal()
+        result = self.evaluate()
+        details = self.item(result["evidence"], "D")
+        self.assertEqual([m["citation_id"] for m in details["unattached_markers"]], ["S2", "S999"])
+        arm = ev.evaluate(self.plan, result["results"], self.repairs)["groups"][0]["arms"]["D"]
+        self.assertEqual((arm["unattached_markers"], arm["unmapped_citations"]), (2, 1))
+        metrics = arm["metrics"]
+        self.assertEqual(metrics["refusal"]["numerator"], 1)
+        self.assertIsNone(metrics["fact_accuracy"]["estimate"])
+        for key in ("target_citation", ev.PRIMARY):
+            self.assertEqual(metrics[key]["numerator"], 0)
+        markers = self.item(result["results"], "D")["unattached_markers"]
+        markers.append(markers[0])
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            ev.evaluate(self.plan, result["results"], self.repairs)
+
+    def test_refusal_requires_exact_reasoned_marker_decisions(self):
+        for mutate in (lambda x: x.pop("no_claim_reason"), lambda x: x.update(refused=False),
+                       lambda x: x["unattached_markers"].pop(),
+                       lambda x: x["unattached_markers"].append(x["unattached_markers"][0]),
+                       lambda x: x["unattached_markers"][0].update(start=0),
+                       lambda x: x["unattached_markers"][0].update(reason=" "),
+                       lambda x: x["unattached_markers"][0].update(support="supported")):
+            with self.subTest(mutate=mutate), self.assertRaises(ValueError):
+                mutate(self.refusal())
+                self.evaluate()
+
     def test_integrated_blind_trial(self):
         tasks = self.tasks()
         self.assertEqual(len(tasks), 3)

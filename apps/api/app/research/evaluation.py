@@ -159,6 +159,17 @@ def _judgements(row, target_ids, facts):
              "refusal must be an explicit zero, not an unlabeled response")
     cited = supported = unknown = False
     correct = judged = ungrounded_ids = 0
+    stray = row.get("unattached_markers", [])
+    _require(isinstance(stray, list) and (not stray or row["refused"]), "unexpected refusal markers")
+    for item in stray:
+        _require(isinstance(item, dict) and set(item) == {"start", "end", "citation_id", "reason"}
+                 and _text(item["reason"]) and _text(item["citation_id"])
+                 and re.fullmatch(r"S[1-9][0-9]*", item["citation_id"])
+                 and type(item["start"]) is int and item["start"] >= 0 and type(item["end"]) is int
+                 and item["end"] == item["start"] + len(item["citation_id"]) + 2, "bad refusal marker")
+        ungrounded_ids += item["citation_id"] not in row["actual_context_ids"]
+    ordered = sorted(stray, key=lambda m: m["start"])
+    _require(all(a["end"] <= b["start"] for a, b in zip(ordered, ordered[1:])), "overlapping refusal markers")
     for claim in claims.values():
         _flags(claim, "relevant")
         _require("correct" in claim and type(claim["correct"]) in (bool, type(None)), "bad correctness label")
@@ -182,6 +193,7 @@ def _judgements(row, target_ids, facts):
         "refusal": int(row["refused"]), "adopted": len(adopted),
         "correct": correct, "judged": judged, "unjudged": len(claims) - judged,
         "unmapped_citations": ungrounded_ids,
+        **({"unattached_markers": len(stray)} if stray else {}),
     }
 
 
@@ -397,6 +409,8 @@ def _group(merchant, qids, docs, answers, repairs, hashes):
             "status_counts": dict(Counter(row["status"] for row in run.values())),
             "failures": dict(Counter(row["reason"] for row in run.values() if "reason" in row)),
             "unmapped_citations": sum(row["unmapped_citations"] for row in success),
+            **({"unattached_markers": sum(row.get("unattached_markers", 0) for row in success)}
+               if any("unattached_markers" in row for row in success) else {}),
             "metrics": metrics, "diagnostics": _repair_metrics(edits, arm == "A", hashes),
             "resources": {"answers": _resources(answer_usage), "edits": _resources(edit_usage),
                           "combined": _resources(answer_usage + edit_usage)},
