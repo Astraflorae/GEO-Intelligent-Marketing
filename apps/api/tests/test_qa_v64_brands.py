@@ -187,6 +187,7 @@ def test_brand_fixtures_b1_to_b10(monkeypatch) -> None:
 
         b4 = _ask(hai, "夹具海底捞营业时间")
         assert "冲突" in b4["content"]
+        assert BrandModel.calls == before
 
         b5 = _ask(mixue, "夹具蜜雪冰城现在的客服电话")
         assert "资料已过期" in b5["content"] or b5["refuse_reason"] in {"stale_only", "no_knowledge", ""}

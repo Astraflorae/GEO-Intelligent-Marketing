@@ -15,14 +15,76 @@ import re
 from dataclasses import dataclass, field
 
 from app.degeo.scenes import Scene
+from app.knowledge.conflicts import _days, _periods
 
 PHONE_RE = re.compile(
     r"(?:400[-\s]?\d{3}[-\s]?\d{3,4}|800[-\s]?\d{3}[-\s]?\d{4}|1[3-9]\d{9}|0\d{2,3}-?\d{7,8}|\d{3,4}[-\s]\d{7,8})"
 )
 PRICE_RE = re.compile(r"(?:¥|￥|RMB|\$)\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*元|[一二三四五六七八九十百千万两]+\s*元")
 YEAR_RE = re.compile(r"(?:19|20)\d{2}年?[^。；]{0,10}(?:创立|成立|创办|始创)|(?:创立|成立|创办|始创)[^。；]{0,8}(?:19|20)\d{2}")
-HOURS_RE = re.compile(r"\d{1,2}\s*[:：点]\s*\d{0,2}\s*[-~—至到]\s*\d{1,2}\s*[:：点]\s*\d{0,2}|24小时营业")
+HOURS_RE = re.compile(r"\d{1,2}\s*[:：点]\s*\d{0,2}\s*[-~～–—至到]\s*\d{1,2}\s*[:：点]\s*\d{0,2}|24小时营业")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
+_PURPOSES = {
+    "reservation": r"预订|预定|预约|订座|订位|订桌|订台",
+    "order": r"订餐|点餐|订饭",
+    "delivery": r"外卖|配送",
+    "franchise": r"加盟|招商",
+    "recruitment": r"招聘|应聘",
+    "service": r"客服|前台|服务热线",
+    "complaint": r"投诉",
+    "after_sales": r"售后|报修",
+    "sales": r"售前|销售",
+    "fax": r"传真",
+}
+
+
+def _contact_scope(question: str, text: str) -> bool:
+    """Bind a requested purpose to a contact in the same clause, never a nearby label."""
+    required = {key for key, pattern in _PURPOSES.items() if re.search(pattern, question)}
+    if not required:
+        return True
+    if len(required) > 1 and not re.search("和|与|、|以及", question):
+        required.discard("service")
+    found = set()
+    for sentence in re.split(r"[。；;\n]", text):
+        for clause in re.split(r"[，,]", sentence):
+            phone, mail = PHONE_RE.search(clause), EMAIL_RE.search(clause)
+            if not (phone or mail) or ("邮箱" in question and not mail) or (
+                    re.search("电话|热线|400", question) and not phone):
+                continue
+            if re.search("已停用|作废|已注销|已失效|暂停使用|请勿拨打", clause):
+                continue
+            named = {key for key, pattern in _PURPOSES.items() if re.search(pattern, clause)}
+            # Generic customer-service queries may use an unqualified contact;
+            # reservations, franchise inquiries etc. require a positive binding.
+            if not named and not any(re.search(pattern, sentence) for pattern in _PURPOSES.values()):
+                named = {"service"}
+            for key in required & named:
+                role = _PURPOSES[key]
+                if re.search(rf"(?:不|勿|禁止|暂停|停止|仅限非)[^，,。；;]{{0,7}}(?:{role})"
+                             rf"|(?:{role})(?:已|暂)?(?:停用|暂停|停止|不受理|不可用)", sentence):
+                    continue
+                found.add(key)
+    return required <= found
+
+
+def _schedule_scope(question: str, text: str) -> bool:
+    """A day label applies only to its own interval, including a list of days."""
+    requested, periods = _days(question), set(_periods(question))
+    covered = set()
+    for clause in re.split(r"[，,。；;\n]", text):
+        last = 0
+        for interval in HOURS_RE.finditer(clause):
+            prefix = clause[last:interval.start()]
+            last = interval.end()
+            if not periods <= set(_periods(prefix)) or re.search(r"不营业|店休|休业|取号|配送|优惠", prefix):
+                continue
+            if not requested:
+                return True
+            covered.update(_days(prefix))
+    return bool(requested) and requested <= covered
+
+
 MODEL_RE = re.compile(r"(?<![a-z0-9])[a-z]+-?[a-z]*\d+[\da-z-]*(?![a-z0-9])", re.I)
 ADDRESS_RE = re.compile(r"(?:省|市|县|区|地址[:：]?|位于)[\u4e00-\u9fff\d]{2,20}(?:路|街|大道|巷|镇|乡|号楼)(?:\d+号)?")
 PRODUCT_NAME_RE = re.compile(r"插座|开关|转换器|排插|断路器|数据线|充电器|茶饮|套餐")
@@ -267,6 +329,12 @@ def evaluate_layers(
             hits = []
         if re.search("电话|热线|400", question) and not PHONE_RE.search(blob):
             hits = []
+        if hits and not _contact_scope(question, blob):
+            hits = []
+            layers.reject_reasons.append("联系方式未明确支持所问用途，或该用途已被排除")
+    if (scene.kind == "hours" or re.search("营业时间|几点开门", question)) and not _schedule_scope(question, blob):
+        hits = []
+        layers.reject_reasons.append("没有覆盖所问日期的营业时段")
     if scene.kind == "price" and not related and not any(cue in blob for cue in ("价格", "参考价", "单价", "售价")):
         hits = []
     if scene.kind == "products" and models:

@@ -1,27 +1,28 @@
 import { MotionConfig } from "motion/react";
-import { useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { BrowserRouter, useLocation } from "react-router";
 import { AppShell } from "./components/AppShell";
-import { AnalyticsPage } from "./pages/AnalyticsPage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { DiagnosisPage } from "./pages/DiagnosisPage";
-import { EvaluationPage } from "./pages/EvaluationPage";
-import { HelpPage } from "./pages/HelpPage";
-import { KnowledgePage } from "./pages/KnowledgePage";
-import { MerchantsPage } from "./pages/MerchantsPage";
-import { MonitorDebugPage } from "./pages/MonitorDebugPage";
-import { MonitorHistoryPage } from "./pages/MonitorHistoryPage";
-import { MonitorTasksPage } from "./pages/MonitorTasksPage";
-import { MonitorWizardPage } from "./pages/MonitorWizardPage";
-import { MonitorsPage } from "./pages/MonitorsPage";
-import { OptimizePage } from "./pages/OptimizePage";
-import { QaPage } from "./pages/QaPage";
-import { RetrievalPage } from "./pages/RetrievalPage";
 import { StoreProvider, useMerchant } from "./store";
-import { ArtPlayground } from "./visual/ArtPlayground";
 import { InkStage } from "./visual/InkStage";
 import type { LandscapeTone } from "./visual/prefs";
 import { VisualProvider } from "./visual/VisualProvider";
+
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then(({ AnalyticsPage }) => ({ default: AnalyticsPage })));
+const DashboardPage = lazy(() => import("./pages/DashboardPage").then(({ DashboardPage }) => ({ default: DashboardPage })));
+const DiagnosisPage = lazy(() => import("./pages/DiagnosisPage").then(({ DiagnosisPage }) => ({ default: DiagnosisPage })));
+const EvaluationPage = lazy(() => import("./pages/EvaluationPage").then(({ EvaluationPage }) => ({ default: EvaluationPage })));
+const HelpPage = lazy(() => import("./pages/HelpPage").then(({ HelpPage }) => ({ default: HelpPage })));
+const KnowledgePage = lazy(() => import("./pages/KnowledgePage").then(({ KnowledgePage }) => ({ default: KnowledgePage })));
+const MerchantsPage = lazy(() => import("./pages/MerchantsPage").then(({ MerchantsPage }) => ({ default: MerchantsPage })));
+const MonitorDebugPage = lazy(() => import("./pages/MonitorDebugPage").then(({ MonitorDebugPage }) => ({ default: MonitorDebugPage })));
+const MonitorHistoryPage = lazy(() => import("./pages/MonitorHistoryPage").then(({ MonitorHistoryPage }) => ({ default: MonitorHistoryPage })));
+const MonitorTasksPage = lazy(() => import("./pages/MonitorTasksPage").then(({ MonitorTasksPage }) => ({ default: MonitorTasksPage })));
+const MonitorWizardPage = lazy(() => import("./pages/MonitorWizardPage").then(({ MonitorWizardPage }) => ({ default: MonitorWizardPage })));
+const MonitorsPage = lazy(() => import("./pages/MonitorsPage").then(({ MonitorsPage }) => ({ default: MonitorsPage })));
+const OptimizePage = lazy(() => import("./pages/OptimizePage").then(({ OptimizePage }) => ({ default: OptimizePage })));
+const QaPage = lazy(() => import("./pages/QaPage").then(({ QaPage }) => ({ default: QaPage })));
+const RetrievalPage = lazy(() => import("./pages/RetrievalPage").then(({ RetrievalPage }) => ({ default: RetrievalPage })));
+const ArtPlayground = lazy(() => import("./visual/ArtPlayground").then(({ ArtPlayground }) => ({ default: ArtPlayground })));
 
 function OptimizeView({ view }: { view: "merchant" | "tasks" | "research" }) {
   const { merchantId, setMerchantId } = useMerchant();
@@ -56,7 +57,13 @@ function toneFor(path: string): LandscapeTone {
 
 function Stage() {
   const location = useLocation();
-  return <InkStage>{pages[location.pathname] ?? <DashboardPage />}</InkStage>;
+  return (
+    <InkStage>
+      <Suspense fallback={<p role="status" className="p-6 text-sm text-muted">正在加载页面…</p>}>
+        {pages[location.pathname] ?? <DashboardPage />}
+      </Suspense>
+    </InkStage>
+  );
 }
 
 export default function App() {

@@ -2,14 +2,27 @@
 
 本地可运行的 GEO（生成式引擎优化）工作台：商家档案、官网诊断与知识库、检索/问答、**V7 真实 AI 搜索可见性监测**，以及 **V8 DE-GEO**（双层证据 Diagnose-then-Repair，sufficiency 门控）。不是 AgentGEO 论文数字复现，也不会自动改商家网站。
 
-当前产品线版本：**v8.0 DE-GEO**（待合入）。V7.2：`main` @ `47ad1c4` / merge `4f4ca12`，标签 `v7.2`。V7.1：PR #5，标签 `v7.1` @ `1770cc1`。V7.0：PR #4，标签 `v7.0` @ `55606db`。请勿覆盖历史标签。
+**研发基线**为 2026-12-19 核准的 `origin/main`（PR #10，`ed5d02c`，含 V8.0 DE-GEO）。大创研发在 `codex/geo-delivery` 继续。历史标签保持不变。
+
+## 先看演示
+
+已装好项目依赖和 PostgreSQL 工具时，在仓库根目录用 PowerShell 执行以下两条命令。第二条命令只启动本机临时服务，不加载业务配置或模型密钥。使用终端打印的地址，按 Ctrl+C 退出并清理演示库。
+
+```powershell
+npm.cmd --prefix apps/web run build
+& apps/api/.venv/Scripts/python.exe apps/api/scripts/demo_web.py
+```
+
+进入“知识检索”，在青杏茶社演示档案询问“周末几点打烊？”，查看命中路径和证据。进入“效果评估 → 公开资料复测”，对比餐饮和无线鼠标的原版、候选副本和撤销结果。案例排名只衡量本地 BM25 检索，不能说明 AI 平台推荐率发生变化。
+
+[验收表与测试入口](docs/acceptance.md) · [隔离安装](docs/clean_install.md) · [操作手册](docs/delivery/user_acceptance.md) · [案例与署名](research/datasets/open_examples_v1/README.md) · [研发阶段报告](docs/delivery/stage_report.md) · [无线鼠标数据缺口](research/reports/data_readiness.md)
 
 ## 诚实边界
 
 - **V6 人工 UX 验收已通过**；自动化测试以当时记录为准。云环境 **未使用 DeepSeek 做 live 问答打分**，没有编造 citation/LLM 分数。
 - **V7 监测不伪造消费级 AI 搜索结果。** 无官方 web-search 密钥时，适配器记 `unconfigured` / stub，绝不用普通聊天冒充「联网搜索」或 Perplexity / ChatGPT Search / Google AI Mode 等消费端产品。
 - 云环境默认 **没有付费搜索 API Key**。本仓库交付适配器、公式、题库、实验、单测与本地 live 脚本；未批准的付费 API 只 stub。
-- 自动化测试使用独立 Postgres（默认 `geo`），不碰用户 `.local/pgdata`。`.env` 已 gitignore。
+- 后端测试会写入和清理数据。请用 `apps/api/scripts/isolated_check.py` 创建独立临时库，直接运行 pytest 可能读取业务 `.env`。
 
 ## 能力分层（V7）
 

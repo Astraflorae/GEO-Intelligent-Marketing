@@ -158,6 +158,11 @@ export type MonitorMetricSlice = {
   competitor_recommend_rate: number | null;
   visibility_score: number | null;
   visibility_explain?: string | null;
+  visibility_parts?: Record<string, number> | null;
+  inconsistent_recommendation_n?: number;
+  competitor_gap_n?: number;
+  official_cite_n?: number;
+  citation_n?: number;
   incomplete_n?: number;
   note?: string;
   avg_latency_ms?: number | null;
@@ -463,6 +468,7 @@ export type PlatformCompare = {
   left: string;
   right: string;
   paired_n: number;
+  excluded_n?: number;
   empty: boolean;
   note: string;
   left_metrics: MonitorMetricSlice;

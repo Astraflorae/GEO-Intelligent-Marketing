@@ -1,0 +1,6 @@
+{"origin":"synthetic","question_id":"q1","split":"dev","text":"周末营业时间和儿童餐椅的安排是什么？","target_document_id":"jia-family","target_merchant_id":"jia"}
+{"origin":"synthetic","question_id":"q2","split":"dev","text":"哪些店每周三供应素食套餐？","target_document_id":"yi-menu","target_merchant_id":"yi"}
+{"origin":"synthetic","question_id":"q3","split":"dev","text":"早餐预约自取可选哪些无糖粥？","target_document_id":"bing-order","target_merchant_id":"bing"}
+{"origin":"synthetic","question_id":"q4","split":"dev","text":"松露焗蜗牛","target_document_id":"jia-family","target_merchant_id":"jia"}
+{"origin":"synthetic","question_id":"q5","split":"dev","text":"素食套餐","target_document_id":"bing-order","target_merchant_id":"bing"}
+{"origin":"synthetic","question_id":"q6","split":"dev","text":"山药羹","target_document_id":"jia-family","target_merchant_id":"jia"}

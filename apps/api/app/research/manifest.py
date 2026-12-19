@@ -33,6 +33,31 @@ _EXCLUDED_WORKTREE_PATHS = {
     "manifest.json",
     "docs/GEO_RESEARCH_AND_DEVELOPMENT_PLAN.md",
 }
+_OFFLINE_SETTINGS = {
+    "budget_approved": False, "generation_enabled": False,
+    "external_monitoring_enabled": False, "network_allowed": False,
+    "actual_answer_count": 0, "budget_cny": 0, "model": None,
+}
+_ARMS = {"A": "original", "B": "generic_llm_rewrite", "D": "simplified_degeo"}
+
+
+def preparation_metadata(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Reject contradictions with the fixed, offline A/B/D preparation contract."""
+    if not isinstance(config.get("dataset_version"), str) or not config["dataset_version"].strip():
+        raise ValueError("dataset_version required")
+    settings = {key: config[key] for key in _OFFLINE_SETTINGS if key in config}
+    if canonical_hash(settings) != canonical_hash(_OFFLINE_SETTINGS):
+        raise ValueError("preparation requires explicit offline flags, zero answers and budget, and no model")
+    if (config.get("arms") != _ARMS or config.get("retrieval", {}).get("method") != "BM25"
+            or type(config.get("repeat_count")) is not int or config["repeat_count"] != 1
+            or config.get("planned_answer_count") != 90 or config.get("goals", {}).get("holdout_questions") != 30):
+        raise ValueError("preparation requires BM25, A/B/D, 30 questions, one repetition and 90 planned answers")
+    return {"dataset_version": config["dataset_version"], "safety": settings,
+            "method": {"arms": config["arms"], "retrieval": config["retrieval"], "repeat_count": 1}}
+
+
+def current_baseline(repo: str | Path) -> str:
+    return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
 
 def canonical_hash(value: Any) -> str:
@@ -144,7 +169,9 @@ def build_manifest(
         "holdout": _table_count(tables, "holdout"),
     }
     sealed = holdout_seal is not None
-    return {
+    if sealed:
+        counts["holdout"] = holdout_seal["count"]
+    result = {
         "created_at": created_at,
         "baseline": baseline,
         "status": "preparing",
@@ -159,6 +186,12 @@ def build_manifest(
         "bm25": {"A": 1, "B": 1, "D": 1},
         "plan": 90,
     }
+    if "dataset_version" in config:
+        result.update(preparation_metadata(config))
+        # The historical logical hash discards timestamps. Keep a second check for
+        # private inputs outside the Git snapshot, including observation metadata.
+        result["records_hash"] = canonical_hash(tables)
+    return result
 
 
 def validate_manifest(
@@ -190,7 +223,7 @@ def validate_manifest(
         expected_counts = {"merchants", "products", "documents", "target", "background", "available", "observed", "provenance", "facts", "dev", "holdout"}
         if not isinstance(counts, Mapping) or not expected_counts.issubset(counts):
             return False
-        if any(not isinstance(counts[key], int) or counts[key] < 0 for key in expected_counts):
+        if any(type(counts[key]) is not int or counts[key] < 0 for key in expected_counts):
             return False
         if manifest["status"] != "preparing" or manifest["budget"] != {"passed": False} or manifest["generation"] != {"passed": False}:
             return False
@@ -200,15 +233,32 @@ def validate_manifest(
             return False
         if manifest["holdout_sealed"] != (manifest["question_bank"] is not None):
             return False
+        if manifest["holdout_sealed"]:
+            bank = manifest["question_bank"]
+            digest = bank.get("sha256")
+            if (bank.get("status") != "sealed" or bank.get("count") != 30 or counts["holdout"] != 30
+                    or not isinstance(bank.get("reviewer_id"), str) or not bank["reviewer_id"].strip()
+                    or not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+                return False
         if tables is not None:
             if manifest["dataset_hash"] != dataset_hash(tables):
                 return False
             for count_name in expected_counts:
+                if count_name == "holdout" and manifest["holdout_sealed"]:
+                    if counts[count_name] != manifest["question_bank"]["count"]:
+                        return False
+                    continue
                 if counts[count_name] != _table_count(tables, count_name):
                     return False
         if config is not None:
             if manifest["config_hash"] != config_hash(config):
                 return False
+            if "dataset_version" in config:
+                if tables is not None and canonical_hash(tables) != manifest["records_hash"]:
+                    return False
+                for key, value in preparation_metadata(config).items():
+                    if canonical_hash(manifest[key]) != canonical_hash(value):
+                        return False
             if any(config.get(key, False) is not False for key in ("budget_approved", "generation_enabled", "external_monitoring_enabled", "network_allowed")):
                 return False
             if config.get("actual_answer_count", 0) != 0:
@@ -218,7 +268,7 @@ def validate_manifest(
             if snapshot.get("hash") != canonical_hash({key: value for key, value in snapshot.items() if key != "hash"}):
                 return False
         return True
-    except (TypeError, ValueError, KeyError):
+    except (TypeError, ValueError, KeyError, AttributeError):
         return False
 
 

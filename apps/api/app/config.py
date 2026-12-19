@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from pydantic import AliasChoices, Field
@@ -33,11 +34,18 @@ class Settings(BaseSettings):
     monitor_llm_extension: bool = Field(default=False, validation_alias=AliasChoices("MONITOR_LLM_EXTENSION"))
     monitor_fake_adapters: bool = Field(default=False, validation_alias=AliasChoices("MONITOR_FAKE_ADAPTERS"))
 
-    model_config = SettingsConfigDict(env_file=str(API_ROOT / ".env"), extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=None if os.getenv("GEO_ISOLATED") == "1" else str(API_ROOT / ".env"),
+        extra="ignore",
+    )
 
     @property
     def llm_configured(self) -> bool:
         return bool(self.llm_api_base_url.strip() and self.llm_api_key.strip() and self.llm_model_name.strip())
 
 
+# The disposable test cluster must never inherit provider keys or a database
+# address from the developer's .env. Its runner supplies a fresh environment.
+if os.getenv("GEO_ISOLATED") == "1" and not os.getenv("DATABASE_URL"):
+    raise RuntimeError("隔离运行缺少临时数据库地址，已停止。")
 settings = Settings()

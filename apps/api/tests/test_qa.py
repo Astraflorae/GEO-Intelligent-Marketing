@@ -152,6 +152,10 @@ def test_answers_stay_tied_to_retrieved_evidence(monkeypatch) -> None:
         conflict = _ask(conversation_id, "学院路在哪")
         conflict_done = next(data for name, data in conflict if name == "done")
         assert "冲突" in conflict_done["content"]
+        assert conflict_done["trust"] == "unverified" and conflict_done["refuse_reason"] == "conflicting_evidence"
+        assert not conflict_done["model_name"] and "18号" not in conflict_done["content"]
+        assert not any(name == "delta" or (name == "status" and data.get("stage") == "llm")
+                       for name, data in conflict)
         assert {item["content"] for item in conflict_done["sources"]} >= {"杭州市西湖区学院路18号", "杭州市西湖区学院路18-2号"}
 
         monkeypatch.setattr("app.qa.routes.current_model", lambda: BrokenModel())

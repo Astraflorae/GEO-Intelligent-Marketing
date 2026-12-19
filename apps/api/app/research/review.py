@@ -1,0 +1,151 @@
+"""Stateless review of local copies. Never fetch URLs, store the upload, or publish it."""
+
+import hmac
+import json
+import secrets
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from .bm25 import tokenize
+from .dataset import canonical_url, text_hash
+from .manifest import canonical_hash
+from .patches import apply_review, propose, rollback
+
+router = APIRouter(prefix="/research/review", tags=["research"])
+FIXTURES = Path(__file__).resolve().parents[4] / "research/fixtures"
+# The local app runs as one worker. Restarting invalidates ephemeral undo receipts.
+_SESSION = secrets.token_bytes(32)
+
+
+class Material(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page: dict
+    case: dict
+    question: str = Field(min_length=1, max_length=400)
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    material: Material
+    preview_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reviewer: str = Field(min_length=1, max_length=60)
+    action: Literal["accept", "reject", "undo"]
+    candidate_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    candidate_text: str | None = Field(default=None, max_length=513000)
+    acceptance_receipt: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+@router.get("/samples")
+def samples() -> list[Material]:
+    def rows(name):
+        return [json.loads(line) for line in (FIXTURES / "bm25" / name).read_text(encoding="utf-8").splitlines()]
+
+    cases = json.loads((FIXTURES / "patches/cases.json").read_text(encoding="utf-8"))
+    pages = {p["document_id"]: p for p in rows("documents.jsonl")}
+    # Only the facts recorded in each case are in scope. None are holdout prompts.
+    questions = {"jia-family": "周末营业时间和儿童餐椅的安排是什么？", "yi-menu": "哪些店每周三供应素食套餐？",
+                 "bing-order": "清晨取餐时间是几点？"}
+    return [Material(page=pages[c["document_id"]], case=c, question=questions[c["document_id"]])
+            for c in cases]
+
+
+def _inspect(item):
+    page, case = item.page, item.case
+    synthetic = page.get("origin") == "synthetic"
+    if not item.question.strip() or len(item.model_dump_json().encode("utf-8")) > 512_000:
+        raise HTTPException(422, "请检查问题和副本，单份材料上限为 512 KB。")
+    try:
+        atom = case["atom"]
+        fields = [page["document_id"], page["text"], page["source_url"], case["merchant_id"],
+                  case["product_id"], case["as_of"], atom["attribute"], atom["condition"]]
+        if not all(isinstance(x, str) and x.strip() for x in fields):
+            raise ValueError("invalid page fields")
+        if urlsplit(page["source_url"]).query or urlsplit(page["source_url"]).fragment:
+            raise ValueError("no signed URLs")
+        if case.get("evidence"):
+            source = case["evidence"]
+            canonical_url(source["source_url"])
+            if (urlsplit(source["source_url"]).query or urlsplit(source["source_url"]).fragment
+                    or not all(isinstance(x, str) for x in (source["evidence_span"]["quote"], source["source_text"],
+                                                           source["valid_from"], source["valid_until"]))):
+                raise ValueError("invalid quote")
+        if not synthetic:
+            host = urlsplit(page["source_url"]).hostname or ""
+            if (not host or host.endswith(".test") or not page.get("origin") or not case.get("origin")
+                    or not page.get("source_root_id") or case.get("as_of") != date.today().isoformat()):
+                raise HTTPException(422, "仅接受来源明确、已在当天复核的获准副本。演示资料必须标注 synthetic。")
+        decision = propose(page, case, synthetic=synthetic)
+        topic = atom["attribute"].removesuffix("数量") or atom["attribute"]
+        if (decision["action"] in {"edit", "noop"} and
+                (topic not in item.question or atom["condition"] not in item.question)):
+            raise HTTPException(422, "复测问题须明确包含本次核对的属性和适用条件。请核对后重新导入。")
+        binding = canonical_hash({"question": item.question, "proposal": decision["proposal_id"]})
+        return {"preview_id": binding, "proposal": decision}
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError) as exc:
+        raise HTTPException(422, "材料未通过核对，请检查原文哈希、来源、使用与改编许可、审核记录及修改位置。") from exc
+
+
+@router.post("/preview")
+def preview(item: Material) -> dict:
+    return _inspect(item)
+
+
+def _measure(text: str, question: str, quote: str) -> dict:
+    terms = sorted(t for t in set(tokenize(question)) if len(t) > 1)
+    matches = sorted(set(terms).intersection(tokenize(text)))
+    return {"text": text, "hash": text_hash(text), "terms": terms, "matches": matches,
+            "exact_quote": quote in text if quote else None}
+
+
+def _receipt(request: Decision, text: str) -> str:
+    # Binds a previous acceptance to the reviewer, exact copy, question and proposal.
+    # This proves continuity within a running instance, not a person's identity.
+    digest = canonical_hash([request.preview_id, request.reviewer.strip(), text, "accepted"])
+    return hmac.digest(_SESSION, digest.encode("ascii"), "sha256").hex()
+
+
+@router.post("/decide")
+def decide(request: Decision) -> dict:
+    item = request.material
+    checked = _inspect(item)
+    proposal = checked["proposal"]
+    synthetic = proposal["synthetic"]
+    if checked["preview_id"] != request.preview_id:
+        raise HTTPException(409, "预览后材料或问题发生变化，请重新核对。")
+    if proposal["action"] != "edit" or not request.reviewer.strip():
+        raise HTTPException(422, "仅可处理允许修改的提案，请填写复核人代号。")
+    accept = request.action != "reject"
+    status = ("synthetic_accept" if accept else "synthetic_reject") if synthetic else (
+        "approved" if accept else "rejected")
+    review = {"reviewer_id": request.reviewer.strip(), "proposal_id": proposal["proposal_id"],
+              "status": status, "origin": "synthetic" if synthetic else "user_attested"}
+    variant, _ = apply_review(item.page, item.case, proposal, review, synthetic=synthetic)
+    quote = proposal["patch"]["evidence_span"]["quote"]
+    def check(text):
+        return _measure(text, item.question, quote)
+
+    before, after = check(item.page["text"]), check(variant["text"])
+    restored = None
+    receipt = None
+    if request.action == "undo":
+        if (request.candidate_hash != after["hash"] or request.candidate_text != after["text"]
+                or not hmac.compare_digest(request.acceptance_receipt or "", _receipt(request, variant["text"]))):
+            raise HTTPException(409, "无法核对本次通过记录或副本版本。服务重启后请重新审核原始材料。")
+        restored = check(rollback(request.candidate_text, proposal["patch"]["inverse_patch"]))
+        if restored != before:
+            raise HTTPException(409, "无法恢复原文。")
+        review["status"] = "synthetic_undone" if synthetic else "undone"
+    elif any(x is not None for x in (request.candidate_hash, request.candidate_text, request.acceptance_receipt)):
+        raise HTTPException(422, "仅撤销时需要候选副本与通过记录。")
+    elif accept:
+        receipt = _receipt(request, variant["text"])
+    return {**checked, "review": review, "operation": request.action,
+            "acceptance_receipt": receipt, "current_hash": (restored or after)["hash"],
+            "recorded_at": datetime.now(timezone.utc).isoformat(), "question": item.question,
+            "before": before, "after": after, "restored": restored, "published": False,
+            "metric": "local_question_terms_and_exact_quote", "model_calls": 0}

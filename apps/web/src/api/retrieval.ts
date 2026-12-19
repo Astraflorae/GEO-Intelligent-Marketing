@@ -8,6 +8,7 @@ export type RetrievalHit = {
   content: string;
   review_status: "pending" | "confirmed" | "rejected" | "needs_review";
   trust_status: string;
+  has_conflict?: boolean;
   source_url: string;
   evidence: string;
   extracted_at: string;
@@ -20,6 +21,8 @@ export type RetrievalHit = {
   source_class?: string;
   credibility_score?: number;
   freshness_status?: string;
+  entity_key?: string;
+  section_title?: string;
 };
 
 export type RetrievalResult = {
@@ -32,6 +35,7 @@ export type RetrievalResult = {
   mode?: string;
   elapsed_ms?: number;
   hits: RetrievalHit[];
+  route?: { channel: string; attempts: string[]; reason: string; elapsed_ms: number } | null;
   diagnostics?: {
     structured_candidates?: number;
     structured_after_filter?: number;

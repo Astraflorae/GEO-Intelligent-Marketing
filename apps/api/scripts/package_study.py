@@ -1,0 +1,139 @@
+"""Package only selected development studies, exact sources and synthetic replay inputs.
+
+Run from the project root. No archive or private experiment is accepted as input.
+The zip is assembled from an explicit list and a newly reproduced synthetic run.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "apps/api/scripts"))
+import reproduce_clean
+import reproduce_geo
+
+
+BUNDLE = {
+    "apps/api/scripts": (
+        "attribute_geo.py probe_geo_bm25.py probe_geo_patches.py reproduce_geo.py run_geo_trial.py "
+        "benchmark_retrieval.py benchmark_diagnosis.py benchmark_local_llm.py isolated_check.py"
+    ),
+    "apps/api/app/research": (
+        "attribution.py bm25.py bm25_probe.py dataset.py evaluation.py evaluation_io.py manifest.py "
+        "patches.py reproduction.py reproduction_report.py trial.py trial_store.py"
+    ),
+    "apps/api/app": "models.py",
+    "apps/api/app/monitor": "questions.py",
+    "research/fixtures/retrieval": (
+        "dining.json relevance.json result.json result_v2.json result_v3.json result_v4.json result_v5.json result_v6.json"
+    ),
+    "research/fixtures/diagnosis_dev": "inputs.json gold.json before.json after.json",
+    "research/fixtures/local_llm_dev": "result.jsonl review.json",
+    "research/reports": "retrieval_benchmark.md diagnosis_benchmark.md local_llm.md reproduction_engineering.md",
+}
+for folder in ("apps/api/app/knowledge", "apps/api/app/retrieval", "apps/api/app/degeo"):
+    BUNDLE[folder] = reproduce_clean.SOURCES[folder]
+
+CHECKS = {
+    "retrieval": ["benchmark_retrieval.py", "--replay", "research/fixtures/retrieval/result_v6.json"],
+    "diagnosis_before": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/before.json"],
+    "diagnosis_after": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/after.json"],
+    "local_llm": ["benchmark_local_llm.py", "--verify", "research/fixtures/local_llm_dev/result.jsonl",
+                  "--review", "research/fixtures/local_llm_dev/review.json"],
+    "synthetic": ["reproduce_geo.py", "--verify", "research/local/synthetic"],
+}
+
+
+def eligible():
+    files = {f"{folder}/{name}" for folder, names in BUNDLE.items() for name in names.split()}
+    return sorted(files | {"research/" + name for name in reproduce_geo.INPUTS})
+
+
+def readme():
+    commands = "\n".join("py -3.14 -I -S -X utf8 apps/api/scripts/" + " ".join(args) for args in CHECKS.values())
+    return f"""# 见引 · 开发集复算包
+
+仅供团队在本地核查。本包只含开发用的虚构商家样本、记录、所需代码及报告。
+未包含商家原文、付费调用、独立留出题、模型权重、数据库或正式平台实验。
+
+## 阅读顺序
+
+1. research/reports/retrieval_benchmark.md 记录 24 道餐饮开发题的检索结果。
+2. research/reports/diagnosis_benchmark.md 比较同一组 28 题在规则修复前后的变化。
+3. research/reports/local_llm.md 对比 96 次本地模型生成。正文核对由助手完成，缺少独立人工盲审。
+4. research/local/synthetic/report.md 为 18 个合成单元的演练。包含一次故意注入的失败，
+   不能把这些单元和实际模型生成相加，也不能从中推断真实推荐效果。
+
+## 如何复核
+
+先解压整个目录。进入含本文件的目录，使用生成时的 CPython {sys.version.split()[0]}，无需安装第三方包。
+其他系统可将 py -3.14 换为相应解释器。不要先转换换行符。原始记录保留每次运行时的代码指纹，
+对历史版本的复算可能提示当前源码已改动。它仅按记录重算，不能重新测量当时的时延。
+
+```powershell
+{commands}
+```
+
+前四条重算已保存的观察，第五条从头重建合成实验并核对逐项输出。checks/ 保存打包时的输出。
+SHA256.json 是各文件的字节摘要，用于比对传输前后的一致性。它不能证明学术结论或作者身份。
+本包不含完整 Web 应用。报告中指向新测、模型安装、测试和其他研发文件的链接需在原项目中使用。
+"""
+
+
+def run_check(folder, args):
+    result = subprocess.run([sys.executable, "-I", "-S", "-X", "utf8", "apps/api/scripts/" + args[0], *args[1:]],
+                            cwd=folder, timeout=90, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode("utf-8", errors="replace")[-1200:])
+    payload = json.loads(result.stdout)
+    if args[0] == "reproduce_geo.py" and payload.get("verified") is not True:
+        raise RuntimeError("synthetic reproduction did not verify")
+    return result.stdout
+
+
+def create(folder, destination):
+    for name in eligible():
+        origin = ROOT / name
+        if origin.resolve(strict=True) != origin or not origin.is_file():
+            raise ValueError(f"unexpected source: {name}")
+        target = folder / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(origin, target)
+    synthetic = folder / "research/local/synthetic"
+    run_check(folder, ["reproduce_geo.py", "--out-dir", "research/local/synthetic"])
+    (folder / "checks").mkdir()
+    for label, args in CHECKS.items():
+        (folder / "checks" / (label + ".json")).write_bytes(run_check(folder, args))
+    (folder / "README.md").write_text(readme(), encoding="utf-8", newline="\n")
+    receipt = json.loads((synthetic / "manifest.json").read_text(encoding="utf-8"))
+    members = {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*"))
+               if p.is_file() and p.name != "writer.lock" and "__pycache__" not in p.parts}
+    hashes = {name: hashlib.sha256(data).hexdigest() for name, data in members.items()}
+    members["SHA256.json"] = json.dumps(hashes, indent=2, sort_keys=True).encode("utf-8")
+    with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    with zipfile.ZipFile(destination) as archive:
+        if archive.testzip() or any(archive.read(name) != data for name, data in members.items()):
+            raise RuntimeError("zip read-back failed")
+    return {"file": destination.relative_to(ROOT).as_posix(), "files": len(members),
+            "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+            "reproduction_hash": receipt["reproduction_hash"], "verified": list(CHECKS)}
+
+
+if __name__ == "__main__":
+    base = ROOT / ".local/goal/study"
+    base.mkdir(parents=True, exist_ok=True)
+    if base.resolve() != base:
+        raise SystemExit("Refusing redirected destination")
+    with tempfile.TemporaryDirectory(prefix="geo-study-") as tmp:
+        print(json.dumps(create(Path(tmp), base / f"study-{uuid.uuid4().hex[:10]}.zip"), indent=2))

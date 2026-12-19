@@ -8,12 +8,12 @@ export type RecommendHeadline = {
 };
 
 export function recommendHeadline(metrics: MonitorMetrics | null | undefined): RecommendHeadline {
-  const organic = metrics?.organic as MonitorMetricSlice | undefined;
+  const organic: MonitorMetricSlice | undefined = metrics?.eval_kinds?.organic ?? metrics?.organic;
   if (organic && Object.prototype.hasOwnProperty.call(organic, "recommend_rate")) {
     return {
       rate: organic.recommend_rate ?? null,
       label: "主动推荐",
-      note: "只统计不含品牌名的可评价问句。品牌直问会单独看待，不混进这一口径。",
+      note: `主动推荐只统计不含品牌名的自然问，排除品牌直问和对比题。有效 ${organic.valid_n} 条，正向推荐 ${organic.recommend_n ?? "—"} 条。`,
       organic: true,
     };
   }

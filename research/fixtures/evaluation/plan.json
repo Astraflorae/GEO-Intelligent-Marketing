@@ -1,0 +1,61 @@
+{
+  "mode": "synthetic",
+  "experiment_id": "restaurant-arithmetic-only",
+  "config_hash": "fc1c0e0c7ae8690bf702ade724d2543f81603a03b3956338f76ddef54ad713b9",
+  "questions": [
+    {
+      "question_id": "q1",
+      "target_document_id": "p1",
+      "target_merchant_id": "m1",
+      "natural_recommendation": true,
+      "fact_ids": [
+        "f1",
+        "f2"
+      ]
+    },
+    {
+      "question_id": "q2",
+      "target_document_id": "p1",
+      "target_merchant_id": "m1",
+      "natural_recommendation": false,
+      "fact_ids": [
+        "f2"
+      ]
+    },
+    {
+      "question_id": "q3",
+      "target_document_id": "p2",
+      "target_merchant_id": "m2",
+      "natural_recommendation": true,
+      "fact_ids": [
+        "f3"
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "target_document_id": "p1",
+      "target_merchant_id": "m1",
+      "background_hash": "2abfccde27405b85d7548e8e7704d51a5f8f790bf62c93f6c6114e0da00110ce",
+      "versions": {
+        "A": "7fa3e38db5403105ee7ae22d72374080579f92027dcbf61146132e210b60e824",
+        "B": "4b68919de772725aea522ae0ea30ac9f233ff784185cffabbe19239064fc1850",
+        "D": "544ae0720af371eaadc8f01f75add1b447794f3973fdd58b7abba2398c6a203b"
+      },
+      "should_repair": true,
+      "internal_fault": false
+    },
+    {
+      "target_document_id": "p2",
+      "target_merchant_id": "m2",
+      "background_hash": "dd0e99e7abd7faccba9b2af57f45eda8f972369d0a58770254d99001cab15737",
+      "versions": {
+        "A": "aea55875b7a52b09b087eff6acfa8a74fb867627f7f155287e6031a12368d80c",
+        "B": "2b20c741a58982b4fe049b6db89d04f3f5f38885c8b8e77b22aa4dde8003640a",
+        "D": "aea55875b7a52b09b087eff6acfa8a74fb867627f7f155287e6031a12368d80c"
+      },
+      "should_repair": false,
+      "internal_fault": true
+    }
+  ]
+}

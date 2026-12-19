@@ -1,6 +1,12 @@
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { init, type ECharts, type EChartsOption } from "echarts";
+import type { EChartsOption } from "echarts";
+import { init, use as registerCharts, type ECharts } from "echarts/core";
+import { BarChart, FunnelChart, LineChart, PieChart } from "echarts/charts";
+import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
+import { CanvasRenderer } from "echarts/renderers";
+
+registerCharts([CanvasRenderer, BarChart, FunnelChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent]);
 
 type JadeChartProps = {
   option: EChartsOption;

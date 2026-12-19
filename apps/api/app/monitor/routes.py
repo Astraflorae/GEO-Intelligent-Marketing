@@ -1285,7 +1285,7 @@ def overview(merchant_id: str = "", db: Session = Depends(get_db)) -> dict:
                 "metrics": latest_metrics,
             }
     scoped_runs = _filter_runs(db, merchant_id=merchant_id)
-    comparability = comparability_report(scoped_runs, merchant_scoped=bool(merchant_id))
+    comparability = comparability_report((r for r in scoped_runs if r.get("web_search")), merchant_scoped=bool(merchant_id))
     confirmed = None
     if merchant_id:
         version = load_confirmed_version(db, merchant_id)

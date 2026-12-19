@@ -6,8 +6,8 @@ import threading
 import time
 from datetime import UTC, datetime
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import inspect, select
+from sqlalchemy.orm import Session, selectinload, undefer
 
 from app.db import SessionLocal
 from app.diagnosis.fetch import Fetcher, SafeFetcher
@@ -16,7 +16,7 @@ from app.knowledge.concurrency import DEFAULT_CONCURRENCY, clamp_crawl_concurren
 from app.knowledge.discover import CrawlProgress, PageDraft, crawl_site
 from app.knowledge.passages import sync_ocr_passages, sync_passages
 from app.knowledge.credibility import score_library
-from app.knowledge.limits import CONFLICT_KINDS
+from app.knowledge.conflicts import conflict_components
 from app.models import CrawledPage, CrawlJob, KnowledgeConflict, KnowledgeItem, KnowledgeLibrary
 from app.retrieval.embedder import warmup as warmup_embedder
 
@@ -250,45 +250,44 @@ def _store_page(db: Session, job: CrawlJob, page: PageDraft, fetcher: SafeFetche
 
 
 def refresh_conflicts(db: Session, library_id: str) -> None:
-    items = db.scalars(select(KnowledgeItem).where(KnowledgeItem.library_id == library_id, KnowledgeItem.review_status != "rejected")).all()
-    grouped: dict[str, list[KnowledgeItem]] = {}
+    # SessionLocal has autoflush disabled. Include edits and rejected rows so
+    # that obsolete memberships are cleared even after the last value disappears.
+    db.flush()
+    statement = select(KnowledgeItem).where(KnowledgeItem.library_id == library_id).order_by(KnowledgeItem.id)
+    # Migration 0010 calls this backfill before 0012 creates the two optional columns.
+    columns = {column["name"] for column in inspect(db.connection()).get_columns("knowledge_items")}
+    if {"entity_key", "section_title"} <= columns:
+        statement = statement.options(undefer(KnowledgeItem.entity_key), undefer(KnowledgeItem.section_title))
+    items = db.scalars(statement).all()
+    active = db.scalars(select(KnowledgeConflict).where(
+        KnowledgeConflict.library_id == library_id, KnowledgeConflict.resolved_at.is_(None),
+    )).all()
+    # uq_knowledge_conflicts_open_kind permits one open record per kind.
+    # Evaluate each role/time separately, then persist only the affected IDs.
+    affected: dict[str, list[KnowledgeItem]] = {}
+    for indices in conflict_components(items):
+        affected.setdefault(items[indices[0]].kind, []).extend(items[i] for i in indices)
+    existing = {row.kind: row for row in active}
+    assignments = {}
+    for kind, members in affected.items():
+        ids = sorted(item.id for item in members)
+        values = sorted({_norm(item.content) for item in members})
+        group = existing.pop(kind, None)
+        if group is None:
+            group = KnowledgeConflict(library_id=library_id, kind=kind)
+            db.add(group)
+        group.item_ids = ids
+        group.normalized_values = values
+        assignments.update(dict.fromkeys(ids, group))
+    for row in existing.values():
+        row.resolved_at = datetime.now(UTC)
+    db.flush()
     for item in items:
-        grouped.setdefault(item.kind, []).append(item)
-    for kind, group in grouped.items():
-        norms = {_norm(item.content) for item in group}
-        conflicted = kind in CONFLICT_KINDS and len(norms) > 1
-        open_row = db.scalar(
-            select(KnowledgeConflict).where(
-                KnowledgeConflict.library_id == library_id,
-                KnowledgeConflict.kind == kind,
-                KnowledgeConflict.resolved_at.is_(None),
-            )
-        )
-        if conflicted:
-            member_ids = [item.id for item in group]
-            values = sorted(norms)
-            signature = (tuple(sorted(member_ids)), tuple(values))
-            previous = (tuple(open_row.item_ids or []), tuple(open_row.normalized_values or [])) if open_row is not None else None
-            if previous == signature:
-                continue
-            if open_row is None:
-                open_row = KnowledgeConflict(library_id=library_id, kind=kind, item_ids=member_ids, normalized_values=values)
-                db.add(open_row)
-                db.flush()
-            else:
-                open_row.item_ids = member_ids
-                open_row.normalized_values = values
-            for item in group:
-                item.conflict_group_id = open_row.id
-                if item.trust_status != "manual":
-                    item.trust_status = "conflict"
-        else:
-            if open_row is not None:
-                open_row.resolved_at = datetime.now(UTC)
-            for item in group:
-                item.conflict_group_id = None
-                if item.trust_status == "conflict":
-                    item.trust_status = "extracted"
+        group = assignments.get(item.id)
+        item.conflict_group_id = group.id if group else None
+        if item.trust_status != "manual":
+            item.trust_status = "conflict" if group else "extracted"
+    db.flush()
 
 
 def load_job(db: Session, job_id: str) -> CrawlJob | None:

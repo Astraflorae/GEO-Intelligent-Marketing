@@ -14,7 +14,7 @@ from app.knowledge.limits import KIND_KEYS, RETRIEVAL_SNIPPET_CHARS
 from app.knowledge.credibility import make_snippet
 from app.models import KnowledgeItem, Merchant, PagePassage, RetrievalQuery
 from app.retrieval.evidence_builder import EvidenceHit
-from app.retrieval.hybrid import retrieve_hybrid, retrieve_vectors
+from app.retrieval.hybrid import retrieve_adaptive, retrieve_hybrid, retrieve_vectors
 from app.retrieval.service import search
 
 router = APIRouter(prefix="/retrieval", tags=["retrieval"])
@@ -58,6 +58,7 @@ class HitOut(BaseModel):
     section_title: str = ""
     section_path: str = ""
     entity_key: str = ""
+    has_conflict: bool = False
 
 
 class SearchOut(BaseModel):
@@ -70,6 +71,7 @@ class SearchOut(BaseModel):
     mode: str
     elapsed_ms: int
     hits: list[HitOut]
+    route: dict | None = None
     diagnostics: dict | None = None
 
 
@@ -134,6 +136,7 @@ def _hit(item: EvidenceHit, debug: bool) -> HitOut:
         section_title=item.section_title,
         section_path=item.section_path,
         entity_key=item.entity_key,
+        has_conflict=bool(item.conflict_group_id or item.trust_status == "conflict"),
     )
 
 
@@ -151,35 +154,44 @@ def run_search(payload: SearchIn, db: Session = Depends(get_db)) -> SearchOut:
         merchant_id = str(payload.merchant_id)
         if db.get(Merchant, merchant_id) is None:
             raise HTTPException(status_code=404, detail="没有找到这个商家。")
-    mode = payload.mode if payload.mode in {"keyword", "vector", "hybrid"} else "hybrid"
+    mode = payload.mode
+    if mode not in {"keyword", "vector", "hybrid", "adaptive"}:
+        raise HTTPException(status_code=422, detail="请选择自适应、混合、关键词或向量检索。")
+    if mode == "vector" and (payload.confirmed_only or payload.kind):
+        raise HTTPException(status_code=422, detail="向量通道只查网页正文。请切换检索方式或取消审核和类型筛选。")
     started = time.perf_counter()
-    diagnostics = None
     if mode == "keyword":
-        outcome = search(db, question, merchant_id, payload.kind, payload.confirmed_only, payload.limit)
+        outcome = search(db, question, merchant_id, payload.kind, payload.confirmed_only, payload.limit, record=False)
     elif mode == "vector":
         outcome = retrieve_vectors(db, question, merchant_id, payload.limit)
-        db.add(RetrievalQuery(question=question[:500], merchant_id=merchant_id or None, kind=payload.kind, confirmed_only=payload.confirmed_only, result_count=len(outcome.hits), mode="vector", channel_stats=outcome.diagnostics or {}))
-        db.commit()
-        diagnostics = outcome.diagnostics
     else:
-        outcome = retrieve_hybrid(db, question, merchant_id, payload.kind, payload.confirmed_only, payload.limit)
-        db.add(RetrievalQuery(question=question[:500], merchant_id=merchant_id or None, kind=payload.kind, confirmed_only=payload.confirmed_only, result_count=len(outcome.hits), mode="hybrid", channel_stats=outcome.diagnostics if payload.debug else {}))
-        db.commit()
-        diagnostics = outcome.diagnostics
+        method = retrieve_adaptive if mode == "adaptive" else retrieve_hybrid
+        outcome = method(db, question, merchant_id, payload.kind, payload.confirmed_only, payload.limit)
+    diagnostics = outcome.diagnostics or {}
     hits = outcome.hits
+    message = outcome.message
     if payload.min_credibility is not None:
         hits = [hit for hit in hits if hit.credibility_score >= payload.min_credibility]
+        for index, hit in enumerate(hits, 1):
+            hit.rank = index
+        if not hits and outcome.hits:
+            message = "本次候选中没有达到最低可信度的证据。"
     elapsed_ms = int((time.perf_counter() - started) * 1000)
+    db.add(RetrievalQuery(question=question, merchant_id=merchant_id or None, kind=payload.kind,
+                          confirmed_only=payload.confirmed_only, result_count=len(hits), mode=mode,
+                          channel_stats={**diagnostics, "elapsed_ms": elapsed_ms, "min_credibility": payload.min_credibility}))
+    db.commit()
     return SearchOut(
         question=question,
         merchant_hint=outcome.processed.merchant_hint,
         kind_hints=outcome.processed.kind_hints,
         keywords=outcome.processed.keywords,
         result_count=len(hits),
-        message=outcome.message,
+        message=message,
         mode=mode,
         elapsed_ms=elapsed_ms,
         hits=[_hit(item, payload.debug) for item in hits],
+        route=diagnostics.get("route"),
         diagnostics=diagnostics if payload.debug else None,
     )
 

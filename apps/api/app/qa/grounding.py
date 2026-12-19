@@ -6,8 +6,8 @@ import json
 import re
 from collections.abc import Iterator
 
+from app.knowledge.conflicts import conflict_components
 from app.knowledge.limits import (
-    CONFLICT_KINDS,
     CONTEXT_SNIPPET_CHARS,
     KINDS,
     OPERATING_KINDS,
@@ -93,12 +93,13 @@ def continue_messages(messages: list[dict[str, str]], partial: str) -> list[dict
 
 
 def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:
-    grouped: dict[str, set[str]] = {}
-    for hit in hits:
-        if hit.kind not in CONFLICT_KINDS:
-            continue
-        grouped.setdefault(hit.kind, set()).add(" ".join(hit.content.split()).casefold())
-    return [kind for kind, values in grouped.items() if len(values) > 1]
+    # One side of a known conflict may be absent from a truncated top-k.
+    observed = {i for group in conflict_components(hits) for i in group}
+    return list(dict.fromkeys(
+        hit.kind for i, hit in enumerate(hits)
+        if hit.review_status != "rejected"
+        and (i in observed or hit.conflict_group_id or hit.trust_status == "conflict")
+    ))
 
 
 CITED_SPLIT = re.compile(r"\n(?:CITED|引用条目)\s*[:：]\s*", re.I)

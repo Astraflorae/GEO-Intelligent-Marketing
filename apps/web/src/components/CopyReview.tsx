@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import { decide, getSamples, inspect, type Decision, type Material, type Preview } from "../api/copyReview";
+
+const titles: Record<string, string> = {
+  "jia-family": "青铃小馆 · 周末儿童餐椅",
+  "yi-menu": "云芽面屋 · 素食套餐",
+  "bing-order": "豆灯粥铺 · 预约取餐",
+};
+const actions = {
+  edit: "原文缺少一项有据可查的事实，请核对补充内容。",
+  noop: "原文已有依据，保留原文。",
+  internal_fix: "优先排查内部处理流程，保留原文。",
+  collect: "证据不完整，先补齐来源和处理记录。",
+  abstain: "事实或适用范围未通过校验，暂缓修改。",
+};
+const reasons: Record<string, string> = {
+  retrieval_gap: "检索未返回该事实。",
+  context_gap: "回答时未收到这条证据。",
+  extraction_gap: "知识库没有提取到这条证据。",
+  stale_evidence: "证据已过期或尚未生效。",
+  entity_mismatch: "商家或产品与证据不一致。",
+  unsupported_completion_strategy: "目前仅能补入已核对的整数数量。",
+  unreviewed_evidence: "请补齐证据的审核和使用许可。",
+  possible_existing_claim: "原文可能已说明同一事实或存在冲突，请核对已有表述。",
+  qualified_evidence_context: "来源上下文有失效提示、适用限制或数量歧义，请复核完整原文。",
+};
+const button = "rounded-full border border-pine px-4 py-2 text-sm text-pine hover:bg-white disabled:opacity-50";
+
+function exportFile(name: string, data: unknown) {
+  const link = document.createElement("a");
+  const json = JSON.stringify(data, (key, value) => key === "acceptance_receipt" ? undefined : value, 2);
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : "材料无法读取，请检查文件格式。";
+}
+
+export function CopyReview() {
+  const [samples, setSamples] = useState<Material[]>([]);
+  const [current, setCurrent] = useState<{ material: Material; preview: Preview }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [file, setFile] = useState<File>();
+  const [session, setSession] = useState(0);
+
+  useEffect(() => {
+    const request = new AbortController();
+    getSamples(request.signal).then((rows) => {
+      if (!request.signal.aborted) setSamples(rows);
+    }).catch((e) => { if (!request.signal.aborted) setError(errorText(e)); });
+    return () => request.abort();
+  }, []);
+
+  async function open(input: File | Material) {
+    setError("");
+    setBusy(true);
+    try {
+      if (input instanceof File && input.size > 512000) throw new Error("副本文件超过 512 KB。");
+      const material: Material = input instanceof File ? JSON.parse(await input.text()) : input;
+      if (input instanceof File) {
+        const serialized = JSON.stringify(material);
+        if (/"[^"]*(?:token|api_key|password|cookie|secret|authorization)[^"]*"\s*:/i.test(serialized)
+          || /"https?:\/\/[^"]*[?#@]/i.test(serialized)) {
+          throw new Error("材料可能含有凭证或带参数的链接，请移除敏感信息后重试。");
+        }
+      }
+      const preview = await inspect(material);
+      setCurrent({ material, preview });
+      setSession((value) => value + 1);
+      setFile(undefined);
+    } catch (e) {
+      setError(e instanceof SyntaxError ? "请选择有效的 JSON 文件。" : errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-label="副本审核" className="max-w-5xl space-y-5">
+      <div className="jade-glass-report space-y-3 p-5 text-sm">
+        <h2 className="font-semibold text-pine">用虚构门店练习</h2>
+        <div className="flex flex-wrap gap-2">
+          {samples.map((sample) => (
+            <button key={sample.page.document_id} type="button" disabled={busy}
+              className={button + " aria-pressed:bg-pine aria-pressed:text-white"}
+              aria-pressed={sample === current?.material} onClick={() => open(sample)}>
+              {titles[sample.page.document_id] ?? sample.page.document_id}
+            </button>
+          ))}
+        </div>
+        <details className="border-t border-line pt-3">
+          <summary className="cursor-pointer text-pine">导入获准副本</summary>
+          <p className="my-3 text-xs leading-6 text-muted">
+            选择包含页面、证据和问题的 JSON。文件会发给当前见引服务，请先确认拥有研究、保存和改编许可，且当前服务获准处理材料。不要上传个人隐私、密钥或留出题。复核人代号由本人填写，系统不核验身份。
+          </p>
+          <input type="file" accept=".json,application/json" aria-label="导入副本文件" className="max-w-full"
+            disabled={busy} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              setFile(file);
+            }} />
+          {file && <p className="my-3 text-xs leading-6 text-pine">
+            将向当前服务发送该文件的全部字段。请先检查 {file.name}，移除无关字段、个人信息和签名链接。
+            <button type="button" className={button} disabled={busy} onClick={() => open(file)}>确认材料可用并预览</button>
+          </p>}
+          {!!samples.length && <button className="mt-2 text-xs text-pine underline" type="button"
+            onClick={() => exportFile("synthetic-copy.json", samples[0])}>下载练习文件</button>}
+        </details>
+      </div>
+      {busy && <p role="status">正在核对原文、证据与适用范围…</p>}
+      {error && <p role="alert" className="text-sm text-[#9a5a4a]">{error}</p>}
+      {current && <Editor key={session} {...current} />}
+    </section>
+  );
+}
+
+function Editor({ material, preview }: { material: Material; preview: Preview }) {
+  const [reviewer, setReviewer] = useState("");
+  const [record, setRecord] = useState<Decision>();
+  const [accepted, setAccepted] = useState<Decision>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { action, reason, patch, synthetic } = preview.proposal;
+  const evidence = material.case.evidence;
+  async function submit(operation: Decision["operation"]) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await decide(material, preview, reviewer, operation, operation === "undo" ? accepted : undefined);
+      if (operation === "accept") setAccepted(result);
+      setRecord(result);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <article className="jade-glass-report space-y-4 break-words p-5 text-sm leading-7 [overflow-wrap:anywhere] sm:p-6">
+      <header>
+        <p className="text-xs text-pine">{synthetic ? "虚构练习 · 不计入正式审核" : "导入副本 · 许可和身份由团队复核"}</p>
+        <h2 className="mt-2 text-lg font-medium">{material.question}</h2>
+        <p className="mt-2">本次只核对「{material.case.atom.condition} · {material.case.atom.attribute}」。问题中的其他要求需分别核实。</p>
+        <p className="mb-2 text-xs leading-6 text-muted">商家 {material.case.merchant_id} · 对象 {material.case.product_id} · 核对日期 {material.case.as_of}</p>
+        <p className="font-medium text-pine">{actions[action]}{reasons[reason]}</p>
+      </header>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <section>
+          <h3 className="font-semibold text-pine">原文</h3>
+          <p className="whitespace-pre-wrap">{material.page.text}</p>
+          <p className="text-xs text-muted">{material.page.source_url}</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-pine">证据原句</h3>
+          <p>{evidence?.evidence_span?.quote ?? "缺少证据"}</p>
+          <p className="text-xs text-muted">{evidence?.source_url}</p>
+          {evidence?.source_text && <>
+            <p className="mt-2 text-xs text-muted">适用期 {evidence.valid_from} 至 {evidence.valid_until}</p>
+            <h3 className="mt-2 font-semibold text-pine">所附来源上下文</h3>
+            <p className="whitespace-pre-wrap">{evidence.source_text}</p>
+          </>}
+        </section>
+      </div>
+      {patch && (
+        <section className="rounded-xl border border-line bg-jade/50 p-4">
+          <h3 className="font-semibold text-pine">建议在这句话后补充</h3>
+          <p>{patch.before}<ins className="bg-white px-1 text-pine underline-offset-4">{patch.evidence_span.quote}</ins></p>
+        </section>
+      )}
+      {patch && !record && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex flex-wrap items-center gap-2 text-pine">复核人代号
+            <input className="min-w-0 max-w-full rounded-xl border border-line bg-white px-3 py-1"
+              placeholder={synthetic ? "例如 demo-01" : "输入团队代号"} value={reviewer} maxLength={60}
+              disabled={busy} onChange={(event) => setReviewer(event.target.value)} />
+          </label>
+          <button type="button" className="rounded-full bg-ink px-5 py-2 text-white disabled:opacity-50"
+            disabled={!reviewer.trim() || busy} onClick={() => submit("accept")}>通过并复测副本</button>
+          <button type="button" disabled={!reviewer.trim() || busy} className={button} onClick={() => submit("reject")}>驳回并保留原文</button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-[#9a5a4a]">{error}</p>}
+      {record && (
+        <section aria-label="审核结果" aria-live="polite" className="space-y-3 border-t border-line pt-4">
+          <h3 className="font-semibold text-pine">{record.restored ? "已撤销，原文校验通过" :
+            record.operation === "reject" ? "已驳回，保留原文" : "已在副本补充原句"}</h3>
+          <p className="whitespace-pre-wrap"><strong>当前副本全文　</strong>{(record.restored ?? record.after).text}</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[record.before, record.after, record.restored].map((row, i) => row && (
+              <section key={i} className="rounded-xl border border-line p-3">
+                <h4 className="text-pine">{["原文", "审核后", "撤销后"][i]}</h4>
+                <p>命中问题词 {row.matches.length} / {row.terms.length}</p>
+                <p>证据原句{row.exact_quote ? "已出现" : "未出现"}</p>
+                <p className="text-xs text-muted">版本 {row.hash.slice(0, 12)}</p>
+              </section>
+            ))}
+          </div>
+          <p className="text-xs leading-6 text-muted">同题检查中文相邻双字和完整英文词的重合，并查找证据原句。仅反映本地文本变化，不衡量事实准确性或 AI 推荐效果。</p>
+          <div className="flex flex-wrap gap-3">
+            {record.operation === "accept" && <button type="button" className={button} disabled={busy}
+              onClick={() => submit("undo")}>撤销并核对原文</button>}
+            <button type="button" className={button} disabled={busy}
+              onClick={() => exportFile("copy-review-" + preview.preview_id.slice(0, 12) + ".json", {
+                material, records: record.restored ? [accepted, record] : [record],
+              })}>保存含原文的复核记录</button>
+          </div>
+        </section>
+      )}
+      {!patch && <button type="button" className={button} onClick={() =>
+        exportFile("copy-inspection.json", { material, preview })}>保存含原文的诊断记录</button>}
+      <p className="text-xs leading-5 text-muted">仅本次会话有效。选择其他材料或离开前请按需保存。导出文件含原文和证据，请在授权范围内保管。</p>
+    </article>
+  );
+}

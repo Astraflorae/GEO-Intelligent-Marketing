@@ -21,13 +21,13 @@ export function ComparePanel({ compare }: { compare: PlatformCompare | null }) {
         <SliceCard title={LABELS[left] ?? left} slice={compare.left_metrics} />
         <SliceCard title={LABELS[right] ?? right} slice={compare.right_metrics} />
       </div>
-      <p className="text-xs text-muted">成对成功 {compare.paired_n} 题。{compare.note}</p>
+      <p className="text-xs text-muted">成对成功 {compare.paired_n} 组，排除 {compare.excluded_n ?? "—"} 条回答。{compare.note}</p>
       <ul className="space-y-4">
         {compare.pairs.map((pair) => {
           const a = pair[left] as Record<string, unknown> | undefined;
           const b = pair[right] as Record<string, unknown> | undefined;
           return (
-            <li key={String(pair.question_id || pair.prompt_text)} className="jade-glass p-5">
+            <li key={JSON.stringify([pair.merchant_id, pair.batch_id, pair.question_id, pair.prompt_text])} className="jade-glass p-5">
               <p className="text-sm font-medium text-ink">{pair.prompt_text}</p>
               <p className="mt-1 text-[11px] text-muted">{pair.family === "brand_direct" ? "品牌直问" : pair.family === "organic" ? "自然问句" : ""}</p>
               <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -48,7 +48,7 @@ function SliceCard({ title, slice }: { title: string; slice: PlatformCompare["le
       <p className="text-[11px] tracking-[0.14em] text-pine">{title}</p>
       <p className="mt-2 text-3xl font-semibold text-ink">{slice.visibility_score?.toFixed(1) ?? "—"}</p>
       <p className="mt-2 text-xs text-muted">
-        有效 {slice.valid_n} 条 · 失败 {slice.failed_n} · 提及 {pct(slice.mention_rate)} · 推荐 {pct(slice.recommend_rate)}
+        配对有效 {slice.valid_n} 条 · 提及 {pct(slice.mention_rate)} · 推荐 {pct(slice.recommend_rate)}
       </p>
     </MagnetCard>
   );

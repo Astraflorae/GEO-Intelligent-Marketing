@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.monitor.extract import extract_answer
-from app.monitor.metrics import chart_payload, summarize
+from app.monitor.evals import summarize_eval_kinds
+from app.monitor.metrics import chart_payload, paired_compare, summarize
 from app.monitor.scheduler import reset_runtime_for_tests
 
 client = TestClient(app)
@@ -12,6 +13,65 @@ client = TestClient(app)
 
 def setup_module() -> None:
     command.upgrade(Config("alembic.ini"), "head")
+
+
+def test_web_and_offline_are_separate_even_for_same_platform_and_generator():
+    common = dict(platform="one", status="succeeded", family="organic", eval_kind="organic")
+    rows = [
+        dict(common, web_search=True, mention=True, positive=False, cited_urls=["https://web.test/a"]),
+        dict(common, web_search=False, mention=True, positive=True, cited_urls=["https://offline.test/b"]),
+        dict(common, web_search=True, status="failed"),
+    ]
+    chart = chart_payload(rows)
+    assert chart["web_vs_offline"] == {"web_valid_n": 1, "offline_valid_n": 1}
+    assert chart["question_families"]["organic"]["recommend_rate"] == 0
+    assert chart["platforms"]["one"]["failed_n"] == 1
+    assert chart["citation_domains"] == [{"domain": "web.test", "n": 1}]
+    assert summarize(rows)["platforms"]["one"]["valid_n"] == 1
+    assert summarize_eval_kinds(iter(rows))["organic"]["recommend_rate"] == 0
+    assert summarize_eval_kinds(iter(rows), web_search=False)["organic"]["recommend_rate"] == 1
+
+
+def test_missing_or_incompatible_question_metadata_cannot_raise_organic_rate():
+    web = dict(status="succeeded", web_search=True, positive=True, mention=True)
+    rows = [web, dict(web, eval_kind="organic", family="brand_direct"),
+            dict(web, eval_kind="organic", question_snapshot={"include_brand_name": True}),
+            dict(web, eval_kind="organic", question_type="competitor"),
+            dict(web, eval_kind="organic", positive=False)]
+    result = summarize_eval_kinds(rows)
+    assert result["unknown"]["valid_n"] == 1
+    assert result["brand_fact"]["valid_n"] == 2
+    assert result["compare"]["valid_n"] == 1
+    assert result["organic"]["valid_n"] == 1 and result["organic"]["recommend_rate"] == 0
+
+
+def test_recommendations_cannot_borrow_mentions_or_rank_from_other_answers():
+    common = dict(web_search=True, status="succeeded", eval_kind="compare")
+    rows = [dict(common, mention=False, positive=True), dict(common, mention=True, positive=False, first_recommend=True)]
+    report = summarize(rows)["web"]
+    assert report["mention_n"] == 1 and report["inconsistent_recommendation_n"] == 2
+    assert report["recommend_n"] == report["first_recommend_n"] == 0
+    assert summarize_eval_kinds(rows)["compare"]["recommend_n"] == 0
+    assert sum(report["visibility_parts"].values()) == report["visibility_score"]
+    assert report["competitor_gap_n"] == 2
+
+
+def test_pair_summary_uses_only_matched_rows_and_keeps_batch_repeats():
+    first = dict(status="succeeded", platform="qwen-web-search", web_search=True, merchant_id="m",
+                 question_id="q", prompt_text="用餐", batch_id="b1", mention=False, positive=True)
+    second = dict(first, platform="doubao-web-search", mention=True)
+    for difference in ({"merchant_id": "x"}, {"batch_id": "x"}, {"web_search": False},
+                       {"prompt_text": "不同题"}, {"status": "failed"}):
+        assert paired_compare([first, dict(second, **difference)])["paired_n"] == 0
+    assert paired_compare([first, first, second])["paired_n"] == 0
+    assert paired_compare([first, second], first["platform"], first["platform"])["paired_n"] == 0
+    rows = [first, second, dict(first, batch_id="b2"), dict(second, batch_id="b2"),
+            dict(first, batch_id="other", mention=True), dict(second, status="failed")]
+    result = paired_compare(rows)
+    assert result["paired_n"] == result["left_metrics"]["valid_n"] == result["right_metrics"]["valid_n"] == 2
+    assert result["excluded_n"] == 2
+    assert result["left_metrics"]["recommend_rate"] == 0
+    assert result["pairs"][0][first["platform"]]["positive"] is False
 
 
 def test_mention_is_not_first_recommend() -> None:

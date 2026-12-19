@@ -1,6 +1,3 @@
-import json
-from pathlib import Path
-
 from uuid import uuid4
 
 from alembic import command
@@ -14,7 +11,6 @@ from app.monitor.history_links import effective_question_ids
 from app.monitor.questions import generate_questions
 
 client = TestClient(app)
-EXPORT = Path("/cursor/stores/bc-fd847f27-fa9c-4b73-b4ef-ea138d2c487e/uploads/gongniu-v8-report.json")
 
 
 def setup_module() -> None:
@@ -136,8 +132,8 @@ def test_effective_ids_skip_same_text(monkeypatch) -> None:
     assert "r2" not in mapping
 
 
-def test_gongniu_export_generator_is_labeled_not_local_db() -> None:
-    payload = json.loads(EXPORT.read_text())
+def test_gongniu_export_generator_is_labeled_not_local_db(gongniu_export: dict) -> None:
+    payload = gongniu_export
     materials = materials_from_export(payload)
     assert materials.review == "export_unreviewed"
     assert any("不是本机" in note or "导出" in note for note in materials.notes)

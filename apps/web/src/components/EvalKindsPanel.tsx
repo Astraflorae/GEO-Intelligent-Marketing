@@ -34,7 +34,10 @@ export function EvalKindsPanel({ metrics }: { metrics?: MonitorMetrics | null })
   if (!kinds) return null;
   return (
     <section className="mt-4 rounded-[20px] bg-jade/80 p-4">
-      <p className="text-[11px] tracking-[0.16em] text-muted">四类评估（独立切片，不混算）</p>
+      <p className="text-[11px] tracking-[0.16em] text-muted">按题型分别统计联网回答</p>
+      {!!kinds.unknown?.valid_n && (
+        <p className="mt-2 text-xs text-muted">另有 {kinds.unknown.valid_n} 条有效回答缺少题型，未计入以下四类。</p>
+      )}
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {Object.entries(KIND_LABEL).map(([key, label]) => {
           const slice = kinds[key];
@@ -45,7 +48,7 @@ export function EvalKindsPanel({ metrics }: { metrics?: MonitorMetrics | null })
           };
           return (
             <div key={key} className="border-t border-line pt-3 text-sm">
-              <p className="font-medium text-ink">{label}</p>
+              <p className="font-medium text-ink">{label} · 有效 {slice?.valid_n ?? "—"} 条</p>
               <p className="mt-1 text-xs leading-6 text-muted">{slice?.note || "暂无该类型有效样本。"}</p>
               <ul className="mt-1 text-xs text-muted">
                 {Object.entries(fields).map(([name, value]) => (

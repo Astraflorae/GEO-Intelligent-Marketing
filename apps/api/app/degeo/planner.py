@@ -87,7 +87,7 @@ def plan_one(
     fused = {"hits": [], "evidence_ids": []}
     r_score = 0.0
     if should_search:
-        fused = search_knowledge(db, merchant_id, text, tracer, layer="fused")
+        fused = search_knowledge(db, merchant_id, text, tracer, layer="fused", adaptive=method == METHOD_DEGEO)
         tools_used.append("search_knowledge")
         retrieve_calls += 1
         r_score = retrieve_score(text, fused)
@@ -130,7 +130,8 @@ def plan_one(
         product=str(question.get("product") or ""),
     )
     extra_hits, extra_used, extra_score = gap_guided(db, merchant_id, text, judged, tracer, extra_left,
-                                                    supporting_ids=set(dual.get("supporting_kb_ids", [])))
+                                                    supporting_ids=set(dual.get("supporting_kb_ids", [])),
+                                                    adaptive=method == METHOD_DEGEO)
     retrieve_calls += extra_used
     if extra_used:
         tools_used.append("gap_guided_retrieve")

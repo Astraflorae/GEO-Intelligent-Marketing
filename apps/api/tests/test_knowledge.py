@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 from app.config import settings
 from app.db import SessionLocal
 from app.diagnosis.fetch import FetchResult, SafeFetcher
-from app.diagnosis.render import PlaywrightRenderer
+from app.diagnosis.render import PlaywrightRenderer, RenderResult
 from app.knowledge.discover import crawl_site
 from app.knowledge.domains import accepted_destination, registrable_domain, same_host
 from app.knowledge.reserved import KnowledgeRetriever
@@ -279,7 +279,7 @@ def test_private_site_is_refused_before_crawl() -> None:
         _drop(merchant_id)
 
 
-def test_example_crawl_does_not_invent_missing_fields() -> None:
+def test_example_crawl_does_not_invent_missing_fields(example_site) -> None:
     created = client.post(
         "/api/merchants",
         json={"name": "示例域名知识库", "site": "https://example.com/", "industry": "本地服务", "city": "未填写", "competitors": []},
@@ -655,7 +655,18 @@ def test_nav_chrome_is_not_extracted_as_products() -> None:
     assert "join" in b.lower() or a != b
 
 
-def test_haidilao_history_comes_from_the_rendered_page() -> None:
+def test_rendered_history_retains_its_evidence_offline() -> None:
+    class Renderer:
+        def render(self, url):
+            return RenderResult(ok=True, html=ABOUT, final_url=url, browser="fixture")
+
+    fetcher = CountingFetcher({ROOT + "/": _page(ROOT + "/", 200, '<html><body><div id="app"></div></body></html>')})
+    home = crawl_site(ROOT + "/", fetcher, Renderer()).pages[0]
+    assert home.status == "ok"
+    assert any(item.kind == "history" and "1998" in item.evidence for item in home.items)
+
+
+def test_haidilao_history_comes_from_the_rendered_page(live_crawl) -> None:
     pages = crawl_site("https://www.haidilao.com/", SafeFetcher(), PlaywrightRenderer()).pages
     home = pages[0]
     assert home.status == "ok", home.error

@@ -325,7 +325,8 @@ def inspect_export(payload: dict, *, backfill: bool = False) -> dict[str, Any]:
         stored = str(run.get("question_id") or "") or None
         siblings = have_by_norm.get(key, [])
         snapshot_ids = [item["id"] for item in siblings if item["batch_id"] == str(run.get("batch_id") or "")]
-        confirmed_ids = {item["id"] for item in siblings}
+        # Exported sibling IDs can suggest a text match, but do not establish
+        # membership in the local confirmed bank, even within the same batch.
         fake_by_norm = {key: [{"id": item["id"], "merchant_id": merchant_id} for item in siblings]}
         classified.append(
             _classify_one(
@@ -341,7 +342,7 @@ def inspect_export(payload: dict, *, backfill: bool = False) -> dict[str, Any]:
                 living_by_id=living,
                 by_norm=fake_by_norm,
                 snapshot_ids=snapshot_ids,
-                confirmed_ids=confirmed_ids,
+                confirmed_ids=set(),
                 link=None,
             )
         )

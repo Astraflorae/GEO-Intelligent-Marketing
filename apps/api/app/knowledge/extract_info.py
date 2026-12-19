@@ -39,7 +39,15 @@ BRAND_NOISE = (
     "market",
 )
 INDUSTRY_MARK = re.compile(r"(?:所属行业|行业分类|行业)[:：]\s*([^\s，。；]{2,16})")
-HOURS_MARK = re.compile(r"营业时间[:：]\s*([0-9]{1,2}[:：][0-9]{2}\s*[-~～至到]+\s*[0-9]{1,2}[:：][0-9]{2})")
+_CLOCK = r"(?:[01]?\d|2[0-3])[:：][0-5]\d|24[:：]00"
+_INTERVAL = rf"(?:{_CLOCK})\s*[-~～至到–—]\s*(?:{_CLOCK})"
+HOURS_MARK = re.compile(rf"(?<!\d)(?:{_INTERVAL})(?:\s*[,，、/]\s*(?:{_INTERVAL}))*(?!\d)"
+                        rf"|营业\s*[至到]\s*(?:{_CLOCK})(?!\d)")
+_HOURS_HEADING = re.compile(r"营业时间|营业时段|营业|开门时间|打烊时间")
+_HOURS_SCOPE = re.compile(r"周[一二三四五六日天末]|星期|礼拜|工作日|双休日|节假日|每天|每日|天天|"
+                          r"\d+[年月日]|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|冬季|夏季|春季|秋季|暑假|寒假|"
+                          r"早餐|午餐|晚餐|午市|晚市|夜宵|店")
+_OTHER_WINDOW = re.compile(r"优惠|活动|预订|预约|取号|配送|客服|特价|招聘|报名|直播")
 ADDRESS_MARK = re.compile(r"地址[:：]\s*([^\n。]{6,80})")
 STORE_MARK = re.compile(r"(?:门店|入驻城市).{0,24}\d+")
 PHONE_MARK = re.compile(r"(?<!\d)(?:1[3-9]\d{9}|0\d{2,3}-?\d{7,8})(?!\d)")
@@ -93,6 +101,7 @@ class _Reader(HTMLParser):
         self.faqs: list[tuple[str, str]] = []
         self.process: list[tuple[str, str]] = []
         self.products: list[tuple[str, str]] = []
+        self.schedule_lines: list[str] = []
         self.box = False
         self.box_class = ""
         self.chrome = 0
@@ -141,6 +150,8 @@ class _Reader(HTMLParser):
         self.capture = None
         if not text:
             return
+        if tag in {"h1", "h2", "h3", "h4", "p", "div", "td", "li", "article", "figcaption"}:
+            self.schedule_lines.append(text[:500])
         if tag == "title" and not self.title:
             self.title = text[:200]
         elif tag == "h1" and len(self.h1) < 4:
@@ -174,6 +185,47 @@ class _Reader(HTMLParser):
         if self.skip or self.capture is None:
             return
         self.buffer.append(data)
+
+
+def _hour_items(visible: str):
+    # A range alone might be a promotion or booking window. Only inherit an
+    # explicit opening-hours heading across a list of schedule rows.
+    inherited = False
+    scope = ""
+    header = ""
+    for line in re.split(r"[\n。？！]", visible):
+        heading = bool(_HOURS_HEADING.search(line))
+        if not heading and not inherited:
+            continue
+        if heading and not HOURS_MARK.search(line):
+            header = line.strip()
+            scope = _HOURS_HEADING.sub("", line).strip(" ：:")
+            inherited = not scope or bool(_HOURS_SCOPE.search(scope) and len(scope) <= 24)
+            continue
+        start = 0
+        matched = False
+        for match in HOURS_MARK.finditer(line):
+            prefix = line[start:match.start()].strip(" ，,;；、")
+            fragment = line[start:match.end()].strip(" ，,;；、")
+            start = match.end()
+            if _OTHER_WINDOW.search(prefix) and not _HOURS_HEADING.search(fragment):
+                continue
+            if not _HOURS_HEADING.search(fragment) and not (
+                (inherited or matched) and (not prefix or _HOURS_SCOPE.search(prefix))
+            ):
+                continue
+            matched = True
+            qualifier = _HOURS_HEADING.sub("", prefix).strip(" ：:为是")
+            if inherited and not heading and not qualifier and scope:
+                qualifier = scope
+                fragment = header + " " + fragment
+            value = _clean(match[0])
+            if _HOURS_SCOPE.search(qualifier):
+                value = _clean(qualifier[-48:] + " " + value)
+            yield ItemDraft("hours", value, fragment[-100:], "营业时间", "营业时间", _entity_key(value))
+        if not matched or heading:
+            scope = ""
+        inherited = matched
 
 
 def extract_items(html: str) -> list[ItemDraft]:
@@ -228,15 +280,14 @@ def extract_items(html: str) -> list[ItemDraft]:
                 break
         if len(stores) >= 3:
             break
-    for match in HOURS_MARK.finditer(visible):
-        found.append(ItemDraft("hours", _clean(match.group(1)), match.group(0)[:80], "营业时间", "营业时间", _entity_key(match.group(1))))
-        break
+    ordered = "\n".join([reader.title, reader.description, *reader.schedule_lines])
+    found.extend(_hour_items(ordered))
     contacts: list[str] = []
     for match in list(PHONE_MARK.finditer(visible)) + list(EMAIL_MARK.finditer(visible)):
         value = match.group(0)
         if value not in contacts:
             contacts.append(value)
-            found.append(ItemDraft("contact", value, _window(visible, value), "联系方式", "联系方式", _entity_key(value)))
+            found.append(ItemDraft("contact", value, _window(ordered, value), "联系方式", "联系方式", _entity_key(value)))
         if len(contacts) >= 4:
             break
     addresses: list[str] = []

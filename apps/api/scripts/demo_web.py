@@ -1,0 +1,39 @@
+"""Start the locally built application on a disposable demo database."""
+
+import argparse
+import sys
+from pathlib import Path
+
+import httpx
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from smoke_web import local_site, seed_demo
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Verify startup, seed and deep links, then exit")
+    args = parser.parse_args()
+    with local_site() as (url, server):
+        with httpx.Client(base_url=url, trust_env=False, timeout=5) as api:
+            mid = seed_demo(api)
+            for path in ("evaluation", "retrieval", "monitors/history", "optimize"):
+                response = api.get(f"/{path}").raise_for_status()
+                if 'id="root"' not in response.text:
+                    raise RuntimeError(f"Missing web entry on {path}")
+            if len(api.get("/api/research/cases").raise_for_status().json()["cases"]) < 5:
+                raise RuntimeError("Case library not ready")
+        print(f"\n见引 · 临时演示库（退出后清除数据）\n"
+              f"知识检索  {url}/retrieval?merchant_id={mid}\n"
+              f"公开资料复测  {url}/evaluation?merchant_id={mid}\n"
+              "演示茶社及作息均为虚构。未加载业务配置或模型密钥。按 Ctrl+C 退出。", flush=True)
+        if not args.check:
+            try:
+                server.wait()
+            except KeyboardInterrupt:
+                return
+            raise SystemExit(f"演示服务已停止，退出码 {server.returncode}")
+
+
+if __name__ == "__main__":
+    main()

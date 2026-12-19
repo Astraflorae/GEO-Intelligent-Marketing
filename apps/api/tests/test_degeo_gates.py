@@ -1,7 +1,5 @@
 """Controlled examples. Expected decisions are engineering fixtures, not human labels."""
 
-import json
-from pathlib import Path
 
 import pytest
 
@@ -152,19 +150,11 @@ def test_kb_only_confirmed_missing_site_contract():
     assert_site_contract(change)
 
 
-GONGNIU_EXPORT = Path(
-    "/cursor/stores/bc-fd847f27-fa9c-4b73-b4ef-ea138d2c487e/uploads/gongniu-v8-report.json"
-)
-
-
-def test_gongniu_user_confirmed_reputation_negatives():
-    if not GONGNIU_EXPORT.exists():
-        pytest.skip("offline export not mounted")
-    payload = json.loads(GONGNIU_EXPORT.read_text(encoding="utf-8"))
+def test_gongniu_export_reputation_negatives(gongniu_export):
+    payload = gongniu_export
     wanted = ("公牛集团在宁波口碑怎么样？", "公牛集团口碑怎么样？")
     runs = [r for r in payload.get("runs") or [] if str(r.get("question_text") or "") in wanted]
-    if len(runs) != 2:
-        pytest.skip("export shape differs from validation fixture")
+    assert len(runs) == 2, "导出缺少待核对的两条口碑问题"
     site_docs, kb_docs = docs_from_export(payload)
     for run in runs:
         question = str(run.get("question_text") or "")

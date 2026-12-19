@@ -15,7 +15,7 @@ def _text(row: dict) -> str:
 
 
 def _platform_model(row: dict) -> str:
-    return f"{row.get('platform') or ''}|{row.get('model') or ''}"
+    return f"{row.get('platform') or ''}|{row.get('model') or ''}|{row.get('model_version') or ''}"
 
 
 def _scoring(row: dict) -> str:
@@ -43,7 +43,12 @@ def fingerprint(runs: Iterable[dict]) -> dict:
     merchants = tuple(sorted({str(row.get("merchant_id") or "") for row in rows if row.get("merchant_id")}))
     versions = tuple(sorted({_scoring(row) for row in rows}))
     modes = tuple(sorted({_web_mode(row) for row in rows}))
+    units = tuple(sorted((
+        str(r.get("official_question_id") or r.get("question_id") or ""), _text(r),
+        _platform_model(r), _web_mode(r), _scoring(r),
+    ) for r in rows))
     return {
+        "units": units,
         "merchants": merchants,
         "prompts": prompts,
         "question_ids": question_ids,
@@ -51,14 +56,15 @@ def fingerprint(runs: Iterable[dict]) -> dict:
         "scoring": tuple(item for item in versions if item),
         "scoring_missing": (not versions) or any(not item for item in versions),
         "modes": modes,
-        "verifiable_bank": bool(prompts) or bool(question_ids),
-        "verifiable_platform": bool(platforms),
+        "verifiable_bank": bool(units) and all(qid or text for qid, text, *_ in units),
+        "verifiable_platform": bool(rows) and all(r.get("model") and r.get("platform") for r in rows),
         "run_n": len(rows),
     }
 
 
 def _key(fp: dict) -> tuple:
     return (
+        fp["units"],
         fp["merchants"],
         fp["prompts"],
         fp["question_ids"],
@@ -96,6 +102,8 @@ def align(left: Iterable[dict], right: Iterable[dict]) -> tuple[bool, list[str]]
         reasons.append("统计口径或计分版本不同，不能直接比较。")
     if a["modes"] != b["modes"]:
         reasons.append("联网与离线口径不同，不能直接比较。")
+    if not reasons and a["units"] != b["units"]:
+        reasons.append("逐题的平台、模型或重复次数不一致，不能直接比较。")
     unique: list[str] = []
     for item in reasons:
         if item not in unique:
@@ -133,13 +141,13 @@ def report(runs: Iterable[dict], *, merchant_scoped: bool) -> dict:
     by_batch = _group(succeeded, "batch_id")
     by_day: dict[str, list] = defaultdict(list)
     for row in succeeded:
-        created = str(row.get("created_at") or "")
+        created = str(row.get("finished_at") or row.get("created_at") or "")
         day = created[:10]
         if day:
             by_day[day].append(row)
     reasons: list[str] = []
     keys = {_key(fingerprint(group)) for group in by_batch.values()} if by_batch else set()
-    unverifiable = False
+    unverifiable = any(not r.get("batch_id") or not r.get("merchant_id") for r in succeeded)
     for group in by_batch.values():
         fp = fingerprint(group)
         if not fp["verifiable_bank"] or not fp["verifiable_platform"] or fp["scoring_missing"]:
@@ -158,7 +166,8 @@ def report(runs: Iterable[dict], *, merchant_scoped: bool) -> dict:
         (not fingerprint(group)["verifiable_bank"] or not fingerprint(group)["verifiable_platform"] or fingerprint(group)["scoring_missing"])
         for group in by_day.values()
     )
-    draw_trend = comparable and len(by_day) >= 3 and len(day_keys) == 1 and not day_unverified
+    draw_trend = (comparable and len(by_day) >= 3 and len(day_keys) == 1 and not day_unverified
+                  and sum(map(len, by_day.values())) == len(succeeded))
     if not comparable and not reasons:
         reasons.append("题库、平台、商家或统计口径无法对齐，不能直接比较。")
     unique: list[str] = []

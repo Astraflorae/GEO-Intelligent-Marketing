@@ -162,13 +162,18 @@ def test_cancel_event_stops_remaining_pages() -> None:
 
 
 def _live(url: str) -> None:
+    import os
+    import pytest
+
+    if os.getenv("GEO_LIVE_CRAWL") != "1":
+        pytest.skip("外部网页测试未启用，需显式设置 GEO_LIVE_CRAWL=1")
     from app.diagnosis.fetch import SafeFetcher
 
     fetcher = SafeFetcher()
     try:
         home = fetcher.get(url)
         if home.error_kind or home.status_code != 200:
-            raise RuntimeError(home.error or str(home.status_code))
+            pytest.skip(f"{url} unreachable: {home.error or home.status_code}")
         outcome = crawl_site(url, fetcher, None, mode="adaptive", concurrency=4)
         assert outcome.pages
         assert any(page.status == "ok" for page in outcome.pages)
@@ -178,28 +183,13 @@ def _live(url: str) -> None:
 
 
 def test_live_gongniu_without_paid_llm() -> None:
-    try:
-        _live("https://www.gongniu.cn/")
-    except Exception as exc:
-        import pytest
-
-        pytest.skip(f"gongniu unreachable: {exc}")
+    _live("https://www.gongniu.cn/")
 
 
 def test_live_nayuki_without_paid_llm() -> None:
-    try:
-        _live("https://www.nayuki.cn/")
-    except Exception as exc:
-        import pytest
-
-        pytest.skip(f"nayuki unreachable: {exc}")
+    _live("https://www.nayuki.cn/")
 
 
 def test_live_haidilao_without_paid_llm() -> None:
-    try:
-        _live("https://www.haidilao.com/")
-    except Exception as exc:
-        import pytest
-
-        pytest.skip(f"haidilao unreachable: {exc}")
+    _live("https://www.haidilao.com/")
 

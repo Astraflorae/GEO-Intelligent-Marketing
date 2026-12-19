@@ -1,0 +1,64 @@
+# 见引 GEO 大创验收记录
+
+项目周期按开题检查表为 2026-09-30 至 2028-03-30。申报书与开题报告分别将中期检查安排在 2027 年第一、二季度。先按第一季度准备，学校通知到达后更新。下表记录技术验证和团队交付的不同状态，不能据此推断已经通过学校验收。
+
+## 起点与证据
+
+- 2026-12-19 从 GitHub 核对 `main` 为 `ed5d02c8160f1c55a1a24843d13a7346ade6415c`（PR #10）。原本地 `feature/v8.0` 为 `6e1143e306a1f7b5710e228c05137adbbb0e1afe`，无独有提交，落后两次提交。保留原工作区改动，在 `codex/geo-delivery` 开发。
+- 学校依据为申报书“研究内容和拟解决关键问题”“预期研究成果”、开题报告第三及第五节、开题检查表“成果形式”和“下一阶段”。不在仓库保存含个人信息的原件。指导意见强调商家知识图谱、自适应检索、GEO Agent 与 AI 推荐率实验。
+- 2026-12-19 团队确认多行业并行，最终案例覆盖餐饮与无线鼠标。两行业建独立问题集、竞争关系与分母。无线鼠标资料可用范围尚未确认。
+- [研发规划](GEO_RESEARCH_AND_DEVELOPMENT_PLAN.md)第 19 节为首轮实验设计。历史[基线审计](../research/reports/baseline_audit.md)和[执行报告](../research/reports/execution_report.md)只代表当时版本。基于本地临时库复测，严禁用现有业务库运行清表和降级测试。
+
+## 验收清单
+
+| 学校承诺 | 现有依据与缺口 | 下一步和验收证据 |
+| --- | --- | --- |
+| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)已通过。新环境运行 24 次迁移、前端构建、接口及浏览器流程 | 无缓存机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
+| 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
+| 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)首条命中 23/24，固定混合 18/24。已记录路径、耗时、回退与关闭图谱的对照 | 仍漏掉素食问题。用独立问题与获准真实资料复测，保留所有版本 |
+| 多模型监测与 GEO Score | [监测测试](../apps/api/tests/test_monitor_metrics_v71.py)核对分子、缺失、联网和离线分离、同题配对。界面公开权重、分项得分和异常标记 | 等待获准的实测。按同一模型和题集重复监测，人工核实事实准确及引用支持。联网模式成功返回不保证实际搜索 |
+| 诊断、优化、复测 | [副本测试](../apps/api/tests/test_copy_review.py)通过差异预览、驳回、复测、撤销、权限变化拦截。可导入已审材料，内部故障保留原文 | 目前仅自动提出有逐字证据的整数数量补充。复核人代号属自报，团队仍须在受控环境核对身份、授权及适用条件 |
+| 无线鼠标首轮对照 | [数据审计](../research/reports/data_readiness.md)有 11 个候选页、45 条待审事实。0 个合格全文页，0 道封存题，正式回答 0/90 | 按[资料清单](delivery/evidence_request.md)准备获准的 3 家商家、6–10 目标页、30–50 背景页、独立 30 题。固定原文 A、普通改写 B、选择性优化 D |
+| 消融及对照 | [28 题规则消融](../research/reports/diagnosis_benchmark.md)已完成开发测试，关闭路由后准确率不变。[本地问答](../research/reports/local_llm.md)共 96 次真实离线生成，统计回答状态、引用、用量、时延和助手核对的错误 | 固定独立评测协议，加入未知题、真实许可材料与盲审，重复生成。区分回答状态、事实可靠性、修改效果与平台推荐 |
+| 3–5 个代表性案例 | [公开短摘要](../research/datasets/open_examples_v1/README.md)含 2 个餐饮与 3 个无线鼠标实例。支持本地原版、候选、撤销复测 | 仍缺经商家确认的材料及多轮 AI 推荐率。受控本地结果和真实平台分别汇总 |
+| 数据与成果复算 | [T10 离线复算](../research/reports/reproduction_engineering.md)含 18 个合成单元，17 条预设回答与 1 次注入失败 | 替换为独立审核的获准材料后，重新封存、执行与核验。开发样本不进入留出集 |
+| 演示、文档与答辩 | [用户手册](delivery/user_acceptance.md)和[演示视频生成脚本](../apps/api/scripts/record_demo.py)已提供，录屏 69.68 秒，未覆盖后加的副本审核 | 真实实验完成后更新研究报告、项目总结、成果汇编、答辩稿和视频 |
+| 软著与竞赛 | 已备[技术说明稿](delivery/software_description.md)及[竞赛简介和讲稿](delivery/competition_brief.md) | 计划申请 1 项软著、参加至少 1 项相关竞赛。团队确认、实际提交、回执、结果均待办 |
+
+## 研究程序与核查范围
+
+1. [T01/T02 数据准入](../research/reports/data_readiness.md)检查资料许可、哈希、留出和预算。严格检查预计拒绝当前候选集。
+2. [T03 BM25](../research/reports/bm25_engineering.md)保留重复原文对照。[T04/T06 证据及逆补丁](../research/reports/patches_engineering.md)分别处理网页缺失、内部故障和证据已足够。[T05 候选导入](../research/reports/candidates_engineering.md)隔离普通改写的诊断输入。
+3. [T07 主张归属](../research/reports/attribution_engineering.md)核对引用与支持。[T08 评价](../research/reports/evaluation_engineering.md)及[T09 运行计划](../research/reports/trial_engineering.md)单列有效分母、错误与中断。T10 验证逐条复算。上述程序测试均不构成商业效果或正式实验。
+
+## 2026-12-19 阶段复核记录
+
+- [阶段研究与成果汇编](delivery/stage_report.md)区分开发集、公开案例、合成演练、正式留出和平台效果。未将内部调试结果视为结题结论。
+- 本机初次后端测试有 3 项依赖旧机器的公牛导出路径，现已可注入真实导出，缺省以明确标记的合成样例测试程序行为。原始导出文件仍未取得。外网爬取曾遇到域名解析及浏览器渲染失败。默认只验可复现的本地站点，外部测试须另行启用。
+- 后端在隔离库完成 337 项测试，5 项外网测试未启用，有 1 项 TestClient 依赖弃用提示。另有独立研究测试 115 项通过，含离线复核表浏览器测试，数据集测试 25 项通过。测试套件有不同入口，避免跨套件累加为独立研究样本。
+- 前端 4 组 Node 测试和生产构建通过。静态检查无错误，保留 33 条警告。按页面和图表延迟加载后，入口 JavaScript 从约 1,907 kB 减至 495 kB，图表及 3D 视图仍有两个按需加载包超过 500 kB。
+- 已在本机临时环境验证 5 个宽度的布局、桌面与手机复测和副本导出。首次离线复算包在独立目录通过 5 项核验。答辩稿已渲染核对，待在答辩机的 PowerPoint 试播。
+
+## 复测入口
+
+在仓库根目录使用现有 API 虚拟环境运行以下 PowerShell 命令。测试脚本自动创建仅监听本机的临时 PostgreSQL 实例，使用随机口令，结束后停止并清理。PostgreSQL 工具默认取自 `.local/pgsql/bin`，也可设置 `GEO_TEST_PG_BIN`。脚本禁用业务 .env、向量模型与 OCR，此项验证不能证明真实向量或外部平台质量。
+
+```powershell
+& apps/api/.venv/Scripts/python.exe apps/api/scripts/isolated_check.py
+$env:GEO_REVIEW_BROWSER = '1'
+& apps/api/.venv/Scripts/python.exe -I -m unittest discover -s apps/api/research/tests
+Remove-Item Env:GEO_REVIEW_BROWSER
+& apps/api/.venv/Scripts/python.exe -I -m unittest discover -s research/tests
+& apps/api/.venv/Scripts/python.exe -I -S apps/api/scripts/reproduce_geo.py
+& apps/api/.venv/Scripts/python.exe -I apps/api/scripts/benchmark_retrieval.py --replay research/fixtures/retrieval/result_v6.json
+& apps/api/.venv/Scripts/python.exe -I -S -X utf8 apps/api/scripts/package_study.py
+& apps/api/.venv/Scripts/python.exe -I -S apps/api/scripts/build_review_sheet.py
+npm.cmd --prefix apps/web run test:monitor
+npm.cmd --prefix apps/web run test:kg
+npm.cmd --prefix apps/web run test:degeo
+npm.cmd --prefix apps/web run test:product
+npm.cmd --prefix apps/web run lint
+npm.cmd --prefix apps/web run build
+& apps/api/.venv/Scripts/python.exe -I apps/api/scripts/smoke_web.py
+& apps/api/.venv/Scripts/python.exe -I apps/api/scripts/demo_web.py --check
+```

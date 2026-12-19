@@ -111,6 +111,92 @@ textarea {
   border-bottom: 1px solid rgba(48, 74, 60, 0.12);
 }
 
+.menu-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.compact-shell .merchant-bar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 0;
+  padding: 10px clamp(12px, 3vw, 24px);
+}
+
+.compact-shell .merchant-bar > :is(button, a) {
+  grid-row: 1 / 3;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+.compact-shell .merchant-bar > select {
+  grid-area: 1 / 2;
+  width: 100%;
+  padding: 3px 0;
+  font-size: 15px;
+  font-weight: 600;
+  border: 0;
+}
+
+.compact-shell .merchant-site {
+  grid-area: 2 / 2;
+  padding-inline-start: 4px;
+}
+
+.compact-shell main {
+  padding: 20px clamp(16px, 4vw, 32px) max(24px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+
+.compact-shell main h1 {
+  font-size: clamp(1.625rem, 6vw, 2.125rem);
+  line-height: 1.25;
+}
+
+.navigation-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(312px, 88vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: #45584c;
+  box-shadow: 10px 0 36px rgb(31 51 41 / 24%);
+}
+
+.navigation-drawer::backdrop {
+  background: rgb(17 36 27 / 48%);
+}
+
+.navigation-drawer .nav-glass {
+  height: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.navigation-drawer nav {
+  overscroll-behavior: contain;
+}
+
+.navigation-drawer .nav-item {
+  min-height: 44px;
+}
+
+.nav-glass :focus-visible {
+  outline: 2px solid #e4c992;
+  outline-offset: -2px;
+}
+
 :focus-visible {
   outline: 2px solid #3f5f4d;
   outline-offset: 2px;

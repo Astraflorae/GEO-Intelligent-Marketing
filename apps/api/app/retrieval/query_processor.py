@@ -143,9 +143,19 @@ def process_query(question: str, merchant_names: list[str]) -> ProcessedQuery:
     return ProcessedQuery(question.strip(), normalized, merchant_hint, kind_hints, terms)
 
 
+def merchant_mentions(folded: str, names: list[str]) -> list[str]:
+    """Keep mentions in reading order. Prefer the longest name at an overlapping span."""
+    found = []
+    remaining = folded
+    for name in sorted({n.strip() for n in names if len(n.strip()) >= 2}, key=lambda s: (-len(s), s)):
+        token = name.casefold()
+        pos = remaining.find(token)
+        if pos >= 0:
+            found.append((pos, name))
+            remaining = remaining.replace(token, " " * len(token))
+    return [name for _, name in sorted(found)]
+
+
 def _merchant(folded: str, names: list[str]) -> str:
-    ordered = sorted({name.strip() for name in names if len(name.strip()) >= 2}, key=len, reverse=True)
-    for name in ordered:
-        if name.casefold() in folded:
-            return name
-    return ""
+    found = merchant_mentions(folded, names)
+    return found[0] if found else ""

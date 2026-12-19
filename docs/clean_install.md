@@ -1,0 +1,56 @@
+# Windows 上从空环境复现应用
+
+2026-12-19 在本机从单独的源文件副本重建 Python 和前端依赖，运行数据库迁移、API 及桌面和移动浏览器检查。以下验证覆盖本地应用演示路径。OCR、向量模型下载、生产部署、真实 AI 搜索和付费生成均未运行。
+
+## 运行
+
+在仓库根目录用 PowerShell 执行。每次使用新的 `.local/goal/clean-<随机编号>`，不会覆盖已有试运行。需要本机已具备下列工具和发行包缓存。
+
+```powershell
+$env:GEO_TEST_PG_BIN = (Resolve-Path -LiteralPath '.local/pgsql/bin').Path
+py -3.14 -I apps/api/scripts/reproduce_clean.py
+```
+
+如果使用另装的 PostgreSQL，可将环境变量指向其 `bin` 目录。脚本只借用 `initdb` 与 `pg_ctl` 及相应运行库，使用 [独立临时实例](../apps/api/scripts/isolated_check.py)，不会连接原项目业务库。
+
+| 项目 | 本次实测条件 |
+| --- | --- |
+| 系统与工具 | Windows x64，CPython 3.14.3，pip 25.3，Node.js v24.20.0（含 npm 11.19.0），PostgreSQL 19.0，Edge 159.0.4402.55 |
+| Python | [脚本](../apps/api/scripts/reproduce_clean.py) 的 WHEEL_LOCK 列出 55 个固定安装包文件名与 SHA-256，包含 FastAPI 0.165.0、Uvicorn 0.54.0、SQLAlchemy 2.1.9、Alembic 1.20.1、psycopg 3.3.9 和 Playwright 1.65.2 |
+| 前端 | [npm 锁文件](../apps/web/package-lock.json) 固定版本和完整性摘要，含 React 19.3.1、Vite 8.3.8 和 TypeScript 7.0.2 |
+| 离线来源 | `%LOCALAPPDATA%\pip\cache\http-v2`、`%LOCALAPPDATA%\npm-cache`，需要具备与两份锁定记录匹配的安装包。脚本不下载、不降级、不使用已有项目依赖目录。 |
+
+## 验证步骤
+
+1. 按 `SOURCES` 明确列出的相对路径复制应用源文件、构建配置、迁移代码、合成或公开示例及隔离演示脚本。检查间接路径与常见凭据格式，拒绝隐式加入新文件。保留逐文件哈希清单。不得将密钥写入应用源代码，正则检查无法识别所有秘密。
+2. 从系统解释器运行 `venv --copies`。仅将匹配摘要的 wheel 暂存到一次性目录，按 `pip install --no-index --only-binary=:all: --require-hashes` 安装。再用同一离线来源验证 [直接依赖](../apps/api/requirements.txt)，运行 `pip check`。核对所有已装包的分发路径均在新环境内，版本与锁定集合逐一匹配。摘要基于本机缓存记录，不能独立证明外部发行来源。
+3. 在副本的 `apps/web` 运行 `npm ci --offline --ignore-scripts --no-fund --no-audit` 和 `npm run build`。忽略安装生命周期脚本，构建时使用副本内安装的工具。只传入操作系统运行所需环境，关闭 npm 用户配置。
+4. [浏览器检查](../apps/api/scripts/smoke_web.py) 通过一次性 PostgreSQL 运行迁移，用 Uvicorn 在本机回环地址提供 API 和刚构建的页面。浏览器只访问测试地址。测试创建虚构商家、保存并审核知识、查看图谱、按问题检索证据和查询历史、切换菜单、操作键盘、复测 5 条公开摘要及可撤销副本。检查完成后结束该服务和数据库。
+
+## 无现成缓存时的安装路径
+
+以下为 Windows 新机的联网安装命令，使用包管理器的默认发行渠道，尚未在无缓存的新机上实测。先安装 Python 3.14、Node.js 24、PostgreSQL 工具及 Edge。只需 PostgreSQL 的二进制程序，无需预建数据库。请在刚取得的干净项目副本中执行。若系统 PATH 已能找到 `initdb.exe` 与 `pg_ctl.exe`，可省略设置 `GEO_TEST_PG_BIN`。否则将例子里的路径替换为已安装的 bin 目录。
+
+```powershell
+py -3.14 -m venv apps/api/.venv
+$python = 'apps/api/.venv/Scripts/python.exe'
+& $python -m pip install -r apps/api/requirements.txt
+& $python -m pip check
+npm.cmd --prefix apps/web ci
+npm.cmd --prefix apps/web run build
+$env:GEO_TEST_PG_BIN = 'C:\Program Files\PostgreSQL\19\bin'
+& $python -I apps/api/scripts/demo_web.py --check
+& $python -I apps/api/scripts/demo_web.py
+```
+
+按 Ctrl+C 停止。此模式下退出会清理数据，不要录入需要保留的业务资料。普通安装的 Python 依赖允许最低版本以上的发行包，可能与离线锁定版本有差异。如需正式长期部署，先在专用环境核准存储、访问权限、域名、备份及授权。此演示命令仅供本机使用。
+
+## 结果与故障定位
+
+以进程退出码 0、`verification.json` 的 `stage=complete` 和空的 `source_drift` 为本次复现通过条件。该目录另存 `sources.json`、`verified-requirements.txt` 和 `screens/`。检查失败时保留已完成阶段和错误类别，不复制可能含本机信息或临时口令的进程输出。若为 `snapshot_only`，说明验证期间源文件已变化，需基于稳定版本重跑。
+
+副本审核版的记录位于本机 `.local/goal/clean-c0bf735e9ea3/verification.json`。260 个源文件的清单 SHA-256 为 `7b99faf13fe00bd6ddca371b16efca8ea255d17e486ccc9c9d369ab5ee3912d4`。新环境中 55 个锁定包及 pip 均来自该副本。安装、依赖一致性、隔离、构建与浏览器检查全部通过，产生 11 张截图。浏览器在两个尺寸分别运行通过、撤销、导出、重新导入、驳回、检索故障和无需修改的样例。测试完成时未发现源文件漂移。另一台机器或后续提交需要重新执行。
+
+加入图表和问答冲突拦截后，一次验证在执行期间发现 `app/qa/service.py` 发生变化，故该次运行未通过。稳定代码后在本机 `.local/goal/clean-1597fdf0ea8c/verification.json` 重做。260 个源文件，清单 SHA-256 为 `d5138f9caf9ff641feb3d13ab2603572edfa29b49963a40a759adf6ec80c886b`，阶段为 `complete`，无漂移。此次另用独立的合成监测批次，确认自然问 1/3、全部联网成功回答中的推荐 4/6，另有 3 条联网失败和 3 条离线成功。趋势、漏斗、状态与域名图都能渲染。交互演示不预填这批监测数据。
+
+若缺少指定 wheel，脚本在安装前列出缺项。若 npm 离线缓存不足，会在 `npm_ci` 阶段失败。可从可信发行渠道补齐锁定版本及原始缓存后重试。此验证尚未证明无缓存机器可直接联网安装，也未验证其他系统或处理器架构。

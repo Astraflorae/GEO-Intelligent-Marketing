@@ -2,7 +2,17 @@ import type { EChartsOption } from "echarts";
 import type { MonitorCharts } from "../api/monitoring";
 import { canDrawTrend as trendAllowed, comparabilityCopy } from "../monitor/display";
 import { EmptyState } from "./EmptyState";
-import { JadeChart } from "./JadeChart";
+import { lazy, Suspense } from "react";
+
+const Chart = lazy(() => import("./JadeChart").then(({ JadeChart }) => ({ default: JadeChart })));
+
+function JadeChart(props: { option: EChartsOption; label: string }) {
+  return (
+    <Suspense fallback={<p role="status" className="py-8 text-sm text-muted">图表加载中…</p>}>
+      <Chart {...props} />
+    </Suspense>
+  );
+}
 
 function rate(value: number | null | undefined) {
   return value == null ? null : Math.round(value * 1000) / 10;
@@ -99,7 +109,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
         <JadeChart option={funnelOption} label="曝光漏斗" />
       </article>
       <article className="lift jade-glass p-5">
-        <p className="text-[11px] tracking-[0.16em] text-pine">结果分布</p>
+        <p className="text-[11px] tracking-[0.16em] text-pine">全部请求状态（含离线）</p>
         {outcomes.length ? <JadeChart option={outcomeOption} label="成功失败取消" /> : <p className="mt-6 text-sm text-muted">无结果。</p>}
       </article>
       <article className="lift jade-glass p-5">

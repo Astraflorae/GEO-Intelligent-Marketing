@@ -129,8 +129,34 @@ def load_dataset(directory):
     tables = {}
     for name in TABLES:
         path = directory / (name + ".jsonl")
-        tables[name] = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()] if path.exists() else []
+        # A deliberately empty table is distinct from a missing or misspelled input.
+        tables[name] = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+        if any(not isinstance(row, dict) for row in tables[name]):
+            raise ValueError(f"{path.name}: JSON objects required")
     return tables
+
+
+def _nonempty(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _approved_fact(fact):
+    return (fact.get("verification_status") == "verified" and _nonempty(fact.get("reviewer_id"))
+            and fact.get("usage_status") == "approved" and fact.get("normalized_value") is not None
+            and fact.get("conflict_status") != "conflict")
+
+
+def approved_page(doc):
+    """Corpus eligibility only. A patch also requires separate adaptation permission."""
+    rights = doc.get("rights", {})
+    return (doc.get("origin") != "synthetic" and doc.get("role") in {"target", "background"}
+            and doc.get("content_scope") == "full_text" and _nonempty(doc.get("text"))
+            and doc.get("normalized_text_hash") == text_hash(doc["text"])
+            and (not doc.get("full_text_hash") or doc["full_text_hash"] == hashlib.sha256(doc["text"].encode()).hexdigest())
+            and doc.get("fetch_status") == "success"
+            and doc.get("content_status") in {"readable", "support_document"}
+            and doc.get("review_status") == doc.get("usage_status") == "approved"
+            and rights.get("research_use") == rights.get("local_retention") == "approved")
 
 
 def _time_ok(value, precision=None):
@@ -144,7 +170,8 @@ def _time_ok(value, precision=None):
 
 def question_issues(dev, holdout, merchants):
     issues = []
-    aliases = [alias.casefold() for m in merchants for alias in m.get("aliases", [m.get("name", "")]) if alias]
+    aliases = [normalized_text(alias).casefold() for m in merchants
+               for alias in [m.get("name"), *m.get("aliases", [])] if alias]
     all_questions = dev + holdout
     ids = Counter(q.get("question_id") for q in all_questions)
     for qid, count in ids.items():
@@ -156,12 +183,12 @@ def question_issues(dev, holdout, merchants):
                 if normalized_text(left.get("text", "")) == normalized_text(right.get("text", "")):
                     issues.append(("question_duplicate_text", right.get("question_id")))
     for q in all_questions:
-        text = q.get("text", "")
+        text = normalized_text(q.get("text", "")).casefold()
         if not text.strip():
             issues.append(("question_empty", q.get("question_id")))
-        if "http://" in text.lower() or "https://" in text.lower() or any(a in text.casefold() for a in aliases):
+        if "http://" in text or "https://" in text or any(a in text for a in aliases):
             issues.append(("question_target_leak", q.get("question_id")))
-        if q.get("gold_answer") or q.get("answer"):
+        if any(key in q for key in ("gold", "gold_answer", "answer")):
             issues.append(("gold_in_question_input", q.get("question_id")))
     for left in dev:
         for right in holdout:
@@ -178,25 +205,26 @@ def question_issues(dev, holdout, merchants):
 def competition_issues(rows, questions, products, facts, merchants):
     issues = []
     product_map = {p["product_id"]: p for p in products}
-    fact_map = {f["fact_id"]: f for f in facts}
-    core = {m["merchant_id"] for m in merchants if m.get("selected")}
-    by_question = {row["question_id"]: row for row in rows}
+    fact_map = {f["fact_id"]: f for f in facts if _approved_fact(f)}
+    core = {m["merchant_id"] for m in merchants if m.get("selected") is True}
+    by_question = {row["question_id"]: row for row in rows if row.get("question_id")}
     for q in questions:
         row = by_question.get(q["question_id"], {})
-        candidates = row.get("candidates", [])
+        candidates = row.get("candidates", []) if row.get("review_status") == "approved" else []
         other = core - {q.get("target_merchant_id")}
         supported_brands = set()
-        hard = False
+        satisfying, hard = set(), set()
         for c in candidates:
             p = product_map.get(c.get("product_id"), {})
             evidence = [fact_map.get(fid) for fid in c.get("evidence_ids", [])]
-            evidence_ok = bool(evidence) and all(f and f.get("product_id") == c.get("product_id") for f in evidence)
+            evidence_ok = bool(p and evidence) and all(f and f.get("product_id") == c.get("product_id") for f in evidence)
             # Coverage is an independently reviewed assertion, never inferred from brand names.
             if c.get("status") == "satisfies" and evidence_ok and c.get("review_status") == "approved":
                 supported_brands.add(p.get("merchant_id"))
+                satisfying.add(c["product_id"])
             if c.get("role") == "hard_distractor" and c.get("status") in {"partial", "does_not_satisfy"} and evidence_ok and c.get("review_status") == "approved":
-                hard = True
-        if not other <= supported_brands or not hard:
+                hard.add(c["product_id"])
+        if len(other) != 2 or not other <= supported_brands or not (hard - satisfying):
             issues.append(("competition_incomplete", q["question_id"]))
     return issues
 
@@ -209,19 +237,29 @@ def validate_dataset(tables, holdout=None):
         seen = set()
         for row in tables.get(table, []):
             rid = row.get(IDS[table])
-            if not rid or rid in seen:
+            if not _nonempty(rid) or rid in seen:
                 errors.append(("missing_or_duplicate_id", f"{table}:{rid}"))
+                continue
+            if row.get("origin") == "synthetic":
+                blockers.append(("synthetic_record", f"{table}:{rid}"))
             seen.add(rid)
+    if errors:
+        return {"structurally_valid": False, "research_ready": False, "errors": errors,
+                "blockers": [], "warnings": [], "counts": {name: len(tables[name]) for name in TABLES}}
     merchants = {m["merchant_id"]: m for m in tables["merchants"] if m.get("merchant_id")}
     products = {p["product_id"]: p for p in tables["products"] if p.get("product_id")}
     docs = {d["document_id"]: d for d in tables["documents"] if d.get("document_id")}
     roots = {p["provenance_id"]: p for p in tables["provenance"] if p.get("provenance_id")}
+    core = {mid for mid, m in merchants.items() if m.get("selected") is True}
+    eligible = {did for did, doc in docs.items() if approved_page(doc)}
     keys = set()
     for p in products.values():
         if p.get("merchant_id") not in merchants or not p.get("model") or not p.get("region"):
             errors.append(("product_identity", p["product_id"]))
         if product_key(p) in keys:
             errors.append(("duplicate_product_identity", p["product_id"]))
+        if p.get("identity_status") not in {"approved", "verified"}:
+            blockers.append(("product_identity_pending", p["product_id"]))
         keys.add(product_key(p))
     for d in docs.values():
         p = products.get(d.get("product_id"))
@@ -237,19 +275,33 @@ def validate_dataset(tables, holdout=None):
         if d.get("content_scope") == "short_excerpt":
             if text_hash(d.get("excerpt", "")) != d.get("normalized_text_hash"):
                 errors.append(("excerpt_hash_mismatch", d["document_id"]))
+        if d.get("content_scope") != "full_text" or not _nonempty(d.get("text")):
             blockers.append(("full_corpus_unavailable", d["document_id"]))
+        else:
+            if text_hash(d["text"]) != d.get("normalized_text_hash"):
+                errors.append(("full_text_hash_mismatch", d["document_id"]))
+            if d.get("full_text_hash") and d["full_text_hash"] != hashlib.sha256(d["text"].encode()).hexdigest():
+                errors.append(("raw_text_hash_mismatch", d["document_id"]))
+        if d.get("role") in {"target", "background"} and d["document_id"] not in eligible:
+            blockers.append(("corpus_page_unapproved", d["document_id"]))
+        if d.get("role") == "target" and d.get("merchant_id") not in core:
+            blockers.append(("target_outside_core", d["document_id"]))
         if d.get("source_root_id") not in roots:
             errors.append(("document_source_root", d["document_id"]))
         rights = d.get("rights", {})
         if rights.get("research_use") != "approved":
             blockers.append(("research_rights_pending", d["document_id"]))
+        if rights.get("local_retention") != "approved":
+            blockers.append(("local_retention_pending", d["document_id"]))
+        if d.get("role") == "target" and rights.get("adaptation") != "approved":
+            blockers.append(("adaptation_rights_pending", d["document_id"]))
         if d.get("usage_status") == "approved" and rights.get("research_use") != "approved":
             errors.append(("rights_false_approval", d["document_id"]))
         if d.get("fetch_status") != "success":
             blockers.append(("document_not_fetched", d["document_id"]))
         if d.get("content_status") not in {"readable", "support_document"}:
             blockers.append(("document_not_readable", d["document_id"]))
-        if "text" in d and page_status(d["text"], p.get("model") if p else None, d.get("page_type", "product")).startswith("failed"):
+        if d.get("text") is not None and page_status(d["text"], p.get("model") if p else None, d.get("page_type", "product")).startswith("failed"):
             errors.append(("invalid_full_text", d["document_id"]))
     for f in tables["facts"]:
         d, p = docs.get(f.get("document_id")), products.get(f.get("product_id"))
@@ -263,17 +315,18 @@ def validate_dataset(tables, holdout=None):
                            and f.get("source_root_id") == d.get("source_root_id"))
         if not evidence_ok:
             errors.append(("fact_source_missing", fid))
-        if d.get("content_scope") == "short_excerpt":
+        if d.get("content_scope") in {"short_excerpt", "full_text"}:
             span = f.get("evidence_span")
-            excerpt = d.get("excerpt", "")
+            short = d["content_scope"] == "short_excerpt"
+            excerpt = d.get("excerpt" if short else "text") or ""
             if isinstance(span, dict):
                 start, end = span.get("start"), span.get("end")
                 span_ok = (type(start) is int and type(end) is int and 0 <= start < end <= len(excerpt)
-                           and excerpt[start:end] == span.get("quote") and span.get("scope") == "short_excerpt")
+                           and excerpt[start:end] == span.get("quote") and span.get("scope") == d["content_scope"])
             else:
                 span_ok = isinstance(span, str) and bool(span) and span in excerpt
             if not span_ok:
-                errors.append(("evidence_excerpt_mismatch", fid))
+                errors.append(("evidence_excerpt_mismatch" if short else "evidence_full_text_mismatch", fid))
         if f.get("source_hash") != d.get("normalized_text_hash"):
             errors.append(("fact_source_hash", fid))
         if not _time_ok(f.get("observed_at"), f.get("observed_at_precision")):
@@ -296,11 +349,11 @@ def validate_dataset(tables, holdout=None):
             errors.append(("weight_condition_missing", fid))
         if attribute == "official_price" and (not f.get("condition", {}).get("channel") or not f.get("valid_from")):
             errors.append(("price_scope_missing", fid))
-        if f.get("verification_status") == "verified" and (not evidence_ok or not f.get("reviewer_id")):
+        if f.get("verification_status") == "verified" and (not evidence_ok or not _nonempty(f.get("reviewer_id"))):
             errors.append(("unreviewed_verified_fact", fid))
         if f.get("usage_status") == "approved" and d.get("rights", {}).get("research_use") != "approved":
             errors.append(("fact_rights_false_approval", fid))
-        if f.get("verification_status") != "verified":
+        if not _approved_fact(f):
             blockers.append(("fact_review_pending", fid))
     conflicts = conflicting_fact_ids(tables["facts"])
     for f in tables["facts"]:
@@ -309,23 +362,51 @@ def validate_dataset(tables, holdout=None):
             if f.get("conflict_status") != "conflict":
                 errors.append(("unmarked_fact_conflict", f["fact_id"]))
     queries = tables["queries_dev"]
+    facts = {f["fact_id"]: f for f in tables["facts"]}
+    usable_facts = {fid: f for fid, f in facts.items() if f.get("document_id") in eligible
+                    and _approved_fact(f) and fid not in conflicts}
+    if not queries:
+        blockers.append(("dev_questions_missing", "independent development questions required"))
+    for q in queries:
+        if q.get("split") != "dev":
+            errors.append(("query_split", q.get("question_id")))
+        if q.get("review_status") != "approved":
+            blockers.append(("dev_review_pending", q.get("question_id")))
+    for q in holdout:
+        if q.get("split") != "holdout":
+            errors.append(("query_split", q.get("question_id")))
+        if q.get("origin") == "synthetic":
+            blockers.append(("synthetic_record", q.get("question_id")))
+        if docs.get(q.get("target_document_id"), {}).get("role") != "target":
+            errors.append(("holdout_target_role", q.get("question_id")))
     for q in queries + holdout:
         if q.get("target_document_id") not in docs or q.get("target_merchant_id") not in merchants:
             errors.append(("query_target_missing", q.get("question_id")))
         elif docs[q["target_document_id"]].get("merchant_id") != q.get("target_merchant_id"):
             errors.append(("query_target_binding", q.get("question_id")))
-        if not q.get("query_family_id") or not q.get("intent") or not isinstance(q.get("constraints"), list):
+        constraints = q.get("constraints")
+        if (not all(_nonempty(q.get(key)) for key in ("question_id", "query_family_id", "intent", "text"))
+                or not isinstance(constraints, list) or not all(isinstance(c, dict) for c in constraints)):
             errors.append(("query_schema", q.get("question_id")))
-        if any(fid not in {f["fact_id"] for f in tables["facts"]} for fid in q.get("expected_evidence_ids", [])):
+        ids = q.get("expected_evidence_ids")
+        if not isinstance(ids, list) or not ids or any(not _nonempty(fid) or fid not in facts for fid in ids):
             errors.append(("query_evidence_missing", q.get("question_id")))
-    errors.extend(question_issues(queries, holdout, list(merchants.values())))
-    blockers.extend(competition_issues(tables["competition"], queries + holdout, list(products.values()), tables["facts"], list(merchants.values())))
-    if len(holdout) != 30 or any(q.get("review_status") != "approved" for q in holdout):
+        elif any(facts[fid].get("document_id") != q.get("target_document_id") for fid in ids):
+            errors.append(("query_evidence_binding", q.get("question_id")))
+        elif q.get("review_status") == "approved" and any(fid not in usable_facts for fid in ids):
+            blockers.append(("query_evidence_unapproved", q.get("question_id")))
+    if not any(code == "query_schema" for code, _ in errors):
+        errors.extend(question_issues(queries, holdout, list(merchants.values())))
+        blockers.extend(competition_issues(tables["competition"], queries + holdout,
+                        list(products.values()), list(usable_facts.values()), list(merchants.values())))
+    allocation = Counter(q.get("target_merchant_id") for q in holdout)
+    if len(holdout) != 30 or allocation != {mid: 10 for mid in core} or any(q.get("review_status") != "approved" for q in holdout):
         blockers.append(("holdout_unsealed", "independent evaluator required"))
-    if len([m for m in merchants.values() if m.get("selected")]) != 3:
+    if len(core) != 3:
         blockers.append(("merchant_selection_incomplete", "three core merchants required"))
-    targets = sum(d.get("role") == "target" for d in docs.values())
-    background = sum(d.get("role") == "background" for d in docs.values())
+    target_texts = {docs[did]["normalized_text_hash"] for did in eligible if docs[did]["role"] == "target"}
+    background_texts = {docs[did]["normalized_text_hash"] for did in eligible if docs[did]["role"] == "background"}
+    targets, background = len(target_texts), len(background_texts - target_texts)
     if not 6 <= targets <= 10 or not 30 <= background <= 50:
         blockers.append(("corpus_size_incomplete", f"target={targets},background={background}"))
     dupes = duplicate_content_groups(list(docs.values()))
@@ -338,22 +419,24 @@ def validate_dataset(tables, holdout=None):
     return {"structurally_valid": not errors, "research_ready": not errors and not blockers,
             "errors": errors, "blockers": blockers, "warnings": warnings,
             "counts": {name: len(tables[name]) for name in TABLES},
+            "approved_counts": {"selected_merchants": len(core), "target": targets, "background": background,
+                                "facts": len(usable_facts), "dev": sum(q.get("review_status") == "approved" for q in queries)},
             "conflicting_fact_ids": conflicts, "duplicate_content_groups": dupes,
             "attribute_coverage": dict(sorted(Counter(f["attribute"] for f in tables["facts"]).items()))}
 
 
 def seal_holdout(questions, tables, reviewer_id):
-    if not reviewer_id or any(q.get("split") != "holdout" or q.get("review_status") != "approved" for q in questions):
+    if not _nonempty(reviewer_id) or any(q.get("split") != "holdout" or q.get("review_status") != "approved" for q in questions):
         raise ValueError("independent reviewed holdout required")
     if len(questions) != 30 or len({q.get("question_id") for q in questions}) != 30:
         raise ValueError("exactly thirty unique holdout questions required")
-    expected = {m["merchant_id"] for m in tables["merchants"] if m.get("selected")}
+    expected = {m["merchant_id"] for m in tables["merchants"] if m.get("selected") is True}
     allocation = Counter(q.get("target_merchant_id") for q in questions)
     if set(allocation) != expected or any(n != 10 for n in allocation.values()):
         raise ValueError("ten questions per core merchant required")
     report = validate_dataset(tables, questions)
-    if report["errors"] or any(code == "competition_incomplete" for code, _ in report["blockers"]):
-        raise ValueError("holdout schema, leakage or competition checks failed")
+    if not report["research_ready"]:
+        raise ValueError("unresolved dataset, rights, evidence, review or competition checks")
     payload = sorted(questions, key=lambda q: q["question_id"])
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return {"status": "sealed", "count": 30, "sha256": digest, "reviewer_id": reviewer_id,

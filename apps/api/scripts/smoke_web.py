@@ -1,0 +1,331 @@
+"""Run a real browser against the built SPA and API, with disposable local data."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_check import API, ROOT, cluster, free_port
+
+DIST = ROOT / "apps/web/dist"
+CHART_FIXTURE_ID = "00000000-0000-4000-8000-000000000042"
+
+
+def seed_chart_fixture():
+    """Only used by automated browser checks, never by the interactive demo."""
+    from datetime import datetime, timezone
+    from app.db import SessionLocal
+    from app.models import Merchant, MonitorBatch, MonitorRun
+
+    with SessionLocal() as db:
+        db.add(Merchant(id=CHART_FIXTURE_ID, name="指标合成测试", industry="零售", site="https://charts.test/"))
+        db.flush()
+        for day in (1, 2, 3):
+            stamp = datetime(2026, 12, day, 10, tzinfo=timezone.utc)
+            batch = MonitorBatch(merchant_id=CHART_FIXTURE_ID, status="completed", current_step="完成",
+                                 total=4, done=4, created_at=stamp)
+            db.add(batch)
+            db.flush()
+            for kind, web, success in (("organic", True, True), ("brand_fact", True, True),
+                                        ("organic", False, True), ("organic", True, False)):
+                evidence = {
+                    "mention": True, "positive": day == 3 or not web or kind == "brand_fact",
+                    "first_recommend": day == 3, "official_cite": True, "cited": True,
+                    "eval_kind": kind, "family": "organic" if kind == "organic" else "brand_direct",
+                    "scoring_version": "synthetic-browser-test",
+                }
+                db.add(MonitorRun(
+                    batch_id=batch.id, merchant_id=CHART_FIXTURE_ID, prompt_text=f"虚构样本 {kind}",
+                    platform="fixture", model="test", kind="web_search_api" if web else "chat",
+                    web_search=web, search_requested=web, search_executed=web and success,
+                    status="succeeded" if success else "failed", created_at=stamp, finished_at=stamp,
+                    answer="仅用于界面测试。" if success else "", evidence=evidence if success else {},
+                    cited_urls=["https://charts.test/"] if success else [],
+                ))
+        db.commit()
+
+
+def serve(port: int, chart_fixture: bool = False) -> None:
+    if os.getenv("GEO_ISOLATED") != "1":
+        raise RuntimeError("This test server requires an isolated environment.")
+    sys.path.insert(0, str(API))
+    import uvicorn
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+    from app.main import app
+
+    if chart_fixture:
+        seed_chart_fixture()
+
+    def spa():
+        return FileResponse(DIST / "index.html")
+
+    for path in ("merchants", "monitors", "monitors/new", "monitors/history", "monitors/tasks",
+                 "monitors/debug", "diagnosis", "knowledge", "retrieval", "qa", "optimize", "tasks",
+                 "evaluation", "analytics", "research", "help", "art"):
+        app.add_api_route("/" + path, spa, methods=["GET"], include_in_schema=False)
+    app.mount("/", StaticFiles(directory=DIST, html=True))
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+
+
+def check_layout(page, *, mobile: bool) -> None:
+    # The viewport alone can hide a too-wide nested flex item or scrolled main.
+    dimensions = page.evaluate("""() => {
+        const header = document.querySelector('header.merchant-bar');
+        const main = document.querySelector('main');
+        const input = document.querySelector('input[aria-label="检索问题"]');
+        return {
+            viewport: window.innerWidth, root: document.documentElement.scrollWidth,
+            header: header.clientWidth, headerContent: header.scrollWidth,
+            main: main.clientWidth, mainContent: main.scrollWidth,
+            input: input.getBoundingClientRect().width,
+        };
+    }""")
+    assert dimensions["root"] <= dimensions["viewport"], dimensions
+    assert dimensions["headerContent"] <= dimensions["header"] + 1, dimensions
+    assert dimensions["mainContent"] <= dimensions["main"] + 1, dimensions
+    if mobile:
+        assert dimensions["main"] >= dimensions["viewport"] - 24, dimensions
+        assert dimensions["input"] >= dimensions["viewport"] - 110, dimensions
+
+
+def check_navigation(page, output, mid):
+    from playwright.sync_api import expect
+
+    trigger = page.get_by_role("button", name="打开主菜单")
+    dialog = page.get_by_role("dialog", name="主菜单")
+    close = dialog.get_by_role("button", name="关闭主菜单")
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    trigger.focus()
+    page.keyboard.press("Enter")
+    expect(dialog).to_be_visible()
+    expect(close).to_be_focused()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    page.keyboard.press("Tab")
+    expect(dialog.get_by_role("link", name="经营总览")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(trigger).to_be_focused()
+    trigger.click()
+    expect(dialog.get_by_role("link", name="检索", exact=True)).to_be_in_viewport(ratio=0.95)
+    page.screenshot(path=output / "menu-390.png", animations="disabled")
+    close.click()
+    expect(dialog).to_be_hidden()
+    trigger.click()
+    page.mouse.click(380, 300)
+    expect(dialog).to_be_hidden()
+    trigger.click()
+    dialog.get_by_role("link", name="商家", exact=True).click()
+    expect(dialog).to_be_hidden()
+    expect(page.get_by_role("heading", name="商家目录", exact=True)).to_be_visible()
+    expect(page.get_by_label("当前商家", exact=True).first).to_have_value(mid)
+    trigger.click()
+    dialog.get_by_role("link", name="检索", exact=True).click()
+    expect(dialog).to_be_hidden()
+    expect(page.get_by_role("heading", name="知识检索", exact=True)).to_be_visible()
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    for width in (320, 768):
+        page.set_viewport_size({"width": width, "height": 760})
+        check_layout(page, mobile=True)
+    trigger.click()
+    page.set_viewport_size({"width": 1280, "height": 920})
+    expect(dialog).to_be_hidden()
+    expect(page.get_by_role("button", name="收起导航")).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    check_layout(page, mobile=True)
+
+
+def check_replays(page, url, output, width):
+    from playwright.sync_api import expect
+
+    page.goto(f"{url}/evaluation")
+    page.get_by_role("button", name="公开资料复测", exact=True).click()
+    picker = page.get_by_label("选择案例", exact=True)
+    expect(picker).to_have_value("qing-dumplings")
+    for industry, case, edit in [
+        ("餐饮", "qing-dumplings", True), ("餐饮", "seafood-branches", False),
+        ("无线鼠标", "arc-touch-bt", True), ("无线鼠标", "magic-mouse-gen1", True),
+        ("无线鼠标", "m185", False),
+    ]:
+        page.get_by_role("button", name=industry, exact=True).click()
+        picker.select_option(case)
+        expect(page.get_by_label("BM25 对照结果")).to_have_count(0)
+        page.get_by_role("button", name="运行前后复测").click()
+        expect(page.get_by_label("候选副本排名")).to_be_visible()
+        undo = page.get_by_role("button", name="撤销副本并复测")
+        if edit:
+            undo.click()
+            expect(page.get_by_label("撤销后排名")).to_be_visible()
+            expect(page.get_by_text("已切回原版", exact=False)).to_be_visible()
+        else:
+            expect(undo).to_have_count(0)
+        assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        if case in ("arc-touch-bt", "seafood-branches"):
+            page.locator("main").evaluate("el => { el.scrollTop = 0 }")
+            page.screenshot(path=output / f"{case}-{width}.png", animations="disabled")
+
+
+def check_review(page, output, width):
+    import json
+    from playwright.sync_api import expect
+
+    button = lambda name: page.get_by_role("button", name=name, exact=True)
+    button("副本审核").click()
+    button("青铃小馆 · 周末儿童餐椅").click()
+    expect(button("通过并复测副本")).to_be_disabled()
+    page.get_by_label("复核人代号").fill("demo-test")
+    button("通过并复测副本").click()
+    report = page.get_by_label("审核结果", exact=True)
+    expect(report).to_contain_text("已在副本补充原句")
+    button("撤销并核对原文").click()
+    expect(report).to_contain_text("已撤销，原文校验通过")
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.screenshot(path=output / f"copy-review-{width}.png", full_page=True, animations="disabled")
+    with page.expect_download() as event:
+        button("保存含原文的复核记录").click()
+    downloaded = json.loads(event.value.path().read_text(encoding="utf-8"))
+    accepted, undone = downloaded["records"]
+    assert accepted["before"] == undone["restored"] and accepted["review"]["status"] == "synthetic_accept"
+    assert "acceptance_receipt" not in accepted and undone["review"]["status"] == "synthetic_undone"
+    button("云芽面屋 · 素食套餐").click()
+    expect(page.get_by_text("检索未返回该事实。", exact=False)).to_be_visible()
+    expect(button("通过并复测副本")).to_have_count(0)
+    button("豆灯粥铺 · 预约取餐").click()
+    expect(page.get_by_text("原文已有依据，保留原文。")).to_be_visible()
+    page.get_by_text("导入获准副本", exact=True).click()
+    page.get_by_label("导入副本文件").set_input_files({
+        "name": "sample.json", "mimeType": "application/json",
+        "buffer": json.dumps(downloaded["material"], ensure_ascii=False).encode("utf-8")})
+    button("确认材料可用并预览").click()
+    page.get_by_label("复核人代号").fill("demo-test")
+    button("驳回并保留原文").click()
+    expect(report).to_contain_text("已驳回，保留原文")
+
+
+def check_monitor(page, url):
+    from playwright.sync_api import expect
+
+    page.goto(f"{url}/evaluation?merchant_id={CHART_FIXTURE_ID}")
+    expect(page.get_by_text("主动推荐 33.3%", exact=False)).to_be_visible()
+    page.get_by_role("button", name="指标说明", exact=True).click()
+    expect(page.get_by_text("有效 6 条 · 失败或取消 3 条 · 未完成 0 条 · 离线有效 3 条")).to_be_visible()
+    expect(page.get_by_role("row").filter(has_text="正向推荐")).to_contain_text("4 / 6")
+    for label in ("提及推荐趋势", "曝光漏斗", "成功失败取消", "引用域名"):
+        expect(page.get_by_role("img", name=label).locator("canvas").first).to_be_attached()
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+
+
+def seed_demo(api) -> str:
+    import httpx
+
+    for _ in range(60):
+        try:
+            if api.get("/api/health").json() == {"status": "ok"}:
+                break
+        except httpx.TransportError:
+            pass
+        time.sleep(0.4)
+    else:
+        raise RuntimeError("API did not become ready")
+    mid = api.post("/api/merchants", json={
+        "name": "青杏茶社（演示）", "site": "https://cafe.example/", "industry": "餐饮",
+        "city": "大连", "competitors": [],
+    }).raise_for_status().json()["id"]
+    fact = "周末营业时间为上午 10:00 至晚上 20:30。"
+    iid = api.post("/api/knowledge/items", json={
+        "merchant_id": mid, "kind": "hours", "content": fact, "evidence": "虚构餐饮样例，仅用于界面测试。",
+    }).raise_for_status().json()["id"]
+    api.put(f"/api/knowledge/items/{iid}", json={"review_status": "confirmed"}).raise_for_status()
+    graph = api.get("/api/knowledge/graph", params={"merchant_id": mid}).raise_for_status().json()
+    assert graph["item_total"] == 1
+    return mid
+
+
+def smoke(url: str, output: Path, channel: str | None) -> None:
+    import httpx
+    from playwright.sync_api import expect, sync_playwright
+
+    with httpx.Client(base_url=url, trust_env=False, timeout=4) as api:
+        mid = seed_demo(api)
+        errors = []
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(headless=True, channel=channel)
+            for width, height in [(1440, 920), (390, 844)]:
+                page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url + "/") else route.abort())
+                page.goto(f"{url}/retrieval?merchant_id={mid}")
+                page.set_default_timeout(7000)
+                page.get_by_role("dialog").get_by_role("button", name="跳过").click()
+                expect(page.get_by_role("heading", name="知识检索", exact=True)).to_be_visible()
+                expect(page.get_by_label("当前商家", exact=True)).to_have_value(mid)
+                check_layout(page, mobile=width == 390)
+                page.screenshot(path=output / f"search-{width}.png", animations="disabled")
+                page.get_by_label("检索问题", exact=True).fill("周末几点打烊？")
+                page.get_by_role("checkbox", name="只看已确认").check()
+                page.get_by_role("button", name="检索", exact=True).click()
+                expect(page.get_by_label("检索路径")).to_contain_text("知识图谱")
+                page.get_by_role("button").filter(has_text="20:30").first.click()
+                expect(page.get_by_text("虚构餐饮样例，仅用于界面测试。", exact=True)).to_be_visible()
+                page.screenshot(path=output / f"retrieval-{width}.png", full_page=True, animations="disabled")
+                check_layout(page, mobile=width == 390)
+                if width == 390:
+                    check_navigation(page, output, mid)
+                else:
+                    expect(page.get_by_role("button", name="打开主菜单")).to_have_count(0)
+                    page.get_by_role("button", name="收起导航").click()
+                    page.get_by_role("button", name="展开导航").click()
+                check_replays(page, url, output, width)
+                check_review(page, output, width)
+                check_monitor(page, url)
+                page.close()
+            browser.close()
+        assert not errors, errors
+        history = api.get("/api/retrieval/history", params={"merchant_id": mid}).raise_for_status().json()
+        assert len(history) == 2 and all(r["mode"] == "adaptive" and r["result_count"] == 1 for r in history)
+    print("PASS: synthetic merchant, evidence, review, graph, adaptive search, history, "
+          "desktop, mobile drawer, keyboard, page navigation, responsive widths, 5 public summary replays, "
+          "copy review, rollback, export, internal fault, no-op, import, rejection, synthetic metrics, charts")
+
+
+@contextmanager
+def local_site(*, chart_fixture=False):
+    if not (DIST / "index.html").is_file():
+        raise SystemExit("Run npm --prefix apps/web run build first")
+    with cluster() as env:
+        subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=API, env=env, check=True)
+        port = free_port()
+        server = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--serve", str(port),
+                                   *(["--chart-fixture"] if chart_fixture else [])],
+                                  cwd=API, env=env)
+        try:
+            yield f"http://127.0.0.1:{port}", server
+        finally:
+            if server.poll() is None:
+                server.terminate()
+            server.wait(timeout=10)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--chart-fixture", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--channel", default="msedge" if os.name == "nt" else None)
+    parser.add_argument("--output", type=Path, default=ROOT / ".local/goal/smoke")
+    args = parser.parse_args()
+    if args.serve:
+        return serve(args.serve, args.chart_fixture)
+    args.output.mkdir(exist_ok=True, parents=True)
+    with local_site(chart_fixture=True) as (url, _):
+        smoke(url, args.output, args.channel)
+
+
+if __name__ == "__main__":
+    main()

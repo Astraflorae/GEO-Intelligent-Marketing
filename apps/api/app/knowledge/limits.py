@@ -17,7 +17,7 @@ KINDS: tuple[tuple[str, str], ...] = (
     ("faq", "常见问题"),
 )
 
-CONFLICT_KINDS = {"brand_name", "introduction", "industry", "history", "hours", "address"}
+CONFLICT_KINDS = {"brand_name", "introduction", "industry", "history", "hours", "address", "contact"}
 KIND_KEYS = {key for key, _title in KINDS}
 REVIEW_STATES = {"pending", "confirmed", "rejected", "needs_review"}
 SOURCE_CLASSES = {"official_site", "same_brand_host", "manual", "off_site", "unknown"}

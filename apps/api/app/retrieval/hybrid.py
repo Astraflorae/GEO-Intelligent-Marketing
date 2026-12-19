@@ -16,11 +16,12 @@ from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, R
 from app.retrieval.diagnostics import ChannelStats
 from app.retrieval.embedder import embed_query, embedding_status
 from app.retrieval.evidence_builder import EvidenceHit, build
-from app.retrieval.query_processor import process_query
+from app.retrieval.query_processor import merchant_mentions, process_query
 from app.retrieval.ranker import rank
 from app.retrieval.retriever import retrieve
 from app.retrieval.adapt import classify_intent, fetch_limit, shape_hits
-from app.retrieval.service import RetrievalOutcome
+from app.retrieval.routing import Route, choose_route, graph_lookup, phrase_evidence
+from app.retrieval.service import RetrievalOutcome, search
 
 VECTOR_FLOOR = 0.60
 INTENT_TOKENS = {"畅销商品", "热销商品", "爆款商品", "都卖"}
@@ -55,7 +56,8 @@ def search_for_answer(
     started = time.perf_counter()
     intent, requested = classify_intent(question)
     fetch = fetch_limit(intent, requested, baseline=baseline) if limit is None else limit
-    outcome = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, fetch)
+    retrieve_method = retrieve_hybrid if baseline else retrieve_adaptive
+    outcome = retrieve_method(db, question, merchant_id, kind, confirmed_only, fetch)
     hits = _focus_hits(outcome.hits, outcome.processed)
     shaped_at = time.perf_counter()
     hits = shape_hits(hits, intent, requested, baseline=baseline)
@@ -84,6 +86,95 @@ def search_for_answer(
     return outcome
 
 
+def retrieve_adaptive(
+    db: Session, question: str, merchant_id: str = "", kind: str = "",
+    confirmed_only: bool = False, limit: int = 8, *, use_graph: bool = True,
+) -> RetrievalOutcome:
+    started = time.perf_counter()
+    names = [] if merchant_id else list(db.scalars(select(Merchant.name)).all())
+    if not merchant_id:
+        mentions = merchant_mentions(question.casefold(), names)
+        if len(mentions) > 1:
+            if len(mentions) > 6:
+                return RetrievalOutcome(process_query(question, names), [], "一次最多比较六家商家，请缩小范围。")
+            pairs = db.execute(select(Merchant.id, Merchant.name).where(Merchant.name.in_(mentions))).all()
+            if len(pairs) != len(mentions):
+                return RetrievalOutcome(process_query(question, names), [], "商家名称存在歧义，请先指定一家商家。")
+            by_name = {name: mid for mid, name in pairs}
+            scoped_question = question
+            for label in sorted(mentions, key=len, reverse=True):
+                scoped_question = scoped_question.replace(label, " ")
+            outcomes = [
+                retrieve_adaptive(db, scoped_question.strip() or question, by_name[name], kind, confirmed_only,
+                                  limit, use_graph=use_graph) for name in mentions
+            ]
+            hits = [o.hits[i] for i in range(limit) for o in outcomes if i < len(o.hits)][:limit]
+            for index, hit in enumerate(hits, 1):
+                hit.rank = index
+            missing = [name for name in mentions if not any(h.merchant_id == by_name[name] for h in hits)]
+            message = "已按商家分别检索。" + ("未展示证据的商家有 " + "、".join(missing) if missing else "")
+            paths = [o.diagnostics["route"] for o in outcomes]
+            return RetrievalOutcome(process_query(question, []), hits, message, {
+                "route": {"channel": "comparison", "reason": "逐家限定证据范围，同一排名的结果交替显示。",
+                          "attempts": list(dict.fromkeys(p["channel"] for p in paths)),
+                          "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)},
+                "merchants": dict(zip(mentions, paths, strict=True)),
+            })
+    processed = process_query(question, names)
+    route = choose_route(question, kind, confirmed_only, bool(merchant_id or processed.merchant_hint))
+    channel = route.channel
+    reason = route.reason
+    if not use_graph and channel in {"graph", "combined"}:
+        channel = "keyword" if confirmed_only or kind else "hybrid"
+        reason = "已关闭图谱查询，使用基础检索。"
+    attempts = ["graph", "keyword"] if channel == "combined" else [channel]
+    if channel in {"graph", "combined"}:
+        result = graph_lookup(db, processed, merchant_id, route, confirmed_only, limit)
+        if not result.hits and not route.conflicts_only:
+            # A missing safe fact and conflicting sources are different outcomes.
+            # Consult the same merchant and relation, never unrelated web text.
+            conflict_route = Route("graph", "仅有冲突证据，需核对来源。", route.relations, True)
+            conflict = graph_lookup(db, processed, merchant_id, conflict_route, confirmed_only, limit)
+            if conflict.hits:
+                result = conflict
+                reason = conflict_route.reason
+        if channel == "combined":
+            extra = phrase_evidence(db, processed, merchant_id, confirmed_only, limit, route.relations)
+            facts = result.hits
+            result.hits = (facts[:1] + extra[:1] + facts[1:] + extra[1:])[:limit]
+            for index, hit in enumerate(result.hits, 1):
+                hit.rank = index
+            result.diagnostics["structured_after_filter"] = len(result.hits)
+            if not facts or not extra:
+                result.message = "仅查到部分条件的证据，请核实其余要求。" if result.hits else "尚未找到符合这些条件的证据。"
+    elif channel == "keyword":
+        result = search(db, question, merchant_id, kind, confirmed_only, limit, record=False)
+    elif channel == "vector":
+        result = retrieve_vectors(db, question, merchant_id, limit)
+    else:
+        result = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, limit)
+    if not result.hits and channel in {"keyword", "vector"} and not (kind or confirmed_only or route.conflicts_only):
+        channel = "hybrid"
+        attempts.append(channel)
+        reason += " 首选通道未命中，已尝试混合检索。"
+        result = retrieve_hybrid(db, question, merchant_id, kind, confirmed_only, limit)
+    if not result.hits and channel == "hybrid" and not kind and not route.conflicts_only:
+        partial = phrase_evidence(db, processed, merchant_id, confirmed_only, limit)
+        if partial:
+            result.hits = partial
+            result.message = "以下条目只匹配部分词组，请核对是否满足全部条件。"
+            result.diagnostics["structured_after_filter"] = len(partial)
+            attempts.append("keyword")
+            channel = "keyword"
+            reason += " 已按短词组补充查找。"
+    result.diagnostics = {
+        **(result.diagnostics or {}),
+        "route": {"channel": channel, "reason": reason, "attempts": attempts,
+                  "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)},
+    }
+    return result
+
+
 def retrieve_hybrid(
     db: Session,
     question: str,
@@ -103,7 +194,7 @@ def retrieve_hybrid(
     structured_all = build(rank(processed, candidates, scoped=bool(merchants)), limit)
     db_ms = int((time.perf_counter() - db_at) * 1000)
     stats = ChannelStats(structured_candidates=len(candidates), embed_status=embedding_status(), stages={"intent_ms": intent_ms, "db_ms": db_ms})
-    if confirmed_only:
+    if confirmed_only or kind:
         stats.structured_after_filter = len(structured_all)
         message = _empty_message(has_corpus) if not structured_all else "这些结果来自知识库中的已有条目，不是生成的回答。"
         return RetrievalOutcome(processed, structured_all, message, stats.as_dict())

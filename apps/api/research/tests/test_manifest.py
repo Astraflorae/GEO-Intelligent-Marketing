@@ -1,6 +1,7 @@
 """Synthetic unit tests for the standalone research manifest helpers."""
 
 import importlib.util
+import json
 import subprocess
 import tempfile
 import unittest
@@ -52,10 +53,14 @@ class ManifestTests(unittest.TestCase):
         self.assertFalse(manifest.validate_manifest(first, tables, config, "b" * 40))
 
     def test_holdout_question_bank_only_when_sealed(self):
-        sealed = manifest.build_manifest({}, {}, "c" * 40, "now", holdout_seal={"sha256": "a" * 64})
+        seal = {"sha256": "a" * 64, "reviewer_id": "SYNTHETIC_ONLY", "count": 30, "status": "sealed"}
+        sealed = manifest.build_manifest({}, {}, "c" * 40, "now", holdout_seal=seal)
         self.assertTrue(sealed["holdout_sealed"])
-        self.assertEqual(sealed["question_bank"], {"sha256": "a" * 64})
-        self.assertTrue(manifest.validate_manifest(sealed))
+        self.assertEqual(sealed["question_bank"], seal)
+        self.assertEqual(sealed["counts"]["holdout"], 30)
+        self.assertTrue(manifest.validate_manifest(sealed, {}, {}))
+        for field, bad in (("status", "draft"), ("count", 29), ("reviewer_id", " "), ("sha256", "x" * 64)):
+            self.assertFalse(manifest.validate_manifest({**sealed, "question_bank": {**seal, field: bad}}))
 
     def test_candidate_counts_and_zero_formal_corpus(self):
         tables = {"documents": [{"role": "candidate", "fetch_status": "success", "content_status": "metadata_only", "rights": {"research_use": "pending"}}], "queries_dev": [{"question_id": "fixture-q"}]}
@@ -72,6 +77,25 @@ class ManifestTests(unittest.TestCase):
         config = {"generation_enabled": True}
         saved = manifest.build_manifest({}, config, "a" * 40, "2026-12-15")
         self.assertFalse(manifest.validate_manifest(saved, {}, config))
+
+    def test_preparing_method_and_safety_match_config(self):
+        path = MODULE_PATH.parents[4] / "research/configs/wireless_mouse_v1.json"
+        config = json.loads(path.read_text(encoding="utf-8-sig"))
+        saved = manifest.build_manifest({}, config, "b" * 40, "2026-12-19")
+        self.assertTrue(manifest.validate_manifest(saved, {}, config))
+        self.assertIs(saved["safety"]["network_allowed"], False)
+        self.assertIsNone(saved["safety"]["model"])
+        self.assertEqual(saved["method"]["retrieval"]["method"], "BM25")
+        for key, value in (("network_allowed", True), ("budget_cny", 1), ("model", "fixture"),
+                           ("repeat_count", True), ("planned_answer_count", 91),
+                           ("arms", {"A": "original"}), ("retrieval", {"method": "fixture"})):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                manifest.preparation_metadata({**config, key: value})
+        with self.assertRaises(ValueError):
+            manifest.preparation_metadata({k: v for k, v in config.items() if k != "network_allowed"})
+        for key, value in (("safety", {**saved["safety"], "network_allowed": True}),
+                           ("method", {}), ("dataset_version", "tampered"), ("worktree", None)):
+            self.assertFalse(manifest.validate_manifest({**saved, key: value}, {}, config))
 
     def test_secret_env_variants_excluded(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -4,7 +4,7 @@
 
 | 变量 | 用途 |
 | --- | --- |
-| `DATABASE_URL` | Postgres。自动化测试默认独立库 `geo`，不要指向操作员 `.local/pgdata` 现网监测库 |
+| `DATABASE_URL` | Postgres。后端回归请使用 [isolated_check.py](../apps/api/scripts/isolated_check.py) 的一次性实例。直接运行 pytest 可能加载业务库，存在写入和清表风险 |
 | `API_BASE_URL` / `API_KEY` / `MODEL_NAME` | V6 问答与 V7 离线 DeepSeek 对照。不是联网搜索 |
 | `DASHSCOPE_API_KEY` 及 `DASHSCOPE_*` | V7.1 通义 DashScope 原生联网。与 DeepSeek 密钥分离。空则不得入队联网任务 |
 | `ARK_API_KEY` 及 `ARK_*` | V7.2 火山方舟豆包 Responses + 官方 web_search。与 DeepSeek / DashScope 分离。空则不得入队联网任务。须开通模型与「豆包搜索 Custom 版」 |

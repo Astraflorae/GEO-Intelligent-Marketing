@@ -33,7 +33,7 @@ from app.models import (
 from app.monitor.evals import summarize_eval_kinds
 from app.monitor.history_links import annotate_run_dicts, effective_question_ids
 from app.monitor.metrics import paired_compare, summarize
-from app.retrieval.hybrid import retrieve_hybrid
+from app.retrieval.hybrid import retrieve_adaptive, retrieve_hybrid
 
 TOOL_NAMES = (
     "get_merchant",
@@ -277,19 +277,28 @@ def search_knowledge(
     question: str,
     tracer: Tracer | None = None,
     layer: str = "fused",
+    *,
+    adaptive: bool = True,
 ) -> dict[str, Any]:
     started = perf_counter()
-    outcome = retrieve_hybrid(db, question, merchant_id=merchant_id, limit=8)
+    # A graph-only fact cannot stand in for inspection of the original passages.
+    routed = adaptive and layer != "site"
+    retrieve = retrieve_adaptive if routed else retrieve_hybrid
+    outcome = retrieve(db, question, merchant_id=merchant_id, limit=8)
     hits = []
     ids: list[str] = []
-    diagnostics = outcome.diagnostics or {}
+    diagnostics = dict(outcome.diagnostics or {})
+    if not routed:
+        diagnostics["route"] = {
+            "channel": "hybrid", "attempts": ["hybrid"],
+            "reason": "核查网页正文，保留原始段落。" if layer == "site" else "对照实验使用固定混合检索。",
+            "elapsed_ms": round((perf_counter() - started) * 1000, 2),
+        }
     for hit in outcome.hits:
         hit_layer = "kb" if hit.source_kind == "item" else "site"
         if layer == "site" and hit_layer != "site":
             continue
         if layer == "kb" and hit.source_kind != "item":
-            continue
-        if layer == "site" and hit.source_kind == "item" and hit.source_class not in {"official_site", "same_brand_host"}:
             continue
         eid = None
         if tracer:
@@ -314,6 +323,9 @@ def search_knowledge(
                 "content": (hit.snippet or hit.content)[:240],
                 "source_url": hit.source_url,
                 "source_class": hit.source_class,
+                "review_status": hit.review_status,
+                "trust_status": hit.trust_status,
+                "freshness_status": hit.freshness_status,
                 "evidence_id": eid,
             }
         )
@@ -329,7 +341,10 @@ def search_knowledge(
         ids,
     )
     if tracer:
-        tracer.tool("search_knowledge", {"merchant_id": merchant_id, "layer": layer, "question": question[:80]}, out, started)
+        step = tracer.tool("search_knowledge", {"merchant_id": merchant_id, "layer": layer, "question": question[:80]}, out, started)
+        step["route"] = diagnostics.get("route")
+        step["external_calls"] = 0
+        step["external_cost_cny"] = 0
     return out
 
 
@@ -394,6 +409,11 @@ def _run_row(run: MonitorRun) -> dict[str, Any]:
         "include_brand_name": include_brand,
         "question_id": run.question_id,
         "prompt_text": run.prompt_text,
+        "model": run.model,
+        "answer": run.answer,
+        "latency_ms": run.latency_ms,
+        "cost_cny": run.cost_cny,
+        "search_call_count": run.search_call_count,
         "platform": run.platform,
         "kind": run.kind,
         "web_search": run.web_search,
@@ -539,19 +559,13 @@ def paired_compare_tool(db: Session, merchant_id: str, tracer: Tracer | None = N
     started = perf_counter()
     runs = _monitor_rows(db, merchant_id, batch_id)
     official = effective_question_ids(db, runs)
-    buckets: dict[tuple, list] = defaultdict(list)
+    rows = []
     for run in runs:
         qid = official.get(run.id)
-        if run.web_search and qid and run.status == "succeeded":
-            buckets[(run.batch_id, qid, run.prompt_text)].append(_run_row(run))
-    pairs = []
-    for (batch, _, _), group in buckets.items():
-        if len({r["platform"] for r in group}) != len(group):
-            continue
-        pairs.extend({**pair, "batch_id": batch} for pair in paired_compare(group)["pairs"])
-    payload = paired_compare([row for group in buckets.values() for row in group])
-    payload.update(pairs=pairs, paired_n=len(pairs), empty=not pairs)
-    payload["note"] = "仅比较同批次、同题目编号、同题文且两侧成功的联网样本。未关联题目不配对。"
+        if run.web_search and qid:
+            rows.append({**_run_row(run), "official_question_id": qid, "question_id": qid})
+    payload = paired_compare(rows)
+    payload["note"] += "未关联题目不配对。"
     out = _ok(payload)
     if tracer:
         tracer.tool("paired_compare", {"merchant_id": merchant_id}, out, started)

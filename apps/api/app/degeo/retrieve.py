@@ -1,4 +1,4 @@
-"""Bounded gap-guided retrieve. Max two extra hybrid calls from gap slots."""
+"""Bounded gap-guided retrieval, retaining the original method for retries."""
 
 from __future__ import annotations
 
@@ -38,6 +38,8 @@ def gap_guided(
     tracer: Tracer,
     budget: int = MAX_GAP_RETRIEVE,
     supporting_ids: set[str] | None = None,
+    *,
+    adaptive: bool = True,
 ) -> tuple[dict[str, Any], int, float]:
     used = 0
     best = {"hits": [], "evidence_ids": []}
@@ -48,7 +50,7 @@ def gap_guided(
         if used >= budget:
             break
         query = gap_query(question, gap)
-        result = search_knowledge(db, merchant_id, query, tracer, layer="fused")
+        result = search_knowledge(db, merchant_id, query, tracer, layer="fused", adaptive=adaptive)
         used += 1
         current = retrieve_score(question, result)
         supported = any(h.get("layer") == "kb" and h.get("id") in (supporting_ids or set())

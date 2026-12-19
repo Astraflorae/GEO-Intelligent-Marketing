@@ -59,6 +59,26 @@ def test_align_rejects_unverifiable_scoring() -> None:
     assert any("无法核对统计口径" in item for item in reasons)
 
 
+def test_alignment_checks_each_question_platform_and_repeat_count():
+    a = _row()
+    b = _row(platform="ark-bot", model="doubao", question_id="q2", prompt_text="茶饮分店")
+    swapped = [dict(a, platform=b["platform"], model=b["model"], batch_id="b2"),
+               dict(b, platform=a["platform"], model=a["model"], batch_id="b2")]
+    assert not align([a, b], swapped)[0]
+    assert not report([a, b, *swapped], merchant_scoped=True)["comparable"]
+    assert not align([a, b], [a, b, b])[0]
+    assert align([a, a, b], [b, a, a])[0]
+    assert not align([dict(a, model="")], [dict(a, model="")])[0]
+    assert not align([a], [dict(a, model_version="changed")])[0]
+
+
+def test_day_grouping_matches_chart_completion_date():
+    rows = [dict(_row(batch_id=f"b{i}", created_at=f"2026-12-0{i}T23:30:00"),
+                 finished_at="2026-12-04T00:01:00") for i in (1, 2, 3)]
+    assert not chart_payload(rows)["draw_trend"]
+    assert len(chart_payload(rows)["trends"]) == 1
+
+
 def test_same_scope_two_batches_comparable_without_delta() -> None:
     left = [_row(batch_id="b1", created_at="2026-12-01T04:00:00+00:00")]
     right = [_row(batch_id="b2", created_at="2026-12-08T04:00:00+00:00")]

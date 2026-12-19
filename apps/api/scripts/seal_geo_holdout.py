@@ -1,8 +1,11 @@
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 
-from validate_geo_dataset import load_module
+SPEC = importlib.util.spec_from_file_location("validate_geo_dataset", Path(__file__).with_name("validate_geo_dataset.py"))
+VALIDATOR = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(VALIDATOR)
 
 
 def main():
@@ -14,11 +17,14 @@ def main():
     args = parser.parse_args()
     if args.seal_output.exists():
         raise ValueError("seal output already exists")
-    dataset = load_module("dataset")
+    dataset = VALIDATOR.load_module("dataset")
+    manifest = VALIDATOR.load_module("manifest")
     tables = dataset.load_dataset(args.dataset)
-    questions = [json.loads(line) for line in args.input.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    questions = VALIDATOR.read_questions(args.input)
     seal = dataset.seal_holdout(questions, tables, args.reviewer_id)
-    args.seal_output.write_text(json.dumps(seal, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    seal["dataset_hash"] = manifest.dataset_hash(tables)
+    seal["records_hash"] = manifest.canonical_hash(tables)
+    VALIDATOR.write_new(args.seal_output, seal)
     print(json.dumps({"status": seal["status"], "count": seal["count"], "sha256": seal["sha256"]}))
 
 

@@ -1,6 +1,10 @@
 # Progress
 
-## V8.0 DE-GEO（实现中，待用户验收合入）
+## 大创研发阶段（2026-12-19）
+
+已核对 GitHub PR #10 并从 `ed5d02c` 创建 `codex/geo-delivery`。下方保留历史各阶段的原始说明。当前进度以[验收记录](acceptance.md)为准。重点为跨行业小案例、图谱与检索对照、可撤销副本和监测评分复核。正式留出实验和平台效果仍未完成。
+
+## V8.0 DE-GEO（原分支开发记录）
 
 - 分支 `feature/v8.0`。独立 Diagnose-then-Repair + 双层证据 + S2G 规则门控。不复制 AgentGEO_Code。
 - `/optimize` 默认商家 GEO Agent（批次自动分析、摘录、A/B/C 任务）；研究模式保留 traces。不自动改站。

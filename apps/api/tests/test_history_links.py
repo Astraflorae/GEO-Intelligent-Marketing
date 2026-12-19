@@ -17,7 +17,6 @@ from app.monitor.history_links import effective_question_ids
 from app.monitor.questions import generate_questions
 
 client = TestClient(app)
-EXPORT = Path("/cursor/stores/bc-fd847f27-fa9c-4b73-b4ef-ea138d2c487e/uploads/gongniu-v8-report.json")
 
 
 def setup_module() -> None:
@@ -228,8 +227,8 @@ def test_conflict_and_unmatched_columns() -> None:
     assert body["counts"]["eligible_n"] == 0
 
 
-def test_gongniu_export_readonly_no_backfill() -> None:
-    payload = json.loads(EXPORT.read_text())
+def test_gongniu_export_readonly_no_backfill(gongniu_export: dict) -> None:
+    payload = gongniu_export
     db = SessionLocal()
     try:
         before = db.scalar(select(func.count()).select_from(MonitorHistoryLink)) or 0
@@ -261,8 +260,19 @@ def test_gongniu_export_readonly_no_backfill() -> None:
         db.close()
 
 
-def test_gongniu_export_generate_drafts_not_hardcoded_twelve() -> None:
-    payload = json.loads(EXPORT.read_text())
+def test_export_same_batch_match_has_no_local_confirmation_authority() -> None:
+    runs = [
+        {"id": "1", "batch_id": "b", "prompt_text": "周末营业到几点？", "question_id": "q"},
+        {"id": "2", "batch_id": "b", "prompt_text": "周末营业到几点？"},
+    ]
+    body = client.post("/api/history/inspect-export", json={"export": {"runs": runs}}).json()
+    assert body["counts"]["same_text_n"] == 1
+    assert body["counts"]["eligible_n"] == 0
+    assert not body["same_text"][0]["eligible_to_confirm"]
+
+
+def test_gongniu_export_generate_drafts_not_hardcoded_twelve(gongniu_export: dict, tmp_path: Path) -> None:
+    payload = gongniu_export
     materials = materials_from_export(payload)
     assert materials.review == "export_unreviewed"
     assert any("不得写入本地库" in note or "不是本机" in note for note in materials.notes)
@@ -299,7 +309,7 @@ def test_gongniu_export_generate_drafts_not_hardcoded_twelve() -> None:
     blob = " ".join(str(row["text"]) for row in drafts)
     assert "GN-9330" not in blob
     assert any(token in blob for token in materials.product_classes)
-    labeled = Path("/tmp/gongniu-export-drafts.json")
+    labeled = tmp_path / "gongniu-export-drafts.json"
     labeled.write_text(
         json.dumps(
             {

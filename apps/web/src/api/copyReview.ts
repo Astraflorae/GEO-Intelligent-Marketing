@@ -1,0 +1,46 @@
+import { apiRequest } from "./http";
+
+export type Material = {
+  page: { document_id: string; text: string; source_url: string };
+  case: {
+    merchant_id: string; product_id: string; as_of: string;
+    atom: { condition: string; attribute: string };
+    evidence?: { source_url: string; evidence_span: { quote: string }; source_text: string; valid_from: string; valid_until: string };
+  };
+  question: string;
+};
+export type Preview = {
+  preview_id: string;
+  proposal: {
+    synthetic: boolean;
+    action: "edit" | "internal_fix" | "collect" | "noop" | "abstain";
+    reason: string;
+    patch: null | { before: string; after: string; evidence_span: { quote: string }; source_url: string };
+  };
+};
+type Observation = {
+  text: string; hash: string; matches: string[]; terms: string[]; exact_quote: boolean;
+};
+export type Decision = Preview & {
+  operation: "accept" | "reject" | "undo";
+  acceptance_receipt: string | null;
+  before: Observation;
+  after: Observation;
+  restored: Observation | null;
+};
+
+const root = "/api/research/review";
+export const getSamples = (signal: AbortSignal) =>
+  apiRequest<Material[]>(root + "/samples", { signal }, "无法读取练习材料。");
+
+export const inspect = (material: Material) => apiRequest<Preview>(root + "/preview", {
+  method: "POST", body: JSON.stringify(material),
+}, "副本预览失败。");
+
+export const decide = (material: Material, preview: Preview, reviewer: string,
+  action: Decision["operation"], accepted?: Decision) => apiRequest<Decision>(root + "/decide", {
+  method: "POST",
+  body: JSON.stringify({ material, preview_id: preview.preview_id, reviewer, action,
+    candidate_hash: accepted?.after.hash, candidate_text: accepted?.after.text,
+    acceptance_receipt: accepted?.acceptance_receipt }),
+}, "复核未完成。");

@@ -1,0 +1,218 @@
+"""Synthetic T03 → T07 → T08 checks. The fixture reviewers are not people."""
+
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[4]
+DATA = ROOT / "research/fixtures/attribution"
+sys.path.insert(0, str(ROOT / "apps/api"))
+from app.research import attribution as attr, evaluation as ev
+from app.research.evaluation_io import read_json, read_jsonl
+from scripts.attribute_geo import demo_probe
+
+
+class AttributionTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = read_json(DATA / "plan.json")
+        probe = demo_probe()
+        self.audit = probe.audit
+        self.contexts = probe.contexts
+        self.answers = read_jsonl(DATA / "answers.jsonl")
+        self.reviews = read_jsonl(DATA / "reviews.jsonl")
+        self.repairs = read_jsonl(DATA / "repairs.jsonl")
+        self.pids = {r["arm"]: r["probe_id"] for r in self.audit}
+
+    def item(self, rows, arm):
+        return next(row for row in rows if row["probe_id"] == self.pids[arm])
+
+    def labels(self, arm):
+        return self.item(self.reviews, arm)["reviews"][0]["labels"]
+
+    def tasks(self):
+        return attr.build_review_tasks(self.plan, self.audit, self.contexts, self.answers)
+
+    def evaluate(self):
+        return attr.adjudicate(self.plan, self.audit, self.contexts, self.answers, self.reviews)
+
+    def test_integrated_blind_trial(self):
+        tasks = self.tasks()
+        self.assertEqual(len(tasks), 3)
+        for row in tasks:
+            self.assertEqual(set(row), {"probe_id", "question", "answer", "sources", "markers",
+                                        "task_hash", "synthetic", "version"})
+            review = next(item for item in self.reviews if item["probe_id"] == row["probe_id"])
+            self.assertEqual(row["task_hash"], review["task_hash"])
+            self.assertTrue(all(set(s) == {"citation_id", "text"} for s in row["sources"]))
+        result = self.evaluate()
+        self.assertEqual(result["summary"]["disagreements"], 1)
+        self.assertEqual(result["summary"]["exact_span_f1"], 1)
+        agreement = result["summary"]["agreement_by_pair"][0]["metrics"]
+        self.assertIsNone(agreement["mentioned"]["kappa"])  # constant labels
+        self.assertEqual(agreement["recommended"]["kappa"], 1)
+        self.assertEqual(agreement["support"], {"n": 2, "unknown_n": 1, "agreement": 0.5, "kappa": 0.5})
+        arms = ev.evaluate(self.plan, result["results"], self.repairs)["groups"][0]["arms"]
+        self.assertEqual([arms[k]["metrics"]["target_citation"]["numerator"] for k in "ABD"], [0, 1, 1])
+        self.assertEqual([arms[k]["metrics"][ev.PRIMARY]["numerator"] for k in "ABD"], [0, 0, 1])
+        self.assertEqual(arms["A"]["unmapped_citations"], 1)
+        self.assertEqual(arms["A"]["metrics"]["fact_adoption"]["estimate"], 1)
+        self.assertEqual(arms["B"]["metrics"]["fact_accuracy"]["estimate"], 0)
+        self.assertIsNone(arms["D"]["metrics"]["recommendation"]["estimate"])
+
+    def test_span_replay_and_preserved_initial_labels(self):
+        evidence = self.evaluate()["evidence"]
+        a, b, d = [self.item(evidence, k) for k in "ABD"]
+        self.assertFalse(a["claims"][0]["links"][0]["mapped"])
+        self.assertEqual(b["review"]["reviews"][1]["labels"]["claims"][0]["citations"][0]["support"], "partial")
+        self.assertEqual(b["claims"][0]["links"][0]["support"], "contradicted")
+        link = d["claims"][0]["links"][0]
+        self.assertEqual(link["document_id"], "jia-family")
+        self.assertEqual(link["source_url"], "https://jia.test/jia-family")
+        self.assertEqual(link["version_hash"], self.plan["targets"][0]["versions"]["D"])
+        page = self.repairs[1]["after"]
+        span = link["evidence"][0]
+        self.assertEqual(page[span["page_start"]:span["page_end"]], span["quote"])
+
+    def test_no_similarity_or_url_inference(self):
+        self.assertEqual(attr.markers("官网 S1 https://example.test/1 [1] [s1] [S0] [S01]"), [])
+        self.assertEqual([m["citation_id"] for m in attr.markers("事实[S1][S12]。")], ["S1", "S12"])
+        row = self.item(self.answers, "D")
+        row["answer"] = row["answer"].replace("[S2]", "")
+        review = self.item(self.reviews, "D")
+        review["task_hash"] = self.item(self.tasks(), "D")["task_hash"]
+        for rater in review["reviews"]:
+            rater["labels"]["claims"][0]["citations"] = []
+        answer = self.item(self.evaluate()["results"], "D")
+        self.assertEqual(answer["claims"][0]["citations"], {})
+        self.assertTrue(answer["recommended"])
+
+    def test_invalidated_or_duplicated_inputs(self):
+        for records in (self.audit, self.contexts, self.answers, self.reviews):
+            records.append(records[0])
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                self.evaluate()
+            records.pop()
+            removed = records.pop()
+            with self.assertRaisesRegex(ValueError, "unmatched|missing"):
+                self.evaluate()
+            records.append(removed)
+
+    def test_fabricated_or_truncated_context_blocked(self):
+        a = self.item(self.answers, "D")
+        src = a["actual_sources"][1]
+        text = src["text"]
+        src["text"] = "不存在的原文"
+        with self.assertRaisesRegex(ValueError, "actual excerpt"):
+            self.evaluate()
+        src["text"] = text[:8]
+        with self.assertRaisesRegex(ValueError, "stale review"):
+            self.evaluate()
+        self.item(self.reviews, "D")["task_hash"] = self.item(self.tasks(), "D")["task_hash"]
+        with self.assertRaisesRegex(ValueError, "span/quote"):
+            self.evaluate()
+
+    def test_swapped_source_identity_and_tampered_probe(self):
+        mapping = self.audit[0]["context_map"]
+        mapping[0]["citation_id"], mapping[1]["citation_id"] = mapping[1]["citation_id"], mapping[0]["citation_id"]
+        with self.assertRaisesRegex(ValueError, "source map"):
+            self.evaluate()
+        mapping[0]["citation_id"], mapping[1]["citation_id"] = mapping[1]["citation_id"], mapping[0]["citation_id"]
+        mapping[0]["document_id"] = mapping[1]["document_id"]
+        with self.assertRaisesRegex(ValueError, "mapping differs"):
+            self.evaluate()
+        self.audit[0]["context_hash"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "context hash"):
+            self.evaluate()
+
+    def test_non_prompt_id_cannot_be_marked_supported(self):
+        link = self.labels("A")["claims"][0]["citations"][0]
+        link.update(support="supported", evidence=[{"start": 0, "end": 1, "quote": "青"}])
+        with self.assertRaisesRegex(ValueError, "non-prompt"):
+            self.evaluate()
+
+    def test_malformed_review_and_unsupported_credit(self):
+        for patch, expected in (
+            ({"evidence": []}, "requires evidence"),
+            ({"start": 1}, "does not follow"),
+            ({"start": 1000}, "does not follow|invalid marker"),
+            ({"support": "estimated"}, "invalid marker"),
+            ({"evidence": [{"start": 0, "end": 1, "quote": "假"}]}, "span/quote"),
+        ):
+            reviews = copy.deepcopy(self.reviews)
+            self.labels("D")["claims"][0]["citations"][0].update(patch)
+            with self.subTest(patch=patch), self.assertRaisesRegex(ValueError, expected):
+                self.evaluate()
+            self.reviews = reviews
+        claim = self.labels("D")["claims"][0]
+        claim["correct"] = False
+        with self.assertRaisesRegex(ValueError, "adoption requires"):
+            self.evaluate()
+        claim["correct"] = True
+        claim["citations"] = []
+        with self.assertRaisesRegex(ValueError, "unassigned"):
+            self.evaluate()
+
+    def test_two_raters_and_third_adjudicator(self):
+        review = self.item(self.reviews, "B")
+        removed = review.pop("decision")
+        with self.assertRaisesRegex(ValueError, "adjudication"):
+            self.evaluate()
+        review["decision"] = dict(removed, reviewer_id=review["reviews"][0]["reviewer_id"])
+        with self.assertRaisesRegex(ValueError, "adjudication"):
+            self.evaluate()
+        review["decision"] = removed
+        review["reviews"][1]["reviewer_id"] = review["reviews"][0]["reviewer_id"]
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            self.evaluate()
+
+    def test_independent_pair_agreement_and_label_origins(self):
+        review = self.item(self.reviews, "D")
+        review["reviews"].reverse()
+        self.assertEqual(self.evaluate()["summary"]["agreement_by_pair"][0]["metrics"]["support"]["kappa"], 0.5)
+        review["reviews"][0]["reviewer_id"] = "fixture-4"
+        self.assertEqual(len(self.evaluate()["summary"]["agreement_by_pair"]), 2)
+        review["kind"] = "human"
+        with self.assertRaisesRegex(ValueError, "label origin"):
+            self.evaluate()
+        self.answers[0]["synthetic"] = False
+        with self.assertRaisesRegex(ValueError, "mode mismatch"):
+            self.evaluate()
+
+    def test_incomplete_output_not_sent_to_review(self):
+        answer = self.item(self.answers, "D")
+        answer.update(status="incomplete", reason="stream_truncated")
+        self.assertEqual(len(self.tasks()), 2)
+        with self.assertRaisesRegex(ValueError, "extra review"):
+            self.evaluate()
+        self.reviews.remove(self.item(self.reviews, "D"))
+        result = self.evaluate()
+        self.assertEqual(result["summary"]["failed_n"], 1)
+        d = ev.evaluate(self.plan, result["results"], self.repairs)["groups"][0]["arms"]["D"]
+        self.assertIsNone(d["metrics"][ev.PRIMARY]["estimate"])
+        self.assertEqual(d["failures"], {"stream_truncated": 1})
+
+    def test_cli_two_stages_and_demo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            for filename, rows in (("audit", self.audit), ("contexts", self.contexts)):
+                (out / f"{filename}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            cmd = [sys.executable, "-I", str(ROOT / "apps/api/scripts/attribute_geo.py")]
+            inputs = ["--plan", str(DATA / "plan.json"), "--answers", str(DATA / "answers.jsonl"),
+                      "--audit", str(out / "audit.jsonl"), "--contexts", str(out / "contexts.jsonl")]
+            subprocess.run(cmd + inputs + ["--out-dir", str(out / "blind")], capture_output=True, check=True)
+            self.assertEqual(read_jsonl(out / "blind/review_tasks.jsonl"), self.tasks())
+            self.assertFalse((out / "blind/results.jsonl").exists())
+            for name, args in (("demo", ["--demo"]), ("submitted", inputs + ["--reviews", str(DATA / "reviews.jsonl")])):
+                subprocess.run(cmd + args + ["--out-dir", str(out / name)], capture_output=True, check=True)
+                self.assertEqual(read_jsonl(out / name / "results.jsonl"), self.evaluate()["results"])
+                self.assertEqual(read_jsonl(out / name / "evidence.jsonl"), self.evaluate()["evidence"])
+                self.assertEqual(read_json(out / name / "summary.json"), self.evaluate()["summary"])
+
+
+if __name__ == "__main__":
+    unittest.main()

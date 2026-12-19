@@ -1,4 +1,4 @@
-"""问答编排。回答使用结构化知识和网页正文的混合检索，没有模型配置时不编写回答。"""
+"""问答编排。按题检索，在生成前保留冲突证据并拦截未经核实的裁决。"""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from app.models import ChatMessage, Conversation, MessageSource
 from app.qa.adapter import LanguageModel, ModelCallError
 from app.qa.grounding import (
     LOW_CRED_HINT,
+    LABELS,
     NO_KNOWLEDGE,
     UNCONFIGURED,
     conflict_kinds,
@@ -79,6 +80,17 @@ def answer_events(
     provider = getattr(model, "provider", "") or provider_name()
     if not hits:
         message = _save_assistant(db, conversation, NO_KNOWLEDGE, "no_knowledge", "not_applicable", "", "", [], [], "no_knowledge", provider, timings)
+        yield "done", message
+        return
+    disputed = conflict_kinds(hits)
+    if disputed:
+        # Do not stream a model's choice and only append a warning afterwards.
+        # A truncated result may contain only one side of an open conflict.
+        names = "、".join(LABELS.get(k, k) for k in disputed)
+        content = f"{names}资料存在冲突，暂时无法确认。请对照来源的门店、适用日期与原文，在知识库复核后再问。"
+        ids = [hit.item_id for hit in hits if hit.kind in disputed]
+        message = _save_assistant(db, conversation, content, "completed", "unverified", "", "",
+                                  hits, ids, "conflicting_evidence", "", timings)
         yield "done", message
         return
     if model is None:

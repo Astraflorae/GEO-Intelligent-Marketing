@@ -121,7 +121,7 @@ def test_robots_disallow_is_a_crawler_rule_not_a_down_site() -> None:
     assert reach.status == "pass"
 
 
-def test_private_url_is_rejected_and_real_site_is_stored() -> None:
+def test_private_url_is_rejected_and_report_is_stored(example_site) -> None:
     engine = create_engine(settings.database_url)
     with engine.connect() as connection:
         merchants_before = connection.execute(text("select count(*) from merchants")).scalar_one()
@@ -299,7 +299,7 @@ def test_historical_reports_remain_readable() -> None:
         assert item["score"] is None or 0 <= item["score"] <= 100
 
 
-def test_haidilao_render_improves_citability_without_relaxing_headings_or_schema() -> None:
+def test_haidilao_render_improves_citability_without_relaxing_headings_or_schema(live_crawl) -> None:
     result = evaluate("https://www.haidilao.com/", SafeFetcher())
     by_key = {item.key: item for item in result.checks}
     assert result.extract_mode == "rendered", result.extract_evidence
@@ -323,6 +323,8 @@ def test_browser_blocks_loopback_subresource() -> None:
         browser = playwright.chromium.launch(channel="chrome", headless=True)
         page = browser.new_page()
         page.route("**/*", lambda route: _route(route, state))
+        page.route("https://example.com/", lambda route: route.fulfill(status=200, content_type="text/html",
+                                                                       body="<title>Example</title>"))
         page.goto("https://example.com/", wait_until="domcontentloaded", timeout=15000)
         outcome = page.evaluate(
             """async () => {

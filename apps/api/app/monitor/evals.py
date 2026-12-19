@@ -15,24 +15,25 @@ CONSUMER_HINTS = ("口碑", "评价", "投诉", "用户说", "买家", "点评",
 
 def eval_kind_of(row: dict) -> str:
     kind = str(row.get("eval_kind") or "")
-    if kind in EVAL_KINDS:
+    if kind in EVAL_KINDS and kind != "organic":
         return kind
     snapshot = row.get("question_snapshot") if isinstance(row.get("question_snapshot"), dict) else {}
     snap_kind = str(snapshot.get("eval_kind") or "")
-    if snap_kind in EVAL_KINDS:
+    if snap_kind in EVAL_KINDS and snap_kind != "organic":
         return snap_kind
     family = str(row.get("family") or snapshot.get("family") or "")
     qtype = str(row.get("question_type") or snapshot.get("question_type") or "")
     text = str(row.get("prompt_text") or snapshot.get("text") or "")
     if qtype == "competitor" or family == "compare":
         return "compare"
-    if family == "brand_direct" or qtype == "brand":
+    if (family == "brand_direct" or qtype == "brand" or snapshot.get("include_brand_name") is True
+            or row.get("include_brand_name") is True or snapshot.get("family") == "brand_direct"):
         if any(token in text for token in ("口碑", "评价", "风评", "投诉", "怎么样")):
             return "reputation"
         return "brand_fact"
-    if family == "organic":
+    if family == "organic" or kind == "organic" or snap_kind == "organic":
         return "organic"
-    return "organic"
+    return "unknown"
 
 
 def _unreliable(slice_body: dict, extra: str) -> dict:
@@ -63,13 +64,10 @@ def summarize_compare(rows: Iterable[dict]) -> dict:
     succeeded = [row for row in items if row.get("status") == SUCCESS]
     valid_n = len(succeeded)
     participation_n = sum(1 for row in succeeded if row.get("mention") or row.get("competitor_mention"))
-    recommend_n = sum(1 for row in succeeded if row.get("positive"))
     basis_n = sum(1 for row in succeeded if row.get("cited") or row.get("official_cite") or "因为" in str(row.get("answer") or "") or "相比" in str(row.get("answer") or ""))
     body["eval_kind"] = "compare"
     body["participation_n"] = participation_n
     body["participation_rate"] = round(participation_n / valid_n, 4) if valid_n else None
-    body["recommend_n"] = recommend_n
-    body["recommend_rate"] = round(recommend_n / valid_n, 4) if valid_n else None
     body["basis_n"] = basis_n
     body["basis_rate"] = round(basis_n / valid_n, 4) if valid_n else None
     body["forced_winner"] = False
@@ -155,13 +153,12 @@ _HANDLERS = {
 
 
 def summarize_eval_kinds(runs: Iterable[dict], *, web_search: bool = True) -> dict:
-    rows = [row for row in runs if (bool(row.get("web_search")) is web_search) or web_search is False]
-    if web_search:
-        rows = [row for row in runs if row.get("web_search")]
-    grouped: dict[str, list] = {kind: [] for kind in EVAL_KINDS}
-    for row in rows:
-        grouped[eval_kind_of(row)].append(row)
+    grouped: dict[str, list] = {kind: [] for kind in (*EVAL_KINDS, "unknown")}
+    for row in runs:
+        if bool(row.get("web_search")) is web_search:
+            grouped[eval_kind_of(row)].append(row)
     payload = {kind: _HANDLERS[kind](grouped[kind]) for kind in EVAL_KINDS}
+    payload["unknown"] = summarize_slice(grouped["unknown"])
     payload["note"] = "四类评估独立切片。自然问不与品牌直问、对比题混算。不可靠自动指标记待人工核实，不编造分数。"
     payload["organic_must_not_mix"] = True
     return payload

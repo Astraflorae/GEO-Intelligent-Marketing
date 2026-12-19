@@ -17,6 +17,8 @@ from app.monitoring import router as monitoring_router
 from app.monitor.history_routes import router as history_router
 from app.qa.routes import router as qa_router
 from app.degeo.routes import router as degeo_router
+from app.research.cases import router as case_router
+from app.research.review import router as review_router
 
 
 @asynccontextmanager
@@ -62,6 +64,8 @@ app.include_router(knowledge_router, prefix="/api")
 app.include_router(retrieval_router, prefix="/api")
 app.include_router(qa_router, prefix="/api")
 app.include_router(degeo_router, prefix="/api")
+app.include_router(case_router, prefix="/api")
+app.include_router(review_router, prefix="/api")
 
 
 @app.get("/api/health")

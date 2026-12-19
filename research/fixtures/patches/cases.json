@@ -1,0 +1,168 @@
+[
+  {
+    "origin": "synthetic",
+    "merchant_id": "jia",
+    "product_id": "jia-family",
+    "atom": {
+      "attribute": "儿童餐椅数量",
+      "condition": "周末",
+      "normalized_value": 6,
+      "unit": "把",
+      "operator": "eq",
+      "negated": false
+    },
+    "document_id": "jia-family",
+    "parent_hash": "ee80d2ae3f4217dda0b2d7871012e883fdfa2af3d9a9d2c44097f92afc3ac1db",
+    "raw_parent_hash": "e7c3f1bfe100b12a18f1f19450f6da52609d20d18ab22577b03fe1c1e8760b56",
+    "as_of": "2026-12-19",
+    "layers": {
+      "site": "missing",
+      "kb": true,
+      "retrieval": true,
+      "context": true
+    },
+    "evidence": {
+      "origin": "synthetic",
+      "merchant_id": "jia",
+      "product_id": "jia-family",
+      "atom": {
+        "attribute": "儿童餐椅数量",
+        "condition": "周末",
+        "normalized_value": 6,
+        "unit": "把",
+        "operator": "eq",
+        "negated": false
+      },
+      "fact_id": "fixture-fact-1",
+      "party": "first_party",
+      "relation": "supports",
+      "conflict_status": "clear",
+      "source_root_id": "fixture-source-1",
+      "source_url": "https://jia.test/services",
+      "source_text": "青铃小馆周末服务须知。周末儿童餐椅数量为6把。",
+      "source_hash": "e8e1797fb9559c577a8cd1c7cf6c2776f1a49fd3080ed815d851884b1ef520e3",
+      "evidence_span": {
+        "start": 11,
+        "end": 23,
+        "quote": "周末儿童餐椅数量为6把。"
+      },
+      "valid_from": "2026-12-01",
+      "valid_until": "2026-12-31"
+    },
+    "protected_claims": [
+      "青铃小馆的周末客席在花园旁，上午九点开门，晚间八点打烊。"
+    ],
+    "anchor": {
+      "block_id": "family-service",
+      "text": "到店可借用小朋友的高脚椅。"
+    }
+  },
+  {
+    "origin": "synthetic",
+    "merchant_id": "yi",
+    "product_id": "yi-menu",
+    "atom": {
+      "attribute": "素食套餐",
+      "condition": "每周三",
+      "normalized_value": "青菜面和山药羹",
+      "unit": null,
+      "operator": "eq",
+      "negated": false
+    },
+    "document_id": "yi-menu",
+    "parent_hash": "d452a7cf18a25fcb12e7025de091978f41635c4124965cf5654dc79c69929d90",
+    "raw_parent_hash": "721ff457f565c6a7e219acf7f9ced2d197c739841047540d343d190160f59cd5",
+    "as_of": "2026-12-19",
+    "layers": {
+      "site": "present",
+      "kb": true,
+      "retrieval": false,
+      "context": false
+    },
+    "evidence": {
+      "origin": "synthetic",
+      "merchant_id": "yi",
+      "product_id": "yi-menu",
+      "atom": {
+        "attribute": "素食套餐",
+        "condition": "每周三",
+        "normalized_value": "青菜面和山药羹",
+        "unit": null,
+        "operator": "eq",
+        "negated": false
+      },
+      "fact_id": "fixture-fact-2",
+      "party": "first_party",
+      "relation": "supports",
+      "conflict_status": "clear",
+      "source_root_id": "fixture-source-2",
+      "source_url": "https://yi.test/yi-menu",
+      "source_text": "云芽面屋每周三供应素食套餐，含青菜面和山药羹。门前有斜坡，迎宾区可存放婴儿车。",
+      "source_hash": "d452a7cf18a25fcb12e7025de091978f41635c4124965cf5654dc79c69929d90",
+      "evidence_span": {
+        "start": 0,
+        "end": 23,
+        "quote": "云芽面屋每周三供应素食套餐，含青菜面和山药羹。"
+      },
+      "valid_from": "2026-12-01",
+      "valid_until": "2026-12-31"
+    },
+    "protected_claims": [
+      "云芽面屋每周三供应素食套餐，含青菜面和山药羹。"
+    ]
+  },
+  {
+    "origin": "synthetic",
+    "merchant_id": "bing",
+    "product_id": "bing-order",
+    "atom": {
+      "attribute": "取餐时间",
+      "condition": "清晨",
+      "normalized_value": "06:00 至 09:00",
+      "unit": null,
+      "operator": "eq",
+      "negated": false
+    },
+    "document_id": "bing-order",
+    "parent_hash": "e5e676a58f9d3f168598f850d1daf7895a10eea066538a7aee31728185f83cb2",
+    "raw_parent_hash": "eb2653a59621ef1a7139e2b28065393f714ada70e3827c32f3a1f8fc18a1a33b",
+    "as_of": "2026-12-19",
+    "layers": {
+      "site": "present",
+      "kb": true,
+      "retrieval": true,
+      "context": true
+    },
+    "evidence": {
+      "origin": "synthetic",
+      "merchant_id": "bing",
+      "product_id": "bing-order",
+      "atom": {
+        "attribute": "取餐时间",
+        "condition": "清晨",
+        "normalized_value": "06:00 至 09:00",
+        "unit": null,
+        "operator": "eq",
+        "negated": false
+      },
+      "fact_id": "fixture-fact-3",
+      "party": "first_party",
+      "relation": "supports",
+      "conflict_status": "clear",
+      "source_root_id": "fixture-source-3",
+      "source_url": "https://bing.test/bing-order",
+      "source_text": "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。大米粥和小米粥均可选择无糖。",
+      "source_hash": "e5e676a58f9d3f168598f850d1daf7895a10eea066538a7aee31728185f83cb2",
+      "evidence_span": {
+        "start": 0,
+        "end": 32,
+        "quote": "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。"
+      },
+      "valid_from": "2026-12-01",
+      "valid_until": "2026-12-31"
+    },
+    "protected_claims": [
+      "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。"
+    ]
+  }
+]

@@ -44,10 +44,12 @@ def _slice(rows: list[dict], *, web_search: bool | None) -> list[dict]:
 
 
 def _is_recommend(row: dict) -> bool:
-    return bool(row.get("positive"))
+    return bool(row.get("mention") and row.get("positive"))
 
 
 def _is_first_recommend(row: dict) -> bool:
+    if not _is_recommend(row):
+        return False
     if row.get("first_recommend") is True:
         return True
     if row.get("first_recommend") is False:
@@ -66,9 +68,9 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     recommend_n = sum(1 for row in succeeded if _is_recommend(row))
     negative_n = sum(1 for row in succeeded if row.get("negative"))
     first_n = sum(1 for row in succeeded if _is_first_recommend(row))
-    first_n = min(first_n, recommend_n)
-    recommend_n = min(recommend_n, mention_n)
-    first_n = min(first_n, recommend_n)
+    invalid_flags = sum(1 for row in succeeded if
+                        (row.get("positive") and not row.get("mention")) or
+                        (row.get("first_recommend") and not _is_recommend(row)))
     cite_n = sum(1 for row in succeeded if row.get("cited"))
     official_n = sum(1 for row in succeeded if row.get("official_cite"))
     competitor_m = sum(1 for row in succeeded if row.get("competitor_mention"))
@@ -113,6 +115,7 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "valid_n": valid_n,
         "failed_n": failed_n,
         "incomplete_n": incomplete_n,
+        "inconsistent_recommendation_n": invalid_flags,
         "success_rate": _rate(valid_n, total) if total else None,
         "mention_n": mention_n,
         "recommend_n": recommend_n,
@@ -131,7 +134,10 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "avg_rank": avg_rank,
         "competitor_mention_rate": competitor_mention_rate,
         "competitor_recommend_rate": competitor_recommend_rate,
+        "competitor_recommend_n": competitor_r,
+        "competitor_gap_n": valid_n - competitor_r if mention_n else 0,
         "visibility_score": visibility,
+        "visibility_parts": parts,
         "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
         "actual_cost_cny": round(sum(costs), 4) if costs else 0,
         "estimated_cost_cny": round(sum(estimated), 4) if estimated else 0,
@@ -190,7 +196,7 @@ def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
         "note": "顶层指标只计 web_search=true。离线对照在 offline，从不与联网混算。检索来源≠引用。历史累计与最新批次分开展示。",
     }
     by_platform: dict[str, list] = defaultdict(list)
-    for row in rows:
+    for row in _slice(rows, web_search=True):
         by_platform[str(row.get("platform") or "unknown")].append(row)
     payload["platforms"] = {key: summarize_slice(value) for key, value in by_platform.items()}
     if scope:
@@ -199,31 +205,45 @@ def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
 
 
 def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: str = "doubao-web-search") -> dict:
-    rows = list(runs)
-    buckets: dict[str, dict[str, dict]] = defaultdict(dict)
-    for row in rows:
+    buckets: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    eligible = 0
+    for row in runs:
+        platform = str(row.get("platform") or "")
+        if platform not in {left, right}:
+            continue
+        eligible += 1
+        if left == right or row.get("status") != SUCCESS:
+            continue
+        if platform.endswith("-web-search") and not row.get("web_search"):
+            continue
+        if platform.endswith("-chat") and row.get("web_search"):
+            continue
         key = str(row.get("official_question_id") or row.get("question_id") or row.get("prompt_text") or "")
         if not key:
             continue
-        buckets[key][str(row.get("platform") or "")] = row
+        group = (row.get("merchant_id"), row.get("batch_id"), key, row.get("prompt_text"))
+        buckets[group][platform].append(row)
     pairs = []
-    for key, plats in buckets.items():
-        a = plats.get(left)
-        b = plats.get(right)
-        if not a or not b:
+    left_rows, right_rows = [], []
+    for plats in buckets.values():
+        # Multiple successful repetitions without a trial identifier cannot be paired unambiguously.
+        if len(plats[left]) != 1 or len(plats[right]) != 1:
             continue
-        if a.get("status") != SUCCESS or b.get("status") != SUCCESS:
-            continue
+        a, b = plats[left][0], plats[right][0]
+        left_rows.append(a)
+        right_rows.append(b)
         pairs.append(
             {
+                "merchant_id": a.get("merchant_id"),
+                "batch_id": a.get("batch_id"),
                 "question_id": a.get("question_id") or b.get("question_id"),
                 "prompt_text": a.get("prompt_text") or b.get("prompt_text"),
                 "family": a.get("family") or b.get("family"),
                 left: {
                     "answer": a.get("answer"),
                     "mention": a.get("mention"),
-                    "positive": a.get("positive"),
-                    "first_recommend": a.get("first_recommend"),
+                    "positive": _is_recommend(a),
+                    "first_recommend": _is_first_recommend(a),
                     "official_cite": a.get("official_cite"),
                     "rank": a.get("rank"),
                     "search_executed": a.get("search_executed"),
@@ -237,8 +257,8 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
                 right: {
                     "answer": b.get("answer"),
                     "mention": b.get("mention"),
-                    "positive": b.get("positive"),
-                    "first_recommend": b.get("first_recommend"),
+                    "positive": _is_recommend(b),
+                    "first_recommend": _is_first_recommend(b),
                     "official_cite": b.get("official_cite"),
                     "rank": b.get("rank"),
                     "search_executed": b.get("search_executed"),
@@ -251,17 +271,16 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
                 },
             }
         )
-    left_rows = [row for row in rows if row.get("platform") == left]
-    right_rows = [row for row in rows if row.get("platform") == right]
     return {
         "left": left,
         "right": right,
         "paired_n": len(pairs),
+        "excluded_n": eligible - 2 * len(pairs),
         "pairs": pairs,
         "left_metrics": summarize_slice(left_rows),
         "right_metrics": summarize_slice(right_rows),
         "empty": len(pairs) == 0,
-        "note": "只比较同一问题在两边都 succeeded 的成对样本。失败不配对。检索来源≠引用。",
+        "note": "按同商家、同批次、同题配对。两边均需唯一成功回答。失败、未配对或重复无法区分的回答不计入得分。",
     }
 
 
@@ -280,8 +299,9 @@ def _domain(url: str) -> str:
 
 def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict:
     rows = list(runs)
-    succeeded = [row for row in rows if row.get("status") == SUCCESS]
-    comparability = comparability_report(rows, merchant_scoped=merchant_scoped)
+    web_rows = _slice(rows, web_search=True)
+    succeeded = [row for row in web_rows if row.get("status") == SUCCESS]
+    comparability = comparability_report(web_rows, merchant_scoped=merchant_scoped)
     by_day: dict[str, list] = defaultdict(list)
     for row in succeeded:
         day = _day(row)
@@ -322,7 +342,7 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
         )
     platforms: dict[str, list] = defaultdict(list)
     families: dict[str, list] = defaultdict(list)
-    for row in succeeded:
+    for row in web_rows:
         platforms[str(row.get("platform") or "unknown")].append(row)
         families[str(row.get("family") or "unspecified")].append(row)
     domains = Counter()
@@ -337,8 +357,8 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
             host = _domain(str(url or ""))
             if host:
                 source_domains[host] += 1
-    web_n = sum(1 for row in succeeded if row.get("web_search"))
-    offline_n = sum(1 for row in succeeded if not row.get("web_search"))
+    web_n = len(succeeded)
+    offline_n = sum(1 for row in rows if row.get("status") == SUCCESS and not row.get("web_search"))
     status_counts = Counter(str(row.get("status") or "") for row in rows)
     funnel_web = summarize_slice([row for row in rows if row.get("web_search")])
     if not comparability["draw_trend"]:
@@ -375,5 +395,5 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
             "avg_ms": funnel_web.get("avg_latency_ms"),
             "actual_cost_cny": funnel_web.get("actual_cost_cny"),
         },
-        "empty": not succeeded,
+        "empty": not web_n and not offline_n,
     }
