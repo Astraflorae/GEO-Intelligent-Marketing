@@ -1,0 +1,133 @@
+{
+  "study": "constraint-probe-1",
+  "origin": "synthetic",
+  "split": "development",
+  "exploratory": true,
+  "blind": false,
+  "plan": "928a5bc6fff1a752a59c7f44cfab6f2dfce506bae21ac32b4ce888f345329df5",
+  "terminal": "ddcc1a3512e4e4e8dfdacd4844018f4dc8fc05863bc53b8137eb2469d20ef370",
+  "original_terminal": "b2006457525b707338c93e354d0495f9aa010bee04d577f2369c0429e9155784",
+  "original_adaptive": {
+    "n": 24,
+    "decisions": {
+      "支持": 24,
+      "反驳": 0,
+      "未知": 0,
+      "冲突": 0
+    },
+    "failed": 0,
+    "failures": {},
+    "correct": 8,
+    "accuracy": 0.333333,
+    "prompt_tokens": 6153,
+    "completion_tokens": 1442,
+    "tokens_missing": 0
+  },
+  "variants": {
+    "reverse_enum": {
+      "n": 24,
+      "decisions": {
+        "支持": 24,
+        "反驳": 0,
+        "未知": 0,
+        "冲突": 0
+      },
+      "failed": 0,
+      "failures": {},
+      "correct": 8,
+      "accuracy": 0.333333,
+      "prompt_tokens": 6153,
+      "completion_tokens": 1442,
+      "tokens_missing": 0,
+      "vs_original": {
+        "valid_pairs": 24,
+        "decision_changes": 0,
+        "changed": [],
+        "parsed_reply_changes": 0,
+        "changed_reply": [],
+        "gained": [],
+        "lost": [],
+        "delta_correct": 0
+      }
+    },
+    "remove_format": {
+      "n": 24,
+      "decisions": {
+        "支持": 14,
+        "反驳": 0,
+        "未知": 0,
+        "冲突": 0
+      },
+      "failed": 10,
+      "failures": {
+        "解析失败": 9,
+        "格式错误": 1
+      },
+      "correct": 5,
+      "accuracy": 0.208333,
+      "prompt_tokens": 6153,
+      "completion_tokens": 1034,
+      "tokens_missing": 0,
+      "vs_original": {
+        "valid_pairs": 14,
+        "decision_changes": 0,
+        "changed": [],
+        "parsed_reply_changes": 0,
+        "changed_reply": [],
+        "gained": [],
+        "lost": [
+          "d01",
+          "d09",
+          "d12"
+        ],
+        "delta_correct": -3
+      }
+    },
+    "reverse_prompt": {
+      "n": 24,
+      "decisions": {
+        "支持": 23,
+        "反驳": 1,
+        "未知": 0,
+        "冲突": 0
+      },
+      "failed": 0,
+      "failures": {},
+      "correct": 9,
+      "accuracy": 0.375,
+      "prompt_tokens": 6153,
+      "completion_tokens": 1440,
+      "tokens_missing": 0,
+      "vs_original": {
+        "valid_pairs": 24,
+        "decision_changes": 1,
+        "changed": [
+          "d03"
+        ],
+        "parsed_reply_changes": 8,
+        "changed_reply": [
+          "d01",
+          "d03",
+          "d05",
+          "d07",
+          "d10",
+          "m01",
+          "m05",
+          "m08"
+        ],
+        "gained": [
+          "d03"
+        ],
+        "lost": [],
+        "delta_correct": 1
+      }
+    }
+  },
+  "probe_only_totals": {
+    "n": 72,
+    "failed": 10,
+    "prompt_tokens": 18459,
+    "completion_tokens": 3916,
+    "tokens_missing": 0
+  }
+}

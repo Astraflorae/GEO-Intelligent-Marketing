@@ -23,6 +23,8 @@ VARIANTS = ("reverse_enum", "remove_format", "reverse_prompt")
 BEFORE = "decision 填支持、反驳、未知或冲突"
 AFTER = "decision 填冲突、未知、反驳或支持"
 FROZEN = "928a5bc6fff1a752a59c7f44cfab6f2dfce506bae21ac32b4ce888f345329df5"
+# First and only 72 attempts under the plan committed in 7604561.
+TERMINAL = "ddcc1a3512e4e4e8dfdacd4844018f4dc8fc05863bc53b8137eb2469d20ef370"
 
 
 def request_body(task, variant):
@@ -218,6 +220,7 @@ def summarize():
     trials, _, baseline = pinned()
     rows = read_jsonl(RESPONSES)
     terminal = verify_rows(rows, trials)
+    require(terminal == TERMINAL, "observations differ from the frozen probe")
     refs = score.labels(original.public_data())
     groups = {v: count([r for r in rows if r["variant"] == v], refs, baseline) for v in VARIANTS}
     return dict(study="constraint-probe-1", origin="synthetic", split="development", exploratory=True,
