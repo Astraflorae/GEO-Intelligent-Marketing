@@ -5,6 +5,7 @@ import { createExperiment, exportUrl, getCharts, getCompare, getMetrics, type Mo
 import { EmptyState, pct, Toast } from "../components/EmptyState";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
+import { visibilityScore } from "../monitor/display";
 import { analyticsMotion } from "../motion";
 import { useMerchant } from "../store";
 import { MagnetCard } from "../visual/MagnetCard";
@@ -12,6 +13,10 @@ import { PageFrame } from "../visual/PageFrame";
 
 export function AnalyticsPage() {
   const { merchantId } = useMerchant();
+  return <Analytics key={merchantId} merchantId={merchantId} />;
+}
+
+function Analytics({ merchantId }: { merchantId: string }) {
   const [platform, setPlatform] = useState("");
   const [family, setFamily] = useState("");
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
@@ -22,33 +27,21 @@ export function AnalyticsPage() {
 
   useEffect(() => {
     let alive = true;
-    const expected = merchantId;
-    setMetrics(null);
-    setCharts(null);
     getMetrics(merchantId || undefined)
-      .then((row) => {
-        if (alive && expected === merchantId) setMetrics(row);
-      })
-      .catch(() => {
-        if (alive && expected === merchantId) setMetrics(null);
-      });
-    getCharts({ merchantId: merchantId || undefined, platform: platform || undefined, family: family || undefined })
-      .then((row) => {
-        if (alive && expected === merchantId) setCharts(row);
-      })
-      .catch(() => {
-        if (alive && expected === merchantId) setCharts(null);
-      });
+      .then((row) => { if (alive) setMetrics(row); })
+      .catch(() => { if (alive) setError("历史指标暂时无法读取。"); });
     getCompare({ merchantId: merchantId || undefined })
-      .then((row) => {
-        if (alive && expected === merchantId) setCompare(row);
-      })
-      .catch(() => {
-        if (alive && expected === merchantId) setCompare(null);
-      });
-    return () => {
-      alive = false;
-    };
+      .then((row) => { if (alive) setCompare(row); })
+      .catch(() => { if (alive) setError("跨平台对照暂时无法读取。"); });
+    return () => { alive = false; };
+  }, [merchantId]);
+
+  useEffect(() => {
+    let alive = true;
+    getCharts({ merchantId: merchantId || undefined, platform: platform || undefined, family: family || undefined })
+      .then((row) => { if (alive) setCharts(row); })
+      .catch(() => { if (alive) setError("图表暂时无法读取。"); });
+    return () => { alive = false; };
   }, [merchantId, platform, family]);
 
   const empty = !metrics || metrics.valid_n === 0;
@@ -58,10 +51,10 @@ export function AnalyticsPage() {
       <PageFrame
         kicker="ANALYTICS"
         title="数据分析"
-        lede="历史累计监测。可按平台和问句类型筛选。图表只来自已保存结果。"
+        lede="历史累计监测。平台和问句筛选只作用于图表，累计指标和跨平台对照保留完整范围。"
         actions={
         <div className="flex flex-wrap gap-3">
-          <select value={platform} onChange={(event) => setPlatform(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
+          <select aria-label="图表平台" value={platform} onChange={(event) => { setCharts(null); setPlatform(event.target.value); }} className="border-b border-line bg-transparent py-1 text-sm outline-none">
             <option value="">全部平台</option>
             <option value="qwen-web-search">千问联网</option>
             <option value="doubao-web-search">豆包联网</option>
@@ -69,10 +62,12 @@ export function AnalyticsPage() {
             <option value="doubao-chat">豆包离线</option>
             <option value="deepseek-chat">DeepSeek 离线</option>
           </select>
-          <select value={family} onChange={(event) => setFamily(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
+          <select aria-label="图表问句类型" value={family} onChange={(event) => { setCharts(null); setFamily(event.target.value); }} className="border-b border-line bg-transparent py-1 text-sm outline-none">
             <option value="">全部问句</option>
             <option value="organic">自然问句</option>
             <option value="brand_direct">品牌直问</option>
+            <option value="compare">竞品对比</option>
+            <option value="unknown">待核对</option>
           </select>
           <a href={exportUrl("csv", merchantId || undefined)} className="pressable rounded-full border border-ink px-4 py-2 text-sm">
             导出 CSV
@@ -90,11 +85,11 @@ export function AnalyticsPage() {
       ) : (
         <>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <Stat label="历史累计可见性" value={metrics.visibility_score?.toFixed(1) ?? "—"} hint={`有效样本 ${metrics.valid_n} 条`} />
+            <Stat label="历史累计可见性" value={visibilityScore(metrics)?.toFixed(1) ?? "—"} hint={`有效样本 ${metrics.valid_n} 条`} />
             <Stat label="提及率" value={pct(metrics.mention_rate)} />
             <Stat label="正向推荐率" value={pct(metrics.recommend_rate)} />
             <Stat label="首位推荐率" value={pct(metrics.first_recommend_rate ?? metrics.first_place_rate)} hint="不是首次提及" />
-            <Stat label="官方引用率" value={pct(metrics.official_cite_rate ?? null)} />
+            <Stat label="官网引用率" value={pct(metrics.official_cite_rate ?? null)} />
             <Stat label="均位" value={metrics.avg_rank == null ? "—" : String(metrics.avg_rank)} />
             <Stat label="竞品提及" value={pct(metrics.competitor_mention_rate)} />
             <Stat label="联网成功率" value={pct(metrics.success_rate)} />
@@ -106,7 +101,7 @@ export function AnalyticsPage() {
           </section>
           <section className="mt-10">
             <h2 className="text-sm font-semibold">跨平台对照</h2>
-            <p className="mt-1 text-xs text-muted">同一问题、通义联网与豆包联网都成功才并排。平台指标分列，不混算。</p>
+            <p className="mt-1 text-xs text-muted">同一商家、批次、问题与计分版本下，通义联网与豆包联网各有一条成功回答才配对。</p>
             <div className="mt-4">
               <ComparePanel compare={compare} />
             </div>

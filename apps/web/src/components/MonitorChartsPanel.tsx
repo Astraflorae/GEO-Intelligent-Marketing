@@ -1,6 +1,6 @@
 import type { EChartsOption } from "echarts";
 import type { MonitorCharts } from "../api/monitoring";
-import { canDrawTrend as trendAllowed, comparabilityCopy } from "../monitor/display";
+import { canDrawTrend as trendAllowed, comparabilityCopy, comparableVersion } from "../monitor/display";
 import { EmptyState } from "./EmptyState";
 import { lazy, Suspense } from "react";
 
@@ -24,6 +24,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
   }
   const dates = charts.trends.map((row) => row.date);
   const canDrawTrend = trendAllowed(charts);
+  const version = comparableVersion(charts);
   const trendOption: EChartsOption = {
     grid: { left: 40, right: 12, top: 28, bottom: 28 },
     tooltip: { trigger: "axis" },
@@ -89,23 +90,21 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <article className="lift jade-glass p-5">
-        <p className="text-[11px] tracking-[0.16em] text-pine">趋势</p>
+        <p className="text-[11px] tracking-[0.16em] text-pine [overflow-wrap:anywhere]">趋势{version && ` · ${version}`}</p>
         {canDrawTrend ? (
           <JadeChart option={trendOption} label="提及推荐趋势" />
         ) : (
           <p className="mt-4 text-sm leading-6 text-muted">
-            {charts.sparse_note || comparabilityCopy({ comparable: charts.comparable, comparability_reasons: charts.comparability_reasons, kind: charts.comparability_kind })}
-            {canDrawTrend
-              ? ""
-              : dates.length === 1
-                ? ` 仅 ${dates[0]}：提及 ${rate(charts.trends[0]?.mention) ?? "—"}%，推荐 ${rate(charts.trends[0]?.recommend) ?? "—"}%。`
-                : ""}
+            {!version && funnel.valid_n
+              ? "无法确认同一计分版本，不绘制趋势。漏斗仅汇总历史计数。"
+              : charts.sparse_note || comparabilityCopy({ comparable: charts.comparable, comparability_reasons: charts.comparability_reasons, kind: charts.comparability_kind })}
+            {version && dates.length === 1 && ` 仅 ${dates[0]} 提及 ${rate(charts.trends[0]?.mention) ?? "—"}%，推荐 ${rate(charts.trends[0]?.recommend) ?? "—"}%。`}
           </p>
         )}
       </article>
       <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">曝光漏斗</p>
-        <p className="mt-2 text-xs text-muted">首位 ⊂ 推荐 ⊂ 提及。官网引用 {funnel.official_cite_n} 次，单独统计，不进入漏斗。</p>
+        <p className="mt-2 text-xs text-muted">首位 ⊂ 推荐 ⊂ 提及。含官网引用的回答 {funnel.official_cite_n} 条，单独统计，不进入漏斗。</p>
         <JadeChart option={funnelOption} label="曝光漏斗" />
       </article>
       <article className="lift jade-glass p-5">
@@ -114,7 +113,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
       </article>
       <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">引用域名</p>
-        {domains.length ? <JadeChart option={domainOption} label="引用域名" /> : <p className="mt-6 text-sm text-muted">尚无角标引用。</p>}
+        {domains.length ? <JadeChart option={domainOption} label="引用域名" /> : <p className="mt-6 text-sm text-muted">尚无可展示的引用域名。</p>}
         {(charts.source_domains ?? []).length ? (
           <p className="mt-3 text-xs text-muted">检索来源域名 {charts.source_domains?.length} 个（与引用分开计数）。</p>
         ) : (

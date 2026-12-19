@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from urllib.parse import urlparse
 
-from app.monitor.comparability import report as comparability_report
+from app.monitor.comparability import catalog_key, scoring_version, report as comparability_report
+from app.monitor.dashscope import citation_host
 from app.monitor.extract import SCORING_VERSION
 
 # visibility_score = 100 * (
@@ -18,7 +18,8 @@ from app.monitor.extract import SCORING_VERSION
 # )
 # competitor_gap = (1 - competitor_recommend_rate) only when mention_n > 0.
 # Zero target exposure (mention_n=0) must not get free gap points from competitor_recommend=0.
-# All rates use valid_n = count(status == succeeded) only, within one slice.
+# All score terms use valid_n = count(status == succeeded) only, within one slice.
+# Positive sentiment is descriptive and requires a recorded boolean.
 # first_recommend_rate ≤ recommend_rate ≤ mention_rate (same denominator).
 WEIGHTS = {
     "mention": 0.25,
@@ -57,11 +58,26 @@ def _is_first_recommend(row: dict) -> bool:
     return bool(row.get("first_place")) and bool(row.get("positive"))
 
 
+def _versions(succeeded: list[dict]) -> dict:
+    counts = Counter(scoring_version(row) or "unknown" for row in succeeded)
+    mixed = len(counts) > 1
+    return {
+        "scoring_version": "mixed" if mixed else next(iter(counts), None),
+        "scoring_versions": dict(sorted(counts.items())),
+        "legacy_n": len(succeeded) - counts[SCORING_VERSION],
+        "mixed_versions": mixed,
+    }
+
+
 def summarize_slice(runs: Iterable[dict]) -> dict:
     rows = list(runs)
     total = len(rows)
     succeeded = [row for row in rows if row.get("status") == SUCCESS]
     valid_n = len(succeeded)
+    versions = _versions(succeeded)
+    version = versions["scoring_version"]
+    sentiments = [row["positive_sentiment"] for row in succeeded if type(row.get("positive_sentiment")) is bool]
+    sentiment_n = sum(sentiments)
     failed_n = sum(1 for row in rows if row.get("status") in {"failed", "unconfigured", "cancelled"})
     incomplete_n = sum(1 for row in rows if row.get("status") in {"queued", "running"})
     mention_n = sum(1 for row in succeeded if row.get("mention"))
@@ -86,7 +102,7 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     competitor_recommend_rate = _rate(competitor_r, valid_n)
     visibility = None
     parts = None
-    if valid_n:
+    if valid_n and not versions["mixed_versions"]:
         mention_term = WEIGHTS["mention"] * (mention_rate or 0)
         recommend_term = WEIGHTS["recommend"] * (recommend_rate or 0)
         first_term = WEIGHTS["first_recommend"] * (first_rate or 0)
@@ -111,6 +127,7 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
     web_ok = sum(1 for row in succeeded if row.get("web_search") and row.get("search_executed"))
     web_req = sum(1 for row in rows if row.get("search_requested") or row.get("web_search"))
     return {
+        **versions,
         "total": total,
         "valid_n": valid_n,
         "failed_n": failed_n,
@@ -119,6 +136,9 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "success_rate": _rate(valid_n, total) if total else None,
         "mention_n": mention_n,
         "recommend_n": recommend_n,
+        "positive_sentiment_n": sentiment_n,
+        "positive_sentiment_valid_n": len(sentiments),
+        "positive_sentiment_rate": _rate(sentiment_n, len(sentiments)),
         "negative_n": negative_n,
         "first_place_n": first_n,
         "first_recommend_n": first_n,
@@ -142,20 +162,20 @@ def summarize_slice(runs: Iterable[dict]) -> dict:
         "actual_cost_cny": round(sum(costs), 4) if costs else 0,
         "estimated_cost_cny": round(sum(estimated), 4) if estimated else 0,
         "web_search_success_rate": _rate(web_ok, web_req) if web_req else None,
-        "visibility_explain": None
+        "visibility_explain": ("成功回答使用了不同计分版本，仅列示历史统计，暂停综合评分和趋势比较。"
+                               if versions["mixed_versions"] else None)
         if visibility is None
         else (
             f"可见性 {visibility} = 100×(0.25×提及{mention_rate} + 0.30×推荐{recommend_rate} + "
             f"0.20×首位推荐{first_rate} + 0.15×官方引用{official_cite_rate} + "
             f"0.10×竞品空隙{0 if mention_n == 0 else round(1 - (competitor_recommend_rate or 0), 4)})。"
             f" 分项：{parts}。分母 valid_n={valid_n}，不含失败/取消/未完成。"
-            f" 首位推荐≠首次提及。目标零曝光时竞品推荐=0 不加分。算法 {SCORING_VERSION}。"
+            f" 首位推荐≠首次提及。目标零曝光时竞品推荐=0 不加分。算法 {version}。"
         ),
         "weights": WEIGHTS,
-        "scoring_version": SCORING_VERSION,
         "organic_valid_n": len(family_organic),
         "brand_direct_valid_n": len(family_brand),
-        "note": "valid_n 仅计 succeeded。失败/未配置/取消/未完成不计入未推荐。提及≠正向推荐≠首位推荐≠负向≠官方引用。检索来源≠角标引用。品牌直问与自然问句分开计数。",
+        "note": "valid_n 仅计成功回答。正向评价另按有此字段的成功回答计算。历史旧版的推荐与引用判定较宽，混合版本仅供查阅。",
     }
 
 
@@ -171,6 +191,9 @@ def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
         "valid_n": web["valid_n"],
         "failed_n": web["failed_n"],
         "recommend_n": web["recommend_n"],
+        "positive_sentiment_n": web["positive_sentiment_n"],
+        "positive_sentiment_valid_n": web["positive_sentiment_valid_n"],
+        "positive_sentiment_rate": web["positive_sentiment_rate"],
         "mention_n": web["mention_n"],
         "total": len(rows),
         "mention_rate": web["mention_rate"],
@@ -190,10 +213,13 @@ def summarize(runs: Iterable[dict], *, scope: dict | None = None) -> dict:
         "estimated_cost_cny": web.get("estimated_cost_cny"),
         "web_search_success_rate": web.get("web_search_success_rate"),
         "weights": WEIGHTS,
-        "scoring_version": SCORING_VERSION,
+        "scoring_version": web["scoring_version"],
+        "scoring_versions": web["scoring_versions"],
+        "legacy_n": web["legacy_n"],
+        "mixed_versions": web["mixed_versions"],
         "organic_valid_n": web.get("organic_valid_n"),
         "brand_direct_valid_n": web.get("brand_direct_valid_n"),
-        "note": "顶层指标只计 web_search=true。离线对照在 offline，从不与联网混算。检索来源≠引用。历史累计与最新批次分开展示。",
+        "note": "顶层指标只计联网请求，离线对照单列。历史旧版的推荐与引用判定较宽，混合版本仅供查阅。",
     }
     by_platform: dict[str, list] = defaultdict(list)
     for row in _slice(rows, web_search=True):
@@ -224,12 +250,16 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
         group = (row.get("merchant_id"), row.get("batch_id"), key, row.get("prompt_text"))
         buckets[group][platform].append(row)
     pairs = []
+    scoring_excluded = 0
     left_rows, right_rows = [], []
     for plats in buckets.values():
         # Multiple successful repetitions without a trial identifier cannot be paired unambiguously.
         if len(plats[left]) != 1 or len(plats[right]) != 1:
             continue
         a, b = plats[left][0], plats[right][0]
+        if scoring_version(a) != scoring_version(b) or catalog_key(a) != catalog_key(b):
+            scoring_excluded += 1
+            continue
         left_rows.append(a)
         right_rows.append(b)
         pairs.append(
@@ -243,6 +273,9 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
                     "answer": a.get("answer"),
                     "mention": a.get("mention"),
                     "positive": _is_recommend(a),
+                    "positive_sentiment": a.get("positive_sentiment"),
+                    "scoring_version": scoring_version(a) or "unknown",
+                    "cited": a.get("cited"),
                     "first_recommend": _is_first_recommend(a),
                     "official_cite": a.get("official_cite"),
                     "rank": a.get("rank"),
@@ -258,6 +291,9 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
                     "answer": b.get("answer"),
                     "mention": b.get("mention"),
                     "positive": _is_recommend(b),
+                    "positive_sentiment": b.get("positive_sentiment"),
+                    "scoring_version": scoring_version(b) or "unknown",
+                    "cited": b.get("cited"),
                     "first_recommend": _is_first_recommend(b),
                     "official_cite": b.get("official_cite"),
                     "rank": b.get("rank"),
@@ -280,21 +316,15 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
         "left_metrics": summarize_slice(left_rows),
         "right_metrics": summarize_slice(right_rows),
         "empty": len(pairs) == 0,
-        "note": "按同商家、同批次、同题配对。两边均需唯一成功回答。失败、未配对或重复无法区分的回答不计入得分。",
+        "note": ("按同商家、同批次、同题配对。两边均需唯一成功回答。"
+                 f"计分版本或商家配置不一致排除 {scoring_excluded} 对。"
+                 "版本未知或汇总跨版本时仅供查阅。"),
     }
 
 
 def _day(row: dict) -> str:
     stamp = str(row.get("finished_at") or row.get("created_at") or "")
     return stamp[:10] if stamp else ""
-
-
-def _domain(url: str) -> str:
-    try:
-        host = urlparse(url).netloc.lower()
-        return host[4:] if host.startswith("www.") else host
-    except Exception:
-        return ""
 
 
 def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict:
@@ -326,7 +356,8 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
                     "visibility": web["visibility_score"],
                 }
             )
-    elif merchant_scoped and comparability["kind"] == "single" and len(days) == 1:
+    elif (merchant_scoped and comparability["kind"] == "single" and len(days) == 1
+          and not _versions(succeeded)["mixed_versions"]):
         slice_rows = by_day[days[0]]
         web = summarize_slice([row for row in slice_rows if row.get("web_search")])
         trends.append(
@@ -349,12 +380,12 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
     source_domains = Counter()
     for row in succeeded:
         for url in row.get("cited_urls") or []:
-            host = _domain(str(url))
+            host = citation_host(url)
             if host:
                 domains[host] += 1
         for item in row.get("search_sources") or []:
             url = item.get("url") if isinstance(item, dict) else item
-            host = _domain(str(url or ""))
+            host = citation_host(url)
             if host:
                 source_domains[host] += 1
     web_n = len(succeeded)
@@ -371,6 +402,7 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
     else:
         sparse_note = ""
     return {
+        **_versions(succeeded),
         "sparse": sparse,
         "sparse_note": sparse_note,
         "comparable": comparability["comparable"],

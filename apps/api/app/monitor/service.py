@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
+from app.monitor import paired_mentions as cues
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
+from app.monitor.evals import EVAL_KINDS, eval_kind_of
 from app.monitor.fake_adapter import FakeSearchAdapter
 from app.monitor.cost import actual_cost
 from app.monitor.errors import CODE_COPY, is_account_permission
@@ -64,6 +66,39 @@ def catalog_for_merchant(db: Session, merchant: Merchant) -> tuple[list[str], li
         if text and text not in seen:
             seen.append(text)
     return seen, competitors
+
+
+def _classify_prompt(evidence: dict, prompt: str, aliases: list[str], competitors: list[str]) -> None:
+    """Protect the organic slice. Never edit the frozen question or infer missing metadata."""
+    snap = evidence.get("question_snapshot")
+    if (not isinstance(snap, dict) or not prompt.strip() or prompt != snap.get("text")
+            or not snap.get("question_type") or type(snap.get("include_brand_name")) is not bool
+            or snap.get("eval_kind") not in EVAL_KINDS or evidence.get("eval_kind") not in EVAL_KINDS
+            or evidence.get("family") != "organic"):
+        return
+    original = evidence["eval_kind"]
+    kind = eval_kind_of({**evidence, "prompt_text": prompt})
+    reason = "question_metadata"
+    if kind == "organic":
+        # Single-character fragments are too ambiguous for a change of question category.
+        targets = {name for name in cues._names(aliases) if len(name) >= 2}
+        rivals = {name for name in cues._names(competitors) if len(name) >= 2}
+        matches = {hit[0] for hit in cues._pattern(targets | rivals).finditer(cues._fold(prompt))}
+        if not matches:
+            return
+        if matches & (targets - rivals):
+            kind, reason = "brand_fact", "target_named"
+        elif matches & (rivals - targets):
+            kind, reason = "compare", "competitor_named"
+        else:
+            kind, reason = "unknown", "shared_name"
+    family = {"brand_fact": "brand_direct", "reputation": "brand_direct", "compare": "compare",
+              "unknown": "unknown"}[kind]
+    evidence["prompt_classification"] = {
+        "original_family": evidence["family"], "original_eval_kind": original,
+        "family": family, "eval_kind": kind, "reason": reason,
+    }
+    evidence.update(family=family, eval_kind=kind)
 
 
 def apply_extraction(
@@ -132,6 +167,7 @@ def apply_extraction(
         evidence["question_snapshot"] = previous["question_snapshot"]
     if timing:
         evidence["timing"] = timing
+    _classify_prompt(evidence, getattr(run, "prompt_text", "") or "", brand_aliases, competitors)
     run.evidence = evidence
 
 
@@ -155,20 +191,26 @@ def recompute_run_from_saved(
         merchant_site=merchant_site,
     )
     evidence = evidence_dict(extracted)
-    for key in ("adapter", "timing", "family", "eval_kind", "question_snapshot", "search_sources", "cited_urls"):
+    for key in ("adapter", "timing", "family", "eval_kind", "question_snapshot", "prompt_classification",
+                "search_sources", "cited_urls"):
         if key in previous:
             evidence[key] = previous[key]
+    _classify_prompt(evidence, getattr(run, "prompt_text", "") or "", brand_aliases, competitors)
     evidence["scoring_version"] = SCORING_VERSION
     evidence["audit"] = {
         "raw_answer_kept": True,
         "previous_scoring_version": previous.get("scoring_version"),
-        "previous_flags": {
-            "mention": previous.get("mention"),
-            "positive": previous.get("positive"),
-            "first_place": previous.get("first_place"),
-            "first_recommend": previous.get("first_recommend"),
-            "rank": previous.get("rank"),
-        },
+        "previous_flags": {key: previous.get(key) for key in (
+            "mention", "positive", "positive_sentiment", "negative", "first_place", "first_recommend",
+            "rank", "mention_rank", "recommend_rank", "competitor_mention", "competitor_recommend",
+            "cited", "official_cite", "citation_urls", "scoring_catalog", "family", "eval_kind",
+        )},
+    }
+    # Preserve the original pre-migration evidence across repeated manual recomputations.
+    audit = previous.get("audit") or {}
+    evidence["audit"]["original"] = audit.get("original") or {
+        "scoring_version": previous.get("scoring_version"),
+        "flags": evidence["audit"]["previous_flags"],
     }
     run.evidence = evidence
     return True

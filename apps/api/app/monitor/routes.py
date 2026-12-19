@@ -884,6 +884,7 @@ def _run_out(run: MonitorRun) -> dict:
         "finished_at": run.finished_at.isoformat() if run.finished_at else "",
         "mention": evidence.get("mention"),
         "positive": evidence.get("positive"),
+        "positive_sentiment": evidence.get("positive_sentiment") if run.status == "succeeded" else None,
         "negative": evidence.get("negative"),
         "cited": evidence.get("cited"),
         "first_place": evidence.get("first_recommend") if evidence.get("first_recommend") is not None else evidence.get("first_place"),

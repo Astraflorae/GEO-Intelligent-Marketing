@@ -6,6 +6,7 @@ scoring口径. Missing fields mean unverifiable — not comparable.
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from collections.abc import Iterable
 
@@ -18,9 +19,16 @@ def _platform_model(row: dict) -> str:
     return f"{row.get('platform') or ''}|{row.get('model') or ''}|{row.get('model_version') or ''}"
 
 
-def _scoring(row: dict) -> str:
+def scoring_version(row: dict) -> str:
     evidence = row.get("evidence") if isinstance(row.get("evidence"), dict) else {}
-    return str(row.get("scoring_version") or evidence.get("scoring_version") or "")
+    value = str(row.get("scoring_version") or evidence.get("scoring_version") or "").strip()
+    return "" if value == "unknown" else value
+
+
+def catalog_key(row: dict) -> str:
+    evidence = row.get("evidence") if isinstance(row.get("evidence"), dict) else {}
+    catalog = row.get("scoring_catalog") or evidence.get("scoring_catalog")
+    return json.dumps(catalog, sort_keys=True, ensure_ascii=False) if catalog else ""
 
 
 def _web_mode(row: dict) -> str:
@@ -41,11 +49,11 @@ def fingerprint(runs: Iterable[dict]) -> dict:
     )
     platforms = tuple(sorted({_platform_model(row) for row in rows if row.get("platform")}))
     merchants = tuple(sorted({str(row.get("merchant_id") or "") for row in rows if row.get("merchant_id")}))
-    versions = tuple(sorted({_scoring(row) for row in rows}))
+    versions = tuple(sorted({scoring_version(row) for row in rows}))
     modes = tuple(sorted({_web_mode(row) for row in rows}))
     units = tuple(sorted((
         str(r.get("official_question_id") or r.get("question_id") or ""), _text(r),
-        _platform_model(r), _web_mode(r), _scoring(r),
+        _platform_model(r), _web_mode(r), scoring_version(r), catalog_key(r),
     ) for r in rows))
     return {
         "units": units,
@@ -54,6 +62,7 @@ def fingerprint(runs: Iterable[dict]) -> dict:
         "question_ids": question_ids,
         "platforms": platforms,
         "scoring": tuple(item for item in versions if item),
+        "catalogs": tuple(sorted({catalog_key(row) for row in rows})),
         "scoring_missing": (not versions) or any(not item for item in versions),
         "modes": modes,
         "verifiable_bank": bool(units) and all(qid or text for qid, text, *_ in units),
@@ -98,8 +107,10 @@ def align(left: Iterable[dict], right: Iterable[dict]) -> tuple[bool, list[str]]
         reasons.append("平台或模型不同，不能直接比较。")
     if a["scoring_missing"] or b["scoring_missing"]:
         reasons.append("无法核对统计口径，不能直接比较。")
-    elif a["scoring"] != b["scoring"]:
+    elif a["scoring"] != b["scoring"] or len(a["scoring"]) != 1:
         reasons.append("统计口径或计分版本不同，不能直接比较。")
+    if a["catalogs"] != b["catalogs"] or len(a["catalogs"]) > 1:
+        reasons.append("商家别名、竞品或官网配置不一致，不能直接比较。")
     if a["modes"] != b["modes"]:
         reasons.append("联网与离线口径不同，不能直接比较。")
     if not reasons and a["units"] != b["units"]:
@@ -146,6 +157,12 @@ def report(runs: Iterable[dict], *, merchant_scoped: bool) -> dict:
         if day:
             by_day[day].append(row)
     reasons: list[str] = []
+    mixed_rules = len({scoring_version(row) for row in succeeded}) > 1
+    mixed_catalogs = len({catalog_key(row) for row in succeeded}) > 1
+    if mixed_rules:
+        reasons.append("计分版本不同，不能直接比较。")
+    if mixed_catalogs:
+        reasons.append("商家别名、竞品或官网配置不一致，不能直接比较。")
     keys = {_key(fingerprint(group)) for group in by_batch.values()} if by_batch else set()
     unverifiable = any(not r.get("batch_id") or not r.get("merchant_id") for r in succeeded)
     for group in by_batch.values():
@@ -160,7 +177,8 @@ def report(runs: Iterable[dict], *, merchant_scoped: bool) -> dict:
         reasons.extend(why or ["题库、平台、商家或统计口径不一致，不能直接比较。"])
     elif unverifiable:
         reasons.append("无法核对完整题库、平台模型或统计口径，不能直接比较。")
-    comparable = bool(by_batch) and len(keys) == 1 and not unverifiable and len(by_batch) >= 2
+    comparable = (len(by_batch) >= 2 and len(keys) == 1 and not unverifiable
+                  and not mixed_rules and not mixed_catalogs)
     day_keys = {_key(fingerprint(group)) for group in by_day.values()} if by_day else set()
     day_unverified = any(
         (not fingerprint(group)["verifiable_bank"] or not fingerprint(group)["verifiable_platform"] or fingerprint(group)["scoring_missing"])

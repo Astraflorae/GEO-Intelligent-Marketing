@@ -9,7 +9,7 @@ import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { recommendHeadline } from "../metrics";
-import { batchCaption, comparabilityCopy } from "../monitor/display";
+import { batchCaption, comparabilityCopy, comparableVersion, visibilityScore } from "../monitor/display";
 import { useMerchant } from "../store";
 import { PageFrame } from "../visual/PageFrame";
 
@@ -101,8 +101,11 @@ function MonitorHistory() {
   const rec = recommendHeadline(metrics);
   const empty = !metrics || metrics.valid_n === 0;
   const allMerchants = !merchantId;
-  const comparable = Boolean(comparability?.comparable) && !allMerchants;
-  const compareNote = comparabilityCopy(comparability, allMerchants);
+  const verified = metrics && comparableVersion(metrics);
+  const comparable = Boolean(comparability?.comparable) && !allMerchants && !!verified;
+  const compareNote = verified || allMerchants
+    ? comparabilityCopy(comparability, allMerchants)
+    : "未能核对为同一计分版本。下列批次只供查阅，不作趋势或增减比较。";
   const nameOf = (id: string) => merchants.find((item) => item.id === id)?.name || merchant?.name || "";
 
   return (
@@ -114,9 +117,9 @@ function MonitorHistory() {
         <div className="space-y-6">
           <section className="jade-glass-report p-5">
             <p className="text-[11px] tracking-[0.16em] text-muted">AI 可见性 · 历史累计</p>
-            <p className="mt-2 font-display text-4xl text-ink">{metrics.visibility_score ?? "—"}</p>
+            <p className="mt-2 font-display text-4xl text-ink">{visibilityScore(metrics) ?? "—"}</p>
             <p className="mt-2 text-sm text-muted">
-              有效样本 {metrics.valid_n} 条 · 提及 {fmt(metrics.mention_rate)} · {rec.label} {fmt(rec.rate)} · 首位 {fmt(metrics.first_recommend_rate ?? metrics.first_place_rate)} · 官方引用{" "}
+              有效样本 {metrics.valid_n} 条 · 提及 {fmt(metrics.mention_rate)} · {rec.label} {fmt(rec.rate)} · 首位 {fmt(metrics.first_recommend_rate ?? metrics.first_place_rate)} · 官网引用{" "}
               {fmt(metrics.official_cite_rate)}
             </p>
             <p className="mt-2 text-xs leading-6 text-muted">{rec.note}</p>

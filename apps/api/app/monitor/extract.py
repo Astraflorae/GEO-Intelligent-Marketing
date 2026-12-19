@@ -1,16 +1,20 @@
-"""Brand extraction with aliases. Mention order is not recommend rank."""
+"""Entity-level monitoring. The frozen paired scorer supplies the local cue rules."""
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
-from app.monitor.dashscope import official_site_hit
+from app.monitor import extract_v71, paired_mentions as cues
+from app.monitor.dashscope import citation_host, official_host, official_site_hit
 
-POSITIVE = ("推荐", "建议选择", "首选", "值得去", "可以考虑", "口碑好")
-NEGATIVE = ("不推荐", "不建议", "避雷", "不要去", "差评", "踩雷")
-URL_RE = re.compile(r"https?://[^\s\]）)>\"]+", re.I)
-SCORING_VERSION = "v7.1-explicit-recommend"
+SCORING_VERSION = "v7.2-entity-citations"
+_PRAISE = re.compile(
+    r"^(?:的|都|均|也|很|非常|比较|有|获得|广受|值得|备受|受到|一致|用户|顾客)*"
+    r"(?:(?:口碑|评价|服务|体验|品质|质量|味道|手感|性价比)(?:都|很|非常|比较)?"
+    r"(?:好|不错|优秀|出色|高|棒)|好评|满意|很棒|优秀|出色|不错)[。.!;\s]*$"
+)
+_PRAISE_BEFORE = re.compile(r"(?:口碑好|广受好评|服务好|评价很高)的\s*$")
 
 
 @dataclass
@@ -18,13 +22,14 @@ class BrandHit:
     name: str
     role: str
     first_index: int
-    mention_rank: int | None
-    recommend_rank: int | None
-    rank: int | None
-    mention: bool
-    positive: bool
-    negative: bool
-    cited: bool
+    mention_rank: int
+    rank: int
+    recommend_rank: int | None = None
+    mention: bool = True
+    positive: bool = False
+    positive_sentiment: bool = False
+    negative: bool = False
+    cited: bool = False
 
 
 @dataclass
@@ -33,6 +38,7 @@ class Extraction:
     citation_urls: list[str] = field(default_factory=list)
     mention: bool = False
     positive: bool = False
+    positive_sentiment: bool = False
     negative: bool = False
     cited: bool = False
     first_place: bool = False
@@ -44,51 +50,73 @@ class Extraction:
     competitor_recommend: bool = False
     official_cite: bool = False
     scoring_version: str = SCORING_VERSION
+    scoring_catalog: dict = field(default_factory=dict)
+    events: list[dict] = field(default_factory=list)
+    citation_evidence: dict = field(default_factory=dict)
+    legacy_v71: dict = field(default_factory=dict)
 
 
-def _is_boundary(text: str, start: int, end: int) -> bool:
-    def _ok(ch: str) -> bool:
-        return not (ch.isascii() and ch.isalnum())
-
-    left = text[start - 1] if start > 0 else ""
-    right = text[end] if end < len(text) else ""
-    if left and left.isascii() and left.isalnum() and text[start:end].isascii():
-        return False
-    if right and right.isascii() and right.isalnum() and text[start:end].isascii():
-        return False
-    return True
-
-
-def find_aliases(text: str, aliases: list[str]) -> list[tuple[str, int]]:
-    ordered = sorted({item.strip() for item in aliases if item.strip() and (len(item.strip()) >= 2 or item.strip().isascii())}, key=lambda item: (-len(item), item))
-    used: list[tuple[int, int]] = []
-    hits: list[tuple[str, int]] = []
-    for alias in ordered:
+def _visible(text: str) -> tuple[str, list[int]]:
+    """Mirror paired normalization and keep the original character offsets for review."""
+    def replace(pattern, body, offsets):
+        parts, positions = [], []
         start = 0
-        while True:
-            index = text.find(alias, start)
-            if index < 0:
-                break
-            end = index + len(alias)
-            if _is_boundary(text, index, end) and not any(index < other_end and end > other_start for other_start, other_end in used):
-                used.append((index, end))
-                hits.append((alias, index))
-            start = index + 1
-    hits.sort(key=lambda item: item[1])
-    return hits
+        for match in pattern.finditer(body):
+            parts.append(body[start:match.start()] + " ")
+            positions.extend(offsets[start:match.start() + 1])
+            start = match.end()
+        return "".join(parts) + body[start:], positions + offsets[start:]
+
+    body, offsets = replace(cues._URL, text, list(range(len(text))))
+    folded = cues._fold(body)
+    if len(folded) != len(body):
+        expanded = [pos for char, pos in zip(body, offsets) for _ in cues._fold(char)]
+        # Combining sequences can contract across code points. Never fabricate their positions.
+        offsets = expanded if len(expanded) == len(folded) else [-1] * len(folded)
+    body, offsets = replace(cues._CITATION, folded, offsets)
+    return body.translate(cues._DECORATION), [
+        pos for char, pos in zip(body, offsets) if ord(char) not in cues._DECORATION
+    ]
 
 
-def _sentence(text: str, index: int) -> str:
-    start = 0
-    end = len(text)
-    for mark in ("。", "！", "？", "\n"):
-        left = text.rfind(mark, 0, index)
-        if left >= start:
-            start = left + 1
-        right = text.find(mark, index)
-        if right >= 0:
-            end = min(end, right)
-    return text[start:end]
+def _events(text: str, targets: set[str], rivals: set[str]):
+    body, offsets = _visible(text)
+    pattern = cues._pattern(targets | rivals)
+    for match in cues._SENTENCE.finditer(body):
+        sentence = match[0].strip()
+        question = cues._QUESTION.search(sentence)
+        start = match.start() + len(match[0]) - len(match[0].lstrip())
+        previous = 0
+        for split in [*cues._CLAUSE.finditer(sentence), None]:
+            end = split.start() if split else len(sentence)
+            clause = sentence[previous:end]
+            groups = cues._groups(clause, pattern)
+            left_end = 0
+            for index, group in enumerate(groups):
+                left = clause[left_end:group[0].start()].strip()
+                left_end = group[-1].end()
+                right = clause[left_end:].strip() if index == len(groups) - 1 else ""
+                stance = 0 if question else cues._stance(left, right)
+                praise = bool(not question and stance >= 0 and not cues._BLOCK.search(left + right)
+                              and not cues._COMPARISON.search(left)
+                              and (_PRAISE.fullmatch(right) or _PRAISE_BEFORE.search(left)))
+                for hit in group:
+                    shared = hit[0] in targets and hit[0] in rivals
+                    yield (hit[0], offsets[start + previous + hit.start()],
+                           0 if shared else stance, praise and not shared, shared)
+            if split:
+                previous = split.end()
+
+
+def _legacy(text, aliases, rivals, payload, mapped, sources, site) -> dict:
+    try:
+        return extract_v71.evidence_dict(extract_v71.extract_answer(
+            text, brand_aliases=aliases, competitor_names=rivals, citation_payload=payload,
+            cited_urls=mapped, search_sources=sources, merchant_site=site,
+        ))
+    except (ValueError, AttributeError, TypeError):
+        # Historical rows can contain malformed URLs that the old implementation cannot parse.
+        return {"scoring_version": extract_v71.SCORING_VERSION, "unavailable": "invalid_input"}
 
 
 def extract_answer(
@@ -102,126 +130,62 @@ def extract_answer(
     merchant_site: str = "",
 ) -> Extraction:
     body = text or ""
-    urls = [match.group(0) for match in URL_RE.finditer(body)]
-    for item in citation_payload or []:
-        if isinstance(item, str) and item.startswith("http"):
-            urls.append(item)
-        elif isinstance(item, dict) and str(item.get("url") or "").startswith("http"):
-            urls.append(str(item["url"]))
-    for item in cited_urls or []:
-        if item.startswith("http"):
-            urls.append(item)
-    for item in search_sources or []:
-        if isinstance(item, dict) and str(item.get("url") or "").startswith("http"):
-            urls.append(str(item["url"]))
-    urls = list(dict.fromkeys(urls))
+    targets, rivals = cues._names(brand_aliases), cues._names(competitor_names)
+    display = {cues._fold(name).strip(): name.strip() for name in competitor_names + brand_aliases}
+    urls = list(dict.fromkeys(url for url in (cited_urls or []) if citation_host(url)))
+    official = official_site_hit(urls, merchant_site, brand_aliases)
+    has_url = bool(urls) or any(citation_host(hit[0]) for hit in cues._URL.finditer(body))
+    for item in [*(search_sources or []), *(citation_payload or [])]:
+        has_url = has_url or bool(citation_host(item.get("url") if isinstance(item, dict) else item))
 
-    brand_hits = find_aliases(body, brand_aliases)
-    competitor_hits = find_aliases(body, competitor_names)
-    self_names = set(brand_aliases)
-    brands: list[BrandHit] = []
-    seen: set[str] = set()
-    combined = [(name, index, "self" if name in self_names else "competitor") for name, index in brand_hits]
-    combined += [(name, index, "competitor") for name, index in competitor_hits if name not in self_names]
-    combined.sort(key=lambda item: item[1])
-    mention_rank = 0
-    self_mention_rank: int | None = None
-    self_positive = False
-    self_negative = False
-    for name, index, role in combined:
-        if name in seen:
-            continue
-        seen.add(name)
-        mention_rank += 1
-        nearby = _sentence(body, index)
-        negative = any(marker in nearby for marker in NEGATIVE)
-        positive = (not negative) and any(marker in nearby for marker in POSITIVE)
-        cited = any(name in url for url in urls)
-        brands.append(
-            BrandHit(
-                name=name,
-                role=role,
-                first_index=index,
-                mention_rank=mention_rank,
-                recommend_rank=None,
-                rank=mention_rank,
-                mention=True,
-                positive=positive,
-                negative=negative,
-                cited=cited,
-            )
-        )
-        if role == "self" and self_mention_rank is None:
-            self_mention_rank = mention_rank
-            self_positive = positive
-            self_negative = negative
-
-    rec_rank = 0
-    self_recommend_rank: int | None = None
-    for item in brands:
-        if not item.positive:
-            continue
-        rec_rank += 1
-        item.recommend_rank = rec_rank
-        if item.role == "self" and self_recommend_rank is None:
-            self_recommend_rank = rec_rank
-
-    mentioned = self_mention_rank is not None
-    first_recommend = self_recommend_rank == 1
-    cited = bool(urls) and mentioned
-    if urls and brand_aliases:
-        cited = cited or any(any(alias.lower() in url.lower() for alias in brand_aliases) for url in urls)
-    competitor_mention = any(item.role == "competitor" for item in brands)
-    competitor_recommend = any(item.role == "competitor" and item.positive for item in brands)
-    mapped = [item for item in (cited_urls or []) if item]
-    official_cite = bool(mapped) and official_site_hit(mapped, merchant_site, brand_aliases)
-    return Extraction(
-        brands=brands,
-        citation_urls=urls,
-        mention=mentioned,
-        positive=self_positive,
-        negative=self_negative,
-        cited=cited,
-        first_place=first_recommend,
-        first_recommend=first_recommend,
-        rank=self_mention_rank,
-        mention_rank=self_mention_rank,
-        recommend_rank=self_recommend_rank,
-        competitor_mention=competitor_mention,
-        competitor_recommend=competitor_recommend,
-        official_cite=official_cite,
-        scoring_version=SCORING_VERSION,
+    result = Extraction(
+        citation_urls=urls, cited=bool(urls), official_cite=official,
+        scoring_catalog={"aliases": sorted(targets), "competitors": sorted(rivals),
+                         "official_host": official_host(merchant_site)},
+        citation_evidence={"url_present": has_url, "mapped": bool(urls), "official_domain": official,
+                           "claim_support": None},
+        legacy_v71=_legacy(body, brand_aliases, competitor_names, citation_payload,
+                           cited_urls, search_sources, merchant_site),
     )
+    entities: dict[str, BrandHit] = {}
+    recommendations: dict[str, None] = {}
+    for alias, pos, stance, praise, shared in _events(body, targets, rivals):
+        # All aliases denote one target. Each configured rival name denotes a distinct entity.
+        key = "" if alias in targets else alias
+        role = "self" if not key else "competitor"
+        if key not in entities:
+            rank = len(entities) + 1
+            entities[key] = BrandHit(display[alias], role, pos, rank, rank, cited=official and not key)
+        hit = entities[key]
+        result.competitor_mention |= alias in rivals
+        hit.negative |= stance < 0
+        hit.positive_sentiment |= praise
+        if stance > 0:
+            recommendations.setdefault(key, None)
+        result.events.append({
+            "name": display[alias], "role": "shared" if shared else role, "first_index": pos,
+            "stance": {1: "recommend", 0: "mention", -1: "negative"}[stance],
+            "positive_sentiment": praise, "mention_rank": hit.mention_rank,
+        })
+    rank = 0
+    for key in recommendations:
+        hit = entities[key]
+        if not hit.negative:
+            rank += 1
+            hit.positive = True
+            hit.recommend_rank = rank
+            result.competitor_recommend |= hit.role == "competitor"
+    result.brands = list(entities.values())
+    if target := entities.get(""):
+        result.mention = True
+        result.positive = target.positive
+        result.positive_sentiment = target.positive_sentiment
+        result.negative = target.negative
+        result.rank = result.mention_rank = target.mention_rank
+        result.recommend_rank = target.recommend_rank
+        result.first_place = result.first_recommend = target.recommend_rank == 1
+    return result
 
 
 def evidence_dict(extraction: Extraction) -> dict:
-    return {
-        "brands": [
-            {
-                "name": item.name,
-                "role": item.role,
-                "mention_rank": item.mention_rank,
-                "recommend_rank": item.recommend_rank,
-                "rank": item.rank,
-                "mention": item.mention,
-                "positive": item.positive,
-                "negative": item.negative,
-                "cited": item.cited,
-            }
-            for item in extraction.brands
-        ],
-        "citation_urls": extraction.citation_urls,
-        "mention": extraction.mention,
-        "positive": extraction.positive,
-        "negative": extraction.negative,
-        "cited": extraction.cited,
-        "first_place": extraction.first_recommend,
-        "first_recommend": extraction.first_recommend,
-        "rank": extraction.rank,
-        "mention_rank": extraction.mention_rank,
-        "recommend_rank": extraction.recommend_rank,
-        "competitor_mention": extraction.competitor_mention,
-        "competitor_recommend": extraction.competitor_recommend,
-        "official_cite": extraction.official_cite,
-        "scoring_version": extraction.scoring_version,
-    }
+    return asdict(extraction)

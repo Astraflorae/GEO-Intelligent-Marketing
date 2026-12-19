@@ -131,6 +131,7 @@ export type MonitorRun = {
   error_message: string;
   mention?: boolean;
   positive?: boolean;
+  positive_sentiment?: boolean | null;
   negative?: boolean;
   cited?: boolean;
   rank?: number | null;
@@ -139,17 +140,27 @@ export type MonitorRun = {
   first_recommend?: boolean;
   family?: string;
   timing?: { api_ms?: number; extract_ms?: number };
-  scoring_version?: string;
-  brands?: { name: string; role?: string; mention_rank?: number | null; recommend_rank?: number | null; positive?: boolean; negative?: boolean }[];
+  scoring_version?: string | null;
+  brands?: { name: string; role?: string; mention_rank?: number | null; recommend_rank?: number | null; positive?: boolean; positive_sentiment?: boolean; negative?: boolean }[];
 };
 
-export type MonitorMetricSlice = {
+export type ScoringScope = {
+  scoring_version?: string | null;
+  scoring_versions?: Record<string, number>;
+  legacy_n?: number;
+  mixed_versions?: boolean;
+};
+
+export type MonitorMetricSlice = ScoringScope & {
   total: number;
   valid_n: number;
   failed_n: number;
   success_rate: number | null;
   mention_rate: number | null;
   recommend_rate: number | null;
+  positive_sentiment_n?: number;
+  positive_sentiment_valid_n?: number;
+  positive_sentiment_rate?: number | null;
   first_place_rate: number | null;
   first_recommend_rate?: number | null;
   citation_rate: number | null;
@@ -174,7 +185,6 @@ export type MonitorMetricSlice = {
   recommend_n?: number;
   first_recommend_n?: number;
   weights?: Record<string, number>;
-  scoring_version?: string;
   scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null; merchant_scope?: string };
 };
 
@@ -213,7 +223,7 @@ export type MonitorComparability = {
   batch_n?: number;
 };
 
-export type MonitorCharts = {
+export type MonitorCharts = ScoringScope & {
   sparse: boolean;
   sparse_note: string;
   empty: boolean;

@@ -15,6 +15,8 @@ CONSUMER_HINTS = ("口碑", "评价", "投诉", "用户说", "买家", "点评",
 
 def eval_kind_of(row: dict) -> str:
     kind = str(row.get("eval_kind") or "")
+    if kind == "unknown" and row.get("family") == "unknown":
+        return "unknown"
     if kind in EVAL_KINDS and kind != "organic":
         return kind
     snapshot = row.get("question_snapshot") if isinstance(row.get("question_snapshot"), dict) else {}

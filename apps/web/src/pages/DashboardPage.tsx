@@ -10,14 +10,24 @@ import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { recommendHeadline } from "../metrics";
-import { batchCaption } from "../monitor/display";
+import { batchCaption, visibilityScore } from "../monitor/display";
 import { useMerchant } from "../store";
 import { MagnetCard } from "../visual/MagnetCard";
 import { PageFrame } from "../visual/PageFrame";
 
 export function DashboardPage() {
-  const { merchantId, merchant, merchants } = useMerchant();
+  const { merchantId } = useMerchant();
   const [directory, setDirectory] = useState<"loading" | "error" | number>("loading");
+  useEffect(() => {
+    merchantCount()
+      .then((result) => setDirectory(result.total))
+      .catch(() => setDirectory("error"));
+  }, []);
+  return <DashboardSummary key={merchantId} directory={directory} />;
+}
+
+function DashboardSummary({ directory }: { directory: "loading" | "error" | number }) {
+  const { merchantId, merchant, merchants } = useMerchant();
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
   const [batches, setBatches] = useState<MonitorBatch[]>([]);
   const [charts, setCharts] = useState<MonitorCharts | null>(null);
@@ -26,29 +36,20 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    merchantCount()
-      .then((result) => setDirectory(result.total))
-      .catch(() => setDirectory("error"));
-  }, []);
-
-  useEffect(() => {
     let alive = true;
-    const expected = merchantId;
-    setLoading(true);
-    setError("");
     Promise.all([getOverview(merchantId || undefined), getCharts({ merchantId: merchantId || undefined }), merchantId ? listReports(merchantId) : Promise.resolve([])])
       .then(([row, chart, reports]) => {
-        if (!alive || expected !== merchantId) return;
+        if (!alive) return;
         setMetrics(row.historical?.metrics ?? row.metrics);
         setBatches(row.batches);
         setCharts(chart);
         setDiagnosis(reports.find((item) => item.status === "completed") ?? null);
       })
       .catch(() => {
-        if (alive && expected === merchantId) setError("监测总览读取失败。");
+        if (alive) setError("监测总览读取失败。");
       })
       .finally(() => {
-        if (alive && expected === merchantId) setLoading(false);
+        if (alive) setLoading(false);
       });
     return () => {
       alive = false;
@@ -57,6 +58,7 @@ export function DashboardPage() {
 
   const empty = !metrics || metrics.valid_n === 0;
   const rec = recommendHeadline(metrics);
+  const score = visibilityScore(metrics);
   const scope = merchant ? merchant.name : "全部商家累计";
   const nameOf = (id: string) => merchants.find((item) => item.id === id)?.name || "";
 
@@ -86,7 +88,7 @@ export function DashboardPage() {
           <section className="grid gap-4 lg:grid-cols-3">
             <MagnetCard className="p-5 lg:col-span-2">
               <p className="text-xs tracking-[0.18em] text-muted">AI 可见性 · {scope}</p>
-              <p className="mt-2 text-6xl font-semibold text-ink">{empty ? "—" : <CountUp value={metrics.visibility_score ?? 0} digits={1} />}</p>
+              <p className="mt-2 text-6xl font-semibold text-ink">{score == null ? "—" : <CountUp value={score} digits={1} />}</p>
               <p className="mt-2 text-xs text-muted">历史累计联网成功样本的可见性总分，不是官网技术分。</p>
               {merchantId && diagnosis ? (
                 <p className="mt-2 text-xs text-muted">
@@ -107,7 +109,7 @@ export function DashboardPage() {
                 <Kpi label="提及率" value={empty ? null : metrics.mention_rate} />
                 <Kpi label={rec.label} value={empty ? null : rec.rate} />
                 <Kpi label="首位推荐" value={empty ? null : metrics.first_recommend_rate ?? metrics.first_place_rate} />
-                <Kpi label="官方引用" value={empty ? null : metrics.official_cite_rate ?? null} />
+                <Kpi label="官网引用" value={empty ? null : metrics.official_cite_rate ?? null} />
               </div>
               {empty ? (
                 <p className="mt-4 text-sm leading-6 text-muted">

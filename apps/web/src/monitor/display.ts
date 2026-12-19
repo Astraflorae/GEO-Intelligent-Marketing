@@ -1,3 +1,5 @@
+import type { MonitorMetricSlice, MonitorRun, ScoringScope } from "../api/monitoring";
+
 export type SearchSource = {
   index?: number;
   title?: string;
@@ -14,11 +16,62 @@ export function sourceUrl(item: SearchSource) {
   return item.url || "";
 }
 
+export function mappedUrls(run: MonitorRun) {
+  // Older extraction stored ordinary links alongside citations in evidence.citation_urls.
+  const urls = run.evidence?.citation_evidence ? run.evidence.citation_urls : run.cited_urls;
+  return Array.isArray(urls) ? urls.filter((url): url is string => typeof url === "string") : [];
+}
+
 export const WIZARD_STEPS = ["选择商家", "设置监测问题", "选择平台", "确认费用", "开始监测", "查看报告"] as const;
 
+export function familyLabel(family?: unknown) {
+  switch (family) {
+    case "organic": return "自然问句";
+    case "brand_direct": return "品牌直问";
+    case "compare": return "竞品对比";
+    case "unknown": return "待核对";
+    default: return "";
+  }
+}
+
 export function metricLabel(on: boolean | null | undefined, pending: boolean) {
-  if (pending || on == null) return "待检测";
+  if (pending) return "待检测";
+  if (on == null) return "未记录";
   return on ? "是" : "否";
+}
+
+export function scoringVersion(scope: ScoringScope) {
+  const versions = Object.keys(scope.scoring_versions ?? {});
+  if (scope.mixed_versions || versions.length > 1) return "mixed";
+  return scope.scoring_version || versions[0] || "unknown";
+}
+
+export function comparableVersion(scope: ScoringScope) {
+  const version = scoringVersion(scope);
+  return version === "mixed" || version === "unknown" ? null : version;
+}
+
+export function versionWarning(scope: ScoringScope) {
+  const version = scoringVersion(scope);
+  if (version === "mixed") {
+    const counts = Object.entries(scope.scoring_versions ?? {})
+      .map(([key, n]) => `${key === "unknown" ? "版本未知" : key} ${n} 条`).join("、");
+    return `计分版本混用${counts ? `（${counts}）` : ""}。仅作历史汇总，不计算综合可见性得分，不跨版本比较。`;
+  }
+  if (version === "unknown") return "计分版本未知。仅供查阅历史记录，无法核对统计口径。";
+  if (scope.legacy_n) return `旧版计分 ${version}（${scope.legacy_n} 条）。仅可与同版记录核对。`;
+  return "";
+}
+
+export function visibilityScore(scope?: MonitorMetricSlice | null) {
+  if (!scope?.valid_n || scoringVersion(scope) === "mixed") return null;
+  return scope.visibility_score;
+}
+
+export function sentimentSummary(scope: MonitorMetricSlice) {
+  const { positive_sentiment_n: count, positive_sentiment_valid_n: valid, positive_sentiment_rate: rate } = scope;
+  if (!valid || count == null || rate == null) return "正面评价未记录";
+  return `正面评价 ${(rate * 100).toFixed(1)}%（${count} / ${valid}）`;
 }
 
 export function ratesConsistent(mention: number, recommend: number, firstRecommend: number) {
@@ -69,8 +122,8 @@ export type Comparability = {
   reasons?: string[];
 };
 
-export function canDrawTrend(charts?: { draw_trend?: boolean; scope?: { merchant_id?: string | null; merchant_scope?: string } } | null) {
-  if (!charts?.draw_trend) return false;
+export function canDrawTrend(charts?: ScoringScope & { draw_trend?: boolean; scope?: { merchant_id?: string | null; merchant_scope?: string } } | null) {
+  if (!charts?.draw_trend || !comparableVersion(charts)) return false;
   if (charts.scope?.merchant_scope === "all") return false;
   if (!charts.scope?.merchant_id) return false;
   return true;

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { getBatch, getCharts, getOverview, recomputeMetrics, type MonitorBatch, type MonitorCharts, type MonitorMetrics } from "../api/monitoring";
 import { useMerchant } from "../store";
@@ -7,11 +7,17 @@ import { Skeleton, Toast } from "../components/EmptyState";
 import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel, VisibilityCard } from "../components/MonitorRunPanel";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
+import { batchCaption } from "../monitor/display";
 import { monitorMotion } from "../motion";
 import { PageFrame } from "../visual/PageFrame";
 
 export function MonitorsPage() {
   const { merchantId } = useMerchant();
+  return <MonitorOverview key={merchantId} merchantId={merchantId} />;
+}
+
+function MonitorOverview({ merchantId }: { merchantId: string }) {
+  const selection = useRef("");
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
   const [batches, setBatches] = useState<MonitorBatch[]>([]);
   const [active, setActive] = useState<MonitorBatch | null>(null);
@@ -20,13 +26,10 @@ export function MonitorsPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("");
+  const activeId = active?.id;
+  const inProgress = active?.status === "queued" || active?.status === "running";
 
   function load(id: string) {
-    setLoading(true);
-    setMetrics(null);
-    setBatches([]);
-    setActive(null);
-    setCharts(null);
     Promise.all([getOverview(id || undefined), getCharts({ merchantId: id || undefined })])
       .then(([row, chart]) => {
         setMetrics(row.historical?.metrics ?? row.metrics);
@@ -34,6 +37,7 @@ export function MonitorsPage() {
         setCharts(chart);
         const latest = row.latest_batch;
         if (latest && (!id || latest.merchant_id === id)) {
+          selection.current = latest.id;
           setActive(latest);
         } else {
           setActive(null);
@@ -48,18 +52,20 @@ export function MonitorsPage() {
   }, [merchantId]);
 
   useEffect(() => {
-    if (!active || !["queued", "running"].includes(active.status)) return;
+    if (!activeId || !inProgress) return;
+    let alive = true;
     const timer = window.setInterval(() => {
-      getBatch(active.id).then((row) => {
-        if (merchantId && row.merchant_id !== merchantId) return;
+      getBatch(activeId).then((row) => {
+        if (!alive || selection.current !== row.id || (merchantId && row.merchant_id !== merchantId)) return;
         setActive(row);
         setBatches((current) => current.map((item) => (item.id === row.id ? row : item)));
-      });
+      }).catch(() => { if (alive) setError("批次进度刷新失败。"); });
     }, 1200);
-    return () => window.clearInterval(timer);
-  }, [active?.id, active?.status, merchantId]);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [activeId, inProgress, merchantId]);
 
   const runs = (active?.runs ?? []).filter((run) => !filter || run.prompt_text.includes(filter) || run.platform.includes(filter));
+  const batchTitle = active && active.id !== batches[0]?.id ? "所选历史批次" : "最新批次监测";
 
   return (
     <motion.div variants={monitorMotion} initial="hidden" animate="show">
@@ -76,7 +82,14 @@ export function MonitorsPage() {
               onClick={() =>
                 recomputeMetrics(merchantId)
                   .then((row) => {
-                    setNotice(`已用保存回答重算 ${row.updated} 条，未调用付费 API。`);
+                    setNotice(`已按 ${row.scoring_version} 重算 ${row.updated} 条，跳过 ${row.skipped} 条。保留原文，未调用付费 API。`);
+                    selection.current = "";
+                    setLoading(true);
+                    setError("");
+                    setMetrics(null);
+                    setCharts(null);
+                    setBatches([]);
+                    setActive(null);
                     load(merchantId);
                   })
                   .catch(() => setError("重算失败。"))
@@ -93,6 +106,9 @@ export function MonitorsPage() {
       >
       {error ? <p className="mt-4 text-sm text-[#9a5a4a]">{error}</p> : null}
       <Toast text={notice} />
+      {merchantId && !!metrics?.legacy_n && (
+        <p className="mt-3 text-sm leading-6 text-ink">「按原文重算」会根据当前商家配置重新判断该商家已保存的成功回答，更新历史计分标记。原文保留，不会重新请求模型。</p>
+      )}
 
       <div className="mt-6 flex flex-wrap gap-3 text-xs">
         <Link to="/monitors/history" className="pressable rounded-full bg-jade px-3 py-1 text-ink">
@@ -106,16 +122,15 @@ export function MonitorsPage() {
         </Link>
       </div>
 
-      {!loading ? <EvalKindsPanel metrics={metrics} /> : null}
-
       <section className="mt-8 grid gap-4 lg:grid-cols-2">
         {loading ? <Skeleton className="h-52" /> : <VisibilityCard title="历史累计监测" metrics={metrics} />}
         {loading ? (
           <Skeleton className="h-52" />
         ) : (
-          <VisibilityCard title="最新批次监测" metrics={active?.metrics ?? null} />
+          <VisibilityCard title={batchTitle} metrics={active?.metrics ?? null} />
         )}
       </section>
+      {!loading ? <EvalKindsPanel metrics={metrics} /> : null}
 
       <section className="mt-8">
         <MonitorChartsPanel charts={charts} />
@@ -123,7 +138,7 @@ export function MonitorsPage() {
 
       <section className="mt-8 rounded-[28px] bg-ink/88 p-6 text-[#e7f0ea] backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[11px] tracking-[0.18em] text-gold">最新批次监测</p>
+          <p className="text-[11px] tracking-[0.18em] text-gold">{batchTitle}</p>
           <Link to="/monitors/history" className="text-xs text-[#b7c9be]">
             全部报告
           </Link>
@@ -161,14 +176,24 @@ export function MonitorsPage() {
             <li key={item.id}>
               <button
                 type="button"
-                onClick={() => getBatch(item.id).then((row) => {
-                  if (merchantId && row.merchant_id !== merchantId) return;
-                  setActive(row);
-                })}
+                aria-pressed={active?.id === item.id}
+                onClick={() => {
+                  selection.current = item.id;
+                  setError("");
+                  getBatch(item.id).then((row) => {
+                    if (selection.current !== row.id || (merchantId && row.merchant_id !== merchantId)) return;
+                    setActive(row);
+                  }).catch(() => {
+                    if (selection.current !== item.id) return;
+                    selection.current = active?.id ?? "";
+                    setError("批次详情读取失败。");
+                  });
+                }}
                 className="pressable flex w-full justify-between border-t border-line py-3 text-left text-sm"
               >
                 <span>
                   {item.status_label ?? item.status} · {item.current_step || "批次"}
+                  <span className="mt-1 block text-xs text-muted">{batchCaption(item)} · {item.id.slice(0, 8)}</span>
                 </span>
                 <span className="text-muted">{item.progress}%</span>
               </button>

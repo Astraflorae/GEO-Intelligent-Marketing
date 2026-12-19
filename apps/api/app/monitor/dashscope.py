@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
+from ipaddress import ip_address
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -98,16 +99,22 @@ def parse_usage(body: dict) -> tuple[int | None, int | None, int | None]:
 
 
 def cited_from_answer(answer: str, sources: list[dict]) -> list[str]:
-    by_index = {}
+    by_index: dict[int, set[str]] = {}
     for item in sources:
-        try:
-            by_index[int(item.get("index"))] = str(item.get("url") or "")
-        except (TypeError, ValueError):
+        if not isinstance(item, dict):
             continue
+        index = str(item.get("index"))
+        if re.fullmatch(r"[0-9]{1,10}", index):
+            by_index.setdefault(int(index), set()).add(str(item.get("url") or ""))
     urls: list[str] = []
     for match in CITE_RE.finditer(answer or ""):
-        url = by_index.get(int(match.group(1)))
-        if url and url not in urls:
+        if len(match[1]) > 10:
+            continue
+        choices = by_index.get(int(match[1]), set())
+        if len(choices) != 1:
+            continue
+        url = next(iter(choices))
+        if citation_host(url) and url not in urls:
             urls.append(url)
     return urls
 
@@ -123,17 +130,44 @@ def estimate_search_fee(strategy: str, enable_search: bool) -> float:
     return SEARCH_FEE_CNY.get(strategy, SEARCH_FEE_CNY["turbo"])
 
 
+def citation_host(url: str) -> str:
+    """Return a canonical HTTP(S) host without trusting path/query, credentials or aliases."""
+    if (not isinstance(url, str) or not url or len(url) > 4096
+            or re.search(r"[\s\\\x00-\x1f\x7f]", url)):
+        return ""
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme not in {"http", "https"} or parsed.username is not None
+                or not parsed.hostname or parsed.port == 0 or parsed.netloc.endswith(":")):
+            return ""
+        host = parsed.hostname.removesuffix(".")
+        if "%" in host:
+            return ""
+        if ":" in host or re.fullmatch(r"[\d.]+", host):
+            return str(ip_address(host))
+        host = host.encode("idna").decode("ascii").lower()
+        if len(host) > 253 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                                  for label in host.split(".")):
+            return ""
+        return host.removeprefix("www.")
+    except ValueError:
+        return ""
+
+
+def official_host(merchant_site: str) -> str:
+    site = (merchant_site or "").strip()
+    host = citation_host(site if "://" in site else "https://" + site)
+    return host if "." in host or ":" in host else ""
+
+
 def official_site_hit(cited_urls: list[str], merchant_site: str, aliases: list[str]) -> bool:
-    host = urlparse(merchant_site or "").netloc.lower().removeprefix("www.")
-    for url in cited_urls:
-        parsed = urlparse(url)
-        other = parsed.netloc.lower().removeprefix("www.")
-        if host and (other == host or other.endswith("." + host)):
-            return True
-        blob = url.lower()
-        if any(alias.lower() in blob for alias in aliases if alias and len(alias) >= 2):
-            return True
-    return False
+    """Aliases are accepted for call compatibility only. A domain hit is not claim support."""
+    host = official_host(merchant_site)
+    if not host:
+        return False
+    subdomains = not re.fullmatch(r"[\d.]+", host)
+    return any(other == host or (subdomains and other.endswith("." + host))
+               for other in map(citation_host, cited_urls))
 
 
 def post_generation(*, enable_search: bool, prompt: str, live: bool) -> httpx.Response:
