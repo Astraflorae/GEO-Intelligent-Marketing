@@ -17,9 +17,8 @@ from app.degeo.facts import (
     claim_class,
     evaluate_layers,
     fact_hits,
-    model_product_claims,
-    product_model_conflict,
 )
+from app.degeo.product_scope import catalog_conflict
 from app.degeo.labels import MAX_EVIDENCE, TAU_KB, TAU_SITE
 from app.degeo.scenes import Scene, detect_scene
 from app.degeo.similarity import sim, skip_embed
@@ -290,10 +289,10 @@ def _match_one(
         and (row.get("trust_status") == "conflict" or row.get("conflict_group_id")) for row in items
     )
     if scene.kind == "products" and MODEL_RE.search(question):
-        site_hit = next((row for row in sites if row.get("supports_fact")), None)
-        kb_hit = next((row for row in items if row.get("supports_fact")), None)
-        if site_hit and kb_hit and product_model_conflict(site_hit["excerpt"], kb_hit["excerpt"], question):
-            conflict = True
+        conflict |= catalog_conflict(question, [
+            r["excerpt"] for r in sites + items
+            if r.get("review_status") != "rejected" and (r["layer"] != "site" or r["source_class"] in SITE_CLASSES)
+        ])
     if scope_question and scene.kind == "address":
         addresses = {addr for row in sites + items if row["sufficient"]
                      for addr in requirements._addresses(row["excerpt"])}

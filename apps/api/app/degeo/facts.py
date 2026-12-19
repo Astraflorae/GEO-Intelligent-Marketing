@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.degeo.scenes import Scene
+from app.degeo.product_scope import MODEL_RE, PRODUCT_NAME_RE, catalog_conflict, mouse_request, mouse_scope, product_claims
 from app.degeo.requirements import family_fact
 from app.knowledge.conflicts import _days, _periods
 
@@ -86,9 +87,7 @@ def _schedule_scope(question: str, text: str) -> bool:
     return bool(requested) and requested <= covered
 
 
-MODEL_RE = re.compile(r"(?<![a-z0-9])[a-z]+-?[a-z]*\d+[\da-z-]*(?![a-z0-9])", re.I)
 ADDRESS_RE = re.compile(r"(?:省|市|县|区|地址[:：]?|位于)[\u4e00-\u9fff\d]{2,20}(?:路|街|大道|巷|镇|乡|号楼)(?:\d+号)?")
-PRODUCT_NAME_RE = re.compile(r"插座|开关|转换器|排插|断路器|数据线|充电器|茶饮|套餐")
 PRODUCT_LIST_RE = re.compile(r"(?:产品|商品|主营|品类|茶饮)(?:包括|有|涵盖|：|:)([^。；]{2,60})")
 FRANCHISE_RE = re.compile(r"(?:加盟|招商|合作政策|特许).{0,10}(?:条件|流程|万元|申请|授权)")
 
@@ -205,27 +204,11 @@ def _model_scope(text: str, model: str) -> str:
 
 def model_product_claims(text: str, model: str) -> set[str]:
     """Positive model-to-product bindings only. Negations do not count as facts."""
-    scope = _model_scope(text, model) or text
-    if model.casefold() not in scope.casefold():
-        return set()
-    if re.search(r"不是.{0,16}(?:轨道插座|墙壁开关|转换器|排插|断路器|插座|开关)", scope):
-        return set()
-    if re.search(rf"{re.escape(model)}\s*(?:是|为|对应)\s*[\u4e00-\u9fff]{{0,16}}(?:{PRODUCT_NAME_RE.pattern})", scope, re.I):
-        return set(PRODUCT_NAME_RE.findall(scope))
-    if re.search(rf"(?:{PRODUCT_NAME_RE.pattern})\s*{re.escape(model)}(?![a-z0-9-])", scope, re.I):
-        return set(PRODUCT_NAME_RE.findall(scope))
-    return set()
+    return product_claims(text, model)
 
 
 def product_model_conflict(left: str, right: str, question: str) -> bool:
-    claims: list[set[str]] = []
-    for blob in (left, right):
-        row_claims: set[str] = set()
-        for model in MODEL_RE.findall(question):
-            row_claims |= model_product_claims(blob, model)
-        if row_claims:
-            claims.append(row_claims)
-    return len(claims) > 1 and not set.intersection(*claims)
+    return catalog_conflict(question, [left, right])
 
 
 def evaluate_layers(
@@ -254,6 +237,12 @@ def evaluate_layers(
     for model in models:
         if model.casefold() not in {value.casefold() for value in MODEL_RE.findall(blob)}:
             layers.reject_reasons.append(f"未找到指定型号 {model}")
+            return layers
+    mouse = mouse_request(question) or (models and "鼠标" in blob)
+    if mouse and scene.kind in {"products", "price", "reputation", "purchase", "compare"}:
+        blob = mouse_scope(question, blob, scene.kind, PRICE_RE, CONSUMER_REPUTATION_RE)
+        if not blob:
+            layers.reject_reasons.append("未在同一产品说明中核实鼠标品类、型号与所问属性")
             return layers
     if klass.startswith("retail") or klass in {"compare", "criteria"}:
         if RETAIL_ASK_RE.search(question or "") and not RETAIL_EVIDENCE_RE.search(blob):
@@ -362,7 +351,7 @@ def evaluate_layers(
         if re.search(cue, question) and not fact_hits(kind, blob):
             layers.reject_reasons.append(f"缺少{label}")
     scopes = [_model_scope(blob, model) for model in models] if models else [blob]
-    if re.search("规格|额定|参数", question) and not all(re.search(r"\d+\s*(?:安培|伏特|[AVW])(?![A-Za-z])", scope) for scope in scopes):
+    if re.search("规格|额定|参数", question) and not re.search("DPI|分辨率", question, re.I) and not all(re.search(r"\d+\s*(?:安培|伏特|[AVW])(?![A-Za-z])", scope) for scope in scopes):
         layers.reject_reasons.append("型号名称不能证明具体规格或额定参数")
     if re.search("适用范围|在售|保修|认证|安全效果|适用场景", question):
         layers.reject_reasons.append("适用性、销售或保障条件仍需另行核实")

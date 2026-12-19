@@ -40,7 +40,7 @@ SOURCES = {
     ),
     "apps/api/app/degeo": (
         "__init__.py actions.py diagnose.py evidence.py facts.py features.py intent.py jobs.py judge.py "
-        "labels.py planner.py replay_export.py report.py requirements.py retrieve.py routes.py scenes.py similarity.py "
+        "labels.py planner.py product_scope.py replay_export.py report.py requirements.py retrieve.py routes.py scenes.py similarity.py "
         "tasks.py tools.py traces.py"
     ),
     "apps/api/app/degeo/experiments": (

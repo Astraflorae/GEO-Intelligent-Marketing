@@ -38,9 +38,10 @@ _SCENE_RULES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("history", "品牌了解", "attribute", ("创立", "成立", "哪一年", "创始", "创办于", "成立于")),
     ("compare", "品牌对比", "entity", ("对比", "和谁比", "竞品", "哪个好", "相比", "vs")),
     ("purchase", "产品选购", "entity", ("怎么选", "选购", "哪款适合", "推荐哪款", "买哪个")),
-    ("products", "产品了解", "entity", ("主要产品", "有哪些产品", "产品有哪些", "卖什么", "产品线", "系列", "都卖", "畅销", "爆款", "型号", "什么产品", "什么类型", "规格", "额定参数")),
+    ("products", "产品了解", "entity", ("主要产品", "有哪些产品", "产品有哪些", "卖什么", "产品线", "系列", "都卖", "畅销", "爆款", "型号", "什么产品", "什么类型", "规格", "额定参数", "DPI", "几节电池")),
     ("reputation", "口碑与评价", "evidence_span", ("口碑",)),
     ("geo", "地域推荐", "entity", ("附近", "周边", "哪家", "哪里有")),
+    ("products", "产品了解", "entity", ("鼠标",)),
     ("brand", "品牌了解", "entity", ("品牌介绍", "简介", "品牌理念", "关于我们")),
 )
 
@@ -78,7 +79,9 @@ def extract_region(text: str) -> str:
 def detect_scene(text: str, question_type: str = "") -> Scene:
     folded = (text or "").casefold()
     for kind, label, category, cues in _SCENE_RULES:
-        if any(cue.casefold() in folded for cue in cues):
+        # A model or a price can contain 400 without referring to a hotline.
+        if any((re.search(r"(?<![\da-z-])400(?![\da-z]|\s*元)", folded)
+                if cue == "400" else cue.casefold() in folded) for cue in cues):
             region = extract_region(text) if kind == "reputation" else ""
             return Scene(kind=kind, label=label, category=category, requires_fact=kind in FACT_KINDS, region=region)
     kind_map = {
