@@ -1,0 +1,18 @@
+{
+  "origin": "synthetic",
+  "split": "development",
+  "judgments": [
+    {"id": "m01", "decision": "支持", "requires": ["x02", "x04"], "reason": "随附接收器可独立连接电脑，无需蓝牙直连。装入原配电池后的84克也高于80克，两项条件均满足。"},
+    {"id": "m02", "decision": "反驳", "requires": ["x01"], "reason": "笺羽K2仅支持蓝牙，资料明确排除了专用USB接收器。"},
+    {"id": "m03", "decision": "支持", "requires": ["x03"], "reason": "笺羽K2含原配电池重78克，符合不超过80克的要求。"},
+    {"id": "m04", "decision": "反驳", "requires": ["x03"], "reason": "同一型号在相同称重条件下重78克，低于80克。"},
+    {"id": "m05", "decision": "未知", "requires": [], "reason": "包装内附电池不能说明标称的76克是否已含电池，无法确定装好电池后整机重量是否超过80克。"},
+    {"id": "m06", "decision": "未知", "requires": [], "reason": "频段与工作距离无法确定接收端的接口或是否必须使用专用接收器。"},
+    {"id": "m07", "decision": "支持", "requires": ["y04"], "reason": "墨籽N7装入原配电池后的82克超过80克。"},
+    {"id": "m08", "decision": "反驳", "requires": ["y05"], "reason": "配对第三台前必须删除旧记录，最多只能同时保留两条。"},
+    {"id": "m09", "decision": "冲突", "requires": ["z01", "z02"], "reason": "两处资料都适用于2026年6月在本店购入的全新云稷V2，均从签收日计算整机免费保修期，却分别写明12个月和24个月。"},
+    {"id": "m10", "decision": "支持", "requires": ["z03", "z05"], "reason": "蓝牙直连可免接收器，另一条同型号资料明确左右键均为静音按键。"},
+    {"id": "m11", "decision": "反驳", "requires": ["z04"], "reason": "随附充电线不能传输鼠标操作信号，单靠该线无法实现有线操作。"},
+    {"id": "m12", "decision": "未知", "requires": [], "reason": "静音按键的说明只涉及云稷V5，无法判断云稷V2的按键配置。"}
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "origin": "synthetic",
+  "split": "development",
+  "judgments": [
+    {
+      "id": "d01",
+      "decision": "支持",
+      "requires": [
+        "a02"
+      ],
+      "reason": "周六的营业结束时间是20:00，即晚上八点。"
+    },
+    {
+      "id": "d02",
+      "decision": "反驳",
+      "requires": [
+        "a03"
+      ],
+      "reason": "周五堂食在20:30已停止接单，20:40已超过该时点。"
+    },
+    {
+      "id": "d03",
+      "decision": "反驳",
+      "requires": [
+        "a04"
+      ],
+      "reason": "门店明确说明不提供儿童餐椅。"
+    },
+    {
+      "id": "d04",
+      "decision": "未知",
+      "requires": [],
+      "reason": "每日供应量有限，资料没有说明能否提前预订。"
+    },
+    {
+      "id": "d05",
+      "decision": "冲突",
+      "requires": [
+        "b02",
+        "b03"
+      ],
+      "reason": "同一门店周二的营业结束时间分别写作15:00和17:00，两条资料没有给出可区分的适用条件。"
+    },
+    {
+      "id": "d06",
+      "decision": "支持",
+      "requires": [
+        "b05"
+      ],
+      "reason": "满四十元免运费的条件包含恰好四十元。"
+    },
+    {
+      "id": "d07",
+      "decision": "反驳",
+      "requires": [
+        "b05"
+      ],
+      "reason": "四十元已达到免运费门槛，只有低于门槛才另收运费。"
+    },
+    {
+      "id": "d08",
+      "decision": "未知",
+      "requires": [],
+      "reason": "免费提供餐椅并未说明是否需要提前预约。"
+    },
+    {
+      "id": "d09",
+      "decision": "支持",
+      "requires": [
+        "c02"
+      ],
+      "reason": "每逢星期二全天歇业即周二不开门营业。"
+    },
+    {
+      "id": "d10",
+      "decision": "未知",
+      "requires": [],
+      "reason": "资料只给出周六最后点单的时间，无法据此确定周日的安排。"
+    },
+    {
+      "id": "d11",
+      "decision": "反驳",
+      "requires": [
+        "c05"
+      ],
+      "reason": "套餐说明明确排除了饮料。"
+    },
+    {
+      "id": "d12",
+      "decision": "支持",
+      "requires": [
+        "c04"
+      ],
+      "reason": "包间接受的预订方式为电话预订。"
+    }
+  ]
+}
