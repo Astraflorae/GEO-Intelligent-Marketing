@@ -1,0 +1,792 @@
+{
+  "scope": [
+    "apps/api/app",
+    "apps/api/alembic",
+    "apps/api/tests",
+    "apps/api/scripts",
+    "apps/web/src",
+    "docs",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "old_files_checked": 198,
+  "differences": [
+    {
+      "path": "apps/api/app/adapters.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/config.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/db.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/http_errors.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/main.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/merchants.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/models.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitoring.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/schemas.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/advise.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/checks.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/evaluate.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/extract.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/fetch.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/NOTICE",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/render.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/routes.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/rules.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/score.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/service.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/diagnosis/__init__.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/concurrency.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/credibility.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/discover.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/display.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/domains.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/extract_info.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/freshness.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/graph_org.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/limits.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/ocr.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/passages.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/reserved.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/routes.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/service.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/source_class.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/knowledge/__init__.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/base.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/deepseek.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/mock.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/openai.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/openai_compat.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/qwen.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/llm/__init__.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/adapters.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/ark.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/catalog.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/cost.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/dashscope.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/errors.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/extract.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/limits.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/metrics.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/questions.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/routes.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/scheduler.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/service.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/monitor/__init__.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/qa/adapter.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/qa/grounding.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/qa/routes.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/qa/service.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/qa/__init__.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/adapt.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/diagnostics.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/embedder.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/evidence_builder.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/hybrid.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/query_processor.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/ranker.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/retriever.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/routes.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/service.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/app/retrieval/__init__.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/env.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/script.py.mako",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240001_merchants_and_competitors.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240002_monitoring_tasks.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240003_diagnosis_reports.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240004_diagnosis_extract_mode.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240005_knowledge_library.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240006_retrieval.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240007_qa_conversations.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240008_crawl_redirect_chain.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611240009_page_passages.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250010_knowledge_intelligence.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250011_passage_ocr.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250012_section_hierarchy.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250013_monitor_v7.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250014_monitor_batch_cost.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250015_monitor_v71_qwen.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250016_monitor_run_http_errors.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611250017_monitor_batch_concurrency.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611260018_monitor_v72_doubao.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/alembic/versions/202611260019_crawl_job_progress.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/conftest.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_adaptive.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_crawl_v72.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_credibility.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_diagnosis.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_hybrid.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_knowledge.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_manage.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_manage_v64.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_merchants.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_migrate_v64.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_monitoring.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_monitor_concurrency.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_monitor_metrics_v71.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_monitor_v7.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_monitor_v71.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_monitor_v72.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_qa.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_qa_v64_brands.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/tests/test_retrieval.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/bench_concurrency.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/bench_crawl_v72.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/live_monitor.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/live_quality_eval.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/probe_crawl.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/qa_timing.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/qa_truncation_probe.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/api/scripts/tiny_real_api_check.py",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/App.css",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/App.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/index.css",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/main.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/motion.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/store.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/diagnosis.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/http.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/knowledge.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/merchants.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/monitoring.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/qa.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/api/retrieval.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/assets/vite.svg",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/AppShell.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/BrandMark.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/ComparePanel.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/ConfirmDialog.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/CountUp.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/Drawer.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/EmptyState.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/HighlightAnswer.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/JadeChart.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/MetricExplain.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/MonitorChartsPanel.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/MonitorRunPanel.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/ScoreRing.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/TrendChart.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/components/WaveField.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/data/home.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/monitor/display.node-test.mjs",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/monitor/display.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/AnalyticsPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/DashboardPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/DiagnosisPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/KnowledgePage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MerchantsPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MonitorDebugPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MonitorHistoryPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MonitorsPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MonitorTasks.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MonitorTasksPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/MonitorWizardPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/OptimizePage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/QaPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/pages/RetrievalPage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/ArtPlayground.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/CrawlGraph.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/DataFlow.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/icons.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/InkStage.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/Landscape.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/MagnetCard.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/MistGL.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/PageFrame.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/prefs.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/VisualProvider.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/buildGraph.node-test.mjs",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/buildGraph.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/buildMind.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/draw2d.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/forceSim.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/KnowledgeGraph.tsx",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/layoutMind.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/types.ts",
+      "state": "different"
+    },
+    {
+      "path": "apps/web/src/visual/kg/view3d.ts",
+      "state": "different"
+    },
+    {
+      "path": "docs/architecture.md",
+      "state": "different"
+    },
+    {
+      "path": "docs/env.md",
+      "state": "different"
+    },
+    {
+      "path": "docs/progress.md",
+      "state": "different"
+    },
+    {
+      "path": "README.md",
+      "state": "different"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "state": "different"
+    }
+  ],
+  "action": "preserved_in_original_directory"
+}

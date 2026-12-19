@@ -4,6 +4,7 @@
 
 - **商家 / 诊断 / 知识 / 检索 / 问答**：V6 线。问答可走配置的 LLM；检索不调模型。
 - **监测 / 分析 / 实验（V7）**：对官方 AI/搜索 API 提问，保存原文与抽取，再算可见性。与知识库问答分离。
+- **DE-GEO（V8）**：只读工具调度诊断/检索/库/监测；双层匹配 + 规则 sufficiency 门控；输出带证据 ID 的动作。商家默认工作台跑流水线 1–10；研究模式看 traces。不改诊断公式，不训练，不自动发布官网。
 
 ## 监测适配器
 
@@ -55,6 +56,6 @@
 
 ## 数据与密钥
 
-- Alembic 加法迁移：`202611250013_monitor_v7` … `202611260019_crawl_job_progress`（V7.2：豆包 `search_call_count`、crawl 进度列）。
+- Alembic 加法迁移：`202611250013_monitor_v7` … `202611260019_crawl_job_progress`（V7.2），`202611270020_degeo_v80`（V8：`degeo_runs` + 题库 P/Q 列）。
 - Pytest：进程环境里的 `database_url`（独立 `geo` 库）。
 - `**/.env` gitignore；`.env.example` 只列变量名。详见 `docs/env.md`。

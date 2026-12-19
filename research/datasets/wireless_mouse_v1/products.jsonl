@@ -1,0 +1,11 @@
+{"product_id":"rapoo-mt550-2025-cn","merchant_id":"rapoo","model":"MT550","product_name":"MT550 2025版","sku":null,"region":"CN","variant":"2025版","identity_status":"pending_manual_review"}
+{"product_id":"rapoo-mt560-cn","merchant_id":"rapoo","model":"MT560","product_name":"MT560","sku":null,"region":"CN","variant":"unspecified","identity_status":"pending_manual_review"}
+{"product_id":"rapoo-mt760-mini-cn","merchant_id":"rapoo","model":"MT760 mini","product_name":"MT760 mini","sku":null,"region":"CN","variant":"mini","identity_status":"pending_manual_review"}
+{"product_id":"rapoo-mt760-cn","merchant_id":"rapoo","model":"MT760","product_name":"MT760","sku":null,"region":"CN","variant":"standard","identity_status":"pending_manual_review"}
+{"product_id":"rapoo-mt750-2025-cn","merchant_id":"rapoo","model":"MT750","product_name":"MT750 2025版","sku":null,"region":"CN","variant":"2025版","identity_status":"pending_manual_review"}
+{"product_id":"rapoo-mt760nl-cn","merchant_id":"rapoo","model":"MT760NL","product_name":"MT760NL","sku":null,"region":"CN","variant":"NL","identity_status":"pending_manual_review","identity_note":"星闪型号，与2.4GHz接收器型号分开。"}
+{"product_id":"rapoo-mt760pro-cn","merchant_id":"rapoo","model":"MT760PRO","product_name":"MT760PRO","sku":null,"region":"CN","variant":"PRO","identity_status":"pending_manual_review"}
+{"product_id":"ugreen-m520-cn","merchant_id":"ugreen","model":"M520","product_name":"绿联轻音办公双模无线鼠标 充电款","sku":null,"region":"CN","variant":"unresolved","identity_status":"pending_identity_resolution","identity_note":"网页编码26008，参数表M520/PID 95225，关联说明书M520-26008。参数不得自动归并为已确认SKU。"}
+{"product_id":"ugreen-mu102-cn","merchant_id":"ugreen","model":"MU102","product_name":"绿联双模无线轻音办公鼠标","sku":null,"region":"CN","variant":"unresolved","identity_status":"pending_identity_resolution","identity_note":"页面列15722与90538，尚未分别验证配置。"}
+{"product_id":"ugreen-mu101-cn","merchant_id":"ugreen","model":"MU101","product_name":"绿联无线双模鼠标 蓝牙5.0轻音办公","sku":null,"region":"CN","variant":"unspecified","identity_status":"pending_manual_review"}
+{"product_id":"logitech-m650-family-cn","merchant_id":"logitech","model":"M650","product_name":"罗技 M650 无线鼠标","sku":null,"region":"CN","variant":"family_page_unresolved","identity_status":"pending_variant_resolution","identity_note":"页面含M650、M650 L与左手版本，仅登记系列共同连接方式原文，尺寸重量保持未知。URL编码910-006391尚未独立确认对应配置。"}

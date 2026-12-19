@@ -1,17 +1,17 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { listMerchants, type Merchant } from "../api/merchants";
 import { getBatch, getCharts, getOverview, recomputeMetrics, type MonitorBatch, type MonitorCharts, type MonitorMetrics } from "../api/monitoring";
+import { useMerchant } from "../store";
 import { Skeleton, Toast } from "../components/EmptyState";
+import { EvalKindsPanel } from "../components/EvalKindsPanel";
 import { BatchLiveBar, BatchMetrics, MonitorRunPanel, VisibilityCard } from "../components/MonitorRunPanel";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { monitorMotion } from "../motion";
 import { PageFrame } from "../visual/PageFrame";
 
 export function MonitorsPage() {
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState("");
+  const { merchantId } = useMerchant();
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null);
   const [batches, setBatches] = useState<MonitorBatch[]>([]);
   const [active, setActive] = useState<MonitorBatch | null>(null);
@@ -44,15 +44,6 @@ export function MonitorsPage() {
   }
 
   useEffect(() => {
-    listMerchants({})
-      .then((rows) => {
-        setMerchants(rows);
-        setMerchantId(rows[0]?.id ?? "");
-      })
-      .catch(() => setError("商家读取失败。"));
-  }, []);
-
-  useEffect(() => {
     load(merchantId);
   }, [merchantId]);
 
@@ -75,17 +66,9 @@ export function MonitorsPage() {
       <PageFrame
         kicker="MONITOR"
         title="监测"
-        lede="历史累计与最新批次分开。切换商家会清空上一商家的指标与报告。联网检索与并发调度保持原逻辑。"
+        lede="历史累计与最新批次分开。切换商家会清空上一商家的指标。未开通或失败的平台不计入推荐率。"
         actions={
         <div className="flex flex-wrap items-center gap-3">
-          <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="border-b border-line bg-transparent py-1 text-sm outline-none">
-            <option value="">全部商家</option>
-            {merchants.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
           {merchantId ? (
             <button
               type="button"
@@ -122,6 +105,8 @@ export function MonitorsPage() {
           技术调试
         </Link>
       </div>
+
+      {!loading ? <EvalKindsPanel metrics={metrics} /> : null}
 
       <section className="mt-8 grid gap-4 lg:grid-cols-2">
         {loading ? <Skeleton className="h-52" /> : <VisibilityCard title="历史累计监测" metrics={metrics} />}

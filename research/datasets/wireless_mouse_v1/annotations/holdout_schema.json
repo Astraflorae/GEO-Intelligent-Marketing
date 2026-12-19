@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Independent holdout question",
+  "type": "object",
+  "required": ["question_id", "text", "split", "query_family_id", "intent", "constraints", "target_document_id", "target_merchant_id", "expected_evidence_ids", "review_status"],
+  "properties": {
+    "question_id": {"type": "string", "minLength": 1},
+    "text": {"type": "string", "minLength": 1},
+    "split": {"const": "holdout"},
+    "query_family_id": {"type": "string", "minLength": 1},
+    "intent": {"type": "string", "minLength": 1},
+    "constraints": {"type": "array", "items": {"type": "object"}},
+    "target_document_id": {"type": "string", "minLength": 1},
+    "target_merchant_id": {"type": "string", "minLength": 1},
+    "expected_evidence_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "review_status": {"const": "approved"}
+  },
+  "description": "Private JSONL, one object per line. Exactly 30 unique questions, ten per selected core merchant. Independently reviewed competition records are required. Target and evidence fields are evaluation metadata."
+}

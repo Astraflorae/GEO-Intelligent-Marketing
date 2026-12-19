@@ -1,5 +1,6 @@
 import type { EChartsOption } from "echarts";
 import type { MonitorCharts } from "../api/monitoring";
+import { canDrawTrend as trendAllowed, comparabilityCopy } from "../monitor/display";
 import { EmptyState } from "./EmptyState";
 import { JadeChart } from "./JadeChart";
 
@@ -12,6 +13,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
     return <EmptyState title="还没有可绘图的成功样本。" body="图表只读数据库里的真实 run，不会填示意数字。" />;
   }
   const dates = charts.trends.map((row) => row.date);
+  const canDrawTrend = trendAllowed(charts);
   const trendOption: EChartsOption = {
     grid: { left: 40, right: 12, top: 28, bottom: 28 },
     tooltip: { trigger: "axis" },
@@ -31,20 +33,31 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
       {
         type: "funnel",
         left: "8%",
+        top: "8%",
+        bottom: "8%",
         width: "84%",
-        label: { color: "#304A3C" },
+        minSize: "20%",
+        label: { position: "inside", color: "#fffdf8", formatter: "{b} {c}", fontSize: 12 },
+        labelLine: { show: false },
         data: [
           { name: "有效", value: funnel.valid_n },
           { name: "提及", value: funnel.mention_n },
           { name: "推荐", value: funnel.recommend_n },
           { name: "首位推荐", value: funnel.first_recommend_n },
-          { name: "官方引用", value: funnel.official_cite_n },
         ],
-        color: ["#557B66", "#8DAF98", "#C6B184", "#304A3C", "#E1ECE2"],
+        color: ["#557B66", "#8DAF98", "#C6B184", "#304A3C"],
       },
     ],
   };
-  const outcomes = Object.entries(charts.outcomes);
+  const outcomeLabel: Record<string, string> = {
+    succeeded: "成功",
+    failed: "失败",
+    cancelled: "已取消",
+    unconfigured: "未开通",
+    queued: "排队中",
+    running: "进行中",
+  };
+  const outcomes = Object.entries(charts.outcomes).map(([name, value]) => [outcomeLabel[name] || name, value] as const);
   const outcomeOption: EChartsOption = {
     tooltip: { trigger: "item" },
     series: [
@@ -65,20 +78,31 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
   };
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">趋势</p>
-        {charts.sparse ? <p className="mt-2 text-xs text-muted">{charts.sparse_note || "天数不足，不把折线当成趋势结论。"}</p> : null}
-        {dates.length ? <JadeChart option={trendOption} label="提及推荐趋势" /> : <p className="mt-6 text-sm text-muted">没有按日样本。</p>}
+        {canDrawTrend ? (
+          <JadeChart option={trendOption} label="提及推荐趋势" />
+        ) : (
+          <p className="mt-4 text-sm leading-6 text-muted">
+            {charts.sparse_note || comparabilityCopy({ comparable: charts.comparable, comparability_reasons: charts.comparability_reasons, kind: charts.comparability_kind })}
+            {canDrawTrend
+              ? ""
+              : dates.length === 1
+                ? ` 仅 ${dates[0]}：提及 ${rate(charts.trends[0]?.mention) ?? "—"}%，推荐 ${rate(charts.trends[0]?.recommend) ?? "—"}%。`
+                : ""}
+          </p>
+        )}
       </article>
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">曝光漏斗</p>
+        <p className="mt-2 text-xs text-muted">首位 ⊂ 推荐 ⊂ 提及。官网引用 {funnel.official_cite_n} 次，单独统计，不进入漏斗。</p>
         <JadeChart option={funnelOption} label="曝光漏斗" />
       </article>
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">结果分布</p>
         {outcomes.length ? <JadeChart option={outcomeOption} label="成功失败取消" /> : <p className="mt-6 text-sm text-muted">无结果。</p>}
       </article>
-      <article className="lift rounded-[28px] bg-card p-5">
+      <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">引用域名</p>
         {domains.length ? <JadeChart option={domainOption} label="引用域名" /> : <p className="mt-6 text-sm text-muted">尚无角标引用。</p>}
         {(charts.source_domains ?? []).length ? (
@@ -92,7 +116,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
         <p className="mt-3 text-2xl text-ink">
           {charts.web_vs_offline.web_valid_n} / {charts.web_vs_offline.offline_valid_n}
         </p>
-        <p className="mt-2 text-xs text-muted">只统计 succeeded，不混算。</p>
+        <p className="mt-2 text-xs text-muted">只统计成功回答，联网与离线分开，不混算。</p>
       </article>
       <article className="lift rounded-[28px] bg-jade p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">时延与费用</p>

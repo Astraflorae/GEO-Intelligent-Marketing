@@ -22,6 +22,9 @@ from app.models import (
     Merchant,
     MessageSource,
     BrandAlias,
+    DegeoJob,
+    DegeoRun,
+    DegeoTask,
     MonitorBatch,
     MonitorExperiment,
     MonitorQuestion,
@@ -158,6 +161,9 @@ def _purge_merchant(db: Session, merchant: Merchant) -> None:
     db.execute(delete(RetrievalQuery).where(RetrievalQuery.merchant_id == mid))
     db.execute(delete(DiagnosisCheck).where(DiagnosisCheck.report_id.in_(reports)))
     db.execute(delete(DiagnosisReport).where(DiagnosisReport.merchant_id == mid))
+    db.execute(delete(DegeoTask).where(DegeoTask.merchant_id == mid))
+    db.execute(delete(DegeoRun).where(DegeoRun.merchant_id == mid))
+    db.execute(delete(DegeoJob).where(DegeoJob.merchant_id == mid))
     db.execute(delete(MonitorRun).where(MonitorRun.merchant_id == mid))
     db.execute(delete(MonitorBatch).where(MonitorBatch.merchant_id == mid))
     db.execute(delete(MonitorQuestion).where(MonitorQuestion.merchant_id == mid))

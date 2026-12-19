@@ -176,7 +176,7 @@ export function Landscape({ tone }: LandscapeProps) {
       {webgl && fx ? <MistGL tone={tone} enabled={fx} reduce={reduce} /> : null}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
       <div className="paper-grain absolute inset-0" />
-      <div className={`absolute inset-0 ${tone === "light" ? "bg-[#f3efe4]/55" : "bg-transparent"}`} />
+      <div className={`absolute inset-0 ${tone === "light" ? "bg-[#f3efe4]/82" : "bg-[#efe8d8]/32"}`} />
     </div>
   );
 }

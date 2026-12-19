@@ -1,110 +1,67 @@
-import gsap from "gsap";
-import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { ease } from "../motion";
-import { useStore } from "../store";
+import { useState } from "react";
+import { listMerchants } from "../api/merchants";
+import { MerchantAnalysis } from "../degeo/MerchantAnalysis";
+import { Research } from "../degeo/Research";
+import { TaskBoard } from "../degeo/TaskBoard";
+import { Alert } from "../degeo/ui";
+import { useResource } from "../degeo/useResource";
+import { PageFrame } from "../visual/PageFrame";
+import "../degeo/optimize.css";
 
-const steps = ["读取诊断证据", "对照监测引用", "起草可引用段落", "交给人工审核"];
-const before = "我们提供专业齿科服务，欢迎到店咨询。价格面议。";
-const after = "澄明口腔位于杭州市西湖区。儿童涂氟参考价 180 元/次，含检查。最终以面诊为准。";
+const pages = {
+  merchant: {
+    kicker: "智能诊断 · GEO",
+    title: "智能优化分析",
+    lede: "对照已存的 AI 回答、官网和知识库，找出品牌在哪些需求上缺少证据。分析不会发起联网监测或修改官网。",
+  },
+  tasks: {
+    kicker: "官网优化 · 实施清单",
+    title: "优化任务",
+    lede: "按优先级处理各次分析汇总的任务。先核实依据，再按验收条件人工检查。这里不会自动修改官网。",
+  },
+  research: {
+    kicker: "科研中心 · 算法研究",
+    title: "算法研究",
+    lede: "运行单问分析，核对双层证据、意图标签、工具轨迹和优先级计算。仅读取已存数据，不训练模型。",
+  },
+};
 
-export function OptimizePage() {
-  const reduce = useReducedMotion();
-  const { addRecord, records } = useStore();
-  const timelineRef = useRef<gsap.core.Timeline | null>(null);
-  const [step, setStep] = useState(-1);
+type OptimizePageProps = {
+  view?: keyof typeof pages;
+  merchantId?: string;
+  onMerchantChange?: (id: string) => void;
+};
 
-  useEffect(() => {
-    return () => {
-      timelineRef.current?.kill();
-    };
-  }, []);
-  const [running, setRunning] = useState(false);
-  const [saved, setSaved] = useState(false);
+const directory = () => listMerchants({});
 
-  function run() {
-    if (running) return;
-    setRunning(true);
-    setSaved(false);
-    setStep(-1);
-    if (reduce) {
-      setStep(steps.length - 1);
-      setRunning(false);
-      return;
-    }
-    timelineRef.current?.kill();
-    const timeline = gsap.timeline({ onComplete: () => setRunning(false) });
-    timelineRef.current = timeline;
-    steps.forEach((_, index) => {
-      timeline.call(() => setStep(index), [], 0.35 + index * 0.55);
-    });
-  }
+export function OptimizePage(props: OptimizePageProps = {}) {
+  const { view = "merchant", merchantId, onMerchantChange } = props;
+  const merchants = useResource(directory);
+  const [localId, setLocalId] = useState<string>();
+  const controlled = Object.hasOwn(props, "merchantId") || onMerchantChange !== undefined;
+  const id = controlled ? merchantId || "" : localId ?? merchants.data?.[0]?.id ?? "";
+  const selected = merchants.data?.find(row => row.id === id);
+  const key = `${view}:${id}`;
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] tracking-[0.22em] text-pine">OPTIMIZE</p>
-          <h1 className="font-display mt-2 text-4xl text-ink">智能优化</h1>
-          <p className="mt-2 text-sm text-muted">未接入监测重写引擎。下方文案是界面示意，不是商家监测数据。</p>
-        </div>
-        <button type="button" disabled={running} onClick={run} className="rounded-full bg-ink px-4 py-2 text-sm text-white hover:bg-pine disabled:opacity-50">
-          生成建议稿
-        </button>
-      </div>
-      <div className="mt-8 grid gap-8 lg:grid-cols-[220px_1fr]">
-        <ol className="space-y-4">
-          {steps.map((label, index) => (
-            <li key={label} className="flex gap-3 text-sm">
-              <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${index <= step ? "bg-pine" : "bg-line"}`} />
-              <span className={index === step ? "text-ink" : "text-muted"}>{label}</span>
-            </li>
-          ))}
-        </ol>
-        <div>
-          <div className="grid gap-px overflow-hidden rounded-[28px] bg-line md:grid-cols-2">
-            <div className="bg-card p-6">
-              <p className="text-[11px] tracking-[0.16em] text-muted">当前</p>
-              <p className="mt-4 text-sm leading-7">{before}</p>
-            </div>
-            <motion.div className="bg-jade p-6" animate={{ opacity: step >= 2 ? 1 : 0.35 }} transition={{ duration: 0.4, ease }}>
-              <p className="text-[11px] tracking-[0.16em] text-pine">建议稿 · 模拟生成</p>
-              <p className="mt-4 text-sm leading-7">{step >= 2 ? after : "等待起草完成。"}</p>
-            </motion.div>
-          </div>
-          <div className="mt-5 flex items-center gap-3">
-            <button
-              type="button"
-              disabled={step < steps.length - 1 || saved}
-              onClick={() => {
-                addRecord({ merchant: "澄明口腔", title: "儿童涂氟价格说明" });
-                setSaved(true);
-              }}
-              className="rounded-full border border-ink px-4 py-2 text-sm text-ink disabled:opacity-40"
-            >
-              通过并保存
-            </button>
-            {saved ? <Seal /> : null}
-          </div>
-          <ul className="mt-8">
-            {records.map((record) => (
-              <li key={record.id} className="flex justify-between border-t border-line py-3 text-sm">
-                <span>{record.merchant} · {record.title}</span>
-                <span className="text-muted">{record.at}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+    <div className="dg">
+      <PageFrame {...pages[view]} actions={controlled ? undefined : (
+        <label className="dg-field">
+          当前商家
+          <select value={selected?.id || ""} disabled={!merchants.data?.length}
+            onChange={event => setLocalId(event.target.value)}>
+            <option value="">请选择商家</option>
+            {merchants.data?.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select>
+        </label>
+      )}>
+        {merchants.error ? <Alert retry={merchants.retry}>无法读取商家目录。{merchants.error}</Alert>
+          : merchants.loading ? <p role="status">正在载入商家…</p>
+          : !selected ? <p className="dg-panel" role="status">{merchants.data?.length ? "请选择商家后继续。" : "尚未配置商家，请先在商家管理中添加商家。"}</p>
+          : view === "merchant" ? <MerchantAnalysis key={key} merchant={selected} />
+          : view === "tasks" ? <TaskBoard key={key} merchant={selected} />
+          : <Research key={key} merchant={selected} />}
+      </PageFrame>
     </div>
-  );
-}
-
-function Seal() {
-  const reduce = useReducedMotion();
-  return (
-    <motion.span initial={reduce ? false : { scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-sm text-pine">
-      已记入优化记录
-    </motion.span>
   );
 }

@@ -12,4 +12,4 @@
 | `MONITOR_MAX_RUNS_PER_BATCH` | 默认 40 |
 | `MONITOR_BUDGET_CNY` | 默认 5 |
 
-DashScope API 联网 ≠ 通义千问消费端 App。方舟 API 联网 ≠ 豆包 App。无密钥时不得伪造 `search_info` 或 web_search 结果。
+DashScope API 联网 ≠ 通义千问消费端 App。方舟 API 联网 ≠ 豆包 App。无密钥时不得伪造 `search_info` 或 web_search 结果。V8 DE-GEO 不新增付费密钥，只读已存诊断/知识/监测；`GEO_SKIP_EMBED=1` 时仍跳过 BGE。

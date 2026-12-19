@@ -113,7 +113,8 @@ export function BatchLiveBar({ batch }: { batch: MonitorBatch }) {
     <div className="mt-4">
       <DataFlow progress={batch.progress} label={batch.current_step || "批次进度"} />
       <p className="mt-3 text-xs text-[#b7c9be]">
-        完成 {batch.done}/{batch.total} · 进行中 {running} · 等待 {waiting}
+        完成 {batch.done}/{batch.total}
+        {["completed", "cancelled", "failed"].includes(batch.status) ? "" : ` · 进行中 ${running} · 等待 ${waiting}`}
         {success != null ? ` · 成功 ${success}` : ""}
         {fail != null ? ` · 失败 ${fail}` : ""}
       </p>
@@ -185,7 +186,7 @@ export function VisibilityCard({
         {pct(web?.official_cite_rate)}
       </p>
       <p className="mt-2 text-xs text-muted">
-        valid_n {web?.valid_n ?? 0}
+        有效样本 {web?.valid_n ?? 0} 条
         {metrics?.scope?.merchant_scope === "all" ? " · 全部商家累计" : " · 当前商家"} · 均位 {web?.avg_rank ?? "—"} · 成功率{" "}
         {pct(web?.success_rate)}
       </p>

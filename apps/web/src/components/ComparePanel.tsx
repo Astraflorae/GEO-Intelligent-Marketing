@@ -48,7 +48,7 @@ function SliceCard({ title, slice }: { title: string; slice: PlatformCompare["le
       <p className="text-[11px] tracking-[0.14em] text-pine">{title}</p>
       <p className="mt-2 text-3xl font-semibold text-ink">{slice.visibility_score?.toFixed(1) ?? "—"}</p>
       <p className="mt-2 text-xs text-muted">
-        valid_n={slice.valid_n} · 失败 {slice.failed_n} · 提及 {pct(slice.mention_rate)} · 推荐 {pct(slice.recommend_rate)}
+        有效 {slice.valid_n} 条 · 失败 {slice.failed_n} · 提及 {pct(slice.mention_rate)} · 推荐 {pct(slice.recommend_rate)}
       </p>
     </MagnetCard>
   );

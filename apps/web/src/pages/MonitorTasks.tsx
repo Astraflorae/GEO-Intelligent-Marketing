@@ -1,7 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { listMerchants, type Merchant } from "../api/merchants";
+import type { Merchant } from "../api/merchants";
 import { createTask, deleteTask, listPlatforms, listTasks, updateTask, type MonitoringPlatform, type MonitoringTask } from "../api/monitoring";
+import { useMerchant } from "../store";
 import { Drawer } from "../components/Drawer";
 import { ease } from "../motion";
 
@@ -17,11 +18,10 @@ function formatTime(value: string) {
 
 export function MonitorTasks() {
   const reduce = useReducedMotion();
+  const { merchantId, merchants } = useMerchant();
   const [query, setQuery] = useState("");
-  const [merchantId, setMerchantId] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [tasks, setTasks] = useState<MonitoringTask[]>([]);
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [platforms, setPlatforms] = useState<MonitoringPlatform[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [selected, setSelected] = useState("");
@@ -36,14 +36,13 @@ export function MonitorTasks() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([listMerchants({}), listPlatforms()])
-      .then(([merchantRows, platformRows]) => {
+    listPlatforms()
+      .then((platformRows) => {
         if (!alive) return;
-        setMerchants(merchantRows);
         setPlatforms(platformRows);
       })
       .catch(() => {
-        if (alive) setError("商家或平台名单读取失败。");
+        if (alive) setError("平台名单读取失败。");
       });
     return () => {
       alive = false;
@@ -111,14 +110,6 @@ export function MonitorTasks() {
         <div>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索任务、商家或问题" className="w-full border-b border-line bg-transparent py-2 text-sm outline-none focus:border-pine" />
           <div className="mt-3 flex flex-wrap gap-2">
-            <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="border-b border-line bg-transparent py-1 text-xs text-ink outline-none">
-              <option value="">全部商家</option>
-              {merchants.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
             {["", "configured"].map((item) => (
               <button key={item || "all"} type="button" onClick={() => setStatusFilter(item)} className={`rounded-full px-3 py-1 text-xs ${statusFilter === item ? "bg-jade text-ink" : "text-muted"}`}>
                 {item ? STATUS_LABEL[item] : "全部状态"}
@@ -230,6 +221,7 @@ export function MonitorTasks() {
         open={open}
         task={editing}
         merchants={merchants}
+        currentMerchantId={merchantId}
         platforms={platforms}
         submitting={submitting}
         error={error}
@@ -259,6 +251,7 @@ function TaskDrawer({
   open,
   task,
   merchants,
+  currentMerchantId,
   platforms,
   submitting,
   error,
@@ -268,6 +261,7 @@ function TaskDrawer({
   open: boolean;
   task: MonitoringTask | null;
   merchants: Merchant[];
+  currentMerchantId: string;
   platforms: MonitoringPlatform[];
   submitting: boolean;
   error: string;
@@ -286,13 +280,13 @@ function TaskDrawer({
   useEffect(() => {
     if (!open) return;
     const list = merchantList.current;
-    setMerchant(task?.merchant_id ?? list[0]?.id ?? "");
+    setMerchant(task?.merchant_id || currentMerchantId || list[0]?.id || "");
     setName(task?.task_name ?? "");
     setDescription(task?.description ?? "");
     setPrompts(task && task.prompts.length ? [...task.prompts] : [""]);
     setChosen(task?.platforms ? [...task.platforms] : []);
     setLocalError("");
-  }, [open, task]);
+  }, [open, task, currentMerchantId]);
 
   function togglePlatform(platform: string) {
     setChosen((current) => (current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform]));

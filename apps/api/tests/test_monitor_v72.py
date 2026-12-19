@@ -106,7 +106,7 @@ def test_unconfigured_doubao_cannot_queue() -> None:
     merchant_id = client.get("/api/merchants", params={"q": "南山茶事"}).json()[0]["id"]
     generated = client.post(
         "/api/monitoring/questions/generate",
-        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
+        json={"merchant_id": merchant_id, "location": "杭州", "product": "茶点", "include_brand": False},
     )
     qid = (generated.json() or client.get("/api/monitoring/questions", params={"merchant_id": merchant_id}).json())[0]["id"]
     blocked = client.post(

@@ -52,11 +52,21 @@ export type MonitorQuestion = {
   product: string;
   location: string;
   version: number;
+  intent_p?: string;
+  intent_q?: string;
+  eval_kind?: string;
+  family?: string;
+  bank_status?: string;
+  bank_version_id?: string | null;
+  rationale?: string;
+  similar_warning?: string[];
+  industry_fit?: string;
 };
 
 export type MonitorBatch = {
   id: string;
   merchant_id: string;
+  merchant_name?: string;
   task_id: string | null;
   experiment_id: string | null;
   status: string;
@@ -165,17 +175,46 @@ export type MonitorMetricSlice = {
 export type MonitorMetrics = MonitorMetricSlice & {
   web?: MonitorMetricSlice;
   offline?: MonitorMetricSlice;
+  organic?: MonitorMetricSlice;
+  brand_direct?: MonitorMetricSlice;
+  unknown_family?: MonitorMetricSlice;
   mixed?: boolean;
   empty?: boolean;
   official_cite_rate?: number | null;
   label?: string;
   platforms?: Record<string, MonitorMetricSlice>;
+  eval_kinds?: Record<string, MonitorMetricSlice & { note?: string; verdict?: string; accuracy?: string; metrics?: Record<string, number | string | null> }>;
+};
+
+export type BankVersion = {
+  id: string;
+  merchant_id: string;
+  version_number: number;
+  status: string;
+  source: string;
+  refuse_reason?: string;
+  question_ids: string[];
+  questions: MonitorQuestion[];
+  confirmed_at?: string;
+};
+
+export type MonitorComparability = {
+  comparable: boolean;
+  draw_trend: boolean;
+  kind: string;
+  reasons: string[];
+  day_n?: number;
+  batch_n?: number;
 };
 
 export type MonitorCharts = {
   sparse: boolean;
   sparse_note: string;
   empty: boolean;
+  comparable?: boolean;
+  draw_trend?: boolean;
+  comparability_reasons?: string[];
+  comparability_kind?: string;
   trends: { date: string; valid_n: number; mention: number | null; recommend: number | null; first_recommend: number | null; official_cite: number | null; visibility: number | null }[];
   platforms: Record<string, MonitorMetricSlice>;
   question_families: Record<string, MonitorMetricSlice>;
@@ -185,7 +224,7 @@ export type MonitorCharts = {
   funnel: { valid_n: number; mention_n: number; recommend_n: number; first_recommend_n: number; official_cite_n: number };
   outcomes: Record<string, number>;
   latency: { avg_ms: number | null; actual_cost_cny: number | null };
-  scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null };
+  scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null; merchant_scope?: string };
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -241,6 +280,36 @@ export function listQuestions(params: { merchantId?: string; taskId?: string }) 
   return request<MonitorQuestion[]>(`/api/monitoring/questions${query ? `?${query}` : ""}`);
 }
 
+export type GenerateQuestionsResult =
+  | MonitorQuestion[]
+  | {
+      ok?: boolean;
+      questions?: MonitorQuestion[];
+      hint?: string;
+      missing?: string[];
+      profile?: BusinessProfile;
+      refill?: { knowledge?: boolean; human_product?: boolean };
+    };
+
+export type BusinessProfile = {
+  brand?: string;
+  industry?: string;
+  city?: string;
+  product_classes?: string[];
+  scenes?: string[];
+  locations?: string[];
+  competitors?: string[];
+  review?: string;
+  unconfirmed_used?: boolean;
+  confirmed_item_n?: number;
+  auxiliary_item_n?: number;
+  notes?: string[];
+  missing?: string[];
+  hint?: string;
+  user_edited?: boolean;
+  user_confirmed?: boolean;
+};
+
 export function generateQuestions(body: {
   merchant_id: string;
   task_id?: string;
@@ -250,8 +319,38 @@ export function generateQuestions(body: {
   include_brand: boolean;
   family?: string;
   replace?: boolean;
+  source?: string;
 }) {
-  return request<MonitorQuestion[]>("/api/monitoring/questions/generate", jsonInit("POST", body));
+  return request<GenerateQuestionsResult>("/api/monitoring/questions/generate", jsonInit("POST", body));
+}
+
+export function getBusinessProfile(merchantId: string) {
+  return request<BusinessProfile>(`/api/monitoring/profile?merchant_id=${encodeURIComponent(merchantId)}`);
+}
+
+export function saveBusinessProfile(body: {
+  merchant_id: string;
+  product_classes?: string[];
+  scenes?: string[];
+  locations?: string[];
+  competitors?: string[];
+  confirmed?: boolean;
+}) {
+  return request<BusinessProfile>("/api/monitoring/profile", jsonInit("POST", body));
+}
+
+export function listBankVersions(merchantId: string, status = "") {
+  const search = new URLSearchParams({ merchant_id: merchantId });
+  if (status) search.set("status", status);
+  return request<BankVersion[]>(`/api/monitoring/bank-versions?${search}`);
+}
+
+export function getBankVersion(id: string) {
+  return request<BankVersion>(`/api/monitoring/bank-versions/${id}`);
+}
+
+export function confirmBankVersion(id: string) {
+  return request<BankVersion>(`/api/monitoring/bank-versions/${id}/confirm`, { method: "POST" });
 }
 
 export function updateQuestion(id: string, body: Partial<MonitorQuestion> & { merchant_id: string; question_type: string; text: string }) {
@@ -334,6 +433,7 @@ export function getOverview(merchantId?: string) {
     latest_batch: MonitorBatch | null;
     batches: MonitorBatch[];
     platforms: MonitoringPlatform[];
+    comparability?: MonitorComparability;
   }>(`/api/monitoring/overview${query}`);
 }
 

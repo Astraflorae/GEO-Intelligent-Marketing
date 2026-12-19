@@ -32,8 +32,8 @@ export function MagnetCard({ children, className = "", delay = 0 }: MagnetCardPr
       ref={ref}
       className={`jade-glass ${className}`}
       style={reduce ? undefined : { rotateX, rotateY, transformPerspective: 900 }}
-      initial={reduce ? false : { opacity: 0, y: 28, filter: "blur(6px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      initial={reduce ? false : { opacity: 1, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0 : 0.7, delay: reduce ? 0 : delay, ease: [0.16, 1, 0.3, 1] }}
       onPointerMove={onMove}
       onPointerLeave={() => {

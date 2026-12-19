@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
 import {
   createItem,
   clearLibrary,
@@ -15,6 +14,7 @@ import {
   listItems,
   listJobs,
   retryFailedJob,
+  reviewItems,
   startJob,
   updateItem,
   type CrawlJob,
@@ -23,17 +23,25 @@ import {
   type KnowledgeGraphPayload,
   type KnowledgeLibrary,
 } from "../api/knowledge";
-import { listMerchants, type Merchant } from "../api/merchants";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ease, knowledgeMotion } from "../motion";
+import { useMerchant } from "../store";
 import { KnowledgeGraph } from "../visual/kg/KnowledgeGraph";
 import { PageFrame } from "../visual/PageFrame";
 
 type KnowledgeDialog =
   | { kind: "item"; item: KnowledgeItem }
   | { kind: "batch" }
+  | { kind: "review"; status: KnowledgeItem["review_status"] }
   | { kind: "clear"; scope: "items" | "passages" | "crawls" | "all" }
   | { kind: "job"; jobId: string };
+
+const TIER_LABEL: Record<number, string> = {
+  1: "已确认事实",
+  2: "官网高可信未确认",
+  3: "来源不明/过期/冲突",
+  4: "已拒绝",
+};
 
 const REVIEW: Record<KnowledgeItem["review_status"], string> = {
   pending: "待审核",
@@ -59,9 +67,7 @@ function modeLabel(mode: string) {
 
 export function KnowledgePage() {
   const reduce = useReducedMotion();
-  const [params, setParams] = useSearchParams();
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState(params.get("merchant") ?? "");
+  const { merchantId, merchant } = useMerchant();
   const [library, setLibrary] = useState<KnowledgeLibrary | null>(null);
   const [job, setJob] = useState<CrawlJob | null>(null);
   const [jobs, setJobs] = useState<CrawlJob[]>([]);
@@ -71,6 +77,9 @@ export function KnowledgePage() {
   const [attentionOnly, setAttentionOnly] = useState(true);
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
+  const [sourceClass, setSourceClass] = useState("");
+  const [freshness, setFreshness] = useState("");
+  const [tier, setTier] = useState<number | "">("");
   const [conflicts, setConflicts] = useState<KnowledgeConflict[]>([]);
   const [graph, setGraph] = useState<KnowledgeGraphPayload | null>(null);
   const [humanOpen, setHumanOpen] = useState("");
@@ -88,45 +97,68 @@ export function KnowledgePage() {
   const [dialogBusy, setDialogBusy] = useState(false);
 
   useEffect(() => {
-    listMerchants({})
-      .then((rows) => {
-        setMerchants(rows);
-        setMerchantId((current) => current || params.get("merchant") || rows[0]?.id || "");
-      })
-      .catch(() => setError("商家目录暂时无法读取。"));
-  }, [params]);
-
-  useEffect(() => {
-    if (!merchantId) return;
-    const next = new URLSearchParams(params);
-    if (next.get("merchant") !== merchantId) {
-      next.set("merchant", merchantId);
-      setParams(next, { replace: true });
+    if (!merchantId) {
+      setLibrary(null);
+      setJob(null);
+      setJobs([]);
+      setGraph(null);
+      setItems([]);
+      setConflicts([]);
+      return;
     }
+    let alive = true;
+    const expected = merchantId;
     setError("");
     getLibrary(merchantId)
       .then((row) => {
+        if (!alive || expected !== merchantId) return;
         setLibrary(row);
         setJob(row.latest_job);
       })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识库没有读到。"));
+      .catch((reason: unknown) => {
+        if (alive && expected === merchantId) setError(reason instanceof Error ? reason.message : "知识库没有读到。");
+      });
     listJobs(merchantId)
-      .then(setJobs)
-      .catch(() => setJobs([]));
+      .then((rows) => {
+        if (alive && expected === merchantId) setJobs(rows);
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setJobs([]);
+      });
     getKnowledgeGraph(merchantId)
-      .then(setGraph)
-      .catch(() => setGraph(null));
+      .then((row) => {
+        if (alive && expected === merchantId) setGraph(row);
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setGraph(null);
+      });
+    return () => {
+      alive = false;
+    };
   }, [merchantId]);
 
   useEffect(() => {
     if (!merchantId) return;
-    listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status })
-      .then(setItems)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "知识条目没有读到。"));
+    let alive = true;
+    const expected = merchantId;
+    listItems(merchantId, { kind, status, q: query.trim(), section: section.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined })
+      .then((rows) => {
+        if (alive && expected === merchantId) setItems(rows);
+      })
+      .catch((reason: unknown) => {
+        if (alive && expected === merchantId) setError(reason instanceof Error ? reason.message : "知识条目没有读到。");
+      });
     listConflicts(merchantId)
-      .then(setConflicts)
-      .catch(() => setConflicts([]));
-  }, [merchantId, kind, status, query, section, attentionOnly, library?.updated_at, job?.status, job?.pages_done]);
+      .then((rows) => {
+        if (alive && expected === merchantId) setConflicts(rows);
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setConflicts([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [merchantId, kind, status, query, section, attentionOnly, sourceClass, freshness, tier, library?.updated_at, job?.status, job?.pages_done]);
 
   useEffect(() => {
     if (!merchantId) return;
@@ -281,22 +313,11 @@ export function KnowledgePage() {
       <PageFrame
         kicker="KNOWLEDGE"
         title="商家知识库"
-        lede="条目只来自官网摘录或手工录入。关系图默认商家与页面；知识条目按真实 page_id 展开。只画采集边与冲突组，不编造语义实体边。"
+        lede={merchantId ? "条目来自官网摘录或手工录入。关系图只画已采集页面与冲突，不编造额外实体。" : "请先在顶栏选择一家商家。全部商家总览不混合知识库。"}
       >
 
       <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
-        <select
-          value={merchantId}
-          onChange={(event) => setMerchantId(event.target.value)}
-          className="border-b border-line bg-transparent py-2 text-sm text-ink outline-none"
-        >
-          {merchants.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted">{library?.site || "选择商家后读取官网"}</p>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted">{merchantId ? library?.site || merchant?.site || "选择商家后读取官网" : "全部商家总览不混合知识库。"}</p>
         <button type="button" disabled={!merchantId || submitting || running} onClick={begin} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine disabled:opacity-60">
           {running ? `采集中 ${done}/${found || "?"}` : job ? "重新采集" : "开始采集"}
         </button>
@@ -315,6 +336,9 @@ export function KnowledgePage() {
         <p className="mt-2 text-xs text-pine">结构化知识 {(library?.counts.pending ?? 0) + (library?.counts.confirmed ?? 0) + (library?.counts.rejected ?? 0) + (library?.counts.needs_review ?? 0)} 条 · 需关注 {library?.counts.attention ?? 0} 条 · 冲突 {library?.counts.conflict ?? 0} 条 · 人工已确认 {library?.counts.confirmed ?? 0} 条 · 网页正文 {library?.passage_count ?? 0} 块 · 采集 {library?.job_count ?? 0} 次</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={selected.length === 0} onClick={removeSelected} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除所选结构化知识</button>
+          <button type="button" disabled={selected.length === 0} onClick={() => setDialog({ kind: "review", status: "confirmed" })} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">审核所选为已确认</button>
+          <button type="button" disabled={selected.length === 0} onClick={() => setDialog({ kind: "review", status: "needs_review" })} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">标记所选需核实</button>
+          <button type="button" disabled={selected.length === 0} onClick={() => setDialog({ kind: "review", status: "rejected" })} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">拒绝所选</button>
           <button type="button" onClick={() => clearScope("items")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空结构化知识</button>
           <button type="button" onClick={() => clearScope("passages")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空网页正文</button>
           <button type="button" onClick={() => clearScope("crawls")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">清空采集历史</button>
@@ -394,6 +418,36 @@ export function KnowledgePage() {
 
       <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索知识内容" className="mt-4 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
       <input value={section} onChange={(event) => setSection(event.target.value)} placeholder="按栏目标题筛选" className="mt-2 w-full border-b border-line bg-transparent py-2 text-sm outline-none" />
+      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        <select value={status} onChange={(event) => { setStatus(event.target.value); setAttentionOnly(false); }} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">审核状态</option>
+          <option value="pending">待审核</option>
+          <option value="confirmed">已确认</option>
+          <option value="needs_review">需要核实</option>
+          <option value="rejected">已拒绝</option>
+        </select>
+        <select value={sourceClass} onChange={(event) => setSourceClass(event.target.value)} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">来源</option>
+          <option value="official_site">官网</option>
+          <option value="same_brand_host">同品牌主机</option>
+          <option value="manual">手工</option>
+          <option value="off_site">站外</option>
+          <option value="unknown">未知来源</option>
+        </select>
+        <select value={freshness} onChange={(event) => setFreshness(event.target.value)} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">时效</option>
+          <option value="fresh">较新</option>
+          <option value="aging">偏旧</option>
+          <option value="stale">过期</option>
+        </select>
+        <select value={tier === "" ? "" : String(tier)} onChange={(event) => setTier(event.target.value ? Number(event.target.value) : "")} className="rounded-full bg-white px-3 py-1 text-ink">
+          <option value="">准入分层</option>
+          <option value="1">已确认事实</option>
+          <option value="2">官网高可信未确认</option>
+          <option value="3">来源不明/过期/冲突</option>
+          <option value="4">已拒绝</option>
+        </select>
+      </div>
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold text-ink">已采集网页</h2>
@@ -458,7 +512,7 @@ export function KnowledgePage() {
                     />
                     <button type="button" onClick={() => { setOpenId(open ? "" : item.id); setDraft(item.content); }} className="flex w-full items-start justify-between gap-4 text-left">
                     <span>
-                      <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天</span>
+                      <span className="text-xs text-pine">{item.kind_label} · {item.section_title || "未分栏"} · {item.display_label} · {item.credibility_score} 分 · {SOURCE[item.source_class] ?? item.source_class} · {item.freshness_days} 天 · {TIER_LABEL[item.admission_tier ?? 3] ?? REVIEW[item.review_status]}</span>
                       <span className="mt-1 block text-sm leading-6 text-ink">{item.content}</span>
                     </span>
                     <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>
@@ -619,6 +673,39 @@ export function KnowledgePage() {
               setItems(itemRows);
             })
             .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "清空没有完成。"))
+            .finally(() => setDialogBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={dialog?.kind === "review"}
+        title="审核所选知识"
+        body={
+          dialog?.kind === "review"
+            ? `只审核已勾选的 ${selected.length} 条，不会把全部待审标为已确认。本次操作：${REVIEW[dialog.status]}。`
+            : ""
+        }
+        phrase={dialog?.kind === "review" && dialog.status === "confirmed" ? "确认审核所选条目" : undefined}
+        danger={dialog?.kind === "review" && dialog.status === "confirmed"}
+        secondConfirm={dialog?.kind === "review" && dialog.status === "confirmed"}
+        confirmLabel="审核所选"
+        busy={dialogBusy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => {
+          if (dialog?.kind !== "review") return;
+          const reviewStatus = dialog.status;
+          setDialogBusy(true);
+          reviewItems(selected, reviewStatus, reviewStatus === "confirmed" ? "确认审核所选条目" : "")
+            .then((result) => {
+              setNotice(`已更新 ${result.updated} 条为${REVIEW[reviewStatus]}。未勾选的待审条目未改动。`);
+              setSelected([]);
+              setDialog(null);
+              return Promise.all([getLibrary(merchantId), listItems(merchantId, { kind, status, q: query.trim(), attention: attentionOnly && !status, source_class: sourceClass, freshness, tier: tier || undefined })]);
+            })
+            .then(([libraryRow, itemRows]) => {
+              setLibrary(libraryRow);
+              setItems(itemRows);
+            })
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "批量审核没有完成。"))
             .finally(() => setDialogBusy(false));
         }}
       />

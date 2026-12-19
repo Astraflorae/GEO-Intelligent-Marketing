@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from urllib.parse import urlparse
 
+from app.monitor.comparability import report as comparability_report
 from app.monitor.extract import SCORING_VERSION
 
 # visibility_score = 100 * (
@@ -201,7 +202,7 @@ def paired_compare(runs: Iterable[dict], left: str = "qwen-web-search", right: s
     rows = list(runs)
     buckets: dict[str, dict[str, dict]] = defaultdict(dict)
     for row in rows:
-        key = str(row.get("question_id") or row.get("prompt_text") or "")
+        key = str(row.get("official_question_id") or row.get("question_id") or row.get("prompt_text") or "")
         if not key:
             continue
         buckets[key][str(row.get("platform") or "")] = row
@@ -277,9 +278,10 @@ def _domain(url: str) -> str:
         return ""
 
 
-def chart_payload(runs: Iterable[dict]) -> dict:
+def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict:
     rows = list(runs)
     succeeded = [row for row in rows if row.get("status") == SUCCESS]
+    comparability = comparability_report(rows, merchant_scoped=merchant_scoped)
     by_day: dict[str, list] = defaultdict(list)
     for row in succeeded:
         day = _day(row)
@@ -287,13 +289,29 @@ def chart_payload(runs: Iterable[dict]) -> dict:
             by_day[day].append(row)
     days = sorted(by_day)
     sparse = len(days) < 3
+    merge_days = merchant_scoped and comparability["kind"] == "single" and not comparability["reasons"]
     trends = []
-    for day in days:
-        slice_rows = by_day[day]
+    if merge_days or (merchant_scoped and comparability["kind"] == "single" and comparability["comparable"]):
+        for day in days:
+            slice_rows = by_day[day]
+            web = summarize_slice([row for row in slice_rows if row.get("web_search")])
+            trends.append(
+                {
+                    "date": day,
+                    "valid_n": web["valid_n"],
+                    "mention": web["mention_rate"],
+                    "recommend": web["recommend_rate"],
+                    "first_recommend": web["first_recommend_rate"],
+                    "official_cite": web["official_cite_rate"],
+                    "visibility": web["visibility_score"],
+                }
+            )
+    elif merchant_scoped and comparability["kind"] == "single" and len(days) == 1:
+        slice_rows = by_day[days[0]]
         web = summarize_slice([row for row in slice_rows if row.get("web_search")])
         trends.append(
             {
-                "date": day,
+                "date": days[0],
                 "valid_n": web["valid_n"],
                 "mention": web["mention_rate"],
                 "recommend": web["recommend_rate"],
@@ -323,9 +341,22 @@ def chart_payload(runs: Iterable[dict]) -> dict:
     offline_n = sum(1 for row in succeeded if not row.get("web_search"))
     status_counts = Counter(str(row.get("status") or "") for row in rows)
     funnel_web = summarize_slice([row for row in rows if row.get("web_search")])
+    if not comparability["draw_trend"]:
+        if comparability["reasons"]:
+            sparse_note = comparability["reasons"][0]
+        elif sparse:
+            sparse_note = "监测天数不足 3 天，不绘制趋势坐标。"
+        else:
+            sparse_note = "题库、平台、商家或统计口径无法对齐，不能直接比较。"
+    else:
+        sparse_note = ""
     return {
         "sparse": sparse,
-        "sparse_note": "样本天数不足，不展示趋势结论。" if sparse else "",
+        "sparse_note": sparse_note,
+        "comparable": comparability["comparable"],
+        "draw_trend": comparability["draw_trend"],
+        "comparability_reasons": comparability["reasons"],
+        "comparability_kind": comparability["kind"],
         "trends": trends,
         "platforms": {key: summarize_slice(value) for key, value in platforms.items()},
         "question_families": {key: summarize_slice(value) for key, value in families.items()},

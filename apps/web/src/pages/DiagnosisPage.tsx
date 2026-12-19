@@ -1,9 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { compareReports, createReport, diagnosisRules, getReport, listReports, type DiagnosisCheck, type DiagnosisCompare, type DiagnosisReport, type DiagnosisRules } from "../api/diagnosis";
-import { listMerchants, type Merchant } from "../api/merchants";
 import { ScoreRing } from "../components/ScoreRing";
+import { isForeignReport } from "../metrics";
 import { diagnosisMotion, ease } from "../motion";
+import { useMerchant } from "../store";
 import { PageFrame } from "../visual/PageFrame";
 
 const STATUS_LABEL = { pass: "通过", warn: "警告", fail: "失败", unable: "无法检测" };
@@ -32,7 +33,7 @@ function extractNote(report: DiagnosisReport) {
         .filter(Boolean)
         .join("，")
     : "";
-  return `提取方式：动态渲染。${timing}${compared ? `同一规则下，静态提取与渲染结果：${compared}。` : ""}评分权重未改。`;
+  return `提取方式：动态渲染。${timing}${compared ? `同一规则下，静态提取与渲染结果：${compared}。` : ""}`;
 }
 
 function evidenceLines(evidence: Record<string, unknown>) {
@@ -43,8 +44,7 @@ function evidenceLines(evidence: Record<string, unknown>) {
 
 export function DiagnosisPage() {
   const reduce = useReducedMotion();
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState("");
+  const { merchantId, merchant, merchants } = useMerchant();
   const [url, setUrl] = useState("");
   const [urlEdited, setUrlEdited] = useState(false);
   const [rules, setRules] = useState<DiagnosisRules | null>(null);
@@ -58,37 +58,59 @@ export function DiagnosisPage() {
   const [notice, setNotice] = useState("");
   const [listError, setListError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const foreign = isForeignReport(report?.merchant_id, merchantId);
 
   useEffect(() => {
-    listMerchants({})
-      .then((rows) => {
-        setMerchants(rows);
-        setMerchantId((current) => current || rows[0]?.id || "");
-      })
-      .catch(() => setError("商家目录暂时无法读取。仍可以手动填写网址。"));
     diagnosisRules()
       .then(setRules)
       .catch(() => setRules(null));
-    listReports()
-      .then((rows) => {
-        setReports(rows);
-        setActiveId((current) => current || rows[0]?.id || "");
-      })
-      .catch(() => setListError("历史报告暂时无法读取。"));
   }, []);
 
   useEffect(() => {
-    if (urlEdited) return;
-    const merchant = merchants.find((item) => item.id === merchantId);
-    if (merchant) setUrl(merchant.site);
-  }, [merchantId, merchants, urlEdited]);
+    let alive = true;
+    const expected = merchantId;
+    setReports([]);
+    setActiveId("");
+    setReport(null);
+    setCompareWith("");
+    setComparison(null);
+    setListError("");
+    listReports(merchantId)
+      .then((rows) => {
+        if (!alive || expected !== merchantId) return;
+        setReports(rows);
+        setActiveId(rows[0]?.id || "");
+      })
+      .catch(() => {
+        if (alive && expected === merchantId) setListError("历史报告暂时无法读取。");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [merchantId]);
 
   useEffect(() => {
-    if (!activeId) return;
+    setUrlEdited(false);
+  }, [merchantId]);
+
+  useEffect(() => {
+    if (urlEdited) return;
+    if (merchant) setUrl(merchant.site);
+    else if (!merchantId) setUrl("");
+  }, [merchant, merchantId, merchants, urlEdited]);
+
+  useEffect(() => {
+    if (!activeId) {
+      setReport(null);
+      return;
+    }
     let alive = true;
+    const expectedMerchant = merchantId;
+    const expectedReport = activeId;
     getReport(activeId)
       .then((row) => {
-        if (alive) setReport(row);
+        if (!alive || expectedReport !== activeId || expectedMerchant !== merchantId) return;
+        setReport(row);
       })
       .catch(() => {
         if (alive) setError("这份诊断报告没有读到。");
@@ -96,7 +118,7 @@ export function DiagnosisPage() {
     return () => {
       alive = false;
     };
-  }, [activeId]);
+  }, [activeId, merchantId]);
 
   const runningId = report?.status === "running" ? report.id : "";
   useEffect(() => {
@@ -145,14 +167,8 @@ export function DiagnosisPage() {
 
   return (
     <motion.div variants={diagnosisMotion} initial="hidden" animate="show" className="grid gap-10 lg:grid-cols-[1fr_260px]">
-      <PageFrame kicker="DIAGNOSIS" title="网站诊断" lede={`${rules?.disclaimer ?? "这是 GEO 技术诊断评分，不等于真实 AI 推荐率。"}规则版本 ${rules?.version ?? "jianyin-geo-tech-v1"}。`}>
+      <PageFrame kicker="DIAGNOSIS" title="网站诊断" lede={rules?.disclaimer ?? "这是网站技术评分，不等于真实 AI 推荐率。用顶栏切换商家后再开始诊断。"}>
         <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
-          <select value={merchantId} onChange={(event) => { setMerchantId(event.target.value); setUrlEdited(false); }} className="border-b border-line bg-transparent py-2 text-sm text-ink outline-none">
-            <option value="">不关联商家</option>
-            {merchants.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
           <input
             value={url}
             onChange={(event) => { setUrl(event.target.value); setUrlEdited(true); }}
@@ -164,6 +180,12 @@ export function DiagnosisPage() {
           </button>
         </div>
         {error ? <p className="mt-3 text-sm text-[#9a5a4a]">{error}</p> : null}
+        {foreign ? (
+          <p className="mt-3 text-sm text-[#8a7048]" role="status">
+            正在查看的历史报告属于 {report?.merchant_name || "其他商家"}，不是当前选择的 {merchant?.name || "商家"}。分数不能当作当前商家结果。
+          </p>
+        ) : null}
+        {!merchantId ? <p className="mt-3 text-xs text-muted">全部商家会列出各家自己的报告，并标明所属商家。诊断请先在顶栏选一家。</p> : null}
         {notice ? <p className="mt-3 text-sm text-pine" role="status">{notice}</p> : null}
         <p className="mt-3 text-xs text-muted">{report?.status === "running" ? report.current_step || "正在等待后端返回第一项结果" : report?.status === "failed" ? report.error_message || "诊断没有完成。" : "每一项都等后端写入后再出现。"}</p>
 
@@ -173,10 +195,10 @@ export function DiagnosisPage() {
 
         <div className="mt-8 grid items-center gap-8 md:grid-cols-[180px_1fr]">
           <div className="jade-glass p-4">
-            {finished ? <ScoreRing score={report.score ?? 0} /> : <p className="py-8 text-center text-5xl font-semibold text-ink">—</p>}
+            {finished && !foreign ? <ScoreRing score={report.score ?? 0} /> : <p className="py-3 text-center text-4xl font-semibold text-ink">—</p>}
             <p className="mt-2 text-center text-xs tracking-[0.16em] text-pine">{finished ? `${report?.band_label} · 技术分` : "等待真实结果"}</p>
           </div>
-          <ul className="space-y-4">
+          <ul className="jade-glass space-y-4 p-5">
             {rows.map((item) => {
               const check = item.check;
               const width = check ? `${Math.round((check.score / Math.max(check.max_score, 1)) * 100)}%` : "0%";
@@ -224,7 +246,6 @@ export function DiagnosisPage() {
             <p className="mt-3 text-sm text-pine">综合分 {comparison.left.score} → {comparison.right.score}</p>
           </div>
         ) : null}
-        <p className="mt-8 text-xs leading-5 text-muted">{rules?.source}</p>
       </PageFrame>
       <aside className="jade-glass h-fit p-5">
         <h2 className="text-sm font-semibold text-ink">历史</h2>
@@ -235,7 +256,6 @@ export function DiagnosisPage() {
             {reports.map((item) => (
               <motion.li key={item.id} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="border-t border-gold/70 pt-3 text-sm">
                 <button type="button" onClick={() => { setActiveId(item.id); setComparison(null); }} className="w-full text-left">
-                  <p className="truncate text-muted">{item.merchant_name || "未关联商家"}</p>
                   <p className="truncate text-ink">{item.requested_url}</p>
                   <p className="mt-1 text-pine">{item.status === "completed" ? `${item.score} · ${item.band_label}${historyMode(item.extract_mode)}` : item.status === "running" ? item.current_step || "诊断中" : "未完成"}</p>
                 </button>

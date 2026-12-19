@@ -1,5 +1,12 @@
 # Progress
 
+## V8.0 DE-GEO（实现中，待用户验收合入）
+
+- 分支 `feature/v8.0`。独立 Diagnose-then-Repair + 双层证据 + S2G 规则门控。不复制 AgentGEO_Code。
+- `/optimize` 默认商家 GEO Agent（批次自动分析、摘录、A/B/C 任务）；研究模式保留 traces。不自动改站。
+- 诊断权重冻结。`semantic_edges=0`。DeepSeek 离线对照。无付费 live API。
+- 不做 V9。
+
 ## 关闭的 V6
 
 - `origin/main` @ merge PR #3 `90e0582`。

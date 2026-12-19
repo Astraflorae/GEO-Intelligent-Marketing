@@ -15,6 +15,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.models import Merchant, MonitorBatch, MonitorQuestion, MonitorRun, MonitoringTask
 from app.monitor.adapters import AdapterResult, availability_of, build_adapter, platform_by_id
+from app.monitor.fake_adapter import FakeSearchAdapter
 from app.monitor.cost import actual_cost
 from app.monitor.errors import CODE_COPY, is_account_permission
 from app.monitor.extract import SCORING_VERSION, evidence_dict, extract_answer
@@ -106,6 +107,7 @@ def apply_extraction(
         search_sources=result.search_sources,
         merchant_site=merchant_site,
     )
+    previous = run.evidence if isinstance(run.evidence, dict) else {}
     evidence = evidence_dict(extracted)
     evidence["adapter"] = {
         "status": result.status,
@@ -122,6 +124,12 @@ def apply_extraction(
     evidence["scoring_version"] = SCORING_VERSION
     if family:
         evidence["family"] = family
+    elif previous.get("family"):
+        evidence["family"] = previous["family"]
+    if previous.get("eval_kind"):
+        evidence["eval_kind"] = previous["eval_kind"]
+    if previous.get("question_snapshot"):
+        evidence["question_snapshot"] = previous["question_snapshot"]
     if timing:
         evidence["timing"] = timing
     run.evidence = evidence
@@ -184,6 +192,12 @@ def recompute_merchant_runs(db: Session, merchant: Merchant) -> dict:
         "scoring_version": SCORING_VERSION,
         "called_api": False,
     }
+
+
+def _adapter_for(platform_id: str):
+    if settings.monitor_fake_adapters:
+        return FakeSearchAdapter(platform_id)
+    return build_adapter(platform_id)
 
 
 def spawn_batch(batch_id: str) -> None:
@@ -338,7 +352,7 @@ def execute_batch(batch_id: str) -> None:
                     local.commit()
                     reserved = 0.0
                     return
-                adapter = build_adapter(run.platform)
+                adapter = _adapter_for(run.platform)
                 retrying = attempts[run_id] > 0
                 note_call(run_id, retry=retrying)
                 stats["api_calls"] += 1
@@ -532,6 +546,8 @@ def create_runs(
     experiment_id: str | None,
     concurrency_mode: str = "adaptive",
     concurrency_target: int = DEFAULT_TARGET,
+    repeats: int = 1,
+    confirmation_scope: dict | None = None,
 ) -> MonitorBatch:
     mode = "fixed" if concurrency_mode == "fixed" else "adaptive"
     target = clamp_target(concurrency_target)
@@ -541,30 +557,50 @@ def create_runs(
         experiment_id=experiment_id,
         status="queued",
         current_step="排队中",
-        total=len(questions) * len(platforms),
+        total=len(questions) * len(platforms) * max(1, repeats),
         concurrency_mode=mode,
         concurrency_target=target,
     )
     db.add(batch)
     db.flush()
+    from app.monitor.bank import batch_manifest, infer_eval_kind, question_snapshot
+
+    version_id = (confirmation_scope or {}).get("bank_version_id") or (confirmation_scope or {}).get("version_id")
+    version_id = version_id or (getattr(questions[0], "bank_version_id", None) if questions else None)
+    if hasattr(batch, "bank_version_id"):
+        batch.bank_version_id = version_id or None
+    if hasattr(batch, "question_snapshot"):
+        batch.question_snapshot = batch_manifest(
+            merchant_id=merchant_id,
+            version_id=version_id or "",
+            questions=questions,
+            platforms=platforms,
+            web_search=any(bool(platform_by_id(item) and platform_by_id(item).web_search) for item in platforms),
+        )
+    rep_n = max(1, repeats)
     for question in questions:
         family = "brand_direct" if question.include_brand_name else "organic"
+        snap = question_snapshot(question)
+        eval_kind = snap.get("eval_kind") or infer_eval_kind(question.question_type, bool(question.include_brand_name), question.text)
         for platform in platforms:
             spec = platform_by_id(platform)
             web = bool(spec.web_search) if spec else False
-            db.add(
-                MonitorRun(
-                    batch_id=batch.id,
-                    merchant_id=merchant_id,
-                    question_id=question.id,
-                    prompt_text=question.text,
-                    platform=platform,
-                    kind=spec.kind if spec else "plain_llm",
-                    web_search=web,
-                    search_requested=web,
-                    status="queued",
-                    evidence={"family": family},
+            for _ in range(rep_n):
+                db.add(
+                    MonitorRun(
+                        batch_id=batch.id,
+                        merchant_id=merchant_id,
+                        question_id=question.id,
+                        prompt_text=question.text,
+                        platform=platform,
+                        kind=spec.kind if spec else "plain_llm",
+                        web_search=web,
+                        search_requested=web,
+                        status="queued",
+                        evidence={"family": family, "eval_kind": eval_kind, "question_snapshot": snap},
+                    )
                 )
-            )
+    if confirmation_scope:
+        batch.cost = {"confirmation_scope": confirmation_scope}
     db.commit()
     return batch

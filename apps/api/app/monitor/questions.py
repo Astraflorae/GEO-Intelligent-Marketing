@@ -24,13 +24,6 @@ TYPE_LABELS = {
 
 ORGANIC_TYPES = ("industry_rec", "geo_rec", "product_rec", "competitor", "decision")
 
-INDUSTRY_NOUN = {
-    "餐饮": "茶饮或餐饮店",
-    "医疗": "诊所或医疗机构",
-    "零售": "零售店",
-    "本地服务": "本地生活服务",
-}
-
 PLACEHOLDERS = {
     "",
     "未填写",
@@ -116,91 +109,278 @@ def kb_context(db: Session, merchant: Merchant) -> dict[str, list[str]]:
     return {"products": products[:8], "intro": intro[:4], "places": places[:4]}
 
 
-def _trade(industry: str) -> str:
-    return INDUSTRY_NOUN.get(industry, "相关服务") if industry else "相关服务"
+GENERIC_OBJECTS = ("选择", "选购", "东西", "相关品类")
+VAGUE_MARKERS = (
+    "有哪些选择值得考虑",
+    "哪几家选择更方便靠谱",
+    "选购该看什么",
+    "有哪些选择",
+    "哪几家选择",
+)
 
 
-def rule_organic(*, industry: str, location: str, audience: str, product: str, extras: list[str]) -> list[dict[str, object]]:
+def is_vague_question(text: str, product: str = "") -> bool:
+    """True when the ask has no explicit object or category. Not a site/extract task."""
+    blob = (text or "").strip()
+    goods = usable(product)
+    if not blob:
+        return True
+    if any(marker in blob for marker in VAGUE_MARKERS):
+        return True
+    if not goods and any(token in blob for token in GENERIC_OBJECTS) and "哪些" in blob:
+        return True
+    return False
+
+
+def quality_ok(row: dict[str, object]) -> bool:
+    text = str(row.get("text") or "")
+    product = str(row.get("product") or "")
+    if is_vague_question(text, product):
+        return False
+    if contains_placeholder(text):
+        return False
+    if any(token in text for token in GENERIC_OBJECTS) and not usable(product):
+        return False
+    return True
+
+
+def _eval_kind(question_type: str, include_brand: bool, text: str) -> str:
+    if question_type == "competitor":
+        return "compare"
+    if question_type == "brand" or include_brand:
+        if any(token in text for token in ("口碑", "评价", "风评", "投诉", "怎么样")):
+            return "reputation"
+        return "brand_fact"
+    return "organic"
+
+
+def _row(
+    *,
+    question_type: str,
+    text: str,
+    include_brand: bool,
+    audience: str,
+    product: str,
+    location: str,
+    rationale: str,
+    evidence_item_ids: list[str] | None = None,
+) -> dict[str, object]:
+    family = "brand_direct" if include_brand or question_type == "brand" else "organic"
+    return {
+        "question_type": question_type,
+        "include_brand_name": include_brand,
+        "text": text,
+        "audience": audience,
+        "product": product,
+        "location": location,
+        "family": family,
+        "eval_kind": _eval_kind(question_type, include_brand, text),
+        "rationale": rationale,
+        "evidence": {"item_ids": evidence_item_ids or []},
+    }
+
+
+def _demand_domain(product: str, scenes: list[str] | None = None) -> str:
+    """Infer consumer demand from materials. Never hardcode a merchant name."""
+    blob = f"{usable(product)} {' '.join(usable(item) for item in (scenes or []))}"
+    electrical = ("插座", "开关", "电工", "电路", "转换器", "排插", "电线", "断路器", "墙插")
+    tea = ("茶", "咖啡", "饮", "奶茶", "果茶", "茶席", "茶点", "烘焙", "甜品")
+    if any(token in blob for token in electrical):
+        return "electrical"
+    if any(token in blob for token in tea):
+        return "beverage"
+    return "generic"
+
+
+def _organic_frames(*, goods: str, city: str, who: str, scene: str, domain: str) -> dict[str, str]:
+    who_bit = f"适合{who}的" if who else ""
+    if domain == "electrical":
+        return {
+            "industry_rec": f"家庭用电场景里哪些{who_bit}{goods}更稳妥？",
+            "geo_rec": f"{city}做电路改造时去哪买{goods}更方便？" if city else f"做电路改造时去哪买{goods}更方便？",
+            "product_rec": f"{scene}时{goods}该看哪些公开参数？" if scene else f"家用{goods}选购该核对哪些公开参数？",
+            "competitor": f"常见{goods}在安装和安全说明上有什么差别？",
+            "decision": f"{who}第一次给家里换{goods}该核对什么？" if who else f"第一次给家里换{goods}该核对什么？",
+        }
+    if domain == "beverage":
+        return {
+            "industry_rec": f"想喝{who_bit}{goods}时有哪些口味或茶底值得考虑？" if "茶" in goods or "饮" in goods else f"想点{who_bit}{goods}时有哪些选择更对口？",
+            "geo_rec": f"{city}附近哪家{goods}更方便？" if city else f"附近哪家{goods}更方便？",
+            "product_rec": f"{scene}时点{goods}该怎么选？" if scene else f"点{goods}时该看配料还是茶底？",
+            "competitor": f"不同品牌的{goods}在茶底和配料上有什么差别？",
+            "decision": f"{who}第一次点{goods}该看什么？" if who else f"第一次点{goods}该看什么？",
+        }
+    return {
+        "industry_rec": f"{city}有哪些{who_bit}{goods}值得考虑？" if city else f"有哪些{who_bit}{goods}值得考虑？",
+        "geo_rec": f"{city}附近哪几家{goods}更方便靠谱？" if city else f"附近哪几家{goods}更方便靠谱？",
+        "product_rec": f"{scene}时哪些{goods}更合适？" if scene else f"哪些{goods}口碑更好？",
+        "competitor": f"{city}常见的{goods}品牌有什么差别？" if city else f"常见的{goods}品牌有什么差别？",
+        "decision": f"{who}第一次在{city}选{goods}该看什么？" if who and city else f"第一次选{goods}该看什么？",
+    }
+
+
+def rule_organic(
+    *,
+    industry: str,
+    location: str,
+    audience: str,
+    product: str,
+    extras: list[str],
+    competitors: list[str] | None = None,
+    scenes: list[str] | None = None,
+    item_ids: list[str] | None = None,
+) -> list[dict[str, object]]:
+    """Build consumer questions from materials. Industry tags are never the noun."""
+    _ = industry
     city = usable(location)
     who = usable(audience)
     goods = usable(product) or next((item for item in extras if usable(item)), "")
-    trade = _trade(industry)
-    where = f"{city}" if city else ""
-    who_bit = f"适合{who}的" if who else ""
-    goods_bit = goods or trade
-    rows = [
-        {
-            "question_type": "industry_rec",
-            "include_brand_name": False,
-            "text": f"{where}有哪些{who_bit}{trade}值得考虑？" if where else f"附近有哪些{who_bit}{trade}值得考虑？",
-        },
-        {
-            "question_type": "geo_rec",
-            "include_brand_name": False,
-            "text": f"{where}附近哪几家{trade}更方便靠谱？" if where else f"附近哪几家{trade}更方便靠谱？",
-        },
-        {
-            "question_type": "product_rec",
-            "include_brand_name": False,
-            "text": f"{trade}里哪些{goods_bit}口碑更好？",
-        },
-        {
-            "question_type": "competitor",
-            "include_brand_name": False,
-            "text": f"{where}常见的{trade}品牌有什么差别？" if where else f"常见的{trade}品牌有什么差别？",
-        },
-        {
-            "question_type": "decision",
-            "include_brand_name": False,
-            "text": (f"{who}第一次在{where}选{trade}该看什么？" if who and where else f"第一次选{trade}该看什么？"),
-        },
-    ]
-    if extras:
-        extra = extras[0]
-        rows.append(
-            {
-                "question_type": "product_rec",
-                "include_brand_name": False,
-                "text": f"想喝或想买{extra}的话该怎么挑？",
-            }
+    names = [usable(item) for item in (competitors or []) if usable(item)]
+    scene = usable((scenes or [""])[0] if scenes else "")
+    ids = item_ids or []
+    if not goods:
+        return []
+    domain = _demand_domain(goods, scenes)
+    frames = _organic_frames(goods=goods, city=city, who=who, scene=scene, domain=domain)
+    rows: list[dict[str, object]] = []
+    rows.append(
+        _row(
+            question_type="industry_rec",
+            text=frames["industry_rec"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="品类来自商家资料或人工填写，句式按消费需求分域，不是行业标签模板。",
+            evidence_item_ids=ids,
         )
-    for row in rows:
-        row["audience"] = who
-        row["product"] = goods
-        row["location"] = city
-        row["family"] = "organic"
-    return [row for row in rows if not contains_placeholder(str(row["text"]))]
+    )
+    rows.append(
+        _row(
+            question_type="geo_rec",
+            text=frames["geo_rec"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="地域问句使用材料中的地点与品类。",
+            evidence_item_ids=ids,
+        )
+    )
+    rows.append(
+        _row(
+            question_type="product_rec",
+            text=frames["product_rec"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="产品问句只使用材料中的品类或场景，不编造型号参数。",
+            evidence_item_ids=ids,
+        )
+    )
+    if names:
+        left, right = names[0], names[1] if len(names) > 1 else "同类"
+        topic = goods or "产品"
+        rows.append(
+            _row(
+                question_type="competitor",
+                text=f"{left}和{right}在{topic}上有什么差别？",
+                include_brand=False,
+                audience=who,
+                product=goods,
+                location=city,
+                rationale="对比对象来自商家已登记竞品，不编造份额。",
+                evidence_item_ids=ids,
+            )
+        )
+    else:
+        rows.append(
+            _row(
+                question_type="competitor",
+                text=frames["competitor"],
+                include_brand=False,
+                audience=who,
+                product=goods,
+                location=city,
+                rationale="无登记竞品时只问品类差别，不点名未证实品牌。",
+                evidence_item_ids=ids,
+            )
+        )
+    rows.append(
+        _row(
+            question_type="decision",
+            text=frames["decision"],
+            include_brand=False,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="决策问句不写入未审核的认证、质保或评分。",
+            evidence_item_ids=ids,
+        )
+    )
+    return [row for row in rows if not contains_placeholder(str(row["text"])) and quality_ok(row)]
 
 
-def rule_brand_direct(*, brand: str, location: str, audience: str) -> list[dict[str, object]]:
+def rule_brand_direct(*, brand: str, location: str, audience: str, product: str = "", competitors: list[str] | None = None) -> list[dict[str, object]]:
     name = usable(brand)
     if not name:
         return []
     city = usable(location)
     who = usable(audience)
-    texts = [
-        f"{name}口碑怎么样？",
-        f"{name}和同类比有什么差异？" if not city else f"{name}在{city}口碑怎么样？",
-    ]
-    if who:
-        texts.append(f"{name}适合{who}吗？")
-    rows = []
-    for index, text in enumerate(texts):
-        if contains_placeholder(text):
-            continue
-        rows.append(
-            {
-                "question_type": "brand",
-                "include_brand_name": True,
-                "text": text,
-                "audience": who,
-                "product": "",
-                "location": city,
-                "family": "brand_direct",
-                "sort_order": index,
-            }
+    goods = usable(product)
+    rows: list[dict[str, object]] = []
+    fact = f"{name}主要提供哪些{goods}？" if goods else f"{name}公开资料里有哪些产品或服务说明？"
+    rows.append(
+        _row(
+            question_type="brand",
+            text=fact,
+            include_brand=True,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="品牌事实题只问已公开说明，不编造规格认证。",
         )
-    return rows
+    )
+    reputation = f"{name}在{city}口碑怎么样？" if city else f"{name}口碑怎么样？"
+    rows.append(
+        _row(
+            question_type="brand",
+            text=reputation,
+            include_brand=True,
+            audience=who,
+            product=goods,
+            location=city,
+            rationale="口碑题等待监测回答里的消费者证据；没有则无法判断。",
+        )
+    )
+    names = [usable(item) for item in (competitors or []) if usable(item) and usable(item) != name]
+    if names:
+        other = names[0]
+        rows.append(
+            _row(
+                question_type="competitor",
+                text=f"{name}和{other}有什么差别？",
+                include_brand=True,
+                audience=who,
+                product=goods,
+                location=city,
+                rationale="对比题使用已登记竞品。",
+            )
+        )
+    if who:
+        rows.append(
+            _row(
+                question_type="brand",
+                text=f"{name}适合{who}吗？",
+                include_brand=True,
+                audience=who,
+                product=goods,
+                location=city,
+                rationale="人群来自人工填写。",
+            )
+        )
+    return [row for row in rows if not contains_placeholder(str(row["text"]))]
 
 
 def _parse_llm_rows(raw: str) -> list[dict[str, object]]:
@@ -279,20 +459,47 @@ def generate_questions(
     kb_products: list[str] | None = None,
     llm_rows: list[dict[str, object]] | None = None,
     existing: Iterable[str] = (),
+    competitors: list[str] | None = None,
+    scenes: list[str] | None = None,
+    item_ids: list[str] | None = None,
 ) -> list[dict[str, object]]:
     target = "brand_direct" if include_brand or family == "brand_direct" else "organic"
+    extras = [item for item in (kb_products or []) if usable(item)]
+    goods = usable(product) or (extras[0] if extras else "")
     if target == "brand_direct":
-        rows = rule_brand_direct(brand=brand, location=location, audience=audience)
+        rows = rule_brand_direct(brand=brand, location=location, audience=audience, product=goods, competitors=competitors)
         return _finish(dedupe(rows, existing))
-    # Consumer questions only: no merchant KB snippets, no target brand injection.
-    extras: list[str] = []
-    _ = kb_products
-    rules = rule_organic(industry=industry, location=location, audience=audience, product=product, extras=extras)
-    merged = dedupe((llm_rows or []) + rules, existing)
-    # diversity: keep first of each organic type, then extras
+    # Organic text must not splice merchant KB snippets or the target brand.
+    brand_name = usable(brand)
+    extras = [item for item in extras if not brand_name or brand_name not in item]
+    rules = rule_organic(
+        industry=industry,
+        location=location,
+        audience=audience,
+        product=goods,
+        extras=extras,
+        competitors=competitors,
+        scenes=scenes,
+        item_ids=item_ids,
+    )
+    cleaned_llm: list[dict[str, object]] = []
+    for row in llm_rows or []:
+        text = str(row.get("text") or "")
+        if brand_name and brand_name in text:
+            continue
+        if contains_placeholder(text):
+            continue
+        row = dict(row)
+        row["family"] = "organic"
+        row["include_brand_name"] = False
+        row.setdefault("eval_kind", _eval_kind(str(row.get("question_type") or ""), False, text))
+        cleaned_llm.append(row)
+    merged = dedupe(cleaned_llm + rules, existing)
     by_type: dict[str, list[dict[str, object]]] = {key: [] for key in ORGANIC_TYPES}
     rest: list[dict[str, object]] = []
     for row in merged:
+        if not quality_ok(row):
+            continue
         kind = str(row["question_type"])
         if kind in by_type and len(by_type[kind]) == 0:
             by_type[kind].append(row)

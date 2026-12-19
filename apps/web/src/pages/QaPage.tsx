@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { listMerchants, type Merchant } from "../api/merchants";
 import {
   askQuestion,
   clearConversations,
@@ -17,6 +16,7 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Drawer } from "../components/Drawer";
 import { ease, qaMotion } from "../motion";
+import { useMerchant } from "../store";
 import { PageFrame } from "../visual/PageFrame";
 
 type QaDialog = "conversation" | "conversations" | "message" | null;
@@ -40,8 +40,7 @@ const STAGE: Record<string, string> = {
 
 export function QaPage() {
   const reduce = useReducedMotion();
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState("");
+  const { merchantId, setMerchantId } = useMerchant();
   const [question, setQuestion] = useState("");
   const [error, setError] = useState("");
   const [provider, setProvider] = useState<ProviderStatus | null>(null);
@@ -56,9 +55,6 @@ export function QaPage() {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    listMerchants({})
-      .then(setMerchants)
-      .catch(() => setError("商家目录暂时无法读取。"));
     getProvider()
       .then(setProvider)
       .catch(() => setProvider(null));
@@ -154,7 +150,7 @@ export function QaPage() {
         lede="先走同一套知识检索，再生成自然语言回答。可追问。来源默认收起。有部分证据时只答已覆盖的内容；没有任何证据才拒答。检索原文请到知识检索。"
       >
       {provider && !provider.configured ? (
-        <p className="mt-4 rounded-[20px] bg-jade px-4 py-3 text-sm leading-6 text-ink">尚未配置模型服务。请在服务端设置 API_BASE_URL、API_KEY 和 MODEL_NAME 后重启接口。当前不会返回伪造的回答。</p>
+        <p className="mt-4 rounded-[20px] bg-jade px-4 py-3 text-sm leading-6 text-ink">尚未开通问答模型。请联系管理员完成配置后再提问，这里不会返回伪造的回答。</p>
       ) : null}
       {provider?.configured ? <p className="mt-4 text-sm text-pine">当前模型 {provider.model_name}</p> : null}
 
@@ -172,12 +168,6 @@ export function QaPage() {
           className="w-full bg-transparent px-2 py-3 text-lg text-ink outline-none"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
-          <select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
-            <option value="">全部商家</option>
-            {merchants.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
           <button type="button" onClick={() => { setConversationId(""); setMessages([]); setEvidenceFor(""); setError(""); }} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">新对话</button>
           <button type="button" disabled={!conversationId || asking} onClick={() => setDialog("conversation")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除对话</button>
           <button type="button" disabled={asking || conversations.length === 0} onClick={() => setDialog("conversations")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">清空对话</button>

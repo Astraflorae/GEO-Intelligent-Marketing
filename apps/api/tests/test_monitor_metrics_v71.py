@@ -144,7 +144,7 @@ def test_overview_labels_and_merchant_isolation() -> None:
     assert b["metrics"]["scope"]["merchant_id"] == jiang
     if a["latest_batch"]:
         assert a["latest_batch"]["merchant_id"] == nanshan
-        assert a["latest_batch"]["label"] == "最新批次监测"
+        assert "上海" in (a["latest_batch"].get("label") or "")
     if b["latest_batch"]:
         assert b["latest_batch"]["merchant_id"] == jiang
         assert a["latest_batch"]["id"] != b["latest_batch"]["id"] if a["latest_batch"] else True
@@ -198,11 +198,8 @@ def test_recompute_from_saved_answer_no_api(monkeypatch) -> None:
 
 
 def test_charts_empty_without_fake_numbers() -> None:
-    jiang = client.get("/api/merchants", params={"q": "江岸烘焙"}).json()[0]["id"]
-    body = client.get("/api/monitoring/charts", params={"merchant_id": jiang}).json()
-    assert "trends" in body
-    if body["empty"]:
-        assert body["funnel"]["valid_n"] == 0
     charts = chart_payload([])
     assert charts["empty"] is True
     assert charts["trends"] == []
+    assert charts["draw_trend"] is False
+    assert charts["funnel"]["valid_n"] == 0

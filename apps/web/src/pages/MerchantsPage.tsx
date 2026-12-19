@@ -18,12 +18,14 @@ import { clearLibrary } from "../api/knowledge";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Drawer } from "../components/Drawer";
 import { ease } from "../motion";
+import { useMerchant } from "../store";
 
 type Status = "loading" | "ready" | "error";
 type DialogKind = "clear-knowledge" | "delete-one" | "delete-batch" | "clear-all" | null;
 
 export function MerchantsPage() {
   const reduce = useReducedMotion();
+  const { merchantId: globalMerchantId, setMerchantId } = useMerchant();
   const [query, setQuery] = useState("");
   const [industry, setIndustry] = useState("");
   const [merchants, setMerchants] = useState<Merchant[]>([]);
@@ -50,7 +52,11 @@ export function MerchantsPage() {
         .then((rows) => {
           if (!alive) return;
           setMerchants(rows);
-          setSelected((current) => (rows.some((item) => item.id === current) ? current : rows[0]?.id ?? ""));
+          setSelected((current) => {
+            if (rows.some((item) => item.id === current)) return current;
+            if (globalMerchantId && rows.some((item) => item.id === globalMerchantId)) return globalMerchantId;
+            return current || rows[0]?.id || "";
+          });
           setChecked((current) => current.filter((id) => rows.some((item) => item.id === id)));
           setStatus("ready");
         })
@@ -64,7 +70,7 @@ export function MerchantsPage() {
       alive = false;
       window.clearTimeout(handle);
     };
-  }, [industry, query, version]);
+  }, [globalMerchantId, industry, query, version]);
 
   useEffect(() => {
     if (!selected) {
@@ -164,7 +170,7 @@ export function MerchantsPage() {
                   ? merchants.map((item) => (
                       <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-2 border-t border-line">
                         <input type="checkbox" checked={checked.includes(item.id)} aria-label={`选择 ${item.name}`} onChange={() => toggle(item.id)} />
-                        <button type="button" onClick={() => setSelected(item.id)} className={`flex w-full items-baseline justify-between py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
+                        <button type="button" onClick={() => { setSelected(item.id); setMerchantId(item.id); }} className={`flex w-full items-baseline justify-between py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
                           <span>{item.name}</span>
                           <span className="text-xs">{item.city}</span>
                         </button>
@@ -188,7 +194,7 @@ export function MerchantsPage() {
               </dl>
               <p className="mt-10 max-w-md text-sm leading-6 text-pine">商家资料保存在数据库中。监测任务只保存配置，尚未执行 AI 监测。网站诊断会真实请求官网，得到的是技术评分，不是 AI 推荐率。知识库只保存官网摘录和手工录入。</p>
               <div className="mt-6 flex flex-wrap gap-2">
-                <Link to={`/knowledge?merchant=${current.id}`} className="inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
+                <Link to={`/knowledge?merchant_id=${current.id}&merchant=${current.id}`} className="inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
                 <button type="button" onClick={() => { setEditing(true); setOpen(true); setError(""); }} className="rounded-full bg-white px-4 py-2 text-sm text-ink">修改商家</button>
               </div>
               {relations && relations.merchant_id === current.id ? (

@@ -62,9 +62,7 @@ def test_never_splices_placeholders_and_dedupes() -> None:
         brand="南山茶事",
         include_brand=False,
     )
-    blob = " ".join(str(row["text"]) for row in rows)
-    assert "未填写" not in blob
-    assert "主力产品" not in blob
+    assert rows == []
     brand_rows = generate_questions(
         industry="餐饮",
         location="杭州",
@@ -169,8 +167,9 @@ def test_platforms_endpoint_and_unconfigured_batch() -> None:
     assert experiment.status_code == 201
     organic = client.post(
         "/api/monitoring/questions/generate",
-        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
+        json={"merchant_id": merchant_id, "location": "杭州", "product": "冷萃", "include_brand": False},
     )
+    assert organic.status_code == 200 and organic.json(), organic.text
     qid = organic.json()[0]["id"]
     stubbed = client.post(
         "/api/monitoring/batches",

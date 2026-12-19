@@ -51,7 +51,7 @@ def _batch(n: int, mode: str, target: int, monkeypatch) -> str:
     client.post("/api/monitoring/questions/clear", params={"merchant_id": merchant_id})
     generated = client.post(
         "/api/monitoring/questions/generate",
-        json={"merchant_id": merchant_id, "location": "杭州", "include_brand": False},
+        json={"merchant_id": merchant_id, "location": "并发测试镇", "product": "冷萃", "include_brand": False},
     )
     ids = [row["id"] for row in generated.json()[:n]]
     created = client.post(
