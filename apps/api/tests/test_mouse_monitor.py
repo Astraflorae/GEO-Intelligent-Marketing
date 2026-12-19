@@ -157,6 +157,25 @@ def test_concurrent_manual_change_aborts_replacement(merchant, monkeypatch):
     assert next(q["text"] for q in rows if q["id"] == saved_id) == "保留并发保存的手工题"
 
 
+def test_task_bound_drafts_survive_unscoped_replacement_and_inverse(merchant):
+    from app.models import MonitoringTask
+
+    with SessionLocal() as db:
+        task = MonitoringTask(merchant_id=merchant["id"], task_name="隔离题库")
+        db.add(task)
+        db.commit()
+        task_id = task.id
+    task_rows = drafts(merchant, product="无线鼠标", task_id=task_id)
+    general = drafts(merchant, product="轨道插座", replace=True)
+    assert task_rows and general
+    def ids():
+        return {q["id"] for q in client.get(f"{PREFIX}/questions", params={"merchant_id": merchant["id"]}).json()}
+    assert ids() == {q["id"] for q in task_rows + general}
+    new_task_rows = drafts(merchant, product="无线鼠标", task_id=task_id, replace=True)
+    assert new_task_rows
+    assert ids() == {q["id"] for q in new_task_rows + general}
+
+
 def test_profile_only_reuses_explicit_manual_fields_and_never_stale_automatic_ones(merchant):
     merchant_id = merchant["id"]
     with SessionLocal() as db:

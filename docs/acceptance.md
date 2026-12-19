@@ -13,7 +13,7 @@
 
 | 学校承诺 | 现有依据与缺口 | 下一步和验收证据 |
 | --- | --- | --- |
-| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 280 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
+| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 281 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
 | 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
 | 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)第八轮首条命中 24/24，固定混合 18/24。[按陈述核对](../research/reports/retrieval_support.md)时，首条只能为 16 题提供全部直接事实的必要证据 | 素面资料仍不能保证所有配料符合要求。用独立问题与获准真实资料复测，保留所有版本 |
 | 多模型监测与 GEO Score | [监测计分](../research/reports/monitor_scoring.md)区分实体、推荐、好评、实际引用、官网归属与检索候选，阻断口径不一致的趋势。可见性按联网模式下成功的回答计算，引用分母剔除无法核实的记录，存在这类缺失时不报综合分。[逐句核查](../apps/api/tests/test_claim_reviews.py)仅统计明确执行搜索的成功回答，分开计算事实准确和引用支持 | 等待获准的实测。按同一模型和题集重复监测，人工核实事实及适用日期。核查代号为自报，团队本地使用需保证访问权限 |
@@ -28,6 +28,9 @@
 
 ## 研究程序与核查范围
 
+- [双行业陈述核查](../research/reports/constraint_check.md)固定了 24 道合成题与六法输入。首轮 144 次本机回答全部选择支持，均为 8/24。自适应集齐了 17/18 题的必要资料，逐字核引仍放过 13/16 次错误断言。关图与固定混合只比完整自适应少一题严格命中。另列 72 次事后探查。未测真实平台，不能将范围限定的判断脚本当作应用完整问答。
+- [无线鼠标题库](../apps/api/tests/test_mouse_monitor.py)与[产品事实核实](../apps/api/tests/test_degeo_mouse_gates.py)已覆盖手写与跨任务草稿保护、充电器串项、不同型号、DPI 及电池数量，未覆盖全部产品条件。保修期冲突漏标仍待处理。当前问答与监测不能代替人工核对。
+
 - [选材工作页](../research/reports/mouse_coverage.md)按 4 种三品牌组合复算，13 类字段最多横跨两个品牌。已核查[候选主机](../research/reports/mouse_terms_review.md)与[替代来源](../research/reports/open_mouse_sources.md)，无新增授权。两道草案单列[连接和称重规则复核](../research/reports/mouse_draft_rules.md)。[双人核对](../research/reports/mouse_notes.md)按事实编号并排回收，尚未收到真实笔记。
 - [逐条来源核查](../research/reports/mouse_source_audit.md)覆盖 45 条候选事实，保留 M520 等型号差异，未批准全文及改写权。[封存前预检](../research/reports/intake_engineering.md)可只读复算差额，当前资料不符合准入条件。
 - [餐饮重复试验](../research/reports/pilot_qa.md)新增 54 次本机模型生成。仅一道开发题在 A 和 D 间确实收到不同的输入，未证明增益。此前 96 条回答的[盲审工具](../research/reports/blind_review.md)已验证，实际人工审核 0 条。
@@ -38,6 +41,10 @@
 3. [T07 主张归属](../research/reports/attribution_engineering.md)核对引用与支持。[T08 评价](../research/reports/evaluation_engineering.md)及[T09 运行计划](../research/reports/trial_engineering.md)单列有效分母、错误与中断。T10 验证逐条复算。上述程序测试均不构成商业效果或正式实验。
 
 ## 2026-12-19 阶段复核记录
+
+最新应用版本为 `7b15f45`。隔离库回归 607 项通过、5 项外网测试未启用、1 项依赖弃用警告。研究程序 345 项、数据集 25 项通过。四组前端测试及构建通过，静态检查保留 27 条警告，3D 和图表资源仍超过 500 kB。空缓存和使用缓存两轮重建均无源码漂移。正式准入复核依然为零，程序按预期停止，未调用外部平台。
+
+### 此前的里程碑
 
 - [阶段研究与成果汇编](delivery/stage_report.md)区分开发集、公开案例、合成演练、正式留出和平台效果。未将内部调试结果视为结题结论。
 - 本机初次后端测试有 3 项依赖旧机器的公牛导出路径，现已可注入真实导出，缺省以明确标记的合成样例测试程序行为。原始导出文件仍未取得。外网爬取曾遇到域名解析及浏览器渲染失败。默认只验可复现的本地站点，外部测试须另行启用。

@@ -23,6 +23,34 @@ def archive(entries, manifest=None):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_legacy_delivery_and_missing_new_study(self):
+        self.assertEqual(vd.check_constraints(None, {"03-实验复算.zip": "old"}), 0)
+        for marker in ("11-双行业逐题核查.html", "12-双行业陈述核查.zip",
+                       "project/apps/api/app/degeo/product_scope.py"):
+            with self.assertRaisesRegex(ValueError, "missing claim"):
+                vd.check_constraints(None, {marker: "present"})
+
+    def test_nested_claim_chain_matches_the_fixed_observations(self):
+        root = Path(__file__).resolve().parents[4] / "research/fixtures"
+        entries = {"双行业逐题核查.html": b"viewer"}
+        for folder, observations in (("constraint_dev", "answers.jsonl"), ("constraint_probe", "responses.jsonl")):
+            for name in ("summary.json", "plan.json", observations):
+                entries[f"research/fixtures/{folder}/{name}"] = (root / folder / name).read_bytes()
+        def run():
+            with archive(entries) as nested:
+                data = {"12-双行业陈述核查.zip": nested.fp.getvalue(), "11-双行业逐题核查.html": b"viewer"}
+            data.update({"project/" + name: raw for name, raw in entries.items()})
+            with archive(data) as outer:
+                return vd.check_constraints(outer, vd.check_archive(outer))
+        self.assertEqual(run(), len(entries))
+        name = "research/fixtures/constraint_probe/responses.jsonl"
+        rows = entries[name].splitlines()
+        last = json.loads(rows.pop())
+        last["elapsed_ms"] += 1
+        entries[name] = b"\n".join([*rows, json.dumps(last).encode()])
+        with self.assertRaisesRegex(ValueError, "response changed"):
+            run()
+
     def test_manifest_and_case_collisions(self):
         with archive({"项目/说明.txt": b"ok"}) as z:
             self.assertEqual(vd.check_archive(z), {"项目/说明.txt": vd.digest(b"ok")})

@@ -198,6 +198,38 @@ def check_study(archive, members):
         return len(checksums)
 
 
+def check_constraints(archive, members):
+    page = "11-双行业逐题核查.html"
+    bundle = "12-双行业陈述核查.zip"
+    if not ({page, bundle, "project/apps/api/scripts/constraint_score.py",
+             "project/apps/api/app/degeo/product_scope.py"} & members.keys()):
+        return 0
+    require({page, bundle} <= members.keys(), "missing claim study or viewer")
+    with zipfile.ZipFile(BytesIO(archive.read(bundle))) as study:
+        checksums = check_archive(study)
+        require(checksums.get("双行业逐题核查.html") == members[page], "claim viewer mismatch")
+        for name, checksum in checksums.items():
+            if name.startswith(("apps/api/", "research/")):
+                require(members.get("project/" + name) == checksum, "claim study and application differ")
+        for folder, raw, count, expected in (
+            ("constraint_dev", "answers.jsonl", 144, "09ed0718d45e73a2e89974034be4c31ad5bd08347df7b93086ba6ecb2fdfb378"),
+            ("constraint_probe", "responses.jsonl", 72, "8dd20566977f59c023cee9f884cf810dc6932b156c70d228e91c18c4b6870c47"),
+        ):
+            prefix = f"research/fixtures/{folder}/"
+            summary = read_json(study, prefix + "summary.json")
+            prev = canonical(read_json(study, prefix + "plan.json"))
+            require(canonical(summary) == expected and prev == summary["plan"], "unexpected claim study")
+            records = study.read(prefix + raw).decode("utf-8").splitlines()
+            require(len(records) == count, "unexpected claim count")
+            for n, line in enumerate(records, 1):
+                row = json.loads(line, object_pairs_hook=unique)
+                require(row["index"] == n and row["prev"] == prev, "claim order changed")
+                prev = row.pop("sha256")
+                require(canonical(row) == prev, "claim response changed")
+            require(prev == summary["terminal"], "wrong final claim")
+    return len(checksums)
+
+
 def verify(path, expected=None):
     require(path.is_file() and path.stat().st_size <= 256_000_000, "missing or oversized file")
     data = path.read_bytes()
@@ -212,6 +244,7 @@ def verify(path, expected=None):
             require(key in members, "incomplete delivery")
         files = check_sources(archive, members)
         study_files = check_study(archive, members)
+        claim_files = check_constraints(archive, members)
         for run in ("local-rehearsal", "local-repeat"):
             base = f"checks/{run}/"
             summary = read_json(archive, base + "summary.json")
@@ -221,7 +254,8 @@ def verify(path, expected=None):
                     "project/apps/api/app/research/", "project/apps/api/scripts/", "checks/first-run-code/")),
                     "missing original trial code")
     return dict(integrity_verified=True, external_hash_checked=expected is not None, sha256=checksum,
-                manifest_entries=len(members), study_entries=study_files, application_sources=files)
+                manifest_entries=len(members), study_entries=study_files, application_sources=files,
+                claim_study_entries=claim_files)
 
 
 if __name__ == "__main__":
