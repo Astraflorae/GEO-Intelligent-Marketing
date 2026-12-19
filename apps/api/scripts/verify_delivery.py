@@ -11,6 +11,24 @@ import stat
 import zipfile
 
 
+RETRIEVAL = "research/fixtures/retrieval/"
+# Canonical hashes bind the frozen runs, independently of ZIP compression and
+# JSON formatting. v6 remains the source for the earlier 96 model responses.
+RUN_DIGESTS = {
+    6: "0839a60d4b53288bd532a98d28de71f136cf6b2127080c77db6d0848580bb215",
+    7: "a549edb4081d60d72916917f9a1aaac576e70c50c6623217006530e9324719ea",
+    8: "7051725740d89e01c55beae494624e9d477bdf2c7f80d0d915123661d72ed5a5",
+}
+SUPPORT_DIGEST = "06eb8feeaf748df662dfa6288f231abc72f89f4e31c7bd17a4c7e8fb118e6023"
+SUPPORT_FILES = {
+    RETRIEVAL + "result_v7.json", RETRIEVAL + "result_v8.json", RETRIEVAL + "support_v1.json",
+    "apps/api/scripts/retrieval_support.py", "apps/api/app/retrieval/dietary.py",
+    "research/reports/retrieval_support.md",
+    "checks/retrieval_v7.json", "checks/retrieval_v8.json",
+    "checks/retrieval_support_v7.json", "checks/retrieval_support_v8.json",
+}
+
+
 def require(ok, what):
     if not ok:
         raise ValueError(what)
@@ -18,6 +36,11 @@ def require(ok, what):
 
 def digest(data):
     return sha256(data).hexdigest()
+
+
+def canonical(value):
+    return digest(json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False,
+                             separators=(",", ":")).encode("utf8"))
 
 
 def unique(pairs):
@@ -42,7 +65,9 @@ def check_archive(archive):
                 item.orig_filename == name and name.casefold() not in names and
                 not re.search(r'[\\:\x00-\x1f]', name) and
                 all(p and p[-1] not in " ." and p.casefold() not in
-                    {"private", ".env", ".git", ".venv", "node_modules", "__pycache__"} for p in parts),
+                    {"private", ".local", ".env", ".git", ".venv", "node_modules", "__pycache__"}
+                    and not p.casefold().startswith(".env.") for p in parts)
+                and not name.casefold().endswith((".sqlite", ".sqlite3", ".db", ".pem", ".key", ".gguf", ".onnx")),
                 "unexpected archive member")
         names.add(name.casefold())
     require("SHA256.json" in archive.namelist(), "no file manifest")
@@ -78,13 +103,89 @@ def check_sources(archive, members):
     return len(sources)
 
 
+def expected_coverage(record, labels):
+    """Independently count evidence inclusion without loading code from the ZIP."""
+    claims = {q["id"]: q["claims"] for q in labels["questions"]}
+    methods = {}
+    for method, rows in record["traces"].items():
+        ranks = {}
+        for k in range(1, record["k"] + 1):
+            direct = complete = pairs = 0
+            for row in rows:
+                found = set(row["evidence"][:k])
+                required = [c for c in claims[row["qid"]] if c["status"] != "unknown"]
+                covered = [c["status"] for c in required if set(c["requires"]) <= found]
+                direct += covered.count("supported")
+                pairs += covered.count("conflict")
+                complete += covered.count("supported") == sum(c["status"] == "supported" for c in required)
+            ranks[str(k)] = dict(supported_covered=direct, all_direct_covered=complete, conflict_pairs=pairs)
+        methods[method] = dict(status=record["summary"][method]["status"], ranks=ranks if rows else None)
+    return dict(scope="synthetic_development_retrieval_only", labels=SUPPORT_DIGEST, inputs=record["inputs"],
+                run=record["identity_hash"], traces=record["trace_hash"], methods=methods,
+                denominators=dict(questions=24, supported=41, conflicts=3), unknown_excluded=10, answers_scored=0)
+
+
+def source_matches(checksums, read, name, reference):
+    """A Git checkout can convert an entire Python file between LF and CRLF.
+
+    The file's own manifest always binds the actual bytes. For comparison to
+    the older run, accept exactly its digest or that of the opposite EOL form.
+    """
+    if name not in checksums or not name.endswith(".py"):
+        return False
+    data = read(name)
+    actual = digest(data)
+    if actual != checksums[name]:
+        return False
+    if actual == reference:
+        return True
+    bare = data.replace(b"\r\n", b"")
+    if b"\r" in bare or (b"\r\n" in data and b"\n" in bare):
+        return False
+    alternate = data.replace(b"\r\n", b"\n") if b"\r\n" in data else data.replace(b"\n", b"\r\n")
+    return digest(alternate) == reference
+
+
+def check_retrieval(checksums, read, *, latest=False):
+    def value(key):
+        require(key in checksums, "missing retrieval record")
+        return json.loads(read(key), object_pairs_hook=unique)
+
+    latest = latest or bool(SUPPORT_FILES.intersection(checksums))
+    if latest:
+        require(SUPPORT_FILES <= checksums.keys(), "incomplete retrieval support release")
+        labels = value(RETRIEVAL + "support_v1.json")
+        require(canonical(labels) == SUPPORT_DIGEST, "wrong support checklist")
+    inputs = dict(fixture=canonical(value(RETRIEVAL + "dining.json")),
+                  relevance=canonical(value(RETRIEVAL + "relevance.json")))
+    for version in ((6, 7, 8) if latest else (6,)):
+        record = value(RETRIEVAL + f"result_v{version}.json")
+        require(canonical(record) == RUN_DIGESTS[version] and record["inputs"] == inputs,
+                f"retrieval v{version} reference mismatch")
+        key = "checks/retrieval.json" if version == 6 else f"checks/retrieval_v{version}.json"
+        summary = {method: {k: v for k, v in stats.items() if k != "by_group"}
+                   for method, stats in record["summary"].items()}
+        require(canonical(value(key)) == canonical(summary), f"retrieval v{version} summary mismatch")
+        if version > 6:
+            result = value(f"checks/retrieval_support_v{version}.json")
+            require(canonical(result) == canonical(expected_coverage(record, labels)),
+                    f"retrieval v{version} coverage mismatch")
+        if version == 8:
+            require(all(source_matches(checksums, read, "apps/api/" + path, sha)
+                        for path, sha in record["sources"].items()),
+                    "retrieval v8 source mismatch")
+
+
 def check_study(archive, members):
     with zipfile.ZipFile(BytesIO(archive.read("03-实验复算.zip"))) as study:
         checksums = check_archive(study)
+        latest = any(name in checksums or "project/" + name in members for name in SUPPORT_FILES)
+        check_retrieval(checksums, study.read, latest=latest)
         for name, value in checksums.items():
             key = "project/" + name
-            if name.startswith(("apps/api/", "research/")) and key in members:
-                require(members[key] == value, "study and application differ")
+            if name.startswith(("apps/api/", "research/fixtures/", "research/configs/", "research/reports/")):
+                if latest or key in members:
+                    require(members.get(key) == value, "study and application differ")
         require(checksums["逐题核查.html"] == members["05-逐题核查.html"], "pilot page mismatch")
         for name in ("diagnosis_before", "diagnosis_after", "diagnosis_combined", "retrieval", "pilot",
                      "local_llm", "synthetic"):

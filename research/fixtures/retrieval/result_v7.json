@@ -1,0 +1,2586 @@
+{
+  "study": "synthetic_dining_dev_v1",
+  "origin": "synthetic",
+  "split": "development",
+  "created_at": "2026-12-19T13:20:59.755357+00:00",
+  "inputs": {
+    "fixture": "5725233204aef0096e5530d7575d6bf2d87a88d28c967a4a42835c315942b7b5",
+    "relevance": "5c196c988c735e76f807b7eecc5d90950c17166a355df0f266cf5a3b244c1cfb"
+  },
+  "sources": {
+    "scripts/benchmark_retrieval.py": "a8917ca723cb1d00026090de814bb1161cc72f9d9aa366123723b7b32aa3add3",
+    "app/retrieval/__init__.py": "2137900dc307be238cf20e41cbaad82290759f3d492368e6a2fe9febab5bc530",
+    "app/retrieval/adapt.py": "a83ddb01e510ad8ed93364e539a2cff47bae51dec45c7b586085578af1944b28",
+    "app/retrieval/diagnostics.py": "fda92fd94c72c581a8cd52fdc321882ab9dda0fcd891f98c285970c234e67495",
+    "app/retrieval/dietary.py": "45d40df426d7ff75d57dbe621797939ba1ba6c1734499a00608708e8289b9dca",
+    "app/retrieval/embedder.py": "f0228a0cfa97c9eaeb7623bd90638133de1b64841c07fc3dcab439f0d30629b0",
+    "app/retrieval/evidence_builder.py": "8f890be17146f512737783ac7da6f9790c9d613616657fcd8c95a699c86b1f20",
+    "app/retrieval/hybrid.py": "2126dce4be0251be48cefcb6ded97a8a9b6de00c765c9028d1cc2180f8b11c60",
+    "app/retrieval/query_processor.py": "5676dc61ffe67e420456b23da40ca855cdf8325576292068eb3629b1319203aa",
+    "app/retrieval/ranker.py": "5f1fc4538f2ac06cc08cc424f48cd4bb37d23202c1acbf344707e38dcb83457d",
+    "app/retrieval/retriever.py": "7cdd743faad7f753f50eaa580d5b8c34d934fc84bd6ce55725ecde4c4540f467",
+    "app/retrieval/routes.py": "ec92ee3a3f9a86389702b6edf4e69d6e031de389313806e74e62636a10f52c7a",
+    "app/retrieval/routing.py": "a33eee4f8e3f4cc8035eff4406039bccad48f4f0dc96aa094b652f4cb2d36f66",
+    "app/retrieval/service.py": "87c679dd15dd273fafbae1e818d88139b66686b815e37f66c6e9872409a4b52a",
+    "app/knowledge/conflicts.py": "713aab4c22ecec3bbf0c1305588d3dc8ba2324abc24c6172eb718551d841c616",
+    "app/knowledge/limits.py": "2e56b06c8eb5f7ff5a60f10c8433ef88e8e8c13aa2249184af1a2cb20e590ea6",
+    "app/knowledge/service.py": "2e8d0ac7c636badd4cce06e16938b70c915adf208123a4f105c3122b66071fbf",
+    "app/knowledge/credibility.py": "6bfb96af0a0b9f0dd27edb0405eec76d121cf9d551880cb69a41b59fcaf6fadd"
+  },
+  "model": {
+    "available": true,
+    "name": "BAAI/bge-small-zh-v1.5",
+    "status": "ok",
+    "vector_floor": 0.6,
+    "fastembed": "0.9.1",
+    "onnxruntime": "1.32.0",
+    "dimensions": 512,
+    "vectors_hash": "494c8a7b4729fe18755931f8150d624f02e29fc6eaa177ec8adb5b7727460377"
+  },
+  "k": 3,
+  "limit": 8,
+  "repeats": 3,
+  "traces": {
+    "keyword": [
+      {
+        "qid": "q01",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a02",
+          "a01"
+        ],
+        "ms": [
+          8.8869,
+          4.4401,
+          5.3622
+        ]
+      },
+      {
+        "qid": "q02",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b02",
+          "b01"
+        ],
+        "ms": [
+          6.9436,
+          4.3637,
+          3.9176
+        ]
+      },
+      {
+        "qid": "q03",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c03",
+          "c02",
+          "c01"
+        ],
+        "ms": [
+          7.9845,
+          5.374,
+          5.6543
+        ]
+      },
+      {
+        "qid": "q04",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          5.1074,
+          2.9116,
+          2.8465
+        ]
+      },
+      {
+        "qid": "q05",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a03"
+        ],
+        "ms": [
+          6.1791,
+          3.9372,
+          3.5434
+        ]
+      },
+      {
+        "qid": "q06",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c04"
+        ],
+        "ms": [
+          5.8941,
+          4.0378,
+          3.4836
+        ]
+      },
+      {
+        "qid": "q07",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b05"
+        ],
+        "ms": [
+          5.2194,
+          3.3869,
+          3.5811
+        ]
+      },
+      {
+        "qid": "q08",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c05"
+        ],
+        "ms": [
+          5.4216,
+          3.5832,
+          3.3572
+        ]
+      },
+      {
+        "qid": "q09",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          7.8537,
+          6.5073,
+          5.5435
+        ]
+      },
+      {
+        "qid": "q10",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b06"
+        ],
+        "ms": [
+          3.3065,
+          3.7188,
+          2.7679
+        ]
+      },
+      {
+        "qid": "q11",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          5.8354,
+          4.2925,
+          4.5961
+        ]
+      },
+      {
+        "qid": "q12",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b07",
+          "b02"
+        ],
+        "ms": [
+          6.1333,
+          4.1433,
+          4.093
+        ]
+      },
+      {
+        "qid": "q13",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          2.6666,
+          2.2425,
+          1.9853
+        ]
+      },
+      {
+        "qid": "q14",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          2.6655,
+          2.134,
+          2.0898
+        ]
+      },
+      {
+        "qid": "q15",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          4.4255,
+          3.5845,
+          2.53
+        ]
+      },
+      {
+        "qid": "q16",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          2.5943,
+          2.2178,
+          1.8891
+        ]
+      },
+      {
+        "qid": "q17",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          2.9051,
+          2.4692,
+          2.0761
+        ]
+      },
+      {
+        "qid": "q18",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a06",
+          "b06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          8.5245,
+          7.0907,
+          7.0199
+        ]
+      },
+      {
+        "qid": "q19",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b05",
+          "c05"
+        ],
+        "ms": [
+          4.0002,
+          4.6818,
+          4.24
+        ]
+      },
+      {
+        "qid": "q20",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          2.9558,
+          2.4961,
+          2.3451
+        ]
+      },
+      {
+        "qid": "q21",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a04",
+          "a05"
+        ],
+        "ms": [
+          4.4717,
+          3.8746,
+          4.5905
+        ]
+      },
+      {
+        "qid": "q22",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b03",
+          "b04"
+        ],
+        "ms": [
+          4.9492,
+          5.1753,
+          4.4889
+        ]
+      },
+      {
+        "qid": "q23",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c03",
+          "c02",
+          "c01"
+        ],
+        "ms": [
+          5.9461,
+          6.396,
+          6.2794
+        ]
+      },
+      {
+        "qid": "q24",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [],
+        "ms": [
+          3.6545,
+          2.7734,
+          2.7671
+        ]
+      }
+    ],
+    "vector": [
+      {
+        "qid": "q01",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "a02",
+          "a01",
+          "a03",
+          "a04",
+          "a07",
+          "a05",
+          "a06"
+        ],
+        "ms": [
+          15.3649,
+          17.1532,
+          16.5568
+        ]
+      },
+      {
+        "qid": "q02",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "b02",
+          "b01",
+          "b05"
+        ],
+        "ms": [
+          14.7107,
+          13.4861,
+          10.6847
+        ]
+      },
+      {
+        "qid": "q03",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c03",
+          "c01",
+          "c02",
+          "c05",
+          "c04",
+          "c08"
+        ],
+        "ms": [
+          14.663,
+          19.6747,
+          10.7145
+        ]
+      },
+      {
+        "qid": "q04",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          8.506,
+          10.6391,
+          12.3742
+        ]
+      },
+      {
+        "qid": "q05",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "a03",
+          "a02",
+          "a01",
+          "a04",
+          "a08",
+          "a05",
+          "a07"
+        ],
+        "ms": [
+          15.4756,
+          22.258,
+          10.7571
+        ]
+      },
+      {
+        "qid": "q06",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c04",
+          "c01",
+          "c03",
+          "c02",
+          "c05",
+          "c08",
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          11.8292,
+          12.0355,
+          15.1465
+        ]
+      },
+      {
+        "qid": "q07",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "b05",
+          "b02",
+          "b01",
+          "b03",
+          "b04",
+          "b07"
+        ],
+        "ms": [
+          10.6592,
+          13.8701,
+          18.7353
+        ]
+      },
+      {
+        "qid": "q08",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          10.6339,
+          11.0302,
+          10.9873
+        ]
+      },
+      {
+        "qid": "q09",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "a07",
+          "a06",
+          "a02",
+          "a01",
+          "a04",
+          "a05",
+          "a03",
+          "a08"
+        ],
+        "ms": [
+          11.1714,
+          11.1713,
+          10.2586
+        ]
+      },
+      {
+        "qid": "q10",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "b06"
+        ],
+        "ms": [
+          11.4317,
+          7.7803,
+          11.8129
+        ]
+      },
+      {
+        "qid": "q11",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          11.624,
+          8.0611,
+          11.6618
+        ]
+      },
+      {
+        "qid": "q12",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          12.4566,
+          10.7812,
+          11.0573
+        ]
+      },
+      {
+        "qid": "q13",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          15.1423,
+          19.293,
+          24.1669
+        ]
+      },
+      {
+        "qid": "q14",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          15.1164,
+          19.2084,
+          14.45
+        ]
+      },
+      {
+        "qid": "q15",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c09"
+        ],
+        "ms": [
+          7.8355,
+          8.0485,
+          16.9466
+        ]
+      },
+      {
+        "qid": "q16",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          12.2121,
+          20.3086,
+          15.2116
+        ]
+      },
+      {
+        "qid": "q17",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "b08",
+          "a08"
+        ],
+        "ms": [
+          14.974,
+          15.067,
+          17.1303
+        ]
+      },
+      {
+        "qid": "q18",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "b06"
+        ],
+        "ms": [
+          18.2128,
+          20.6636,
+          9.9938
+        ]
+      },
+      {
+        "qid": "q19",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c05",
+          "b05"
+        ],
+        "ms": [
+          17.4396,
+          13.9569,
+          10.2666
+        ]
+      },
+      {
+        "qid": "q20",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c09",
+          "b09"
+        ],
+        "ms": [
+          13.9671,
+          23.7733,
+          16.5257
+        ]
+      },
+      {
+        "qid": "q21",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "a04",
+          "a05",
+          "a02",
+          "a01",
+          "a07"
+        ],
+        "ms": [
+          12.6801,
+          10.0732,
+          11.4968
+        ]
+      },
+      {
+        "qid": "q22",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "b03",
+          "b02",
+          "b04",
+          "b01",
+          "b07",
+          "b05"
+        ],
+        "ms": [
+          13.3336,
+          23.5242,
+          15.6622
+        ]
+      },
+      {
+        "qid": "q23",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c02",
+          "c01",
+          "c03",
+          "c05",
+          "c04"
+        ],
+        "ms": [
+          18.8536,
+          12.4921,
+          12.7105
+        ]
+      },
+      {
+        "qid": "q24",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [],
+        "ms": [
+          8.4991,
+          8.83,
+          8.9308
+        ]
+      }
+    ],
+    "hybrid": [
+      {
+        "qid": "q01",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a02",
+          "a01",
+          "a03",
+          "a04",
+          "a07",
+          "a05",
+          "a06"
+        ],
+        "ms": [
+          25.5056,
+          22.0889,
+          17.3866
+        ]
+      },
+      {
+        "qid": "q02",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b02",
+          "b01",
+          "b05"
+        ],
+        "ms": [
+          27.4878,
+          20.3283,
+          20.9895
+        ]
+      },
+      {
+        "qid": "q03",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c03",
+          "c02",
+          "c01",
+          "c05",
+          "c04",
+          "c08"
+        ],
+        "ms": [
+          23.7184,
+          22.1044,
+          21.8009
+        ]
+      },
+      {
+        "qid": "q04",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [],
+        "ms": [
+          25.1649,
+          15.4271,
+          21.7682
+        ]
+      },
+      {
+        "qid": "q05",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a03",
+          "a02",
+          "a01",
+          "a04",
+          "a08",
+          "a05",
+          "a07"
+        ],
+        "ms": [
+          31.0298,
+          20.9549,
+          28.442
+        ]
+      },
+      {
+        "qid": "q06",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c04",
+          "c01",
+          "c03",
+          "c02",
+          "c05",
+          "c08",
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          24.9999,
+          23.927,
+          20.1956
+        ]
+      },
+      {
+        "qid": "q07",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b05",
+          "b02",
+          "b01",
+          "b03",
+          "b04",
+          "b07"
+        ],
+        "ms": [
+          23.1853,
+          21.4926,
+          16.6841
+        ]
+      },
+      {
+        "qid": "q08",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c05"
+        ],
+        "ms": [
+          23.718,
+          15.5616,
+          14.5415
+        ]
+      },
+      {
+        "qid": "q09",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a06",
+          "a07",
+          "a02",
+          "a01",
+          "a04",
+          "a05",
+          "a03",
+          "a08"
+        ],
+        "ms": [
+          29.9884,
+          24.4158,
+          24.2367
+        ]
+      },
+      {
+        "qid": "q10",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b06"
+        ],
+        "ms": [
+          15.9733,
+          20.4413,
+          14.3993
+        ]
+      },
+      {
+        "qid": "q11",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          18.051,
+          15.9964,
+          17.7765
+        ]
+      },
+      {
+        "qid": "q12",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b07",
+          "b02"
+        ],
+        "ms": [
+          22.102,
+          18.693,
+          21.3464
+        ]
+      },
+      {
+        "qid": "q13",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [],
+        "ms": [
+          28.8409,
+          17.5551,
+          16.0222
+        ]
+      },
+      {
+        "qid": "q14",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [],
+        "ms": [
+          18.0365,
+          19.1193,
+          25.5101
+        ]
+      },
+      {
+        "qid": "q15",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c09"
+        ],
+        "ms": [
+          14.9592,
+          12.1959,
+          13.1386
+        ]
+      },
+      {
+        "qid": "q16",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [],
+        "ms": [
+          19.5399,
+          14.2466,
+          13.3679
+        ]
+      },
+      {
+        "qid": "q17",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b08",
+          "a08"
+        ],
+        "ms": [
+          23.9973,
+          24.073,
+          18.0721
+        ]
+      },
+      {
+        "qid": "q18",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a06",
+          "b06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          30.3764,
+          28.3947,
+          24.6388
+        ]
+      },
+      {
+        "qid": "q19",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b05",
+          "c05"
+        ],
+        "ms": [
+          27.2811,
+          39.5134,
+          23.5919
+        ]
+      },
+      {
+        "qid": "q20",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c09",
+          "b09"
+        ],
+        "ms": [
+          17.8933,
+          20.515,
+          20.9973
+        ]
+      },
+      {
+        "qid": "q21",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a04",
+          "a05",
+          "a02",
+          "a01",
+          "a07"
+        ],
+        "ms": [
+          19.1418,
+          23.9605,
+          18.6877
+        ]
+      },
+      {
+        "qid": "q22",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b03",
+          "b04",
+          "b02",
+          "b01",
+          "b07",
+          "b05"
+        ],
+        "ms": [
+          19.7569,
+          27.1174,
+          22.3036
+        ]
+      },
+      {
+        "qid": "q23",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c03",
+          "c02",
+          "c01",
+          "c05",
+          "c04"
+        ],
+        "ms": [
+          24.1942,
+          31.4575,
+          22.855
+        ]
+      },
+      {
+        "qid": "q24",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [],
+        "ms": [
+          13.9106,
+          11.8362,
+          18.5739
+        ]
+      }
+    ],
+    "adaptive": [
+      {
+        "qid": "q01",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "a02"
+        ],
+        "ms": [
+          5.2137,
+          2.7651,
+          2.0691
+        ]
+      },
+      {
+        "qid": "q02",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "b02"
+        ],
+        "ms": [
+          2.8034,
+          2.0226,
+          1.4344
+        ]
+      },
+      {
+        "qid": "q03",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "c03"
+        ],
+        "ms": [
+          2.5666,
+          1.9972,
+          1.6293
+        ]
+      },
+      {
+        "qid": "q04",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "b01"
+        ],
+        "ms": [
+          3.7381,
+          1.91,
+          2.0443
+        ]
+      },
+      {
+        "qid": "q05",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "a03"
+        ],
+        "ms": [
+          2.1083,
+          2.2638,
+          1.3653
+        ]
+      },
+      {
+        "qid": "q06",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "c04"
+        ],
+        "ms": [
+          2.1359,
+          2.2199,
+          1.245
+        ]
+      },
+      {
+        "qid": "q07",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "b05"
+        ],
+        "ms": [
+          2.1683,
+          1.9067,
+          1.7646
+        ]
+      },
+      {
+        "qid": "q08",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "c05"
+        ],
+        "ms": [
+          1.6786,
+          1.8287,
+          1.5817
+        ]
+      },
+      {
+        "qid": "q09",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          7.2316,
+          7.3163,
+          6.622
+        ]
+      },
+      {
+        "qid": "q10",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b06"
+        ],
+        "ms": [
+          4.3927,
+          3.9652,
+          3.7147
+        ]
+      },
+      {
+        "qid": "q11",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          5.3542,
+          5.3387,
+          5.19
+        ]
+      },
+      {
+        "qid": "q12",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b07",
+          "b02"
+        ],
+        "ms": [
+          4.9104,
+          4.9276,
+          4.8604
+        ]
+      },
+      {
+        "qid": "q13",
+        "channel": "keyword",
+        "attempts": [
+          "vector",
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "c08"
+        ],
+        "ms": [
+          35.4135,
+          29.7671,
+          35.5674
+        ]
+      },
+      {
+        "qid": "q14",
+        "channel": "keyword",
+        "attempts": [
+          "vector",
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "a09"
+        ],
+        "ms": [
+          28.1035,
+          27.7107,
+          30.7413
+        ]
+      },
+      {
+        "qid": "q15",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c09"
+        ],
+        "ms": [
+          9.9584,
+          8.0087,
+          8.7877
+        ]
+      },
+      {
+        "qid": "q16",
+        "channel": "keyword",
+        "attempts": [
+          "vector",
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "b07"
+        ],
+        "ms": [
+          36.6972,
+          29.9373,
+          33.1345
+        ]
+      },
+      {
+        "qid": "q17",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b08",
+          "a08"
+        ],
+        "ms": [
+          18.4256,
+          30.3889,
+          16.8766
+        ]
+      },
+      {
+        "qid": "q18",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a06",
+          "b06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          27.8817,
+          35.9392,
+          23.098
+        ]
+      },
+      {
+        "qid": "q19",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b05",
+          "c05"
+        ],
+        "ms": [
+          21.2174,
+          26.9543,
+          16.9815
+        ]
+      },
+      {
+        "qid": "q20",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c09",
+          "b09"
+        ],
+        "ms": [
+          17.5557,
+          17.5363,
+          15.0965
+        ]
+      },
+      {
+        "qid": "q21",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "a04",
+          "a05"
+        ],
+        "ms": [
+          3.9604,
+          2.6546,
+          2.2819
+        ]
+      },
+      {
+        "qid": "q22",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "b03",
+          "b04"
+        ],
+        "ms": [
+          2.366,
+          2.161,
+          1.9126
+        ]
+      },
+      {
+        "qid": "q23",
+        "channel": "graph",
+        "attempts": [
+          "graph"
+        ],
+        "evidence": [
+          "c02",
+          "c01"
+        ],
+        "ms": [
+          2.1068,
+          1.9176,
+          1.722
+        ]
+      },
+      {
+        "qid": "q24",
+        "channel": "combined",
+        "attempts": [
+          "graph",
+          "keyword"
+        ],
+        "evidence": [
+          "a02",
+          "a08"
+        ],
+        "ms": [
+          7.9513,
+          5.3469,
+          5.0294
+        ]
+      }
+    ],
+    "adaptive_no_graph": [
+      {
+        "qid": "q01",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a02",
+          "a01",
+          "a03",
+          "a04",
+          "a07",
+          "a05",
+          "a06"
+        ],
+        "ms": [
+          18.9958,
+          20.9646,
+          29.3565
+        ]
+      },
+      {
+        "qid": "q02",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b02",
+          "b01",
+          "b05"
+        ],
+        "ms": [
+          18.5158,
+          19.8216,
+          16.2033
+        ]
+      },
+      {
+        "qid": "q03",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c03",
+          "c02",
+          "c01",
+          "c05",
+          "c04",
+          "c08"
+        ],
+        "ms": [
+          20.1896,
+          19.8896,
+          28.6835
+        ]
+      },
+      {
+        "qid": "q04",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [],
+        "ms": [
+          14.2549,
+          15.9946,
+          10.8211
+        ]
+      },
+      {
+        "qid": "q05",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a03",
+          "a02",
+          "a01",
+          "a04",
+          "a08",
+          "a05",
+          "a07"
+        ],
+        "ms": [
+          25.0419,
+          15.4004,
+          24.0295
+        ]
+      },
+      {
+        "qid": "q06",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c04",
+          "c01",
+          "c03",
+          "c02",
+          "c05",
+          "c08",
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          20.4412,
+          18.5102,
+          29.0766
+        ]
+      },
+      {
+        "qid": "q07",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b05",
+          "b02",
+          "b01",
+          "b03",
+          "b04",
+          "b07"
+        ],
+        "ms": [
+          21.4704,
+          16.7336,
+          16.0906
+        ]
+      },
+      {
+        "qid": "q08",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c05"
+        ],
+        "ms": [
+          15.4933,
+          13.8514,
+          19.4201
+        ]
+      },
+      {
+        "qid": "q09",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "a06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          8.3231,
+          6.664,
+          7.0784
+        ]
+      },
+      {
+        "qid": "q10",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b06"
+        ],
+        "ms": [
+          4.6227,
+          3.8578,
+          3.5943
+        ]
+      },
+      {
+        "qid": "q11",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "c07",
+          "c06"
+        ],
+        "ms": [
+          5.4308,
+          4.9475,
+          4.2084
+        ]
+      },
+      {
+        "qid": "q12",
+        "channel": "keyword",
+        "attempts": [
+          "keyword"
+        ],
+        "evidence": [
+          "b07",
+          "b02"
+        ],
+        "ms": [
+          5.3688,
+          4.6806,
+          4.4841
+        ]
+      },
+      {
+        "qid": "q13",
+        "channel": "keyword",
+        "attempts": [
+          "vector",
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "c08"
+        ],
+        "ms": [
+          34.0302,
+          31.2665,
+          25.2311
+        ]
+      },
+      {
+        "qid": "q14",
+        "channel": "keyword",
+        "attempts": [
+          "vector",
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "a09"
+        ],
+        "ms": [
+          31.5689,
+          29.0364,
+          33.3986
+        ]
+      },
+      {
+        "qid": "q15",
+        "channel": "vector",
+        "attempts": [
+          "vector"
+        ],
+        "evidence": [
+          "c09"
+        ],
+        "ms": [
+          13.9335,
+          8.2397,
+          17.407
+        ]
+      },
+      {
+        "qid": "q16",
+        "channel": "keyword",
+        "attempts": [
+          "vector",
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "b07"
+        ],
+        "ms": [
+          33.2779,
+          38.7797,
+          38.3252
+        ]
+      },
+      {
+        "qid": "q17",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b08",
+          "a08"
+        ],
+        "ms": [
+          26.6302,
+          19.8357,
+          14.3992
+        ]
+      },
+      {
+        "qid": "q18",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a06",
+          "b06",
+          "a07",
+          "a02"
+        ],
+        "ms": [
+          28.7213,
+          30.5939,
+          28.1673
+        ]
+      },
+      {
+        "qid": "q19",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b05",
+          "c05"
+        ],
+        "ms": [
+          24.2025,
+          22.3664,
+          22.1501
+        ]
+      },
+      {
+        "qid": "q20",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c09",
+          "b09"
+        ],
+        "ms": [
+          19.0472,
+          17.6342,
+          16.6886
+        ]
+      },
+      {
+        "qid": "q21",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "a04",
+          "a05",
+          "a02",
+          "a01",
+          "a07"
+        ],
+        "ms": [
+          34.2836,
+          21.1644,
+          26.2738
+        ]
+      },
+      {
+        "qid": "q22",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "b03",
+          "b04",
+          "b02",
+          "b01",
+          "b07",
+          "b05"
+        ],
+        "ms": [
+          22.0388,
+          19.9969,
+          18.8916
+        ]
+      },
+      {
+        "qid": "q23",
+        "channel": "hybrid",
+        "attempts": [
+          "hybrid"
+        ],
+        "evidence": [
+          "c03",
+          "c02",
+          "c01",
+          "c05",
+          "c04"
+        ],
+        "ms": [
+          41.9178,
+          21.4985,
+          20.1924
+        ]
+      },
+      {
+        "qid": "q24",
+        "channel": "keyword",
+        "attempts": [
+          "hybrid",
+          "keyword"
+        ],
+        "evidence": [
+          "a06",
+          "a08"
+        ],
+        "ms": [
+          24.5303,
+          17.4782,
+          19.781
+        ]
+      }
+    ]
+  },
+  "trace_hash": "11b6bad7cdc204357e7c05973b6de174a7edce771f80d6b65de208b1a1c9ebc9",
+  "summary": {
+    "keyword": {
+      "status": "measured",
+      "n": 24,
+      "top1_correct": 15,
+      "accuracy_at_1": 0.625,
+      "recall_at_3_macro": 0.666667,
+      "relevant_found_at_3": 21,
+      "relevant_n": 32,
+      "all_relevant_at_3": 16,
+      "empty": 8,
+      "latency_n": 72,
+      "p50_ms": 4.0378,
+      "p95_ms": 7.8537,
+      "routes": {
+        "keyword": 24
+      },
+      "by_group": {
+        "hours": {
+          "n": 4,
+          "top1_correct": 3,
+          "accuracy_at_1": 0.75,
+          "recall_at_3_macro": 0.75,
+          "relevant_found_at_3": 3,
+          "relevant_n": 4,
+          "all_relevant_at_3": 3,
+          "empty": 1,
+          "latency_n": 12,
+          "p50_ms": 5.1074,
+          "p95_ms": 8.8869
+        },
+        "contact_location": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 3.5832,
+          "p95_ms": 6.1791
+        },
+        "product_code": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 4.2925,
+          "p95_ms": 7.8537
+        },
+        "semantic": {
+          "n": 4,
+          "top1_correct": 0,
+          "accuracy_at_1": 0.0,
+          "recall_at_3_macro": 0.0,
+          "relevant_found_at_3": 0,
+          "relevant_n": 4,
+          "all_relevant_at_3": 0,
+          "empty": 4,
+          "latency_n": 12,
+          "p50_ms": 2.2425,
+          "p95_ms": 4.4255
+        },
+        "comparison": {
+          "n": 4,
+          "top1_correct": 2,
+          "accuracy_at_1": 0.5,
+          "recall_at_3_macro": 0.5,
+          "relevant_found_at_3": 4,
+          "relevant_n": 8,
+          "all_relevant_at_3": 2,
+          "empty": 2,
+          "latency_n": 12,
+          "p50_ms": 2.9558,
+          "p95_ms": 8.5245
+        },
+        "conflict": {
+          "n": 3,
+          "top1_correct": 2,
+          "accuracy_at_1": 0.666667,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 6,
+          "relevant_n": 6,
+          "all_relevant_at_3": 3,
+          "empty": 0,
+          "latency_n": 9,
+          "p50_ms": 4.9492,
+          "p95_ms": 6.396
+        },
+        "compound": {
+          "n": 1,
+          "top1_correct": 0,
+          "accuracy_at_1": 0.0,
+          "recall_at_3_macro": 0.0,
+          "relevant_found_at_3": 0,
+          "relevant_n": 2,
+          "all_relevant_at_3": 0,
+          "empty": 1,
+          "latency_n": 3,
+          "p50_ms": 2.7734,
+          "p95_ms": 3.6545
+        }
+      }
+    },
+    "vector": {
+      "status": "measured",
+      "n": 24,
+      "top1_correct": 16,
+      "accuracy_at_1": 0.666667,
+      "recall_at_3_macro": 0.6875,
+      "relevant_found_at_3": 23,
+      "relevant_n": 32,
+      "all_relevant_at_3": 16,
+      "empty": 7,
+      "latency_n": 72,
+      "p50_ms": 12.6801,
+      "p95_ms": 22.258,
+      "routes": {
+        "vector": 24
+      },
+      "by_group": {
+        "hours": {
+          "n": 4,
+          "top1_correct": 3,
+          "accuracy_at_1": 0.75,
+          "recall_at_3_macro": 0.75,
+          "relevant_found_at_3": 3,
+          "relevant_n": 4,
+          "all_relevant_at_3": 3,
+          "empty": 1,
+          "latency_n": 12,
+          "p50_ms": 13.4861,
+          "p95_ms": 19.6747
+        },
+        "contact_location": {
+          "n": 4,
+          "top1_correct": 3,
+          "accuracy_at_1": 0.75,
+          "recall_at_3_macro": 0.75,
+          "relevant_found_at_3": 3,
+          "relevant_n": 4,
+          "all_relevant_at_3": 3,
+          "empty": 1,
+          "latency_n": 12,
+          "p50_ms": 11.8292,
+          "p95_ms": 22.258
+        },
+        "product_code": {
+          "n": 4,
+          "top1_correct": 2,
+          "accuracy_at_1": 0.5,
+          "recall_at_3_macro": 0.75,
+          "relevant_found_at_3": 3,
+          "relevant_n": 4,
+          "all_relevant_at_3": 3,
+          "empty": 1,
+          "latency_n": 12,
+          "p50_ms": 11.1713,
+          "p95_ms": 12.4566
+        },
+        "semantic": {
+          "n": 4,
+          "top1_correct": 1,
+          "accuracy_at_1": 0.25,
+          "recall_at_3_macro": 0.25,
+          "relevant_found_at_3": 1,
+          "relevant_n": 4,
+          "all_relevant_at_3": 1,
+          "empty": 3,
+          "latency_n": 12,
+          "p50_ms": 15.1423,
+          "p95_ms": 24.1669
+        },
+        "comparison": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 0.875,
+          "relevant_found_at_3": 7,
+          "relevant_n": 8,
+          "all_relevant_at_3": 3,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 15.067,
+          "p95_ms": 23.7733
+        },
+        "conflict": {
+          "n": 3,
+          "top1_correct": 3,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 6,
+          "relevant_n": 6,
+          "all_relevant_at_3": 3,
+          "empty": 0,
+          "latency_n": 9,
+          "p50_ms": 12.7105,
+          "p95_ms": 23.5242
+        },
+        "compound": {
+          "n": 1,
+          "top1_correct": 0,
+          "accuracy_at_1": 0.0,
+          "recall_at_3_macro": 0.0,
+          "relevant_found_at_3": 0,
+          "relevant_n": 2,
+          "all_relevant_at_3": 0,
+          "empty": 1,
+          "latency_n": 3,
+          "p50_ms": 8.83,
+          "p95_ms": 8.9308
+        }
+      }
+    },
+    "hybrid": {
+      "status": "measured",
+      "n": 24,
+      "top1_correct": 18,
+      "accuracy_at_1": 0.75,
+      "recall_at_3_macro": 0.791667,
+      "relevant_found_at_3": 26,
+      "relevant_n": 32,
+      "all_relevant_at_3": 19,
+      "empty": 5,
+      "latency_n": 72,
+      "p50_ms": 20.9973,
+      "p95_ms": 30.3764,
+      "routes": {
+        "hybrid": 24
+      },
+      "by_group": {
+        "hours": {
+          "n": 4,
+          "top1_correct": 3,
+          "accuracy_at_1": 0.75,
+          "recall_at_3_macro": 0.75,
+          "relevant_found_at_3": 3,
+          "relevant_n": 4,
+          "all_relevant_at_3": 3,
+          "empty": 1,
+          "latency_n": 12,
+          "p50_ms": 21.8009,
+          "p95_ms": 27.4878
+        },
+        "contact_location": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 21.4926,
+          "p95_ms": 31.0298
+        },
+        "product_code": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 18.693,
+          "p95_ms": 29.9884
+        },
+        "semantic": {
+          "n": 4,
+          "top1_correct": 1,
+          "accuracy_at_1": 0.25,
+          "recall_at_3_macro": 0.25,
+          "relevant_found_at_3": 1,
+          "relevant_n": 4,
+          "all_relevant_at_3": 1,
+          "empty": 3,
+          "latency_n": 12,
+          "p50_ms": 16.0222,
+          "p95_ms": 28.8409
+        },
+        "comparison": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 8,
+          "relevant_n": 8,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 23.9973,
+          "p95_ms": 39.5134
+        },
+        "conflict": {
+          "n": 3,
+          "top1_correct": 2,
+          "accuracy_at_1": 0.666667,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 6,
+          "relevant_n": 6,
+          "all_relevant_at_3": 3,
+          "empty": 0,
+          "latency_n": 9,
+          "p50_ms": 22.855,
+          "p95_ms": 31.4575
+        },
+        "compound": {
+          "n": 1,
+          "top1_correct": 0,
+          "accuracy_at_1": 0.0,
+          "recall_at_3_macro": 0.0,
+          "relevant_found_at_3": 0,
+          "relevant_n": 2,
+          "all_relevant_at_3": 0,
+          "empty": 1,
+          "latency_n": 3,
+          "p50_ms": 13.9106,
+          "p95_ms": 18.5739
+        }
+      }
+    },
+    "adaptive": {
+      "status": "measured",
+      "n": 24,
+      "top1_correct": 24,
+      "accuracy_at_1": 1.0,
+      "recall_at_3_macro": 1.0,
+      "relevant_found_at_3": 32,
+      "relevant_n": 32,
+      "all_relevant_at_3": 24,
+      "empty": 0,
+      "latency_n": 72,
+      "p50_ms": 4.8604,
+      "p95_ms": 35.4135,
+      "routes": {
+        "graph": 11,
+        "keyword": 7,
+        "vector": 1,
+        "hybrid": 4,
+        "combined": 1
+      },
+      "by_group": {
+        "hours": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 2.0443,
+          "p95_ms": 5.2137
+        },
+        "contact_location": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 1.8287,
+          "p95_ms": 2.2638
+        },
+        "product_code": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 4.9276,
+          "p95_ms": 7.3163
+        },
+        "semantic": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 29.7671,
+          "p95_ms": 36.6972
+        },
+        "comparison": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 8,
+          "relevant_n": 8,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 18.4256,
+          "p95_ms": 35.9392
+        },
+        "conflict": {
+          "n": 3,
+          "top1_correct": 3,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 6,
+          "relevant_n": 6,
+          "all_relevant_at_3": 3,
+          "empty": 0,
+          "latency_n": 9,
+          "p50_ms": 2.161,
+          "p95_ms": 3.9604
+        },
+        "compound": {
+          "n": 1,
+          "top1_correct": 1,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 2,
+          "relevant_n": 2,
+          "all_relevant_at_3": 1,
+          "empty": 0,
+          "latency_n": 3,
+          "p50_ms": 5.3469,
+          "p95_ms": 7.9513
+        }
+      }
+    },
+    "adaptive_no_graph": {
+      "status": "measured",
+      "n": 24,
+      "top1_correct": 21,
+      "accuracy_at_1": 0.875,
+      "recall_at_3_macro": 0.9375,
+      "relevant_found_at_3": 30,
+      "relevant_n": 32,
+      "all_relevant_at_3": 22,
+      "empty": 1,
+      "latency_n": 72,
+      "p50_ms": 19.8216,
+      "p95_ms": 34.2836,
+      "routes": {
+        "hybrid": 15,
+        "keyword": 8,
+        "vector": 1
+      },
+      "by_group": {
+        "hours": {
+          "n": 4,
+          "top1_correct": 3,
+          "accuracy_at_1": 0.75,
+          "recall_at_3_macro": 0.75,
+          "relevant_found_at_3": 3,
+          "relevant_n": 4,
+          "all_relevant_at_3": 3,
+          "empty": 1,
+          "latency_n": 12,
+          "p50_ms": 18.9958,
+          "p95_ms": 29.3565
+        },
+        "contact_location": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 18.5102,
+          "p95_ms": 29.0766
+        },
+        "product_code": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 4.6806,
+          "p95_ms": 8.3231
+        },
+        "semantic": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 4,
+          "relevant_n": 4,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 31.2665,
+          "p95_ms": 38.7797
+        },
+        "comparison": {
+          "n": 4,
+          "top1_correct": 4,
+          "accuracy_at_1": 1.0,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 8,
+          "relevant_n": 8,
+          "all_relevant_at_3": 4,
+          "empty": 0,
+          "latency_n": 12,
+          "p50_ms": 22.1501,
+          "p95_ms": 30.5939
+        },
+        "conflict": {
+          "n": 3,
+          "top1_correct": 2,
+          "accuracy_at_1": 0.666667,
+          "recall_at_3_macro": 1.0,
+          "relevant_found_at_3": 6,
+          "relevant_n": 6,
+          "all_relevant_at_3": 3,
+          "empty": 0,
+          "latency_n": 9,
+          "p50_ms": 21.4985,
+          "p95_ms": 41.9178
+        },
+        "compound": {
+          "n": 1,
+          "top1_correct": 0,
+          "accuracy_at_1": 0.0,
+          "recall_at_3_macro": 0.5,
+          "relevant_found_at_3": 1,
+          "relevant_n": 2,
+          "all_relevant_at_3": 0,
+          "empty": 0,
+          "latency_n": 3,
+          "p50_ms": 19.781,
+          "p95_ms": 24.5303
+        }
+      }
+    }
+  },
+  "identity_hash": "bf7faf6f7b51b1eb5bb43101fbe5150bc0d1d17b311d46459acf9970acd21c99"
+}

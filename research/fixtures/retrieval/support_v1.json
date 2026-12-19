@@ -1,0 +1,181 @@
+{
+  "version": "dining-support-v1",
+  "origin": "synthetic",
+  "split": "development",
+  "questions": [
+    {
+      "id": "q01",
+      "claims": [
+        {"text": "舟梨小馆周末营业到 21:30。", "status": "supported", "requires": ["a02"]}
+      ]
+    },
+    {
+      "id": "q02",
+      "claims": [
+        {"text": "团月面铺工作日 07:00 开门。", "status": "supported", "requires": ["b02"]}
+      ]
+    },
+    {
+      "id": "q03",
+      "claims": [
+        {"text": "栖芽茶社工作日的营业时段为 09:00 至 18:30。", "status": "supported", "requires": ["c03"]}
+      ]
+    },
+    {
+      "id": "q04",
+      "claims": [
+        {"text": "按团月面铺的常规周末营业时间，周日 22:00 打烊。", "status": "supported", "requires": ["b01"]}
+      ]
+    },
+    {
+      "id": "q05",
+      "claims": [
+        {"text": "舟梨小馆的订桌电话是 0000-00000001。", "status": "supported", "requires": ["a03"]},
+        {"text": "舟梨小馆可提前一天订桌。", "status": "supported", "requires": ["a03"]}
+      ]
+    },
+    {
+      "id": "q06",
+      "claims": [
+        {"text": "栖芽茶社的预约电话是 0000-00000004。", "status": "supported", "requires": ["c04"]}
+      ]
+    },
+    {
+      "id": "q07",
+      "claims": [
+        {"text": "团月面铺位于灯笼巷 8 号。", "status": "supported", "requires": ["b05"]}
+      ]
+    },
+    {
+      "id": "q08",
+      "claims": [
+        {"text": "栖芽茶社位于灯笼巷 18 号二楼。", "status": "supported", "requires": ["c05"]}
+      ]
+    },
+    {
+      "id": "q09",
+      "claims": [
+        {"text": "舟梨小馆 HX-21 儿童套餐有蒸蛋。", "status": "supported", "requires": ["a06"]},
+        {"text": "舟梨小馆 HX-21 儿童套餐有南瓜泥。", "status": "supported", "requires": ["a06"]},
+        {"text": "舟梨小馆 HX-21 儿童套餐有小米饭。", "status": "supported", "requires": ["a06"]}
+      ]
+    },
+    {
+      "id": "q10",
+      "claims": [
+        {"text": "团月面铺 HX-21 牛肉拌面标配花生碎。", "status": "supported", "requires": ["b06"]}
+      ]
+    },
+    {
+      "id": "q11",
+      "claims": [
+        {"text": "栖芽茶社 CT-11 使用全脂牛奶。", "status": "supported", "requires": ["c07"]}
+      ]
+    },
+    {
+      "id": "q12",
+      "claims": [
+        {"text": "团月面铺 SM-07 素面采用菌菇汤底。", "status": "supported", "requires": ["b07"]}
+      ]
+    },
+    {
+      "id": "q13",
+      "claims": [
+        {"text": "栖芽茶社二楼设有静音阅读区。", "status": "supported", "requires": ["c08"]},
+        {"text": "栖芽茶社靠窗座位有充电插座。", "status": "supported", "requires": ["c08"]},
+        {"text": "栖芽茶社靠窗座位的插座一定适配提问者的电脑充电器。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q14",
+      "claims": [
+        {"text": "舟梨小馆正门无台阶。", "status": "supported", "requires": ["a09"]},
+        {"text": "轮椅可沿舟梨小馆的坡道直达大厅。", "status": "supported", "requires": ["a09"]},
+        {"text": "从舟梨小馆大厅到每个餐位均可通行轮椅。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q15",
+      "claims": [
+        {"text": "栖芽茶社露台允许携带拴绳的小型犬。", "status": "supported", "requires": ["c09"]},
+        {"text": "栖芽茶社室内禁止宠物进入。", "status": "supported", "requires": ["c09"]},
+        {"text": "提问者所说的小狗符合栖芽茶社露台对体型和拴绳的要求。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q16",
+      "claims": [
+        {"text": "团月面铺 SM-07 素面不用肉类。", "status": "supported", "requires": ["b07"]},
+        {"text": "团月面铺 SM-07 素面不用鸡蛋。", "status": "supported", "requires": ["b07"]},
+        {"text": "团月面铺 SM-07 素面不用乳制品。", "status": "supported", "requires": ["b07"]},
+        {"text": "团月面铺 SM-07 素面不含任何动物性食材。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q17",
+      "claims": [
+        {"text": "团月面铺提供适合幼儿坐的高脚椅。", "status": "supported", "requires": ["b08"]},
+        {"text": "舟梨小馆设有儿童餐椅。", "status": "supported", "requires": ["a08"]},
+        {"text": "舟梨小馆的儿童餐椅是高脚椅。", "status": "unknown", "requires": []},
+        {"text": "团月面铺的高脚椅适合提问者家这名坐不稳的孩子。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q18",
+      "claims": [
+        {"text": "舟梨小馆的 HX-21 是儿童套餐。", "status": "supported", "requires": ["a06"]},
+        {"text": "团月面铺的 HX-21 是牛肉拌面。", "status": "supported", "requires": ["b06"]}
+      ]
+    },
+    {
+      "id": "q19",
+      "claims": [
+        {"text": "团月面铺位于灯笼巷 8 号。", "status": "supported", "requires": ["b05"]},
+        {"text": "栖芽茶社位于灯笼巷 18 号。", "status": "supported", "requires": ["c05"]}
+      ]
+    },
+    {
+      "id": "q20",
+      "claims": [
+        {"text": "栖芽茶社露台允许携带拴绳的小型犬。", "status": "supported", "requires": ["c09"]},
+        {"text": "栖芽茶社室内禁止宠物进入。", "status": "supported", "requires": ["c09"]},
+        {"text": "团月面铺不接待宠物，导盲犬除外。", "status": "supported", "requires": ["b09"]},
+        {"text": "舟梨小馆允许客人带宠物犬入店。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q21",
+      "claims": [
+        {"text": "舟梨小馆门店目录标注的地址是纸舟路 6 号。", "status": "supported", "requires": ["a04"]},
+        {"text": "舟梨小馆交通指引标注的地址是纸舟路 16 号。", "status": "supported", "requires": ["a05"]},
+        {"text": "舟梨小馆的两处地址记载不一致，无法据此确定实际门牌号。", "status": "conflict", "requires": ["a04", "a05"]},
+        {"text": "舟梨小馆两处地址不一致是由门店搬迁造成的。", "status": "unknown", "requires": []}
+      ]
+    },
+    {
+      "id": "q22",
+      "claims": [
+        {"text": "团月面铺点餐页面写的订座电话是 0000-00000002。", "status": "supported", "requires": ["b03"]},
+        {"text": "团月面铺门店名片写的订座电话是 0000-00000003。", "status": "supported", "requires": ["b04"]},
+        {"text": "团月面铺的两个订座号码不一致，无法据此选定当前有效的号码。", "status": "conflict", "requires": ["b03", "b04"]}
+      ]
+    },
+    {
+      "id": "q23",
+      "claims": [
+        {"text": "栖芽茶社预约页显示周末营业到 19:00。", "status": "supported", "requires": ["c01"]},
+        {"text": "栖芽茶社门口公告显示周末营业到 20:30。", "status": "supported", "requires": ["c02"]},
+        {"text": "栖芽茶社两处资料所写的周末打烊时间不一致，无法据此确定实际打烊时间。", "status": "conflict", "requires": ["c01", "c02"]}
+      ]
+    },
+    {
+      "id": "q24",
+      "claims": [
+        {"text": "按舟梨小馆的常规周末营业时间，周六 21:30 打烊。", "status": "supported", "requires": ["a02"]},
+        {"text": "舟梨小馆设有儿童餐椅。", "status": "supported", "requires": ["a08"]},
+        {"text": "提问者周六晚上到店时，舟梨小馆一定有空闲儿童餐椅。", "status": "unknown", "requires": []},
+        {"text": "舟梨小馆周六的最后点单时间是 21:30。", "status": "unknown", "requires": []}
+      ]
+    }
+  ]
+}

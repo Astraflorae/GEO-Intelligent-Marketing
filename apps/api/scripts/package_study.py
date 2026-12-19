@@ -20,12 +20,13 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "apps/api/scripts"))
 import reproduce_clean
 import reproduce_geo
+import verify_delivery
 
 
 BUNDLE = {
     "apps/api/scripts": (
         "attribute_geo.py probe_geo_bm25.py probe_geo_patches.py reproduce_geo.py run_geo_trial.py "
-        "benchmark_retrieval.py benchmark_diagnosis.py benchmark_local_llm.py isolated_check.py "
+        "benchmark_retrieval.py retrieval_support.py benchmark_diagnosis.py benchmark_local_llm.py isolated_check.py "
         "pilot_qa.py pilot_report.py blind_review.py build_pilot_view.py"
     ),
     "apps/api/app/research": (
@@ -36,12 +37,13 @@ BUNDLE = {
     "apps/api/research/tests": "test_pilot_qa.py test_pilot_view.py",
     "apps/api/app/monitor": "questions.py",
     "research/fixtures/retrieval": (
-        "dining.json relevance.json result.json result_v2.json result_v3.json result_v4.json result_v5.json result_v6.json"
+        "dining.json relevance.json result.json result_v2.json result_v3.json result_v4.json result_v5.json "
+        "result_v6.json result_v7.json result_v8.json support_v1.json"
     ),
     "research/fixtures/diagnosis_dev": "inputs.json gold.json before.json after.json combined.json",
     "research/fixtures/local_llm_dev": "result.jsonl review.json",
     "research/fixtures/pilot_dev": "answers.jsonl",
-    "research/reports": ("retrieval_benchmark.md diagnosis_benchmark.md local_llm.md reproduction_engineering.md "
+    "research/reports": ("retrieval_benchmark.md retrieval_support.md diagnosis_benchmark.md local_llm.md reproduction_engineering.md "
                          "pilot_qa.md blind_review.md"),
 }
 for folder in ("apps/api/app/knowledge", "apps/api/app/retrieval", "apps/api/app/degeo"):
@@ -49,6 +51,10 @@ for folder in ("apps/api/app/knowledge", "apps/api/app/retrieval", "apps/api/app
 
 CHECKS = {
     "retrieval": ["benchmark_retrieval.py", "--replay", "research/fixtures/retrieval/result_v6.json"],
+    "retrieval_v7": ["benchmark_retrieval.py", "--replay", "research/fixtures/retrieval/result_v7.json"],
+    "retrieval_v8": ["benchmark_retrieval.py", "--replay", "research/fixtures/retrieval/result_v8.json"],
+    "retrieval_support_v7": ["retrieval_support.py", "research/fixtures/retrieval/result_v7.json"],
+    "retrieval_support_v8": ["retrieval_support.py", "research/fixtures/retrieval/result_v8.json"],
     "diagnosis_before": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/before.json"],
     "diagnosis_after": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/after.json"],
     "diagnosis_combined": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/combined.json"],
@@ -65,7 +71,7 @@ def eligible():
 
 
 def readme():
-    commands = "\n".join("py -3.14 -I -S -X utf8 apps/api/scripts/" + " ".join(args) for args in CHECKS.values())
+    commands = "\n".join("py -3.14 -I -S -B -X utf8 apps/api/scripts/" + " ".join(args) for args in CHECKS.values())
     return f"""# 见引 · 开发集复算包
 
 仅供团队在本地核查。本包只含开发用的虚构商家样本、记录、所需代码及报告。
@@ -76,6 +82,9 @@ def readme():
 ## 阅读顺序
 
 1. research/reports/retrieval_benchmark.md 记录 24 道餐饮开发题的检索结果。
+   checks/retrieval.json 保留 v6，供原 96 次本地问答核对。v7 是中间版本，v8 是本包检索源码对应的基准。
+   retrieval_support.md 说明同一组问题中哪些说法有直接依据。第二组复算分别读取 v7、v8 的检索轨迹，
+   只检查覆盖情况。不能用新轨迹替换历史问答的原始输入，也不能把覆盖率当作回答正确率。
 2. research/reports/diagnosis_benchmark.md 比较同一组 28 题在规则修复前后的变化。
 3. research/reports/local_llm.md 对比 96 次本地模型生成。正文核对由助手完成，缺少独立人工盲审。
 4. research/local/synthetic/report.md 为 18 个合成单元的演练。包含一次故意注入的失败，
@@ -100,7 +109,7 @@ SHA256.json 是各文件的字节摘要，用于比对传输前后的一致性�
 
 
 def run_check(folder, args):
-    result = subprocess.run([sys.executable, "-I", "-S", "-X", "utf8", "apps/api/scripts/" + args[0], *args[1:]],
+    result = subprocess.run([sys.executable, "-I", "-S", "-B", "-X", "utf8", "apps/api/scripts/" + args[0], *args[1:]],
                             cwd=folder, timeout=90, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode:
         raise RuntimeError(result.stderr.decode("utf-8", errors="replace")[-1200:])
@@ -110,7 +119,39 @@ def run_check(folder, args):
     return result.stdout
 
 
+def collect(folder, receipt):
+    """The staging directory may contain unrelated files. Only read known outputs."""
+    if (receipt["protocol"] != "geo-synthetic-reproduction-v1" or receipt["mode"] != "synthetic"
+            or receipt["split"] != "dev" or receipt["model_calls"] != 0):
+        raise ValueError("unexpected T10 source")
+    names = set(eligible()) | {"README.md", "逐题核查.html", "research/local/synthetic/manifest.json"}
+    names.update(f"checks/{name}.json" for name in CHECKS)
+    stable = {"probe.json", "proposals.jsonl", "variants.jsonl", "repairs.jsonl", "results.jsonl",
+              "evidence.jsonl", "attribution.json", "metrics.json", "cases.jsonl", "report.md"}
+    stable.update("inputs/" + Path(name).name for name in reproduce_geo.INPUTS)
+    stable.update("trial/" + name for name in reproduce_geo.reproduction.TRIAL_FILES)
+    if (receipt["files_sha256"].keys() != stable
+            or receipt["volatile_sha256"].keys() != set(reproduce_geo.reproduction.VOLATILE)):
+        raise ValueError("invalid synthetic record list")
+    generated = {"research/local/synthetic/" + name: expected
+                 for group in ("files_sha256", "volatile_sha256") for name, expected in receipt[group].items()}
+    members = {}
+    for name in sorted(names.union(generated)):
+        path = folder / name
+        if path.resolve(strict=True) != path or not path.is_file() or path.stat().st_nlink != 1:
+            raise ValueError("indirect study member")
+        data = path.read_bytes()
+        if name in generated and hashlib.sha256(data).hexdigest() != generated[name]:
+            raise ValueError("synthetic record drift")
+        if reproduce_clean.SECRET.search(data):
+            raise ValueError("review study member " + name)
+        members[name] = data
+    return members
+
+
 def create(folder, destination):
+    if folder.resolve(strict=True) != folder or any(folder.iterdir()):
+        raise ValueError("empty study staging directory required")
     for name in eligible():
         origin = ROOT / name
         if origin.resolve(strict=True) != origin or not origin.is_file():
@@ -127,9 +168,9 @@ def create(folder, destination):
                     "逐题核查.html"], cwd=folder, check=True, timeout=45)
     (folder / "README.md").write_text(readme(), encoding="utf-8", newline="\n")
     receipt = json.loads((synthetic / "manifest.json").read_text(encoding="utf-8"))
-    members = {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*"))
-               if p.is_file() and p.name != "writer.lock" and "__pycache__" not in p.parts}
+    members = collect(folder, receipt)
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in members.items()}
+    verify_delivery.check_retrieval(hashes, members.__getitem__, latest=True)
     members["SHA256.json"] = json.dumps(hashes, indent=2, sort_keys=True).encode("utf-8")
     with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in members.items():
