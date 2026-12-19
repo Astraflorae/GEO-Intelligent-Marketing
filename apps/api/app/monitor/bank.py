@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Competitor, KnowledgeItem, KnowledgeLibrary, Merchant, MonitorBankVersion, MonitorQuestion
 from app.monitor.admission import admission_tier, may_use_for_profile
-from app.monitor.questions import semantic_near, usable
+from app.monitor.questions import excluded_mouse_label, mouse_category, semantic_near, usable
 
 BANK_SNAPSHOT_SCHEMA = "jianyin-question-bank-v1"
 BATCH_MANIFEST_SCHEMA = "jianyin-batch-manifest-v1"
@@ -58,6 +58,8 @@ def infer_eval_kind(question_type: str, include_brand: bool, text: str) -> str:
 
 
 def industry_fit(industry: str, product: str, location: str) -> str:
+    if industry == "零售" and mouse_category(product):
+        return "ok"
     hints = INDUSTRY_HINTS.get(industry or "", ())
     blob = f"{product}{location}"
     if not blob or not hints:
@@ -215,16 +217,24 @@ def collect_materials(db: Session, merchant: Merchant) -> BankMaterials:
         snippet = (item.content or "").strip()
         if not snippet:
             continue
+        first = snippet.split("\n", 1)[0][:40]
+        if item.kind == "products" and excluded_mouse_label(first):
+            continue
         tier = admission_tier(item)
         if tier == 1:
             materials.item_ids.append(item.id)
         else:
             materials.auxiliary_item_ids.append(item.id)
             materials.profile_unconfirmed = True
-        first = snippet.split("\n", 1)[0][:40]
         if item.kind == "products":
-            _push(materials.product_classes, first)
             key = (item.entity_key or "").strip()
+            category = mouse_category(first) or mouse_category(key)
+            if category:
+                # Keep the source unchanged. The profile needs a category, not
+                # a branded title and a second copy of its model identifier.
+                _push(materials.product_classes, category)
+                continue
+            _push(materials.product_classes, first)
             if key:
                 _push(materials.product_classes, key)
         elif item.kind in {"address", "stores"}:
@@ -263,6 +273,10 @@ def materials_from_export(payload: dict, *, labeled: str = "export_unreviewed") 
     def walk(node: object) -> None:
         if isinstance(node, dict):
             blob = " ".join(str(node.get(key) or "") for key in ("正文摘录", "site_excerpt", "kb_excerpt", "question", "summary"))
+            for key in ("正文摘录", "site_excerpt", "kb_excerpt"):
+                category = mouse_category(str(node.get(key) or ""))
+                if category:
+                    _push(materials.product_classes, category)
             if "轨道插座" in blob:
                 _push(materials.product_classes, "轨道插座")
             if "装饰开关" in blob:

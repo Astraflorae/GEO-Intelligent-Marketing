@@ -54,6 +54,7 @@ from app.monitor.questions import (
     dedupe,
     generate_questions,
     llm_organic,
+    organic_product,
     usable,
 )
 from app.monitor.confirmation import consume, issue
@@ -524,23 +525,11 @@ def _persist_drafts(
     return created
 
 
-@router.post("/questions/generate")
-def generate(body: GenerateIn, db: Session = Depends(get_db)):
-    merchant = db.get(Merchant, str(body.merchant_id))
-    if merchant is None:
-        raise HTTPException(status_code=404, detail="商家不存在。")
-    task_id = str(body.task_id) if body.task_id else None
-    if body.replace and body.source not in {"llm", "llm_extension"}:
-        statement = delete(MonitorQuestion).where(
-            MonitorQuestion.merchant_id == merchant.id,
-            MonitorQuestion.bank_status == "draft",
-        )
-        if task_id:
-            statement = statement.where(MonitorQuestion.task_id == task_id)
-        db.execute(statement)
-        db.commit()
-    existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
-    existing_texts = [row.text for row in existing]
+_PROFILE_FIELDS = ("product_classes", "scenes", "locations", "competitors")
+
+
+def _draft_profile(db: Session, merchant: Merchant):
+    """Refresh KB admission every time. Only explicit user edits survive a change in evidence."""
     materials = collect_materials(db, merchant)
     draft_row = db.scalar(
         select(MonitorBankVersion)
@@ -548,20 +537,43 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
         .order_by(MonitorBankVersion.version_number.desc())
     )
     saved = ((draft_row.snapshot or {}).get("business_profile") if draft_row is not None else None) or {}
-    if isinstance(saved, dict):
-        if saved.get("product_classes"):
-            materials.product_classes = [str(item) for item in saved["product_classes"] if str(item).strip()]
-        if saved.get("scenes"):
-            materials.scenes = [str(item) for item in saved["scenes"] if str(item).strip()]
-        if saved.get("locations"):
-            materials.locations = [str(item) for item in saved["locations"] if str(item).strip()]
-        if saved.get("competitors"):
-            materials.competitors = [str(item) for item in saved["competitors"] if str(item).strip()]
+    edited = []
+    if isinstance(saved, dict) and saved.get("user_edited"):
+        # Older manual profiles lack field-level metadata.
+        for key in _PROFILE_FIELDS:
+            if key in saved.get("edited_fields", _PROFILE_FIELDS) and saved.get(key):
+                setattr(materials, key, [str(item) for item in saved[key] if str(item).strip()])
+                edited.append(key)
     profile = profile_from_materials(materials)
+    if edited:
+        profile.update(user_edited=True, user_confirmed=bool(saved.get("user_confirmed")), edited_fields=edited)
+    return materials, profile
+
+
+@router.post("/questions/generate")
+def generate(body: GenerateIn, db: Session = Depends(get_db)):
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    task_id = str(body.task_id) if body.task_id else None
+    materials, profile = _draft_profile(db, merchant)
     location = usable(body.location) or usable(materials.city) or usable(merchant.city)
     audience = usable(body.audience)
     product = usable(body.product) or (materials.product_classes[0] if materials.product_classes else "")
     family = "brand_direct" if body.include_brand or body.family == "brand_direct" else "organic"
+    aliases = [row.alias for row in merchant.aliases]
+    if family == "organic":
+        product = organic_product(body.product, materials.product_classes, [merchant.name, *aliases])
+        if not product:
+            hint = profile.get("hint") or "请填写明确的商品品类，避免把品牌或型号作为自然问句的品类。"
+            return {
+                "ok": False,
+                "questions": [],
+                "hint": hint,
+                "missing": materials.missing,
+                "profile": profile,
+                "refill": {"knowledge": True, "human_product": True},
+            }
     llm_rows = None
     source = "knowledge" if materials.review in {"confirmed_kb", "official_unconfirmed"} else "human"
     if body.source in {"llm", "llm_extension"}:
@@ -570,7 +582,7 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
             merchant_id=merchant.id,
             source=body.source,
             family=family,
-            product=product,
+            product=usable(body.product) or product,
             location=location,
             audience=audience,
             replace=body.replace,
@@ -585,35 +597,23 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
             raise HTTPException(status_code=409, detail="未确认的模型扩展不会发起调用。默认只根据已确认知识或人工依据离线生成。")
         consume(db, scope, confirmed=body.confirmed is True, token=body.confirmation_token)
         db.commit()
-        if body.replace:
-            statement = delete(MonitorQuestion).where(
-                MonitorQuestion.merchant_id == merchant.id,
-                MonitorQuestion.bank_status == "draft",
-            )
-            if task_id:
-                statement = statement.where(MonitorQuestion.task_id == task_id)
-            db.execute(statement)
-            db.commit()
-            existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
-            existing_texts = [row.text for row in existing]
         llm_rows = llm_organic(merchant, {"products": materials.product_classes}, location, audience, product)
         source = body.source
-    if family == "organic" and not product:
-        hint = profile.get("hint") or "还没有明确品类，不能生成空泛监测问句。请到知识库补充官网摘录或在本页填写品类。"
-        return {
-            "ok": False,
-            "questions": [],
-            "hint": hint,
-            "missing": materials.missing,
-            "profile": profile,
-            "refill": {"knowledge": True, "human_product": True},
-        }
+    # An unusable category or a filtered-out set of prompts must not erase
+    # existing drafts. Replace only after usable questions have been built.
+    existing = list(db.scalars(select(MonitorQuestion).where(MonitorQuestion.merchant_id == merchant.id)))
+    replace_ids = {
+        row.id for row in existing
+        if body.replace and row.bank_status == "draft" and (not task_id or row.task_id == task_id)
+    }
+    existing_texts = [row.text for row in existing if row.id not in replace_ids]
     drafts = generate_questions(
         industry=merchant.industry,
         location=location,
         audience=audience,
         product=product,
         brand=merchant.name,
+        aliases=aliases,
         include_brand=family == "brand_direct",
         family=family,
         kb_products=materials.product_classes,
@@ -625,6 +625,12 @@ def generate(body: GenerateIn, db: Session = Depends(get_db)):
     )
     if not drafts:
         return []
+    if replace_ids:
+        db.execute(delete(MonitorQuestion).where(
+            MonitorQuestion.merchant_id == merchant.id,
+            MonitorQuestion.bank_status == "draft",
+            MonitorQuestion.id.in_(replace_ids),
+        ))
     version = open_draft_version(db, merchant, source=source)
     snap = dict(version.snapshot or {})
     snap["business_profile"] = profile
@@ -648,8 +654,8 @@ def get_profile(merchant_id: str, db: Session = Depends(get_db)) -> dict:
     merchant = db.get(Merchant, merchant_id)
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
-    materials = collect_materials(db, merchant)
-    return profile_from_materials(materials)
+    _, profile = _draft_profile(db, merchant)
+    return profile
 
 
 @router.post("/profile")
@@ -658,15 +664,14 @@ def save_profile(body: ProfileIn, db: Session = Depends(get_db)) -> dict:
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
     materials = collect_materials(db, merchant)
+    edited = []
+    for key in _PROFILE_FIELDS:
+        values = [item.strip() for item in getattr(body, key) if item.strip()][:12]
+        if values:
+            setattr(materials, key, values)
+            edited.append(key)
     profile = profile_from_materials(materials)
-    if body.product_classes:
-        profile["product_classes"] = [item.strip() for item in body.product_classes if item.strip()][:12]
-    if body.scenes:
-        profile["scenes"] = [item.strip() for item in body.scenes if item.strip()][:12]
-    if body.locations:
-        profile["locations"] = [item.strip() for item in body.locations if item.strip()][:12]
-    if body.competitors:
-        profile["competitors"] = [item.strip() for item in body.competitors if item.strip()][:12]
+    profile["edited_fields"] = edited
     profile["user_edited"] = True
     profile["user_confirmed"] = bool(body.confirmed)
     version = open_draft_version(db, merchant, source="human" if body.confirmed else "knowledge")

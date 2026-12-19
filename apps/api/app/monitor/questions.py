@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
+from unicodedata import normalize
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.llm import current_model
 from app.llm.base import ModelCallError
 from app.models import QUESTION_TYPES, KnowledgeItem, KnowledgeLibrary, Merchant
+from app.monitor.paired_mentions import contains_name
 
 TYPE_LABELS = {
     "brand": "品牌直问",
@@ -24,12 +26,10 @@ TYPE_LABELS = {
 
 ORGANIC_TYPES = ("industry_rec", "geo_rec", "product_rec", "competitor", "decision")
 
+_TEMPLATE_MARKERS = {"未填写", "主力产品", "普通消费者", "相关品类"}
 PLACEHOLDERS = {
+    *_TEMPLATE_MARKERS,
     "",
-    "未填写",
-    "主力产品",
-    "普通消费者",
-    "相关品类",
     "本地",
     "商品",
     "产品",
@@ -85,7 +85,57 @@ def dedupe(rows: list[dict[str, object]], existing: Iterable[str] = ()) -> list[
 
 
 def contains_placeholder(text: str) -> bool:
-    return any(token and token in text for token in PLACEHOLDERS if token)
+    # A bare field value is not a category. The same noun is normal in a
+    # complete question such as "型号 M185 对应什么产品？".
+    return normalize_text(text) in PLACEHOLDERS or any(token in text for token in _TEMPLATE_MARKERS)
+
+
+_MODEL = re.compile(r"(?<![a-z0-9])[a-z]+(?:-[a-z]*)?\d+[\da-z-]*(?![a-z0-9])", re.I)
+_MOUSE = re.compile(r"鼠标|\b(?:mouse|mice)\b", re.ASCII)
+_ACCESSORY = re.compile(r"(?:鼠标|mouse|mice)\s*(?:的)?(?:垫|脚贴|收纳包|接收器|配件|保护套|pad|case|receiver)")
+_MOUSE_ACTIVITIES = {"办公", "日常办公", "居家办公", "出差", "通勤", "上课", "游戏", "办公和学习"}
+_MOUSE_NEGATED = re.compile(r"并非|不是|不含|不支持|不提供|不销售|停售|不卖|无货|不再出售")
+
+
+def excluded_mouse_label(label: str) -> bool:
+    """Do not fall back to a positive entity key for a negated product title."""
+    text = normalize("NFKC", label).casefold()
+    return bool(_MOUSE.search(text) and _MOUSE_NEGATED.search(text) and not mouse_category(text))
+
+
+def mouse_category(label: str) -> str:
+    """Extract a category from a product label, never from FAQ or brand context."""
+    text = normalize("NFKC", label).casefold()
+    if not _MOUSE.search(text) or _ACCESSORY.search(text):
+        return ""
+    parts = [part for part in re.split(r"[，。；、,;/\n]|和|与|以及", text) if _MOUSE.search(part)]
+    direct = " ".join(parts)
+    if _MOUSE_NEGATED.search(direct):
+        return ""
+    wireless = re.search(r"无线|蓝牙|wireless|bluetooth|2\.4\s*g", direct)
+    if re.search(r"有线|(?<![a-z])wired\b", direct):
+        return "鼠标" if wireless else "有线鼠标"
+    if wireless:
+        return "无线鼠标"
+    return "鼠标"
+
+
+def organic_product(product: str, alternatives: list[str], names: list[str]) -> str:
+    """Never use a brand or a model number as the sole category in a discovery query."""
+    for candidate in ([product] if usable(product) else alternatives):
+        label = usable(candidate)
+        if not label or contains_placeholder(label):
+            continue
+        category = mouse_category(label)
+        if category:
+            return category
+        if excluded_mouse_label(label):
+            continue
+        bare = re.sub(r"^(?:产品|商品)?型号\s*(?:是|为|:)?\s*", "", normalize("NFKC", label))
+        if contains_name(label, names) or _MODEL.fullmatch(bare.strip(" 。")):
+            continue
+        return label
+    return ""
 
 
 def kb_context(db: Session, merchant: Merchant) -> dict[str, list[str]]:
@@ -182,6 +232,8 @@ def _row(
 
 def _demand_domain(product: str, scenes: list[str] | None = None) -> str:
     """Infer consumer demand from materials. Never hardcode a merchant name."""
+    if mouse_category(product):
+        return "mouse"
     blob = f"{usable(product)} {' '.join(usable(item) for item in (scenes or []))}"
     electrical = ("插座", "开关", "电工", "电路", "转换器", "排插", "电线", "断路器", "墙插")
     tea = ("茶", "咖啡", "饮", "奶茶", "果茶", "茶席", "茶点", "烘焙", "甜品")
@@ -194,6 +246,14 @@ def _demand_domain(product: str, scenes: list[str] | None = None) -> str:
 
 def _organic_frames(*, goods: str, city: str, who: str, scene: str, domain: str) -> dict[str, str]:
     who_bit = f"适合{who}的" if who else ""
+    if domain == "mouse":
+        return {
+            "industry_rec": f"有哪些{who_bit}{goods}值得考虑？",
+            "geo_rec": f"{city}哪里能试用或购买{goods}？",
+            "product_rec": f"{scene}时用哪款{goods}比较合适？" if scene else f"想长时间使用，哪些{goods}握起来比较舒适？",
+            "competitor": f"不同品牌的{goods}在连接方式和握感上有什么差别？",
+            "decision": f"买{goods}前，怎么确认它能和我的电脑连接？",
+        }
     if domain == "electrical":
         return {
             "industry_rec": f"家庭用电场景里哪些{who_bit}{goods}更稳妥？",
@@ -241,6 +301,11 @@ def rule_organic(
     if not goods:
         return []
     domain = _demand_domain(goods, scenes)
+    if domain == "mouse":
+        # FAQ questions and descriptions are not safe sentence fragments.
+        # Use only explicit activity labels. Never infer product capabilities.
+        goods = mouse_category(goods)
+        scene = next((item.strip() for item in scenes or [] if item.strip() in _MOUSE_ACTIVITIES), "")
     frames = _organic_frames(goods=goods, city=city, who=who, scene=scene, domain=domain)
     rows: list[dict[str, object]] = []
     rows.append(
@@ -328,7 +393,7 @@ def rule_brand_direct(*, brand: str, location: str, audience: str, product: str 
         return []
     city = usable(location)
     who = usable(audience)
-    goods = usable(product)
+    goods = mouse_category(product) or usable(product)
     rows: list[dict[str, object]] = []
     fact = f"{name}主要提供哪些{goods}？" if goods else f"{name}公开资料里有哪些产品或服务说明？"
     rows.append(
@@ -462,6 +527,7 @@ def generate_questions(
     competitors: list[str] | None = None,
     scenes: list[str] | None = None,
     item_ids: list[str] | None = None,
+    aliases: list[str] | None = None,
 ) -> list[dict[str, object]]:
     target = "brand_direct" if include_brand or family == "brand_direct" else "organic"
     extras = [item for item in (kb_products or []) if usable(item)]
@@ -470,14 +536,17 @@ def generate_questions(
         rows = rule_brand_direct(brand=brand, location=location, audience=audience, product=goods, competitors=competitors)
         return _finish(dedupe(rows, existing))
     # Organic text must not splice merchant KB snippets or the target brand.
-    brand_name = usable(brand)
-    extras = [item for item in extras if not brand_name or brand_name not in item]
+    names = [usable(brand), *(aliases or [])]
+    goods = organic_product(product, extras, names)
+    if not goods:
+        return []
+    mouse = mouse_category(goods)
     rules = rule_organic(
         industry=industry,
         location=location,
         audience=audience,
         product=goods,
-        extras=extras,
+        extras=[],
         competitors=competitors,
         scenes=scenes,
         item_ids=item_ids,
@@ -485,16 +554,26 @@ def generate_questions(
     cleaned_llm: list[dict[str, object]] = []
     for row in llm_rows or []:
         text = str(row.get("text") or "")
-        if brand_name and brand_name in text:
-            continue
         if contains_placeholder(text):
             continue
+        if mouse and mouse_category(text) != mouse:
+            continue
         row = dict(row)
+        if mouse:
+            row["product"] = goods
         row["family"] = "organic"
         row["include_brand_name"] = False
         row.setdefault("eval_kind", _eval_kind(str(row.get("question_type") or ""), False, text))
         cleaned_llm.append(row)
-    merged = dedupe(cleaned_llm + rules, existing)
+    safe = []
+    for row in cleaned_llm + rules:
+        text = str(row["text"])
+        if (brand and brand in text) or contains_name(text, names):
+            continue
+        if mouse and _MODEL.search(normalize("NFKC", text)):
+            continue
+        safe.append(row)
+    merged = dedupe(safe, existing)
     by_type: dict[str, list[dict[str, object]]] = {key: [] for key in ORGANIC_TYPES}
     rest: list[dict[str, object]] = []
     for row in merged:
