@@ -13,9 +13,9 @@
 
 | 学校承诺 | 现有依据与缺口 | 下一步和验收证据 |
 | --- | --- | --- |
-| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 279 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
+| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 280 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
 | 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
-| 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)首条命中 23/24，固定混合 18/24。已记录路径、耗时、回退与关闭图谱的对照 | 仍漏掉素食问题。用独立问题与获准真实资料复测，保留所有版本 |
+| 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)第八轮首条命中 24/24，固定混合 18/24。[按陈述核对](../research/reports/retrieval_support.md)时，首条只能为 16 题提供全部直接事实的必要证据 | 素面资料仍不能保证所有配料符合要求。用独立问题与获准真实资料复测，保留所有版本 |
 | 多模型监测与 GEO Score | [监测计分](../research/reports/monitor_scoring.md)区分实体、推荐、好评、实际引用、官网归属与检索候选，阻断口径不一致的趋势。可见性按联网模式下成功的回答计算，引用分母剔除无法核实的记录，存在这类缺失时不报综合分。[逐句核查](../apps/api/tests/test_claim_reviews.py)仅统计明确执行搜索的成功回答，分开计算事实准确和引用支持 | 等待获准的实测。按同一模型和题集重复监测，人工核实事实及适用日期。核查代号为自报，团队本地使用需保证访问权限 |
 | 同题前后比较 | [两期对照](../research/reports/paired_monitoring.md)分平台核对同题、版本、参数、重复和缺失，用 64 条虚构记录验证导出和复算 | 对真实商家先固定参照、时间窗和分析方案。观察结果须与受控实验分开 |
 | 诊断、优化、复测 | [副本测试](../apps/api/tests/test_copy_review.py)通过差异预览、驳回、复测、撤销、权限变化拦截。支持[受限数量、时段和连接条件](../research/reports/scoped_copy_engineering.md)，内部故障保留原文 | 仅支持单处补入原句。复核人代号属自报，团队仍须在受控环境核对身份、授权及适用条件 |
@@ -41,13 +41,17 @@
 
 - [阶段研究与成果汇编](delivery/stage_report.md)区分开发集、公开案例、合成演练、正式留出和平台效果。未将内部调试结果视为结题结论。
 - 本机初次后端测试有 3 项依赖旧机器的公牛导出路径，现已可注入真实导出，缺省以明确标记的合成样例测试程序行为。原始导出文件仍未取得。外网爬取曾遇到域名解析及浏览器渲染失败。默认只验可复现的本地站点，外部测试须另行启用。
-- 后端在隔离库完成 522 项测试，5 项外网测试未启用，有 1 项 TestClient 依赖弃用提示。另有独立研究测试 261 项通过，含两种屏幕宽度的逐题对照页验证及离线复核表浏览器测试，数据集测试 25 项通过。测试套件有不同入口，避免跨套件累加为独立研究样本。
+- 后端在隔离库通过 553 项测试，5 项外网测试未启用，有 1 项 TestClient 依赖弃用提示。另有独立研究测试 319 项通过，含两种屏幕宽度的逐题对照页验证及离线复核表浏览器测试，数据集测试 25 项通过。测试套件有不同入口，避免跨套件累加为独立研究样本。
 - [逐句双人复核](../research/reports/claim_blind.md)能从原始试验记录生成独立离线表单，核对位置、证据和第三人裁决。已为 18 条合成练习生成两套空表。无人工回收记录。正式样本仍需独立授权与审核。
+- [产品问答引用核查](../apps/api/tests/test_qa_prompt_scope.py)限定为最终提示中实际出现的资料与可见片段，重试缩短材料时同步收紧范围。保留候选、实际提供和可关联资料三个计数。关联本身不能证明语义正确。[营业时段和餐品测试](../apps/api/tests/test_dining_constraints.py)另验日期例外、儿童座椅、跨店和配料信息不足。
+- [五例双人复核](../research/reports/public_case_review.md)生成两份独立空表，每人核查 24 条回答、30 处角标。答卷回收、分歧裁决和回放仅用虚构判断测试，无真实标注。此处和 18 条合成练习不合并。
 - 新增 24 次本地调用，原版和候选版的目标角标计数分别为 7/10、8/10，差异来自一条改述回答的标记格式。另四次分别只换文字或只换顺序。详情见[案例报告](../research/reports/public_case_qa.md)。
 - [受控回答程序](../research/reports/controlled_run.md)核对来源许可、候选版本、题库封存、审批、回答额度与中断。用 30 道合成开发题核对 90 项检索轨迹，另用 6 道餐饮开发题执行[两轮各 18 次本地生成](../research/reports/local_rehearsal.md)。逐项输入和回答一致。未用虚构授权来通过正式准入，尚无真实留出题的完整运行。
 - 前端 4 组 Node 测试和生产构建通过。静态检查无错误，保留 27 条警告。按页面和图表延迟加载后，入口 JavaScript 从约 1,907 kB 减至 495 kB，图表及 3D 视图仍有两个按需加载包超过 500 kB。
-- 已在本机临时环境验证 5 个宽度的布局，另在 1440 和 390 像素宽度用页面新增商家、手工确认、检索、逐句核查与撤回、[两期对照与导出](../research/reports/periods_video.md)。离线复算包在独立目录通过 7 项核验，答辩稿待在答辩机的 PowerPoint 试播。
+- 已在本机临时环境验证 5 个宽度的布局，另在 1440 和 390 像素宽度用页面新增商家、手工确认、检索、逐句核查与撤回、[两期对照与导出](../research/reports/periods_video.md)。离线复算包在独立目录通过 11 项核验。答辩稿仍需在答辩机的 PowerPoint 试播。
 - [五例离线快照](../research/reports/public_case_view.md)在两种宽度逐条核对 24 条回答，每种宽度点击 30 个角标，回放 3 次原版排名，未发起外部请求。[新录屏](../research/reports/public_case_video.md)时长 73.16 秒。公开材料的问答回放和受控试验的人工核查分开交付。
+- 将复算所需的 122 个文件按 Git 的 CRLF 和 LF 两种格式分别签出，均能通过 8 项鉴别测试和 11 项复算。两次新打包的运行摘要各自绑定输入字节，不能直接跨包替换。比对历史检索源码时只接受整份文件一致的换行符切换，混合换行和其他差异仍拒绝。交付清单逐文件校验实际字节。
+- 通过模拟接口响应在 Edge 中逐一检查 12 种问答状态及配料提示、实际提供和已关联资料数量、来源抽屉。1440 与 390 像素宽度均通过。前端模拟和隔离库测试分开执行，未调用外部模型。
 - [成果包校验程序](../apps/api/scripts/verify_delivery.py)核对包内清单、内嵌实验包、安装快照、历史实验代码和单独保存的压缩包摘要。完整性不代表研究有效性或第三方认证。
 
 ## 复测入口
@@ -61,7 +65,8 @@ $env:GEO_REVIEW_BROWSER = '1'
 Remove-Item Env:GEO_REVIEW_BROWSER
 & apps/api/.venv/Scripts/python.exe -I -m unittest discover -s research/tests
 & apps/api/.venv/Scripts/python.exe -I -S apps/api/scripts/reproduce_geo.py
-& apps/api/.venv/Scripts/python.exe -I apps/api/scripts/benchmark_retrieval.py --replay research/fixtures/retrieval/result_v6.json
+& apps/api/.venv/Scripts/python.exe -I apps/api/scripts/benchmark_retrieval.py --replay research/fixtures/retrieval/result_v8.json
+& apps/api/.venv/Scripts/python.exe -I -B -S -X utf8 apps/api/scripts/retrieval_support.py research/fixtures/retrieval/result_v8.json
 & apps/api/.venv/Scripts/python.exe -I -B -S -X utf8 apps/api/scripts/measure_cases.py
 & apps/api/.venv/Scripts/python.exe -I -S -X utf8 apps/api/scripts/package_study.py
 & apps/api/.venv/Scripts/python.exe -I -S apps/api/scripts/build_review_sheet.py

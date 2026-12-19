@@ -4,16 +4,18 @@
 
 ## 运行
 
-本次使用提交 `86efcff`，同一台 Windows 电脑上对 279 份应用源文件分别新建两个环境。两份清单 SHA-256 均为 `938fe5aef09e204129be35c840c7ae9b5f63112f5e42da02ccbed2abed1985ac`。两个进程退出码均为 0，阶段均为 `complete`，源文件无漂移。各保存 19 张截图和两份平台对照练习记录。
+本次使用提交 `f7ff4b3`，同一台 Windows 电脑上对 280 份应用源文件分别新建两个环境。两份清单 SHA-256 均为 `d3691353c66ac7c8cea4f045212a0a7f29e6c82a629ee8d3ebb8f03e9c6e19d8`。两个进程退出码均为 0，阶段均为 `complete`，源文件无漂移。各保存 19 张截图和两份平台对照练习记录。
 
 | 重建方式 | 本机记录 | 已检查内容 |
 | --- | --- | --- |
-| 使用本地锁定发行包缓存 | `.local/goal/clean-6d9bd4aef262/verification.json` | 55 个 Python 包、前端依赖、隔离、构建、临时库及浏览器流程 |
-| [从空依赖缓存下载](../research/reports/uncached_install.md) | `.local/goal/uncached-e88039dd0714/verification.json` | 新下载与核对依赖、重建、练习启动、两种宽度的浏览器操作及两份导出复算 |
+| 使用本地锁定发行包缓存 | `.local/goal/clean-c1e383b340b9/verification.json` | 55 个 Python 包、前端依赖、隔离、构建、临时库及浏览器流程 |
+| [从空依赖缓存下载](../research/reports/uncached_install.md) | `.local/goal/uncached-8004bdda463a/verification.json` | 新下载与核对依赖、重建、练习启动、两种宽度的浏览器操作及两份导出复算 |
 
 新版本可在 1440 和 390 像素宽度切换五个案例的问法，核对实际回答、输入来源、交叉对照与撤销。问答记录锁定 Python 3.14 对应的 Unicode 16.0.0 分词版本。运行时不兼容时请换用已验证的解释器，保留校验规则。
 
-上一版重建记录在 `.local/goal/clean-79e8c2b01441/verification.json`。274 个源文件的清单 SHA-256 为 `3bf5cda2b0e481f0ff18be4dd9708277f008704847a38e0af5f0c24ee25132b3`，10 个步骤全部通过，保留 17 张截图、两份离线复算文件，源文件无漂移。一次解压测试遇到本机端口无法绑定。临时库现改为初始化后再分配端口，只有日志明确显示回环地址绑定失败、未创建监听端口且不存在运行中的服务器标记时才会重试，最多三次。其他错误会直接报告。[测试](../apps/api/tests/test_isolated_start.py)覆盖上述边界。
+此前提交 `86efcff` 在 `clean-6d9bd4aef262` 与 `uncached-e88039dd0714` 也通过，两个环境均为 279 份源文件，摘要 `938fe5aef09e204129be35c840c7ae9b5f63112f5e42da02ccbed2abed1985ac`。第八轮检索新增配料查询模块，安装清单已随应用更新。
+
+更早的重建记录在 `.local/goal/clean-79e8c2b01441/verification.json`。274 个源文件的清单 SHA-256 为 `3bf5cda2b0e481f0ff18be4dd9708277f008704847a38e0af5f0c24ee25132b3`，10 个步骤全部通过，保留 17 张截图、两份离线复算文件，源文件无漂移。一次解压测试遇到本机端口无法绑定。临时库现改为初始化后再分配端口，只有日志明确显示回环地址绑定失败、未创建监听端口且不存在运行中的服务器标记时才会重试，最多三次。其他错误会直接报告。[测试](../apps/api/tests/test_isolated_start.py)覆盖上述边界。
 
 两期对照版在 `.local/goal/clean-4b62ed6685b6/verification.json` 通过复验。274 份应用源文件的清单 SHA-256 为 `c412e54c004aa117e340e35476f3cdd452ff59cd1c6cd4307ce1edf4670f2ae0`。使用本机缓存重装 55 个 Python 包和锁定的前端依赖，迁移至 `202612190025`，构建后通过 1440 与 390 像素宽度的 Edge 流程。保留 17 张截图和两份供[复算](../research/reports/paired_monitoring.md)的练习记录，源文件无漂移。分别测试时段、蓝牙和接收器补句与撤销、冲突拒绝、两期顺序、失败原因、分组变化及回答跳转。该版本只验证本地交付路径。
 

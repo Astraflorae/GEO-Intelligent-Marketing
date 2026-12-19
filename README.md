@@ -27,7 +27,7 @@ npm.cmd --prefix apps/web run build
 
 本机研究可从[两轮真实生成的虚构餐饮演练](research/reports/local_rehearsal.md)入手。解压成果包即可离线核对每次输入、回答和来源。另有[受控执行说明](research/reports/controlled_run.md)，仅限材料权限、独立封存、编辑版本和运行许可全部核准后使用。
 
-[监测计分和引用规则](research/reports/monitor_scoring.md) · [双人主张复核](research/reports/claim_blind.md) · [空缓存安装](research/reports/uncached_install.md)
+[监测计分和引用规则](research/reports/monitor_scoring.md) · [双人主张复核](research/reports/claim_blind.md) · [五例回答复核](research/reports/public_case_review.md) · [餐饮检索的证据覆盖](research/reports/retrieval_support.md) · [空缓存安装](research/reports/uncached_install.md)
 
 [验收表与测试入口](docs/acceptance.md) · [隔离安装](docs/clean_install.md) · [操作手册](docs/delivery/user_acceptance.md) · [案例与署名](research/datasets/open_examples_v1/README.md) · [研发阶段报告](docs/delivery/stage_report.md) · [无线鼠标数据缺口](research/reports/data_readiness.md)
 
