@@ -1,0 +1,620 @@
+{
+  "agreements": 48,
+  "disagreements": [],
+  "gold": "ac3f0849a49614575979f246c4096d28cf1f21159af02f0dae5f299b9deeeee3",
+  "judgments": "2885015bfee0fec521629441caadde65a2729143a65c05623a51a31a21d8e177",
+  "mapping": "d795d6239af2ee2f0b6c9c3f71552bbed53307c38044421e7867f1ea23d58429",
+  "transfers": [
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d01",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "d02",
+      "scores": {
+        "A": [
+          "abstain",
+          "correct"
+        ],
+        "B": [
+          "abstain",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d03",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d04",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d05",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d06",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d07",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d08",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d09",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "d10",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d11",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "d12",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "m01",
+      "scores": {
+        "A": [
+          "correct",
+          "abstain"
+        ],
+        "B": [
+          "correct",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "m02",
+      "scores": {
+        "A": [
+          "abstain",
+          "correct"
+        ],
+        "B": [
+          "abstain",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "m03",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "m04",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "m05",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "m06",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "m07",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": true,
+      "equal_text": true,
+      "id": "m08",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "m09",
+      "scores": {
+        "A": [
+          "partial",
+          "correct"
+        ],
+        "B": [
+          "partial",
+          "correct"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "m10",
+      "scores": {
+        "A": [
+          "correct",
+          "abstain"
+        ],
+        "B": [
+          "correct",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": true,
+      "id": "m11",
+      "scores": {
+        "A": [
+          "abstain",
+          "abstain"
+        ],
+        "B": [
+          "abstain",
+          "abstain"
+        ]
+      }
+    },
+    {
+      "equal_calls": false,
+      "equal_text": false,
+      "id": "m12",
+      "scores": {
+        "A": [
+          "correct",
+          "correct"
+        ],
+        "B": [
+          "correct",
+          "correct"
+        ]
+      }
+    }
+  ],
+  "transitions": {
+    "A": {
+      "abstain>abstain": 12,
+      "abstain>correct": 2,
+      "correct>abstain": 2,
+      "correct>correct": 7,
+      "partial>correct": 1
+    },
+    "B": {
+      "abstain>abstain": 12,
+      "abstain>correct": 2,
+      "correct>abstain": 2,
+      "correct>correct": 7,
+      "partial>correct": 1
+    }
+  },
+  "unique_prompts": 27,
+  "versions": {
+    "after": {
+      "all": {
+        "answer_elapsed_ms": 71138.64,
+        "answers": 24,
+        "answers_with_citations": 6,
+        "calls": 17,
+        "complete_refs": 5,
+        "covered_refs": 7,
+        "failed_requests": 0,
+        "generation_questions": 16,
+        "reference_questions": 18,
+        "required_refs": 22,
+        "reviews": {
+          "A": {
+            "abstain": 14,
+            "correct": 10
+          },
+          "B": {
+            "abstain": 14,
+            "correct": 10
+          }
+        },
+        "status": {
+          "completed": 24
+        },
+        "tokens": {
+          "completion_tokens": 1971,
+          "prompt_tokens": 9293,
+          "total_tokens": 11264
+        },
+        "truncated_requests": 1,
+        "trust": {
+          "grounded": 3,
+          "unverified": 21
+        },
+        "unique_prompts": 17,
+        "unknown_usage": 0
+      },
+      "dining": {
+        "answer_elapsed_ms": 26929.0,
+        "answers": 12,
+        "answers_with_citations": 3,
+        "calls": 9,
+        "complete_refs": 3,
+        "covered_refs": 4,
+        "failed_requests": 0,
+        "generation_questions": 9,
+        "reference_questions": 9,
+        "required_refs": 10,
+        "reviews": {
+          "A": {
+            "abstain": 7,
+            "correct": 5
+          },
+          "B": {
+            "abstain": 7,
+            "correct": 5
+          }
+        },
+        "status": {
+          "completed": 12
+        },
+        "tokens": {
+          "completion_tokens": 754,
+          "prompt_tokens": 3910,
+          "total_tokens": 4664
+        },
+        "truncated_requests": 0,
+        "trust": {
+          "grounded": 2,
+          "unverified": 10
+        },
+        "unique_prompts": 9,
+        "unknown_usage": 0
+      },
+      "mouse": {
+        "answer_elapsed_ms": 44209.64,
+        "answers": 12,
+        "answers_with_citations": 3,
+        "calls": 8,
+        "complete_refs": 2,
+        "covered_refs": 3,
+        "failed_requests": 0,
+        "generation_questions": 7,
+        "reference_questions": 9,
+        "required_refs": 12,
+        "reviews": {
+          "A": {
+            "abstain": 7,
+            "correct": 5
+          },
+          "B": {
+            "abstain": 7,
+            "correct": 5
+          }
+        },
+        "status": {
+          "completed": 12
+        },
+        "tokens": {
+          "completion_tokens": 1217,
+          "prompt_tokens": 5383,
+          "total_tokens": 6600
+        },
+        "truncated_requests": 1,
+        "trust": {
+          "grounded": 1,
+          "unverified": 11
+        },
+        "unique_prompts": 8,
+        "unknown_usage": 0
+      },
+      "terminal": "e0e6b9a4dda095c126a1cb1e3f8b1b0897939c7d23ec75c17c9eab0c4ad69fa1"
+    },
+    "before": {
+      "all": {
+        "answer_elapsed_ms": 107107.7,
+        "answers": 24,
+        "answers_with_citations": 5,
+        "calls": 25,
+        "complete_refs": 5,
+        "covered_refs": 8,
+        "failed_requests": 0,
+        "generation_questions": 23,
+        "reference_questions": 18,
+        "required_refs": 22,
+        "reviews": {
+          "A": {
+            "abstain": 14,
+            "correct": 9,
+            "partial": 1
+          },
+          "B": {
+            "abstain": 14,
+            "correct": 9,
+            "partial": 1
+          }
+        },
+        "status": {
+          "completed": 24
+        },
+        "tokens": {
+          "completion_tokens": 2799,
+          "prompt_tokens": 14596,
+          "total_tokens": 17395
+        },
+        "truncated_requests": 2,
+        "trust": {
+          "grounded": 3,
+          "unverified": 21
+        },
+        "unique_prompts": 25,
+        "unknown_usage": 0
+      },
+      "dining": {
+        "answer_elapsed_ms": 35982.02,
+        "answers": 12,
+        "answers_with_citations": 2,
+        "calls": 11,
+        "complete_refs": 2,
+        "covered_refs": 3,
+        "failed_requests": 0,
+        "generation_questions": 11,
+        "reference_questions": 9,
+        "required_refs": 10,
+        "reviews": {
+          "A": {
+            "abstain": 8,
+            "correct": 4
+          },
+          "B": {
+            "abstain": 8,
+            "correct": 4
+          }
+        },
+        "status": {
+          "completed": 12
+        },
+        "tokens": {
+          "completion_tokens": 926,
+          "prompt_tokens": 4790,
+          "total_tokens": 5716
+        },
+        "truncated_requests": 0,
+        "trust": {
+          "grounded": 1,
+          "unverified": 11
+        },
+        "unique_prompts": 11,
+        "unknown_usage": 0
+      },
+      "mouse": {
+        "answer_elapsed_ms": 71125.68,
+        "answers": 12,
+        "answers_with_citations": 3,
+        "calls": 14,
+        "complete_refs": 3,
+        "covered_refs": 5,
+        "failed_requests": 0,
+        "generation_questions": 12,
+        "reference_questions": 9,
+        "required_refs": 12,
+        "reviews": {
+          "A": {
+            "abstain": 6,
+            "correct": 5,
+            "partial": 1
+          },
+          "B": {
+            "abstain": 6,
+            "correct": 5,
+            "partial": 1
+          }
+        },
+        "status": {
+          "completed": 12
+        },
+        "tokens": {
+          "completion_tokens": 1873,
+          "prompt_tokens": 9806,
+          "total_tokens": 11679
+        },
+        "truncated_requests": 2,
+        "trust": {
+          "grounded": 2,
+          "unverified": 10
+        },
+        "unique_prompts": 14,
+        "unknown_usage": 0
+      },
+      "terminal": "dc8e6416bc0c12464e3df07d3a61c9f27901c000dea3db29e631b04cfcb7a530"
+    }
+  }
+}
