@@ -2,3 +2,4 @@
 research/fixtures/pilot_dev/answers.jsonl text eol=lf
 research/fixtures/local_llm_dev/result.jsonl text eol=lf
 research/fixtures/constraint_dev/answers.jsonl text eol=lf
+research/fixtures/constraint_probe/responses.jsonl text eol=lf
