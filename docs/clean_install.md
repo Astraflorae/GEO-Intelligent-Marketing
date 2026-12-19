@@ -4,12 +4,12 @@
 
 ## 运行
 
-本次使用提交 `799ebb9`，同一台 Windows 电脑上对 279 份应用源文件分别新建两个环境。两份清单 SHA-256 均为 `d3c0238782decb33ea0fa688e70f6cc88a3e7b7bca571255122868abcd4641e3`。两个进程退出码均为 0，阶段均为 `complete`，源文件无漂移。各保存 19 张截图和两份平台对照练习记录。
+本次使用提交 `86efcff`，同一台 Windows 电脑上对 279 份应用源文件分别新建两个环境。两份清单 SHA-256 均为 `938fe5aef09e204129be35c840c7ae9b5f63112f5e42da02ccbed2abed1985ac`。两个进程退出码均为 0，阶段均为 `complete`，源文件无漂移。各保存 19 张截图和两份平台对照练习记录。
 
 | 重建方式 | 本机记录 | 已检查内容 |
 | --- | --- | --- |
-| 使用本地锁定发行包缓存 | `.local/goal/clean-7f276c1ea1df/verification.json` | 55 个 Python 包、前端依赖、隔离、构建、临时库及浏览器流程 |
-| [从空依赖缓存下载](../research/reports/uncached_install.md) | `.local/goal/uncached-2412c0d58720/verification.json` | 新下载与核对依赖、重建、练习启动、两种宽度的浏览器操作及两份导出复算 |
+| 使用本地锁定发行包缓存 | `.local/goal/clean-6d9bd4aef262/verification.json` | 55 个 Python 包、前端依赖、隔离、构建、临时库及浏览器流程 |
+| [从空依赖缓存下载](../research/reports/uncached_install.md) | `.local/goal/uncached-e88039dd0714/verification.json` | 新下载与核对依赖、重建、练习启动、两种宽度的浏览器操作及两份导出复算 |
 
 新版本可在 1440 和 390 像素宽度切换五个案例的问法，核对实际回答、输入来源、交叉对照与撤销。问答记录锁定 Python 3.14 对应的 Unicode 16.0.0 分词版本。运行时不兼容时请换用已验证的解释器，保留校验规则。
 

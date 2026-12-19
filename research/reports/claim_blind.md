@@ -67,7 +67,7 @@ py @run finalize $c
 
 2026-12-19 复核固定练习批次的 18 条任务，覆盖 6 道题、61 个显式角标，其中 3 个无法映射到入模来源。两份初审表通过文件核验。未代填任何一条练习意见，未生成练习一致性或正式实验结果。正式批次仅测试拒绝路径，尚无获准的真实留出批次可做正向验收。
 
-[11 项独立测试](../../apps/api/research/tests/test_claim_blind.py)使用三条已有虚构测试记录，验证双人发放、收卷、争议裁决、T07/T08 衔接、旧票据拒绝、模板变化及损坏档案。另通过原有 T07 的 14 项测试和餐饮盲审的 6 项测试。预写标签只检验程序行为。
+[11 项独立测试](../../apps/api/research/tests/test_claim_blind.py)使用三条已有虚构测试记录，验证双人发放、收卷、争议裁决、T07/T08 衔接、旧票据拒绝、模板变化及损坏档案。另通过 [3 项离线表单浏览器测试](../../apps/api/research/tests/test_claim_form.py)、T07 的 15 项测试和餐饮盲审的 6 项测试。预写标签只检验程序行为。
 
 ```powershell
 py -3.14 -I -S -B -X utf8 -m unittest discover -s apps/api/research/tests -p test_claim_blind.py
