@@ -51,6 +51,27 @@ def clean_env() -> dict[str, str]:
     return env
 
 
+def _start_postgres(ctl: list, data: Path, env: dict[str, str]) -> int:
+    # The kernel cannot reserve an ephemeral port for pg_ctl once our socket
+    # closes. Pick it after initdb, and retry only a diagnosed bind failure.
+    for attempt in range(3):
+        port = free_port()
+        log = data.parent / f"pg-{attempt}.log"
+        with (data / "postgresql.conf").open("a", encoding="ascii") as config:
+            config.write(f"\nlisten_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n")
+        try:
+            subprocess.run([*ctl, "start", "-l", log], env=env, check=True)
+            return port
+        except subprocess.CalledProcessError:
+            diagnostic = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+            print(diagnostic, file=sys.stderr)
+            if (attempt == 2 or (data / "postmaster.pid").exists()
+                    or 'could not bind IPv4 address "127.0.0.1"' not in diagnostic
+                    or "could not create any TCP/IP sockets" not in diagnostic):
+                raise
+    raise RuntimeError("PostgreSQL did not start")
+
+
 @contextmanager
 def cluster():
     """Create the database from scratch and only stop the server we started."""
@@ -58,7 +79,6 @@ def cluster():
     env = clean_env()
     name = "geo_isolated"
     password = secrets.token_hex(24)
-    port = free_port()
     with tempfile.TemporaryDirectory(prefix="geo-check-") as tmp:
         base = Path(tmp)
         data = base / "data"
@@ -70,15 +90,7 @@ def cluster():
                        env=env, check=True, stdout=subprocess.DEVNULL)
         pw.unlink()
         ctl = [pg_ctl, "-D", data, "-w"]
-        log = base / "pg.log"
-        with (data / "postgresql.conf").open("a", encoding="ascii") as config:
-            config.write(f"\nlisten_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n")
-        try:
-            subprocess.run([*ctl, "start", "-l", log], env=env, check=True)
-        except subprocess.CalledProcessError:
-            if log.exists():
-                print(log.read_text(encoding="utf-8", errors="replace"), file=sys.stderr)
-            raise
+        port = _start_postgres(ctl, data, env)
         try:
             print(f"Fresh disposable PostgreSQL on 127.0.0.1:{port}", flush=True)
             yield dict(env, DATABASE_URL=f"postgresql+psycopg://{name}:{password}@127.0.0.1:{port}/postgres")
