@@ -42,6 +42,8 @@ def fixture():
     for q in qs + tables["queries_dev"]:
         q["constraints"][0]["unit"] = "g"
         q["usage_status"] = "approved"
+    for q in qs:
+        q["natural_recommendation"] = False
     config = gate.read_json(gate.CONFIG)
     config["goals"].update(target_pages=6, background_pages=30)
     return tables, qs, config
@@ -128,6 +130,38 @@ class CrossChecks(unittest.TestCase):
         self.tables["competition"].pop()
         self.assertTrue({"normalized_question_overlap", "question_identity_hint", "unregistered_question_field",
                          "competition_scope_mismatch"} <= set(self.gaps()))
+
+    def test_holdout_requires_boolean_recommendation_and_zoned_review(self):
+        del self.qs[0]["natural_recommendation"]
+        self.qs[1].update(natural_recommendation=1, reviewed_at="2026-12-01")
+        self.qs[2].update(natural_recommendation="true", reviewed_at="2026-12-01T00:00:00+08:00")
+        gaps = self.gaps()
+        self.assertEqual(gaps.count("recommendation_preregistration_required"), 3)
+        self.assertEqual(gaps.count("question_review_time_invalid"), 1)
+
+    def test_prompt_and_identity_whitespace_must_survive_downstream_checks(self):
+        self.qs[0]["text"] += " "
+        self.qs[1]["question_id"] += " "
+        self.tables["facts"].append(dict(self.tables["facts"][0], fact_id="trailing-space "))
+        self.assertTrue({"untrimmed_question", "untrimmed_record_id"} <= set(self.gaps()))
+
+    def test_embedded_labels_and_long_private_identifiers(self):
+        self.tables["facts"].append(dict(self.tables["facts"][0], fact_id="internal-evidence-087"))
+        for clue in (self.tables["merchants"][0]["merchant_id"], "INTERNAL－evidence ０８７"):
+            self.qs[0]["text"] = "需要低延迟鼠标 " + clue
+            self.assertIn("question_identity_hint", self.gaps())
+        for prompt in ('目标商家：乙', '[arm:D]', '{"target_document_id":"2"}', 'gold_answer = B',
+                       "ｆａｃｔ＿ｉｄ：3", "是否推荐？[natural_recommendation=true]"):
+            self.qs[0]["text"] = prompt
+            with self.subTest(prompt=prompt):
+                self.assertIn("embedded_evaluation_label", self.gaps())
+
+    def test_short_keys_in_product_questions_do_not_imply_leak(self):
+        self.tables["merchants"].append(dict(self.tables["merchants"][0], merchant_id="2", selected=False))
+        self.tables["facts"].append(dict(self.tables["facts"][0], fact_id="BT"))
+        self.tables["products"][0].update(model="USB", sku="3")
+        self.qs[0]["text"] = "有 2 台设备，USB 3 接收器和 BT 可以共用吗？ARM：Windows 电脑支持吗？"
+        self.assertFalse({"embedded_evaluation_label", "question_identity_hint"} & set(self.gaps()))
 
     def test_missing_target_and_extra_criterion(self):
         for q in self.qs:
@@ -259,6 +293,14 @@ class PrivateIO(unittest.TestCase):
                                     ("fixture", [], "manual_review_required")]:
             with self.assertRaisesRegex(gate.IntakeError, code):
                 gate._attest(path, key, TODAY, private=True, excluded=excluded)
+
+    def test_custody_review_cannot_predate_development_or_questions(self):
+        path = self.dir / "synthetic.json"
+        write(path, dict(origin="synthetic", scope_hash="fixture", independent=True, reviewer_id="test",
+                         approved=True, reference="fixture", reviewed_at="2026-12-01T00:00:00Z",
+                         no_training_exposure=True, no_ranking_based_selection=True))
+        with self.assertRaisesRegex(gate.IntakeError, "custody_review_order"):
+            gate._attest(path, "fixture", TODAY, private=True, not_before=TODAY)
 
     def test_cli_uses_strict_reader_and_does_not_echo_question_or_path(self):
         (self.dir / "merchants.jsonl").write_text('{"private":1,"private":"sensitive"}', encoding="utf-8")

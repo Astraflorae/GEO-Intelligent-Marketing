@@ -126,6 +126,23 @@ def _check_page(doc, root, merchant):
             yield "capture_not_verified"
 
 
+_LABEL = re.compile(
+    r"""(?<![a-z0-9])(?:target[ _-]?(?:merchant|document)[ _-]?id|(?:merchant|document|fact|probe|reviewer|question)[ _-]?id"""
+    r"""|expected[ _-]?evidence[ _-]?ids?|natural[ _-]?recommendation|gold(?:[ _-]?answer)?|should[ _-]?repair"""
+    r"""|internal[ _-]?fault|ground[ _-]?truth|目标商家|目标文档|实验臂|标准答案|参考答案|正确答案|金标)"""
+    r"""["'\]\s]*[:=]|(?<![a-z0-9])arm["'\]\s]*[:=]["'\s]*[abd](?![a-z0-9])"""
+)
+
+
+def _identifying_codes(values):
+    # A short code like "2", "BT" or "USB" often belongs to a natural product question.
+    for raw in values:
+        if raw:
+            value = _compact(raw)
+            if len(value) >= (8 if value.isdecimal() else 6):
+                yield value
+
+
 def _question_checks(tables, private, products, docs, facts):
     qs = tables["queries_dev"] + private
     by_id = {c["question_id"]: c for c in tables["competition"]}
@@ -136,17 +153,35 @@ def _question_checks(tables, private, products, docs, facts):
     if private and {q["target_document_id"] for q in private} != {
             key for key, d in docs.items() if d.get("role") == "target"}:
         yield "uncovered_target"
-    hidden = [_compact(s) for p in products.values() for s in
-              (p.get("model"), p.get("sku"), p["product_id"]) if s]
-    hidden += [_compact(alias) for m in tables["merchants"] for alias in
-               [m["name"], *m.get("aliases", []), *m.get("official_domains", [])] if alias]
-    hidden += [_compact(key) for key in docs]
+    # Keep model names such as M520, but do not expand opaque short codes into substring bans.
+    hidden = {_compact(alias) for m in tables["merchants"] for alias in
+              [m["name"], *m.get("aliases", []), *m.get("official_domains", [])] if alias}
+    for p in products.values():
+        for raw in (p.get("model"), p.get("sku")):
+            if raw:
+                code = _compact(raw)
+                if (len(code) >= (8 if code.isdecimal() else 4) or re.fullmatch(r"[a-z]\d\d", code)):
+                    hidden.add(code)
+    keys = [*docs, *products, *facts, *(m["merchant_id"] for m in tables["merchants"])]
+    hidden.update(_identifying_codes(keys))
+    if any(not isinstance(v, str) or v != v.strip() for v in keys):
+        yield "untrimmed_record_id"
     dev = {_compact(q[k]) for q in tables["queries_dev"] for k in ("text", "query_family_id")}
     seen = set()
     for q in qs:
         text = _compact(q["text"])
-        if not text or any(alias and (alias in text or alias in _compact(q["question_id"])) for alias in hidden):
+        qid = _compact(q["question_id"])
+        if any(q[k] != q[k].strip() for k in ("question_id", "text", "query_family_id")):
+            yield "untrimmed_question"
+        if q["split"] == "holdout":
+            if type(q.get("natural_recommendation")) is not bool:
+                yield "recommendation_preregistration_required"
+            if "reviewed_at" in q and not dataset._time_ok(q["reviewed_at"]):
+                yield "question_review_time_invalid"
+        if not text or any(alias and (alias in text or alias in qid) for alias in hidden):
             yield "question_identity_hint"
+        if _LABEL.search(dataset.normalized_text(q["text"]).casefold()):
+            yield "embedded_evaluation_label"
         if text in seen or (q.get("split") == "holdout" and _compact(q["query_family_id"]) in dev):
             yield "normalized_question_overlap"
         seen.add(text)

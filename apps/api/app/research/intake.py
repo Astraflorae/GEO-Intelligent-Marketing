@@ -184,13 +184,14 @@ def _import(folder, config, now):
     return tables, permission_hash
 
 
-def _attest(path, expected_scope, now, *, private=False, excluded=()):
+def _attest(path, expected_scope, now, *, private=False, excluded=(), not_before=None):
     approval = read_json(path)
     reviewer = approval["reviewer_id"]
     _check(_text(reviewer) and approval.get("scope_hash") == expected_scope and _text(approval.get("reference"))
            and approval.get("approved") is True and _instant(approval["reviewed_at"]) <= now,
            "review_scope")
     if private:
+        _check(not_before is None or not_before <= _instant(approval["reviewed_at"]), "custody_review_order")
         _check(approval.get("independent") is True and approval.get("no_training_exposure") is True
                and approval.get("no_ranking_based_selection") is True
                and _reviewer_key(reviewer) not in excluded, "custody_not_independent")
@@ -257,8 +258,14 @@ def stage(folder, config_path=CONFIG, *, custody=None, out=None, binding=None):
         bank_key = canonical_hash([review_hash, qs, rows])
         if binding == "custody":
             return key_only(bank_key)
+        development = read_json(_member(folder, "review.json"))
+        _check(canonical_hash(development) == review_hash, "development_review_changed")
+        latest = _instant(development["reviewed_at"])
+        for question in qs:
+            if "reviewed_at" in question:
+                latest = max(latest, _instant(question["reviewed_at"]))
         reviewer, bank_review_hash = _attest(_member(custody, "review.json"), bank_key, now,
-                                            private=True, excluded=denied)
+                                            private=True, excluded=denied, not_before=latest)
         _check(all(q.get("reviewer_id") == reviewer and q.get("origin") == "independent_evaluator"
                    for q in qs), "reviewer_or_origin_mismatch")
         tables["competition"].extend(rows)
