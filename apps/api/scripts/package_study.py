@@ -33,9 +33,18 @@ BUNDLE = {
         "attribution.py bm25.py bm25_probe.py dataset.py evaluation.py evaluation_io.py manifest.py "
         "patches.py reproduction.py reproduction_report.py trial.py trial_store.py blind.py blind_form.py"
     ),
-    "apps/api/app": "models.py",
+    # Include application modules referenced by the benchmark sources for
+    # inspection. Only the offline replay paths are runnable without package
+    # dependencies. No environment, database, weights or app test data.
+    "apps/api/app": "__init__.py config.py db.py merchants.py models.py schemas.py",
+    "apps/api/app/degeo/experiments": "__init__.py baselines.py fixtures.py metrics.py runner.py synthetic.py",
+    "apps/api/app/diagnosis": "NOTICE __init__.py advise.py extract.py fetch.py render.py rules.py",
+    "apps/api/app/llm": "__init__.py base.py deepseek.py mock.py openai.py openai_compat.py qwen.py",
     "apps/api/research/tests": "test_pilot_qa.py test_pilot_view.py",
-    "apps/api/app/monitor": "questions.py",
+    "apps/api/app/monitor": (
+        "__init__.py admission.py catalog.py comparability.py dashscope.py evals.py extract.py "
+        "extract_v71.py history_links.py metrics.py paired_mentions.py questions.py"
+    ),
     "research/fixtures/retrieval": (
         "dining.json relevance.json result.json result_v2.json result_v3.json result_v4.json result_v5.json "
         "result_v6.json result_v7.json result_v8.json support_v1.json"
@@ -86,6 +95,8 @@ def readme():
    retrieval_support.md 说明同一组问题中哪些说法有直接依据。第二组复算分别读取 v7、v8 的检索轨迹，
    只检查覆盖情况。不能用新轨迹替换历史问答的原始输入，也不能把覆盖率当作回答正确率。
 2. research/reports/diagnosis_benchmark.md 比较同一组 28 题在规则修复前后的变化。
+   before、after、combined 都是历史观测。包内包含此后更新的商品范围和监测题库源码，
+   三份记录中的诊断指标只适用于各自保存的版本，不能用来证明当前规则的效果。
 3. research/reports/local_llm.md 对比 96 次本地模型生成。正文核对由助手完成，缺少独立人工盲审。
 4. research/local/synthetic/report.md 为 18 个合成单元的演练。包含一次故意注入的失败，
    不能把这些单元和实际模型生成相加，也不能从中推断真实推荐效果。
@@ -95,8 +106,9 @@ def readme():
 ## 如何复核
 
 先解压整个目录。进入含本文件的目录，使用生成时的 CPython {sys.version.split()[0]}，无需安装第三方包。
-其他系统可将 py -3.14 换为相应解释器。不要先转换换行符。原始记录保留每次运行时的代码指纹，
-对历史版本的复算可能提示当前源码已改动。它仅按记录重算，不能重新测量当时的时延。
+其他系统可将 py -3.14 换为相应解释器。不要先转换换行符。原始记录保留每次运行时的代码指纹。
+检索 v6、v7 和三份诊断记录与当前源码不同，复算时会提示差异。检索 v8 已单独核对源码。
+复算无法重新测量当时的时延。包内应用依赖源码供查阅，以下命令不会连接数据库、调用模型或启动应用。
 
 ```powershell
 {commands}
@@ -169,6 +181,11 @@ def create(folder, destination):
     (folder / "README.md").write_text(readme(), encoding="utf-8", newline="\n")
     receipt = json.loads((synthetic / "manifest.json").read_text(encoding="utf-8"))
     members = collect(folder, receipt)
+    # Do not release a staging copy if a source was edited while the eleven
+    # checks were running, including modules outside historical fingerprints.
+    for name in eligible():
+        if members[name] != (ROOT / name).read_bytes():
+            raise ValueError("study source drift: " + name)
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in members.items()}
     verify_delivery.check_retrieval(hashes, members.__getitem__, latest=True)
     members["SHA256.json"] = json.dumps(hashes, indent=2, sort_keys=True).encode("utf-8")
@@ -178,6 +195,8 @@ def create(folder, destination):
     with zipfile.ZipFile(destination) as archive:
         if archive.testzip() or any(archive.read(name) != data for name, data in members.items()):
             raise RuntimeError("zip read-back failed")
+        archived = verify_delivery.check_archive(archive)
+        verify_delivery.check_retrieval(archived, archive.read, latest=True)
     return {"file": destination.relative_to(ROOT).as_posix(), "files": len(members),
             "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
             "reproduction_hash": receipt["reproduction_hash"], "verified": list(CHECKS)}

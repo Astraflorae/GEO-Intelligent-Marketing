@@ -1,5 +1,7 @@
-"""Read public synthetic fixtures only. Never extract or execute ZIP contents."""
+"""Inspect public source and synthetic fixtures. Never extract or execute ZIP contents."""
 
+import ast
+from importlib.util import resolve_name
 from io import BytesIO
 import json
 from pathlib import Path
@@ -79,7 +81,52 @@ class LegacyTests(unittest.TestCase):
         for n in (7, 8):
             for prefix in ("retrieval", "retrieval_support"):
                 self.assertEqual(package.CHECKS[f"{prefix}_v{n}"][-1], verify.RETRIEVAL + f"result_v{n}.json")
-        self.assertFalse(any("private" in s or ".local/" in s or "wireless_mouse_v1/" in s for s in names))
+        self.assertFalse(any("private" in s or ".local/" in s or "wireless_mouse_v1/" in s
+                             or "constraint" in s or "/experiments/data/" in s for s in names))
+
+    def test_application_imports_are_available_as_source(self):
+        # Offline replay never executes the DB-backed worker imports. Detect
+        # missing source references without importing the application itself.
+        included = set(package.eligible())
+        self.assertIn("apps/api/app/degeo/product_scope.py", included)
+        self.assertIn("apps/api/app/monitor/paired_mentions.py", included)
+        approved = {folder + "/" + name for folder, files in package.reproduce_clean.SOURCES.items()
+                    for name in files.split()}
+        for path in sorted(included):
+            if path.startswith("apps/api/app/") and not path.startswith("apps/api/app/research/"):
+                self.assertIn(path, approved)
+            if not path.startswith("apps/api/") or not path.endswith(".py"):
+                continue
+            parent = ".".join(Path(path).relative_to("apps/api").parent.parts)
+            for node in ast.walk(ast.parse((ROOT / path).read_bytes())):
+                if isinstance(node, ast.Import):
+                    modules = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    base = resolve_name("." * node.level + (node.module or ""), parent)
+                    modules = [base, *(base + "." + alias.name for alias in node.names)]
+                else:
+                    continue
+                for module in modules:
+                    parts = module.split(".")
+                    if parts[0] not in {"app", "scripts"}:
+                        continue
+                    for i in range(1, len(parts) + 1):
+                        stem = "apps/api/" + "/".join(parts[:i])
+                        for item in (stem + ".py", stem + "/__init__.py"):
+                            if (ROOT / item).is_file():
+                                self.assertIn(item, included, f"{path} requires {item}")
+
+    def test_diagnosis_replays_remain_historical(self):
+        self.assertEqual(len(package.CHECKS), 11)
+        self.assertIn("历史观测", package.readme())
+        for label in ("diagnosis_before", "diagnosis_after", "diagnosis_combined"):
+            command = package.CHECKS[label]
+            self.assertEqual(command[:2], ["benchmark_diagnosis.py", "--replay"])
+            record = json.loads((ROOT / command[2]).read_bytes())
+            self.assertNotIn("app/degeo/product_scope.py", record["sources"])
+            saved = record["sources"]["app/monitor/questions.py"]
+            current = (ROOT / "apps/api/app/monitor/questions.py").read_bytes()
+            self.assertNotEqual(saved, verify.digest(current))
 
     def test_private_assets_are_never_staged(self):
         for path in (".local/goal/answers.jsonl", ".env.local", "folder/id.key", "model.gguf",
