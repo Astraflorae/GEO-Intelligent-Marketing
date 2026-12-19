@@ -4,7 +4,16 @@
 
 ## 运行
 
-最新重建记录在 `.local/goal/clean-79e8c2b01441/verification.json`。274 个源文件的清单 SHA-256 为 `3bf5cda2b0e481f0ff18be4dd9708277f008704847a38e0af5f0c24ee25132b3`，10 个步骤全部通过，保留 17 张截图、两份离线复算文件，源文件无漂移。一次解压测试遇到本机端口无法绑定。临时库现改为初始化后再分配端口，只有日志明确显示回环地址绑定失败、未创建监听端口且不存在运行中的服务器标记时才会重试，最多三次。其他错误会直接报告。[测试](../apps/api/tests/test_isolated_start.py)覆盖上述边界。
+本次使用提交 `799ebb9`，同一台 Windows 电脑上对 279 份应用源文件分别新建两个环境。两份清单 SHA-256 均为 `d3c0238782decb33ea0fa688e70f6cc88a3e7b7bca571255122868abcd4641e3`。两个进程退出码均为 0，阶段均为 `complete`，源文件无漂移。各保存 19 张截图和两份平台对照练习记录。
+
+| 重建方式 | 本机记录 | 已检查内容 |
+| --- | --- | --- |
+| 使用本地锁定发行包缓存 | `.local/goal/clean-7f276c1ea1df/verification.json` | 55 个 Python 包、前端依赖、隔离、构建、临时库及浏览器流程 |
+| [从空依赖缓存下载](../research/reports/uncached_install.md) | `.local/goal/uncached-2412c0d58720/verification.json` | 新下载与核对依赖、重建、练习启动、两种宽度的浏览器操作及两份导出复算 |
+
+新版本可在 1440 和 390 像素宽度切换五个案例的问法，核对实际回答、输入来源、交叉对照与撤销。问答记录锁定 Python 3.14 对应的 Unicode 16.0.0 分词版本。运行时不兼容时请换用已验证的解释器，保留校验规则。
+
+上一版重建记录在 `.local/goal/clean-79e8c2b01441/verification.json`。274 个源文件的清单 SHA-256 为 `3bf5cda2b0e481f0ff18be4dd9708277f008704847a38e0af5f0c24ee25132b3`，10 个步骤全部通过，保留 17 张截图、两份离线复算文件，源文件无漂移。一次解压测试遇到本机端口无法绑定。临时库现改为初始化后再分配端口，只有日志明确显示回环地址绑定失败、未创建监听端口且不存在运行中的服务器标记时才会重试，最多三次。其他错误会直接报告。[测试](../apps/api/tests/test_isolated_start.py)覆盖上述边界。
 
 两期对照版在 `.local/goal/clean-4b62ed6685b6/verification.json` 通过复验。274 份应用源文件的清单 SHA-256 为 `c412e54c004aa117e340e35476f3cdd452ff59cd1c6cd4307ce1edf4670f2ae0`。使用本机缓存重装 55 个 Python 包和锁定的前端依赖，迁移至 `202612190025`，构建后通过 1440 与 390 像素宽度的 Edge 流程。保留 17 张截图和两份供[复算](../research/reports/paired_monitoring.md)的练习记录，源文件无漂移。分别测试时段、蓝牙和接收器补句与撤销、冲突拒绝、两期顺序、失败原因、分组变化及回答跳转。该版本只验证本地交付路径。
 
@@ -37,7 +46,7 @@ py -3.14 -I apps/api/scripts/reproduce_clean.py
 
 ## 无现成缓存时的安装路径
 
-以下为 Windows 新机的联网安装命令，使用包管理器的默认发行渠道，尚未在无缓存的新机上实测。先安装 Python 3.14、Node.js 24、PostgreSQL 工具及 Edge。只需 PostgreSQL 的二进制程序，无需预建数据库。请在刚取得的干净项目副本中执行。若系统 PATH 已能找到 `initdb.exe` 与 `pg_ctl.exe`，可省略设置 `GEO_TEST_PG_BIN`。否则将例子里的路径替换为已安装的 bin 目录。
+以下为 Windows 新机的联网安装命令，使用包管理器的默认发行渠道。本机空缓存验证使用上面的带锁脚本，这组手动命令和另一台新机仍需独立验证。先安装 Python 3.14、Node.js 24、PostgreSQL 工具及 Edge。只需 PostgreSQL 的二进制程序，无需预建数据库。请在刚取得的干净项目副本中执行。若系统 PATH 已能找到 `initdb.exe` 与 `pg_ctl.exe`，可省略设置 `GEO_TEST_PG_BIN`。否则将例子里的路径替换为已安装的 bin 目录。
 
 ```powershell
 py -3.14 -m venv apps/api/.venv
@@ -61,4 +70,4 @@ $env:GEO_TEST_PG_BIN = 'C:\Program Files\PostgreSQL\19\bin'
 
 加入图表和问答冲突拦截后，一次验证在执行期间发现 `app/qa/service.py` 发生变化，故该次运行未通过。稳定代码后在本机 `.local/goal/clean-1597fdf0ea8c/verification.json` 重做。260 个源文件，清单 SHA-256 为 `d5138f9caf9ff641feb3d13ab2603572edfa29b49963a40a759adf6ec80c886b`，阶段为 `complete`，无漂移。此次另用独立的合成监测批次，确认自然问 1/3、全部联网成功回答中的推荐 4/6，另有 3 条联网失败和 3 条离线成功。趋势、漏斗、状态与域名图都能渲染。交互演示不预填这批监测数据。
 
-若缺少指定 wheel，脚本在安装前列出缺项。若 npm 离线缓存不足，会在 `npm_ci` 阶段失败。可从可信发行渠道补齐锁定版本及原始缓存后重试。此验证尚未证明无缓存机器可直接联网安装，也未验证其他系统或处理器架构。
+若缺少指定 wheel，脚本在安装前列出缺项。若 npm 离线缓存不足，会在 `npm_ci` 阶段失败。可从可信发行渠道补齐锁定版本及原始缓存后重试。两种验证都沿用了已有的系统工具，其他电脑、操作系统和处理器架构需另行验证。

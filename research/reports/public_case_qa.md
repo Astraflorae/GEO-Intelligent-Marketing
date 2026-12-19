@@ -39,6 +39,6 @@
 py -3.14 -I -B -S -X utf8 apps/api/scripts/measure_cases.py
 ```
 
-[运行记录](../datasets/open_examples_v1/case_answers.json)含输入、模型与引擎摘要、解码选项、原回答、失败字段和逐次用量。规范运行哈希为 `7eb93369f4f98c983f788fb8a6cc1d4e54ff2e65d0db76c9e09a792b7d0d93c6`。脚本重建计划并复核各自摘要、顺序和计数。API 另校验该固定运行哈希。Qwen3-0.6B Q8_0 本地 CPU 共输入 4,071 词元，输出 1,212 词元，逐次记录耗时合计 116.51 秒，没有外部调用费。若已有[固定本地引擎](local_answer.md)，可加 `--run .local/goal/open-examples-repeat-01` 写入全新目录，耗时和运行哈希会变化。
+[运行记录](../datasets/open_examples_v1/case_answers.json)含输入、模型与引擎摘要、解码选项、原回答、失败字段和逐次用量。规范运行哈希为 `7eb93369f4f98c983f788fb8a6cc1d4e54ff2e65d0db76c9e09a792b7d0d93c6`。脚本重建计划并复核摘要、模型与引擎身份、顺序和计数。默认复算和 API 均校验固定运行哈希。用 `--verify` 检查另一次生成时，`verified` 表示符合记录格式和输入方案，`matches_release` 标明是否与发布记录完全一致。校验不能独立证明生成过程。Qwen3-0.6B Q8_0 本地 CPU 共输入 4,071 词元，输出 1,212 词元，逐次记录耗时合计 116.51 秒，没有外部调用费。若已有[固定本地引擎](local_answer.md)，可加 `--run .local/goal/open-examples-repeat-01` 写入全新目录，耗时和运行哈希会变化。
 
 这些短摘要、问法和处理决策对研发者可见。历史第三方资料不能证明商家授权、门店现状或平台实际采纳。未计算推荐率、主张支持率或商业收益。这批数据不进入三家同业的独立留出实验。

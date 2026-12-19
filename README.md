@@ -6,6 +6,8 @@
 
 ## 先看演示
 
+收到团队复核压缩包后，解压并双击「08-五例实测.html」可直接查看五组回答及来源，见[离线演示](research/reports/public_case_view.md)。另有[73 秒录屏](research/reports/public_case_video.md)。在源码目录中可按下文启动完整系统。
+
 已装好项目依赖和 PostgreSQL 工具时，在仓库根目录用 PowerShell 执行以下两条命令。第二条命令只启动本机临时服务，不加载业务配置或模型密钥。使用终端打印的地址，按 Ctrl+C 退出并清理演示库。
 
 ```powershell
@@ -13,7 +15,7 @@ npm.cmd --prefix apps/web run build
 & apps/api/.venv/Scripts/python.exe apps/api/scripts/demo_web.py
 ```
 
-进入“知识检索”，在青杏茶社演示档案询问“周末几点打烊？”，查看命中路径和证据。进入“效果评估 → 公开资料复测”，对比餐饮和无线鼠标的原版、候选副本和撤销结果。案例排名只衡量本地 BM25 检索，不能说明 AI 平台推荐率发生变化。
+进入“知识检索”，在青杏茶社演示档案询问“周末几点打烊？”，查看命中路径和证据。进入“效果评估 → 公开资料复测”，对比餐饮和无线鼠标的原版、候选副本和撤销结果。选「第一代 Magic Mouse 供电」，点开原版回答中的 [S1]，检查它引用的是哪款鼠标。再点「拆开看文字和顺序」。[五个案例的 24 次本机问答](research/reports/public_case_qa.md)可逐条查看输入与回答。排名只衡量本地 BM25 检索，不能说明 AI 平台推荐率发生变化。
 
 在“效果评估 → 副本审核”可以演练补写、驳回和撤销。在“事实核查”可以逐句比对商家资料与实际引用。临时演示库没有真实平台记录，完整演示见[核查视频讲稿](research/reports/review_demo.md)。[三组餐饮重复试验](research/reports/pilot_qa.md)和[无线鼠标逐条核对](research/reports/mouse_source_audit.md)分开报告。
 
@@ -22,6 +24,8 @@ npm.cmd --prefix apps/web run build
 准备真实实验时先看[资料收集单](docs/delivery/evidence_request.md)和[封存前预检](research/reports/intake_engineering.md)。截至 2026-12-19，无线鼠标正式实验仍为 0/90。软著和竞赛见[团队核对稿](docs/delivery/filing/README.md)。
 
 本机研究可从[两轮真实生成的虚构餐饮演练](research/reports/local_rehearsal.md)入手。解压成果包即可离线核对每次输入、回答和来源。另有[受控执行说明](research/reports/controlled_run.md)，仅限材料权限、独立封存、编辑版本和运行许可全部核准后使用。
+
+[监测计分和引用规则](research/reports/monitor_scoring.md) · [双人主张复核](research/reports/claim_blind.md) · [空缓存安装](research/reports/uncached_install.md)
 
 [验收表与测试入口](docs/acceptance.md) · [隔离安装](docs/clean_install.md) · [操作手册](docs/delivery/user_acceptance.md) · [案例与署名](research/datasets/open_examples_v1/README.md) · [研发阶段报告](docs/delivery/stage_report.md) · [无线鼠标数据缺口](research/reports/data_readiness.md)
 

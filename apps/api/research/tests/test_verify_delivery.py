@@ -1,0 +1,70 @@
+"""In-memory checks only. Never unpack incoming ZIPs."""
+from io import BytesIO
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts import verify_delivery as vd
+
+
+def archive(entries, manifest=None):
+    buf = BytesIO()
+    if manifest is None:
+        manifest = json.dumps({path: vd.digest(data) for path, data in entries.items()})
+    with zipfile.ZipFile(buf, "w") as z:
+        for path, data in entries.items():
+            z.writestr(path, data)
+        z.writestr("SHA256.json", manifest)
+    return zipfile.ZipFile(buf)
+
+
+class DeliveryTests(unittest.TestCase):
+    def test_manifest_and_case_collisions(self):
+        with archive({"项目/说明.txt": b"ok"}) as z:
+            self.assertEqual(vd.check_archive(z), {"项目/说明.txt": vd.digest(b"ok")})
+        for name in ("../outside", "/x", "c:/x", "private/x", ".Git/x", "x//y", "x.", "A.TXT"):
+            with self.subTest(path=name), archive({"a.txt": b"ok", name: b"x"}) as z:
+                with self.assertRaisesRegex(ValueError, "member"):
+                    vd.check_archive(z)
+
+    def test_no_untracked_or_tampered_members(self):
+        for raw in ('{}', '{"a":"wrong"}', '{"a":"1","a":"2"}'):
+            with self.subTest(raw=raw), archive({"a": b"content"}, raw) as z:
+                with self.assertRaises(ValueError):
+                    vd.check_archive(z)
+
+    def test_source_receipts_must_agree(self):
+        source = b"example"
+        manifest = json.dumps({"app.py": vd.digest(source)}).encode()
+        receipt = dict(stage="complete", source_drift=[], files=1, sources_sha256=vd.digest(manifest),
+                       screens=["a.png"], checks={k: {"exit_code": 0} for k in
+                       ("web_build", "browser_smoke", "pinned_install", "pip_check", "npm_ci",
+                        "practice", "replay_390", "replay_1440", "public_wheels")})
+        files = {"project/app.py": source, "checks/sources.json": manifest, "checks/screens/a.png": b"demo",
+                 "checks/verification.json": json.dumps(dict(receipt, offline=True)).encode()}
+        key = "checks/uncached/verification.json"
+        for change in ({}, {"stage": "snapshot_only"}, {"files": 2}, {"source_drift": ["app.py"]},
+                       {"sources_sha256": "different"}, {"checks": {}}):
+            files[key] = json.dumps({**receipt, "empty_package_cache": True, **change}).encode()
+            with self.subTest(change=change), archive(files) as z:
+                members = vd.check_archive(z)
+                if change:
+                    with self.assertRaises(ValueError):
+                        vd.check_sources(z, members)
+                else:
+                    self.assertEqual(vd.check_sources(z, members), 1)
+
+    def test_transport_hash_before_opening(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "untouched.zip"
+            path.write_bytes(b"not an archive")
+            with self.assertRaisesRegex(ValueError, "archive checksum"):
+                vd.verify(path, "0" * 64)
+
+
+if __name__ == "__main__":
+    unittest.main()
