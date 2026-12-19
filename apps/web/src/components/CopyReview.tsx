@@ -5,6 +5,11 @@ const titles: Record<string, string> = {
   "jia-family": "青铃小馆 · 周末儿童餐椅",
   "yi-menu": "云芽面屋 · 素食套餐",
   "bing-order": "豆灯粥铺 · 预约取餐",
+  "sun-hours": "晴葵茶屋柳影店 · 周末堂食",
+  "wood-bluetooth": "木梢 WF-31 · 蓝牙",
+  "wood-receiver": "木梢 WF-42 · USB-A 接收器",
+  "sun-hours-conflict": "晴葵茶屋杏桥店 · 时间冲突",
+  "wood-limited": "木梢 WF-35 · 工程样机限制",
 };
 const actions = {
   edit: "原文缺少一项有据可查的事实，请核对补充内容。",
@@ -19,7 +24,14 @@ const reasons: Record<string, string> = {
   extraction_gap: "知识库没有提取到这条证据。",
   stale_evidence: "证据已过期或尚未生效。",
   entity_mismatch: "商家或产品与证据不一致。",
-  unsupported_completion_strategy: "目前仅能补入已核对的整数数量。",
+  unsupported_completion_strategy: "此材料未匹配整数数量、门店时段或鼠标连接方式的核查规则。",
+  scope_mismatch: "门店、地区、型号、版本或货号无法一致绑定。",
+  unsupported_scope_or_value: "时段、设备条件或连接方式超出了可核对范围。",
+  question_scope_mismatch: "复测问题须与同一门店或产品、条件和核查属性完整对应。",
+  check_existing_scope: "原文可能已有近义表述、冲突或额外限制，请人工核对全文。",
+  noncanonical_evidence: "来源与单句说明、适用对象或原文哈希不符。请保留完整上下文和限制条件，交由人工复核。",
+  uncertain_bound_or_negation: "原句带有否定、范围或适用条件限制。",
+  unsupported_or_mismatched_atom: "证据与核查目标的值、方向或适用条件不一致。",
   unreviewed_evidence: "请补齐证据的审核和使用许可。",
   possible_existing_claim: "原文可能已说明同一事实或存在冲突，请核对已有表述。",
   qualified_evidence_context: "来源上下文有失效提示、适用限制或数量歧义，请复核完整原文。",
@@ -80,19 +92,31 @@ export function CopyReview() {
     }
   }
 
+  function sampleButton(sample: Material) {
+    return (
+      <button key={sample.page.document_id} type="button" disabled={busy}
+        className={button + " aria-pressed:bg-pine aria-pressed:text-white"}
+        aria-pressed={sample === current?.material} onClick={() => open(sample)}>
+        {titles[sample.page.document_id] ?? sample.page.document_id}
+      </button>
+    );
+  }
+  const scoped = samples.filter((sample) => sample.page.copy_scope);
   return (
     <section aria-label="副本审核" className="max-w-5xl space-y-5">
       <div className="jade-glass-report space-y-3 p-5 text-sm">
         <h2 className="font-semibold text-pine">用虚构门店练习</h2>
         <div className="flex flex-wrap gap-2">
-          {samples.map((sample) => (
-            <button key={sample.page.document_id} type="button" disabled={busy}
-              className={button + " aria-pressed:bg-pine aria-pressed:text-white"}
-              aria-pressed={sample === current?.material} onClick={() => open(sample)}>
-              {titles[sample.page.document_id] ?? sample.page.document_id}
-            </button>
-          ))}
+          {samples.filter((sample) => !sample.page.copy_scope).map(sampleButton)}
         </div>
+        {scoped.length > 0 && <details className="border-t border-line pt-3">
+          <summary className="cursor-pointer text-pine">更多虚构练习 · 营业时段与鼠标连接方式</summary>
+          <p className="my-3 text-xs leading-6 text-muted">
+            对照同一家店的堂食时段，或同一款鼠标的版本、货号与使用条件。遇到原文冲突或额外限制，保留原文。
+            这两类练习仅支持固定句式的简短页面和独立成文的单句来源。请勿删减实际来源以匹配样例。
+          </p>
+          <div className="flex flex-wrap gap-2">{scoped.map(sampleButton)}</div>
+        </details>}
         <details className="border-t border-line pt-3">
           <summary className="cursor-pointer text-pine">导入获准副本</summary>
           <p className="my-3 text-xs leading-6 text-muted">
@@ -110,6 +134,8 @@ export function CopyReview() {
           </p>}
           {!!samples.length && <button className="mt-2 text-xs text-pine underline" type="button"
             onClick={() => exportFile("synthetic-copy.json", samples[0])}>下载练习文件</button>}
+          {current && scoped.includes(current.material) && <button className="ml-3 mt-2 text-xs text-pine underline"
+            type="button" onClick={() => exportFile("synthetic-scope.json", current.material)}>下载当前练习文件</button>}
         </details>
       </div>
       {busy && <p role="status">正在核对原文、证据与适用范围…</p>}

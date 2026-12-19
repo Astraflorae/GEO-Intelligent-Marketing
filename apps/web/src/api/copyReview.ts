@@ -1,7 +1,11 @@
 import { apiRequest } from "./http";
 
 export type Material = {
-  page: { document_id: string; text: string; source_url: string };
+  page: {
+    document_id: string; text: string; source_url: string;
+    copy_scope?: { kind: "hours" | "mouse"; brand: string; region: string; branch?: string;
+      model?: string; variant?: string; sku?: string };
+  };
   case: {
     merchant_id: string; product_id: string; as_of: string;
     atom: { condition: string; attribute: string };
@@ -31,7 +35,7 @@ export type Decision = Preview & {
 
 const root = "/api/research/review";
 export const getSamples = (signal: AbortSignal) =>
-  apiRequest<Material[]>(root + "/samples", { signal }, "无法读取练习材料。");
+  apiRequest<Material[]>(root + "/samples?extended=true", { signal }, "无法读取练习材料。");
 
 export const inspect = (material: Material) => apiRequest<Preview>(root + "/preview", {
   method: "POST", body: JSON.stringify(material),

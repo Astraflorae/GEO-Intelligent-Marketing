@@ -1,0 +1,490 @@
+[
+  {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "sun",
+      "product_id": "sun-hours-cn",
+      "copy_scope": {
+        "kind": "hours",
+        "brand": "晴葵茶屋",
+        "branch": "柳影店",
+        "region": "CN"
+      },
+      "document_id": "sun-hours",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://sun.test/sun-hours",
+      "canonical_url": "https://sun.test/sun-hours",
+      "source_root_id": "page-sun-hours",
+      "text": "晴葵茶屋（柳影店）设有靠窗座位。本店提供纸质菜单。",
+      "normalized_text_hash": "9ef081ace228a4540ce40b717dd5b5b8fd8bb245c5e5a47d2e10839cdec6183b"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "sun",
+      "product_id": "sun-hours-cn",
+      "copy_scope": {
+        "kind": "hours",
+        "brand": "晴葵茶屋",
+        "branch": "柳影店",
+        "region": "CN"
+      },
+      "document_id": "sun-hours",
+      "as_of": "2026-12-19",
+      "parent_hash": "9ef081ace228a4540ce40b717dd5b5b8fd8bb245c5e5a47d2e10839cdec6183b",
+      "raw_parent_hash": "95783908364e7e402ccc68a89eb9e8c0210a495432bc50cb043e16333800ed31",
+      "atom": {
+        "attribute": "营业时段",
+        "condition": "周末堂食",
+        "normalized_value": "09:30至20:00",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "晴葵茶屋（柳影店）设有靠窗座位。"
+      },
+      "protected_claims": [
+        "晴葵茶屋（柳影店）设有靠窗座位。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "sun",
+        "product_id": "sun-hours-cn",
+        "copy_scope": {
+          "kind": "hours",
+          "brand": "晴葵茶屋",
+          "branch": "柳影店",
+          "region": "CN"
+        },
+        "fact_id": "fact-sun-hours",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-sun-hours",
+        "source_url": "https://sun.test/sun-hours-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "营业时段",
+          "condition": "周末堂食",
+          "normalized_value": "09:30至20:00",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "晴葵茶屋（柳影店）周末堂食的营业时段为09:30至20:00。",
+        "source_hash": "fbbaee3270f6722bb2801ae91acbc1a3c2c56dfff8f92a0c1c1c6e383bd01492",
+        "raw_source_hash": "15a4871c68ad332db9897fe15792a23c220bd979a4f8d1574eaf3af6775955d1",
+        "evidence_span": {
+          "start": 0,
+          "end": 31,
+          "quote": "晴葵茶屋（柳影店）周末堂食的营业时段为09:30至20:00。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "晴葵茶屋（柳影店）周末堂食的营业时段是什么？"
+  },
+  {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-bluetooth-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-31",
+        "sku": "WF31-B26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-bluetooth",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://wood.test/wood-bluetooth",
+      "canonical_url": "https://wood.test/wood-bluetooth",
+      "source_root_id": "page-wood-bluetooth",
+      "text": "木梢工坊 WF-31 无线鼠标（中国版，2026版，货号 WF31-B26）采用磨砂外壳。本款鼠标配备防滑滚轮。",
+      "normalized_text_hash": "8ed768bf91658c90078b8c27f399abb5d9259db6cbc7e189173ccfe3684e940e"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-bluetooth-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-31",
+        "sku": "WF31-B26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-bluetooth",
+      "as_of": "2026-12-19",
+      "parent_hash": "8ed768bf91658c90078b8c27f399abb5d9259db6cbc7e189173ccfe3684e940e",
+      "raw_parent_hash": "02be5afe4ad81bcffc2f4738d31f2f62268f0cd6b7f5b07a4fcadf130c0783ac",
+      "atom": {
+        "attribute": "连接方式",
+        "condition": "已启用蓝牙的 Windows 11 笔记本",
+        "normalized_value": "蓝牙5.2",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "木梢工坊 WF-31 无线鼠标（中国版，2026版，货号 WF31-B26）采用磨砂外壳。"
+      },
+      "protected_claims": [
+        "木梢工坊 WF-31 无线鼠标（中国版，2026版，货号 WF31-B26）采用磨砂外壳。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "wood",
+        "product_id": "wood-bluetooth-cn",
+        "copy_scope": {
+          "kind": "mouse",
+          "brand": "木梢工坊",
+          "region": "CN",
+          "model": "WF-31",
+          "sku": "WF31-B26",
+          "variant": "2026版"
+        },
+        "fact_id": "fact-wood-bluetooth",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-wood-bluetooth",
+        "source_url": "https://wood.test/wood-bluetooth-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "连接方式",
+          "condition": "已启用蓝牙的 Windows 11 笔记本",
+          "normalized_value": "蓝牙5.2",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "木梢工坊 WF-31 无线鼠标（中国版，2026版，货号 WF31-B26）在已启用蓝牙的 Windows 11 笔记本上支持的连接方式包括蓝牙5.2。",
+        "source_hash": "38d7797e1726fd9ec359a882fc8b0d50a0139d3a794de3edb80d9277e310d235",
+        "raw_source_hash": "b5591b5ccbe4db29793cd647d1175b10934bd8d91528d2157f78d19d0908f6f5",
+        "evidence_span": {
+          "start": 0,
+          "end": 76,
+          "quote": "木梢工坊 WF-31 无线鼠标（中国版，2026版，货号 WF31-B26）在已启用蓝牙的 Windows 11 笔记本上支持的连接方式包括蓝牙5.2。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "木梢工坊 WF-31 无线鼠标（中国版，2026版，货号 WF31-B26）在已启用蓝牙的 Windows 11 笔记本上支持的连接方式有哪些？"
+  },
+  {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-receiver-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-42",
+        "sku": "WF42-A26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-receiver",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://wood.test/wood-receiver",
+      "canonical_url": "https://wood.test/wood-receiver",
+      "source_root_id": "page-wood-receiver",
+      "text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。本款鼠标配备防滑滚轮。",
+      "normalized_text_hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-receiver-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-42",
+        "sku": "WF42-A26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-receiver",
+      "as_of": "2026-12-19",
+      "parent_hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6",
+      "raw_parent_hash": "9515efd4393aa32425e13f7021cf7fa19ddd50f2306f3a2eddaac35017814d7b",
+      "atom": {
+        "attribute": "连接方式",
+        "condition": "带 USB-A 接口的 Windows 11 台式机",
+        "normalized_value": "配套 USB-A 2.4GHz 接收器",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。"
+      },
+      "protected_claims": [
+        "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "wood",
+        "product_id": "wood-receiver-cn",
+        "copy_scope": {
+          "kind": "mouse",
+          "brand": "木梢工坊",
+          "region": "CN",
+          "model": "WF-42",
+          "sku": "WF42-A26",
+          "variant": "2026版"
+        },
+        "fact_id": "fact-wood-receiver",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-wood-receiver",
+        "source_url": "https://wood.test/wood-receiver-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "连接方式",
+          "condition": "带 USB-A 接口的 Windows 11 台式机",
+          "normalized_value": "配套 USB-A 2.4GHz 接收器",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。",
+        "source_hash": "a600fffdca00ba2b0e5838f4d5d2dd4305b805972360c710d6c93f90c515cffe",
+        "raw_source_hash": "ec116afdd1efb1e061003870607017b7cef9028dbed829ab81336e671c7c5336",
+        "evidence_span": {
+          "start": 0,
+          "end": 95,
+          "quote": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式有哪些？"
+  },
+  {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "sun",
+      "product_id": "sun-hours-conflict-cn",
+      "copy_scope": {
+        "kind": "hours",
+        "brand": "晴葵茶屋",
+        "branch": "杏桥店",
+        "region": "CN"
+      },
+      "document_id": "sun-hours-conflict",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://sun.test/sun-hours-conflict",
+      "canonical_url": "https://sun.test/sun-hours-conflict",
+      "source_root_id": "page-sun-hours-conflict",
+      "text": "晴葵茶屋（杏桥店）设有靠窗座位。本店提供纸质菜单。周六周日早九点半开始接待，到晚上七点停止堂食。",
+      "normalized_text_hash": "0de69dacda1d03fe5e40e9b580c6e6ede7cd5dd66281cac206135c7b2253d5e4"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "sun",
+      "product_id": "sun-hours-conflict-cn",
+      "copy_scope": {
+        "kind": "hours",
+        "brand": "晴葵茶屋",
+        "branch": "杏桥店",
+        "region": "CN"
+      },
+      "document_id": "sun-hours-conflict",
+      "as_of": "2026-12-19",
+      "parent_hash": "0de69dacda1d03fe5e40e9b580c6e6ede7cd5dd66281cac206135c7b2253d5e4",
+      "raw_parent_hash": "36a57df07081681c5d58262d50443b401bad245176e4ad93f0e19c81c7a86a13",
+      "atom": {
+        "attribute": "营业时段",
+        "condition": "周末堂食",
+        "normalized_value": "09:30至20:00",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "晴葵茶屋（杏桥店）设有靠窗座位。"
+      },
+      "protected_claims": [
+        "晴葵茶屋（杏桥店）设有靠窗座位。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "sun",
+        "product_id": "sun-hours-conflict-cn",
+        "copy_scope": {
+          "kind": "hours",
+          "brand": "晴葵茶屋",
+          "branch": "杏桥店",
+          "region": "CN"
+        },
+        "fact_id": "fact-sun-hours-conflict",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-sun-hours-conflict",
+        "source_url": "https://sun.test/sun-hours-conflict-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "营业时段",
+          "condition": "周末堂食",
+          "normalized_value": "09:30至20:00",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "晴葵茶屋（杏桥店）周末堂食的营业时段为09:30至20:00。",
+        "source_hash": "2a0e2e13d70b7e055edf22f8dd640a15a85126ff3c560dbf9424e1b2a1e81a41",
+        "raw_source_hash": "8d1c0bf3e21696487e596919a06013eaf1c916a75d10c2b1422f84c7c257de55",
+        "evidence_span": {
+          "start": 0,
+          "end": 31,
+          "quote": "晴葵茶屋（杏桥店）周末堂食的营业时段为09:30至20:00。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "晴葵茶屋（杏桥店）周末堂食的营业时段是什么？"
+  },
+  {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-limited-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-35",
+        "sku": "WF35-B26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-limited",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://wood.test/wood-limited",
+      "canonical_url": "https://wood.test/wood-limited",
+      "source_root_id": "page-wood-limited",
+      "text": "木梢工坊 WF-35 无线鼠标（中国版，2026版，货号 WF35-B26）采用磨砂外壳。本款鼠标配备防滑滚轮。",
+      "normalized_text_hash": "d1e3303650189f0276b34482a193a85d5177198c2308490c3b1f0b2314ced9ee"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-limited-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-35",
+        "sku": "WF35-B26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-limited",
+      "as_of": "2026-12-19",
+      "parent_hash": "d1e3303650189f0276b34482a193a85d5177198c2308490c3b1f0b2314ced9ee",
+      "raw_parent_hash": "4305c1f98cd20e755b1d1f4860611893efaac4ce4b422935a191655144b4fba6",
+      "atom": {
+        "attribute": "连接方式",
+        "condition": "已启用蓝牙的 Windows 11 笔记本",
+        "normalized_value": "蓝牙5.1",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "木梢工坊 WF-35 无线鼠标（中国版，2026版，货号 WF35-B26）采用磨砂外壳。"
+      },
+      "protected_claims": [
+        "木梢工坊 WF-35 无线鼠标（中国版，2026版，货号 WF35-B26）采用磨砂外壳。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "wood",
+        "product_id": "wood-limited-cn",
+        "copy_scope": {
+          "kind": "mouse",
+          "brand": "木梢工坊",
+          "region": "CN",
+          "model": "WF-35",
+          "sku": "WF35-B26",
+          "variant": "2026版"
+        },
+        "fact_id": "fact-wood-limited",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-wood-limited",
+        "source_url": "https://wood.test/wood-limited-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "连接方式",
+          "condition": "已启用蓝牙的 Windows 11 笔记本",
+          "normalized_value": "蓝牙5.1",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "木梢工坊 WF-35 无线鼠标（中国版，2026版，货号 WF35-B26）在已启用蓝牙的 Windows 11 笔记本上支持的连接方式包括蓝牙5.1。该说明只适用于工程样机，零售版不支持此连接方式。",
+        "source_hash": "257f307cab57ba98f404768362816b97067df6a4695ed442ecf4fc1ff66c6f27",
+        "raw_source_hash": "d4fd61ae1002049edba759249fd6f4a2b6e19c5a667f33af8aeff7b7f984d074",
+        "evidence_span": {
+          "start": 0,
+          "end": 76,
+          "quote": "木梢工坊 WF-35 无线鼠标（中国版，2026版，货号 WF35-B26）在已启用蓝牙的 Windows 11 笔记本上支持的连接方式包括蓝牙5.1。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "木梢工坊 WF-35 无线鼠标（中国版，2026版，货号 WF35-B26）在已启用蓝牙的 Windows 11 笔记本上支持的连接方式有哪些？"
+  }
+]

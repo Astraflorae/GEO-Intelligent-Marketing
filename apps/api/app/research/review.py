@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import scoped_copy
 from .bm25 import tokenize
 from .dataset import canonical_url, text_hash
 from .manifest import canonical_hash
@@ -41,7 +42,7 @@ class Decision(BaseModel):
 
 
 @router.get("/samples")
-def samples() -> list[Material]:
+def samples(extended: bool = False) -> list[Material]:
     def rows(name):
         return [json.loads(line) for line in (FIXTURES / "bm25" / name).read_text(encoding="utf-8").splitlines()]
 
@@ -50,11 +51,15 @@ def samples() -> list[Material]:
     # Only the facts recorded in each case are in scope. None are holdout prompts.
     questions = {"jia-family": "周末营业时间和儿童餐椅的安排是什么？", "yi-menu": "哪些店每周三供应素食套餐？",
                  "bing-order": "清晨取餐时间是几点？"}
-    return [Material(page=pages[c["document_id"]], case=c, question=questions[c["document_id"]])
-            for c in cases]
+    original = [Material(page=pages[c["document_id"]], case=c, question=questions[c["document_id"]])
+                for c in cases]
+    if extended:
+        extra = json.loads((FIXTURES / "scoped_copies.json").read_text(encoding="utf-8"))
+        original.extend(Material.model_validate(m) for m in extra)
+    return original
 
 
-def _inspect(item):
+def _inspect(item, *, undo=False):
     page, case = item.page, item.case
     synthetic = page.get("origin") == "synthetic"
     if not item.question.strip() or len(item.model_dump_json().encode("utf-8")) > 512_000:
@@ -74,12 +79,19 @@ def _inspect(item):
                     or not all(isinstance(x, str) for x in (source["evidence_span"]["quote"], source["source_text"],
                                                            source["valid_from"], source["valid_until"]))):
                 raise ValueError("invalid quote")
+        review_day = date.today()
         if not synthetic:
+            if undo:
+                review_day = date.fromisoformat(case["as_of"])
             host = urlsplit(page["source_url"]).hostname or ""
             if (not host or host.endswith(".test") or not page.get("origin") or not case.get("origin")
-                    or not page.get("source_root_id") or case.get("as_of") != date.today().isoformat()):
+                    or not page.get("source_root_id") or review_day > date.today()
+                    or case.get("as_of") != review_day.isoformat()):
                 raise HTTPException(422, "仅接受来源明确、已在当天复核的获准副本。演示资料必须标注 synthetic。")
-        decision = propose(page, case, synthetic=synthetic)
+        if scoped_copy.is_scoped(page, case):
+            decision = scoped_copy._snapshot(page, case, item.question, synthetic, review_day)
+        else:
+            decision = propose(page, case, synthetic=synthetic)
         topic = atom["attribute"].removesuffix("数量") or atom["attribute"]
         if (decision["action"] in {"edit", "noop"} and
                 (topic not in item.question or atom["condition"] not in item.question)):
@@ -112,7 +124,12 @@ def _receipt(request: Decision, text: str) -> str:
 @router.post("/decide")
 def decide(request: Decision) -> dict:
     item = request.material
-    checked = _inspect(item)
+    undo = request.action == "undo"
+    # Authenticate the exact previously accepted text before considering a historical date.
+    if undo and (not request.candidate_text or request.candidate_hash != text_hash(request.candidate_text)
+                 or not hmac.compare_digest(request.acceptance_receipt or "", _receipt(request, request.candidate_text))):
+        raise HTTPException(409, "无法核对本次通过记录或副本版本。服务重启后请重新审核原始材料。")
+    checked = _inspect(item, undo=undo)
     proposal = checked["proposal"]
     synthetic = proposal["synthetic"]
     if checked["preview_id"] != request.preview_id:
@@ -124,26 +141,32 @@ def decide(request: Decision) -> dict:
         "approved" if accept else "rejected")
     review = {"reviewer_id": request.reviewer.strip(), "proposal_id": proposal["proposal_id"],
               "status": status, "origin": "synthetic" if synthetic else "user_attested"}
-    variant, _ = apply_review(item.page, item.case, proposal, review, synthetic=synthetic)
+    if undo:
+        # Do not issue a new acceptance or apply stale evidence on the day of restoration.
+        if request.candidate_hash != proposal["patch"]["result_hash"]:
+            raise HTTPException(409, "候选副本与通过版本不一致。")
+        text = request.candidate_text
+    elif scoped_copy.is_scoped(item.page, item.case):
+        text = scoped_copy.reviewed_text(item.page, item.case, item.question, proposal, review, synthetic=synthetic)
+    else:
+        variant, _ = apply_review(item.page, item.case, proposal, review, synthetic=synthetic)
+        text = variant["text"]
     quote = proposal["patch"]["evidence_span"]["quote"]
     def check(text):
         return _measure(text, item.question, quote)
 
-    before, after = check(item.page["text"]), check(variant["text"])
+    before, after = check(item.page["text"]), check(text)
     restored = None
     receipt = None
-    if request.action == "undo":
-        if (request.candidate_hash != after["hash"] or request.candidate_text != after["text"]
-                or not hmac.compare_digest(request.acceptance_receipt or "", _receipt(request, variant["text"]))):
-            raise HTTPException(409, "无法核对本次通过记录或副本版本。服务重启后请重新审核原始材料。")
-        restored = check(rollback(request.candidate_text, proposal["patch"]["inverse_patch"]))
+    if undo:
+        restored = check(rollback(text, proposal["patch"]["inverse_patch"]))
         if restored != before:
             raise HTTPException(409, "无法恢复原文。")
         review["status"] = "synthetic_undone" if synthetic else "undone"
     elif any(x is not None for x in (request.candidate_hash, request.candidate_text, request.acceptance_receipt)):
         raise HTTPException(422, "仅撤销时需要候选副本与通过记录。")
     elif accept:
-        receipt = _receipt(request, variant["text"])
+        receipt = _receipt(request, text)
     return {**checked, "review": review, "operation": request.action,
             "acceptance_receipt": receipt, "current_hash": (restored or after)["hash"],
             "recorded_at": datetime.now(timezone.utc).isoformat(), "question": item.question,
