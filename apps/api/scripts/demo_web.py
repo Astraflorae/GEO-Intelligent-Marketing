@@ -8,6 +8,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from smoke_web import CHART_FIXTURE_ID, local_site, seed_demo
+from paired_practice import PRACTICE_ID
 
 
 def main():
@@ -25,6 +26,9 @@ def main():
             if len(api.get("/api/research/cases").raise_for_status().json()["cases"]) < 5:
                 raise RuntimeError("Case library not ready")
             if args.practice:
+                batches = api.get("/api/monitoring/paired", params={"merchant_id": PRACTICE_ID}).raise_for_status().json()
+                if len(batches) != 4 or any(b["reason"] for b in batches):
+                    raise RuntimeError("Missing paired exercise batches")
                 workspace = api.get("/api/monitoring/claims", params={"merchant_id": CHART_FIXTURE_ID}).raise_for_status().json()
                 if workspace["summary"]["coverage"] != {"n": 0, "d": 6, "rate": 0} or len(workspace["references"]) != 1:
                     raise RuntimeError("Unexpected practice data")
@@ -34,6 +38,7 @@ def main():
               "演示茶社及作息均为虚构。未加载业务配置或模型密钥。按 Ctrl+C 退出。", flush=True)
         if args.practice:
             print(f"虚构核查练习  {url}/evaluation?merchant_id={CHART_FIXTURE_ID}&review=claims\n"
+                  f"两期对照练习  {url}/evaluation?merchant_id={PRACTICE_ID}&review=paired\n"
                   "指标合成测试的所有问答、引用和图表均为界面练习，未发起真实平台请求。", flush=True)
         if not args.check:
             try:

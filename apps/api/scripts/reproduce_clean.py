@@ -61,15 +61,15 @@ SOURCES = {
         "__init__.py adapters.py admission.py ark.py bank.py catalog.py claims.py comparability.py confirmation.py "
         "cost.py dashscope.py errors.py evals.py execution_scope.py extract.py fake_adapter.py "
         "history_inspect.py history_links.py history_routes.py limits.py metrics.py questions.py routes.py "
-        "scheduler.py service.py"
+        "paired.py paired_mentions.py paired_stats.py scheduler.py service.py"
     ),
     "apps/api/app/qa": "__init__.py adapter.py grounding.py routes.py service.py",
-    "apps/api/app/research": "bm25.py cases.py dataset.py manifest.py patches.py review.py",
+    "apps/api/app/research": "bm25.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
     "apps/api/app/retrieval": (
         "__init__.py adapt.py diagnostics.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
     ),
-    "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py demo_web.py",
+    "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py paired_practice.py demo_web.py",
     "apps/web": (
         "index.html package-lock.json package.json tsconfig.app.json tsconfig.json tsconfig.node.json "
         "vite.config.ts"
@@ -80,7 +80,7 @@ SOURCES = {
     ),
     "apps/web/src/api": (
         "caseReplay.ts claims.ts copyReview.ts degeo.ts diagnosis.ts http.ts knowledge.ts merchants.ts monitorConfirm.ts "
-        "monitoring.ts qa.ts retrieval.ts"
+        "monitoring.ts paired.ts qa.ts retrieval.ts"
     ),
     "apps/web/src/assets": "hero.png react.svg vite.svg",
     "apps/web/src/components": (
@@ -88,7 +88,7 @@ SOURCES = {
         "ClaimReview.tsx Drawer.tsx EmptyState.tsx EvalKindsPanel.tsx GeoProgress.tsx HighlightAnswer.tsx "
         "HistoryLinkPanel.tsx JadeChart.tsx MerchantSelect.tsx MetricExplain.tsx MonitorBatchControls.tsx "
         "MonitorChartsPanel.tsx MonitorConfirmPanel.tsx MonitorExecution.tsx MonitorHistoryReviewPanel.tsx "
-        "MonitorRunPanel.tsx Onboarding.tsx ScoreRing.tsx TrendChart.tsx WaveField.tsx"
+        "MonitorRunPanel.tsx Onboarding.tsx PairedReview.tsx ScoreRing.tsx TrendChart.tsx WaveField.tsx"
     ),
     "apps/web/src/data": "home.ts",
     "apps/web/src/degeo": (
@@ -114,6 +114,7 @@ SOURCES = {
     "research/datasets/open_examples_v1": "README.md cases.json",
     "research/fixtures/bm25": "documents.jsonl queries_dev.jsonl",
     "research/fixtures/patches": "cases.json",
+    "research/fixtures": "scoped_copies.json",
 }
 
 # Exact cached distributions observed on the Windows development machine.

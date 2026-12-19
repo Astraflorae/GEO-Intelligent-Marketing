@@ -155,7 +155,7 @@ def recompute_run_from_saved(
         merchant_site=merchant_site,
     )
     evidence = evidence_dict(extracted)
-    for key in ("adapter", "timing", "family", "search_sources", "cited_urls"):
+    for key in ("adapter", "timing", "family", "eval_kind", "question_snapshot", "search_sources", "cited_urls"):
         if key in previous:
             evidence[key] = previous[key]
     evidence["scoring_version"] = SCORING_VERSION
@@ -577,6 +577,18 @@ def create_runs(
             platforms=platforms,
             web_search=any(bool(platform_by_id(item) and platform_by_id(item).web_search) for item in platforms),
         )
+        # Preserve named-question warnings even if an alias is later removed.
+        # Only IDs and a vocabulary digest are needed, not another copy of the names.
+        from app.monitor.paired_mentions import contains_name
+        from app.monitor.paired_stats import digest
+        aliases, peers = catalog_for_merchant(db, db.get(Merchant, merchant_id))
+        named = {}
+        for row in questions:
+            if contains_name(row.text, aliases):
+                named[row.id] = "brand_fact"
+            elif contains_name(row.text, peers):
+                named[row.id] = "compare"
+        batch.question_snapshot.update(named_prompts=named, vocabulary_hash=digest([sorted(aliases), sorted(peers)]))
     rep_n = max(1, repeats)
     for question in questions:
         family = "brand_direct" if question.include_brand_name else "organic"

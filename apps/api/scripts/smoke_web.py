@@ -69,6 +69,10 @@ def serve(port: int, chart_fixture: bool = False) -> None:
 
     if chart_fixture:
         seed_chart_fixture()
+        from paired_practice import seed
+        from app.db import SessionLocal
+        with SessionLocal() as db:
+            seed(db)
 
     def spa():
         return FileResponse(DIST / "index.html")
@@ -214,6 +218,24 @@ def check_review(page, output, width):
     page.get_by_label("复核人代号").fill("demo-test")
     button("驳回并保留原文").click()
     expect(report).to_contain_text("已驳回，保留原文")
+    page.get_by_text("更多虚构练习 · 营业时段与鼠标连接方式", exact=True).click()
+    for case in ("晴葵茶屋柳影店 · 周末堂食", "木梢 WF-31 · 蓝牙", "木梢 WF-42 · USB-A 接收器"):
+        button(case).click()
+        expect(button("通过并复测副本")).to_be_disabled()
+        page.get_by_label("复核人代号").fill("demo-test")
+        button("通过并复测副本").click()
+        expect(report).to_contain_text("已在副本补充原句")
+        expect(report).to_contain_text("证据原句已出现")
+        if "WF-42" in case:
+            page.screenshot(path=output / f"receiver-{width}.png", animations="disabled")
+        button("撤销并核对原文").click()
+        expect(report).to_contain_text("已撤销，原文校验通过")
+        assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    for case in ("晴葵茶屋杏桥店 · 时间冲突", "木梢 WF-35 · 工程样机限制"):
+        button(case).click()
+        expect(button(case)).to_have_attribute("aria-pressed", "true")
+        expect(button("通过并复测副本")).to_have_count(0)
+        expect(page.get_by_text("暂缓修改。", exact=False)).to_be_visible()
 
 
 def check_monitor(page, url):
@@ -269,6 +291,68 @@ def check_claims(page, output, width):
     expect(stats).to_contain_text("0 / 6")
     expect(stats).to_contain_text("暂无判断")
     expect(page.get_by_role("region", name="核查历史")).to_contain_text("已撤回")
+
+
+def check_paired(page, url, output, width):
+    import json
+    from playwright.sync_api import expect
+    from paired_practice import PRACTICE_ID, MODELS, PROMPTS
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    page.goto(f"{url}/evaluation?merchant_id={PRACTICE_ID}&review=paired")
+    expect(button("两期对照")).to_have_attribute("aria-pressed", "true")
+    expect(button("核对并计算")).to_be_disabled()
+    picker = page.locator('select[aria-label^="批次分期"]')
+    expect(picker).to_have_count(4)
+    picker.first.select_option("before")
+    picker.last.select_option("after")
+    button("核对并计算").click()
+    expect(page.get_by_role("alert")).to_contain_text("时段重叠")
+    button("练习 · 前两批与后两批").click()
+    button("核对并计算").click()
+    results = page.get_by_role("region", name="两期结果")
+    expect(results).to_contain_text("虚构对照练习")
+    button(MODELS[0]).click()
+    expect(results).to_contain_text("后期有效 11 / 12 条")
+    expect(results).to_contain_text("未确认执行搜索 1")
+    change = page.get_by_role("region", name="变化范围")
+    expect(change).to_contain_text("能配对 3 / 3 题")
+    expect(change).to_contain_text("+8.3 至 +16.7")
+    expect(results).to_contain_text("+13.9 个百分点")
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    results.evaluate("el => el.scrollIntoView({block: 'start',behavior:'instant'})")
+    page.screenshot(path=output / f"paired-{width}.png", animations="disabled")
+    button(MODELS[1]).click()
+    expect(results).to_contain_text("超时 1")
+    button("品牌事实").click()
+    expect(page.get_by_role("button", name="正向推荐率", exact=False)).to_have_count(0)
+    button("自然提问").click()
+    page.get_by_text("设置参照题 · 仅作探索", exact=True).click()
+    page.get_by_role("checkbox", name=PROMPTS[2]).check()
+    button("重新分组计算").click()
+    expect(button("自然参照题")).to_be_visible()
+    button(MODELS[0]).click()
+    expect(results).to_contain_text("+58.3 个百分点")
+    with page.expect_download() as result:
+        button("导出复算记录").click()
+    dest = output / f"paired-{width}.json"
+    result.value.save_as(dest)
+    raw = dest.read_text(encoding="utf-8")
+    packet = json.loads(raw)
+    assert "松涧" not in raw and PRACTICE_ID not in raw and len(packet["data"]["units"]) == 64
+    subprocess.run([sys.executable, "-I", "-B", "-S", "-X", "utf8", API / "app/monitor/paired_stats.py", dest],
+                   check=True, stdout=subprocess.DEVNULL)
+    button("查看逐题证据").click()
+    page.locator("summary").filter(has_text=PROMPTS[0]).click()
+    link = page.get_by_role("link", name="核对原回答", exact=True).first
+    expect(link).to_be_visible()
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    href = link.get_attribute("href")
+    assert href.startswith("/evaluation?merchant_id=" + PRACTICE_ID)
+    page.goto(url + href)
+    expect(page.get_by_role("heading", name=PROMPTS[0], exact=True)).to_be_visible()
 
 
 def seed_demo(api) -> str:
@@ -336,6 +420,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
                 check_monitor(page, url)
                 check_claims(page, output, width)
                 check_onboarding(page, url, width)
+                check_paired(page, url, output, width)
                 page.close()
             browser.close()
         assert not errors, errors
@@ -344,7 +429,8 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
     print("PASS: synthetic merchant, evidence, review, graph, adaptive search, history, "
           "desktop, mobile drawer, keyboard, page navigation, responsive widths, 5 public summary replays, "
           "copy review, rollback, export, internal fault, no-op, import, rejection, synthetic metrics, charts, "
-          "claim accuracy vs citation support, reload, withdrawal, merchant creation and manual entry via UI")
+          "claim accuracy vs citation support, reload, withdrawal, merchant creation and manual entry via UI, "
+          "hours, bluetooth, receiver, paired platform comparison, reference questions and offline replay")
 
 
 @contextmanager

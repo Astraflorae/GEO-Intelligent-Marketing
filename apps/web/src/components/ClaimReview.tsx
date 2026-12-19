@@ -70,7 +70,7 @@ export function ClaimReview({ merchant }: { merchant: string }) {
   const row = queue.find((item) => item.id === current?.id);
   return (
     <div className="min-w-0 space-y-5 text-sm leading-6 [overflow-wrap:anywhere]">
-      {row?.platform === "fixture" && <p className="rounded-2xl border border-line bg-jade p-3 font-medium text-pine">
+      {row?.platform.startsWith("fixture") && <p className="rounded-2xl border border-line bg-jade p-3 font-medium text-pine">
         虚构练习 · 所有回答、引用和指标均为界面测试数据，未访问真实平台。
       </p>}
       <Summary stats={data.summary} />
