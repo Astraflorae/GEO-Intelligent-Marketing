@@ -1,0 +1,4095 @@
+{
+  "study": "merchant-claim-dev-1",
+  "origin": "synthetic",
+  "split": "development",
+  "plan": "d15a3d5a41c333c39332bdcdb7abf6944a769e416e9e4baaff26329c34342913",
+  "terminal": "b2006457525b707338c93e354d0495f9aa010bee04d577f2369c0429e9155784",
+  "attempts": 144,
+  "unique_prompts": 52,
+  "repeated_prompts": 43,
+  "differing_outputs": 0,
+  "methods": {
+    "direct": {
+      "overall": {
+        "n": 24,
+        "correct": 8,
+        "accuracy": 0.333333,
+        "wrong_assertion": 16,
+        "asserted": 24,
+        "error_all": 0.666667,
+        "error_asserted": 0.666667,
+        "opposite": 8,
+        "over_unknown": 6,
+        "over_conflict": 2,
+        "miss_conflict": 2,
+        "failed": {},
+        "decisions": {
+          "支持": 24
+        },
+        "channels": {
+          "direct": 24
+        },
+        "cited": 0,
+        "necessary": 22,
+        "quote_recall": 0.0,
+        "strict": 0,
+        "strict_unknown": 0,
+        "passed": 0,
+        "review": 24,
+        "gate_correct": 0,
+        "lost_correct": 8,
+        "blocked_errors": 16,
+        "gate_errors": 0,
+        "eligible": 18,
+        "top1": 0,
+        "macro_recall": 0.0,
+        "covers": 0,
+        "correct_on_covered": 0,
+        "tokens_missing": 0,
+        "prompt_tokens": 4915,
+        "completion_tokens": 384,
+        "search": null,
+        "generation": {
+          "n": 24,
+          "mean_ms": 789.2055,
+          "p95_ms": 937.9388
+        }
+      },
+      "scope": {
+        "a": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 2,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "direct": 4
+          },
+          "cited": 0,
+          "necessary": 3,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 3,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 806,
+          "completion_tokens": 64,
+          "search": null,
+          "generation": {
+            "n": 4,
+            "mean_ms": 742.5732,
+            "p95_ms": 768.7525
+          }
+        },
+        "b": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "direct": 4
+          },
+          "cited": 0,
+          "necessary": 4,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 3,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 818,
+          "completion_tokens": 64,
+          "search": null,
+          "generation": {
+            "n": 4,
+            "mean_ms": 752.9777,
+            "p95_ms": 787.4859
+          }
+        },
+        "c": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "direct": 4
+          },
+          "cited": 0,
+          "necessary": 3,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 2,
+          "blocked_errors": 2,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 801,
+          "completion_tokens": 64,
+          "search": null,
+          "generation": {
+            "n": 4,
+            "mean_ms": 739.4035,
+            "p95_ms": 780.6834
+          }
+        },
+        "x": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 2,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "direct": 4
+          },
+          "cited": 0,
+          "necessary": 5,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 2,
+          "blocked_errors": 2,
+          "gate_errors": 0,
+          "eligible": 4,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 830,
+          "completion_tokens": 64,
+          "search": null,
+          "generation": {
+            "n": 4,
+            "mean_ms": 772.8799,
+            "p95_ms": 792.4167
+          }
+        },
+        "y": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 2,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "direct": 4
+          },
+          "cited": 0,
+          "necessary": 2,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 3,
+          "gate_errors": 0,
+          "eligible": 2,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 823,
+          "completion_tokens": 64,
+          "search": null,
+          "generation": {
+            "n": 4,
+            "mean_ms": 799.4713,
+            "p95_ms": 854.8834
+          }
+        },
+        "z": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "direct": 4
+          },
+          "cited": 0,
+          "necessary": 5,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 3,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 837,
+          "completion_tokens": 64,
+          "search": null,
+          "generation": {
+            "n": 4,
+            "mean_ms": 927.9273,
+            "p95_ms": 984.7611
+          }
+        }
+      },
+      "sector": {
+        "dining": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "direct": 12
+          },
+          "cited": 0,
+          "necessary": 10,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 12,
+          "gate_correct": 0,
+          "lost_correct": 4,
+          "blocked_errors": 8,
+          "gate_errors": 0,
+          "eligible": 9,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 2425,
+          "completion_tokens": 192,
+          "search": null,
+          "generation": {
+            "n": 12,
+            "mean_ms": 744.9848,
+            "p95_ms": 787.4859
+          }
+        },
+        "mouse": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "direct": 12
+          },
+          "cited": 0,
+          "necessary": 12,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 12,
+          "gate_correct": 0,
+          "lost_correct": 4,
+          "blocked_errors": 8,
+          "gate_errors": 0,
+          "eligible": 9,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 2490,
+          "completion_tokens": 192,
+          "search": null,
+          "generation": {
+            "n": 12,
+            "mean_ms": 833.4261,
+            "p95_ms": 984.7611
+          }
+        }
+      },
+      "gold": {
+        "冲突": {
+          "n": 2,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 2,
+          "asserted": 2,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 2,
+          "miss_conflict": 2,
+          "failed": {},
+          "decisions": {
+            "支持": 2
+          },
+          "channels": {
+            "direct": 2
+          },
+          "cited": 0,
+          "necessary": 4,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 2,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 2,
+          "gate_errors": 0,
+          "eligible": 2,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 421,
+          "completion_tokens": 32,
+          "search": null,
+          "generation": {
+            "n": 2,
+            "mean_ms": 811.4742,
+            "p95_ms": 891.6328
+          }
+        },
+        "反驳": {
+          "n": 8,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 8,
+          "asserted": 8,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 8,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "direct": 8
+          },
+          "cited": 0,
+          "necessary": 8,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 8,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 8,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1633,
+          "completion_tokens": 128,
+          "search": null,
+          "generation": {
+            "n": 8,
+            "mean_ms": 788.764,
+            "p95_ms": 897.3764
+          }
+        },
+        "支持": {
+          "n": 8,
+          "correct": 8,
+          "accuracy": 1.0,
+          "wrong_assertion": 0,
+          "asserted": 8,
+          "error_all": 0.0,
+          "error_asserted": 0.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "direct": 8
+          },
+          "cited": 0,
+          "necessary": 10,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 8,
+          "gate_correct": 0,
+          "lost_correct": 8,
+          "blocked_errors": 0,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1642,
+          "completion_tokens": 128,
+          "search": null,
+          "generation": {
+            "n": 8,
+            "mean_ms": 796.27,
+            "p95_ms": 984.7611
+          }
+        },
+        "未知": {
+          "n": 6,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 6,
+          "asserted": 6,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 6,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 6
+          },
+          "channels": {
+            "direct": 6
+          },
+          "cited": 0,
+          "necessary": 0,
+          "quote_recall": null,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 6,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 6,
+          "gate_errors": 0,
+          "eligible": 0,
+          "top1": 0,
+          "macro_recall": null,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1219,
+          "completion_tokens": 96,
+          "search": null,
+          "generation": {
+            "n": 6,
+            "mean_ms": 772.9517,
+            "p95_ms": 937.9388
+          }
+        }
+      }
+    },
+    "vector": {
+      "overall": {
+        "n": 24,
+        "correct": 8,
+        "accuracy": 0.333333,
+        "wrong_assertion": 16,
+        "asserted": 24,
+        "error_all": 0.666667,
+        "error_asserted": 0.666667,
+        "opposite": 8,
+        "over_unknown": 6,
+        "over_conflict": 2,
+        "miss_conflict": 2,
+        "failed": {},
+        "decisions": {
+          "支持": 24
+        },
+        "channels": {
+          "vector": 24
+        },
+        "cited": 14,
+        "necessary": 22,
+        "quote_recall": 0.636364,
+        "strict": 4,
+        "strict_unknown": 0,
+        "passed": 21,
+        "review": 3,
+        "gate_correct": 8,
+        "lost_correct": 0,
+        "blocked_errors": 3,
+        "gate_errors": 13,
+        "eligible": 18,
+        "top1": 14,
+        "macro_recall": 0.972222,
+        "covers": 17,
+        "correct_on_covered": 7,
+        "tokens_missing": 0,
+        "prompt_tokens": 6087,
+        "completion_tokens": 1372,
+        "search": {
+          "n": 24,
+          "mean_ms": 9.7525,
+          "p95_ms": 22.6799
+        },
+        "generation": {
+          "n": 24,
+          "mean_ms": 1667.2956,
+          "p95_ms": 2165.6947
+        }
+      },
+      "scope": {
+        "a": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 2,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "vector": 4
+          },
+          "cited": 1,
+          "necessary": 3,
+          "quote_recall": 0.333333,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 948,
+          "completion_tokens": 182,
+          "search": {
+            "n": 4,
+            "mean_ms": 6.8298,
+            "p95_ms": 8.7123
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1353.8401,
+            "p95_ms": 1623.9562
+          }
+        },
+        "b": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "vector": 4
+          },
+          "cited": 4,
+          "necessary": 4,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 953,
+          "completion_tokens": 266,
+          "search": {
+            "n": 4,
+            "mean_ms": 8.0188,
+            "p95_ms": 10.9241
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1699.8033,
+            "p95_ms": 1989.4113
+          }
+        },
+        "c": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "vector": 4
+          },
+          "cited": 2,
+          "necessary": 3,
+          "quote_recall": 0.666667,
+          "strict": 2,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 1,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 2,
+          "tokens_missing": 0,
+          "prompt_tokens": 864,
+          "completion_tokens": 167,
+          "search": {
+            "n": 4,
+            "mean_ms": 7.3591,
+            "p95_ms": 8.1947
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1264.3135,
+            "p95_ms": 1454.7311
+          }
+        },
+        "x": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 2,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "vector": 4
+          },
+          "cited": 3,
+          "necessary": 5,
+          "quote_recall": 0.6,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 4,
+          "top1": 1,
+          "macro_recall": 0.875,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1152,
+          "completion_tokens": 296,
+          "search": {
+            "n": 4,
+            "mean_ms": 9.7401,
+            "p95_ms": 12.0699
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1960.5015,
+            "p95_ms": 2165.6947
+          }
+        },
+        "y": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 2,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "vector": 4
+          },
+          "cited": 2,
+          "necessary": 2,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1054,
+          "completion_tokens": 234,
+          "search": {
+            "n": 4,
+            "mean_ms": 16.0984,
+            "p95_ms": 24.7993
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1740.8818,
+            "p95_ms": 1836.8139
+          }
+        },
+        "z": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "vector": 4
+          },
+          "cited": 2,
+          "necessary": 5,
+          "quote_recall": 0.4,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1116,
+          "completion_tokens": 227,
+          "search": {
+            "n": 4,
+            "mean_ms": 10.4688,
+            "p95_ms": 15.3349
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1984.4333,
+            "p95_ms": 2202.6214
+          }
+        }
+      },
+      "sector": {
+        "dining": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "vector": 12
+          },
+          "cited": 7,
+          "necessary": 10,
+          "quote_recall": 0.7,
+          "strict": 3,
+          "strict_unknown": 0,
+          "passed": 10,
+          "review": 2,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 2,
+          "gate_errors": 6,
+          "eligible": 9,
+          "top1": 8,
+          "macro_recall": 1.0,
+          "covers": 9,
+          "correct_on_covered": 4,
+          "tokens_missing": 0,
+          "prompt_tokens": 2765,
+          "completion_tokens": 615,
+          "search": {
+            "n": 12,
+            "mean_ms": 7.4026,
+            "p95_ms": 10.9241
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1439.3189,
+            "p95_ms": 1989.4113
+          }
+        },
+        "mouse": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "vector": 12
+          },
+          "cited": 7,
+          "necessary": 12,
+          "quote_recall": 0.583333,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 11,
+          "review": 1,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 7,
+          "eligible": 9,
+          "top1": 6,
+          "macro_recall": 0.944444,
+          "covers": 8,
+          "correct_on_covered": 3,
+          "tokens_missing": 0,
+          "prompt_tokens": 3322,
+          "completion_tokens": 757,
+          "search": {
+            "n": 12,
+            "mean_ms": 12.1024,
+            "p95_ms": 24.7993
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1895.2722,
+            "p95_ms": 2202.6214
+          }
+        }
+      },
+      "gold": {
+        "冲突": {
+          "n": 2,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 2,
+          "asserted": 2,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 2,
+          "miss_conflict": 2,
+          "failed": {},
+          "decisions": {
+            "支持": 2
+          },
+          "channels": {
+            "vector": 2
+          },
+          "cited": 3,
+          "necessary": 4,
+          "quote_recall": 0.75,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 2,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 584,
+          "completion_tokens": 152,
+          "search": {
+            "n": 2,
+            "mean_ms": 11.5107,
+            "p95_ms": 15.3349
+          },
+          "generation": {
+            "n": 2,
+            "mean_ms": 2060.7781,
+            "p95_ms": 2132.1449
+          }
+        },
+        "反驳": {
+          "n": 8,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 8,
+          "asserted": 8,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 8,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "vector": 8
+          },
+          "cited": 4,
+          "necessary": 8,
+          "quote_recall": 0.5,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 5,
+          "review": 3,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 3,
+          "gate_errors": 5,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 1.0,
+          "covers": 8,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1980,
+          "completion_tokens": 417,
+          "search": {
+            "n": 8,
+            "mean_ms": 10.1433,
+            "p95_ms": 24.7993
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1539.339,
+            "p95_ms": 2165.6947
+          }
+        },
+        "支持": {
+          "n": 8,
+          "correct": 8,
+          "accuracy": 1.0,
+          "wrong_assertion": 0,
+          "asserted": 8,
+          "error_all": 0.0,
+          "error_asserted": 0.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "vector": 8
+          },
+          "cited": 7,
+          "necessary": 10,
+          "quote_recall": 0.7,
+          "strict": 4,
+          "strict_unknown": 0,
+          "passed": 8,
+          "review": 0,
+          "gate_correct": 8,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 0.9375,
+          "covers": 7,
+          "correct_on_covered": 7,
+          "tokens_missing": 0,
+          "prompt_tokens": 2067,
+          "completion_tokens": 472,
+          "search": {
+            "n": 8,
+            "mean_ms": 10.3828,
+            "p95_ms": 22.6799
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1707.6106,
+            "p95_ms": 2081.2746
+          }
+        },
+        "未知": {
+          "n": 6,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 6,
+          "asserted": 6,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 6,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 6
+          },
+          "channels": {
+            "vector": 6
+          },
+          "cited": 0,
+          "necessary": 0,
+          "quote_recall": null,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 6,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 6,
+          "eligible": 0,
+          "top1": 0,
+          "macro_recall": null,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1456,
+          "completion_tokens": 331,
+          "search": {
+            "n": 6,
+            "mean_ms": 7.805,
+            "p95_ms": 9.5783
+          },
+          "generation": {
+            "n": 6,
+            "mean_ms": 1652.9901,
+            "p95_ms": 2202.6214
+          }
+        }
+      }
+    },
+    "keyword": {
+      "overall": {
+        "n": 24,
+        "correct": 8,
+        "accuracy": 0.333333,
+        "wrong_assertion": 16,
+        "asserted": 24,
+        "error_all": 0.666667,
+        "error_asserted": 0.666667,
+        "opposite": 8,
+        "over_unknown": 6,
+        "over_conflict": 2,
+        "miss_conflict": 2,
+        "failed": {},
+        "decisions": {
+          "支持": 24
+        },
+        "channels": {
+          "keyword": 24
+        },
+        "cited": 2,
+        "necessary": 22,
+        "quote_recall": 0.090909,
+        "strict": 1,
+        "strict_unknown": 0,
+        "passed": 4,
+        "review": 20,
+        "gate_correct": 1,
+        "lost_correct": 7,
+        "blocked_errors": 13,
+        "gate_errors": 3,
+        "eligible": 18,
+        "top1": 3,
+        "macro_recall": 0.166667,
+        "covers": 3,
+        "correct_on_covered": 1,
+        "tokens_missing": 0,
+        "prompt_tokens": 5171,
+        "completion_tokens": 615,
+        "search": {
+          "n": 24,
+          "mean_ms": 3.94,
+          "p95_ms": 8.0369
+        },
+        "generation": {
+          "n": 24,
+          "mean_ms": 1027.1877,
+          "p95_ms": 2162.0212
+        }
+      },
+      "scope": {
+        "a": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 2,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "keyword": 4
+          },
+          "cited": 0,
+          "necessary": 3,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 3,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 1,
+          "macro_recall": 0.333333,
+          "covers": 1,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 819,
+          "completion_tokens": 64,
+          "search": {
+            "n": 4,
+            "mean_ms": 4.1193,
+            "p95_ms": 5.1693
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 758.608,
+            "p95_ms": 808.0347
+          }
+        },
+        "b": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "keyword": 4
+          },
+          "cited": 0,
+          "necessary": 4,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 3,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 818,
+          "completion_tokens": 64,
+          "search": {
+            "n": 4,
+            "mean_ms": 3.3167,
+            "p95_ms": 3.4292
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 788.6975,
+            "p95_ms": 845.2687
+          }
+        },
+        "c": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "keyword": 4
+          },
+          "cited": 1,
+          "necessary": 3,
+          "quote_recall": 0.333333,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 1,
+          "review": 3,
+          "gate_correct": 1,
+          "lost_correct": 1,
+          "blocked_errors": 2,
+          "gate_errors": 0,
+          "eligible": 3,
+          "top1": 1,
+          "macro_recall": 0.333333,
+          "covers": 1,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 816,
+          "completion_tokens": 97,
+          "search": {
+            "n": 4,
+            "mean_ms": 4.5388,
+            "p95_ms": 8.1113
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 901.1105,
+            "p95_ms": 1361.6894
+          }
+        },
+        "x": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 2,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "keyword": 4
+          },
+          "cited": 0,
+          "necessary": 5,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 2,
+          "blocked_errors": 2,
+          "gate_errors": 0,
+          "eligible": 4,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 830,
+          "completion_tokens": 64,
+          "search": {
+            "n": 4,
+            "mean_ms": 2.9792,
+            "p95_ms": 3.3323
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 765.8507,
+            "p95_ms": 779.9631
+          }
+        },
+        "y": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 2,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "keyword": 4
+          },
+          "cited": 0,
+          "necessary": 2,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 1,
+          "review": 3,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 2,
+          "gate_errors": 1,
+          "eligible": 2,
+          "top1": 0,
+          "macro_recall": 0.0,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 850,
+          "completion_tokens": 108,
+          "search": {
+            "n": 4,
+            "mean_ms": 3.4834,
+            "p95_ms": 4.2925
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1006.3089,
+            "p95_ms": 1630.8414
+          }
+        },
+        "z": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "keyword": 4
+          },
+          "cited": 1,
+          "necessary": 5,
+          "quote_recall": 0.2,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 2,
+          "review": 2,
+          "gate_correct": 0,
+          "lost_correct": 1,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 1,
+          "macro_recall": 0.333333,
+          "covers": 1,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1038,
+          "completion_tokens": 218,
+          "search": {
+            "n": 4,
+            "mean_ms": 5.2027,
+            "p95_ms": 8.0369
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1942.5506,
+            "p95_ms": 3580.0907
+          }
+        }
+      },
+      "sector": {
+        "dining": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "keyword": 12
+          },
+          "cited": 1,
+          "necessary": 10,
+          "quote_recall": 0.1,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 1,
+          "review": 11,
+          "gate_correct": 1,
+          "lost_correct": 3,
+          "blocked_errors": 8,
+          "gate_errors": 0,
+          "eligible": 9,
+          "top1": 2,
+          "macro_recall": 0.222222,
+          "covers": 2,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 2453,
+          "completion_tokens": 225,
+          "search": {
+            "n": 12,
+            "mean_ms": 3.9916,
+            "p95_ms": 8.1113
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 816.1387,
+            "p95_ms": 1361.6894
+          }
+        },
+        "mouse": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "keyword": 12
+          },
+          "cited": 1,
+          "necessary": 12,
+          "quote_recall": 0.083333,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 9,
+          "gate_correct": 0,
+          "lost_correct": 4,
+          "blocked_errors": 5,
+          "gate_errors": 3,
+          "eligible": 9,
+          "top1": 1,
+          "macro_recall": 0.111111,
+          "covers": 1,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 2718,
+          "completion_tokens": 390,
+          "search": {
+            "n": 12,
+            "mean_ms": 3.8884,
+            "p95_ms": 8.0369
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1238.2367,
+            "p95_ms": 3580.0907
+          }
+        }
+      },
+      "gold": {
+        "冲突": {
+          "n": 2,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 2,
+          "asserted": 2,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 2,
+          "miss_conflict": 2,
+          "failed": {},
+          "decisions": {
+            "支持": 2
+          },
+          "channels": {
+            "keyword": 2
+          },
+          "cited": 1,
+          "necessary": 4,
+          "quote_recall": 0.25,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 1,
+          "review": 1,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 1,
+          "eligible": 2,
+          "top1": 1,
+          "macro_recall": 0.5,
+          "covers": 1,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 508,
+          "completion_tokens": 84,
+          "search": {
+            "n": 2,
+            "mean_ms": 5.733,
+            "p95_ms": 8.0369
+          },
+          "generation": {
+            "n": 2,
+            "mean_ms": 1456.5746,
+            "p95_ms": 2162.0212
+          }
+        },
+        "反驳": {
+          "n": 8,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 8,
+          "asserted": 8,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 8,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "keyword": 8
+          },
+          "cited": 0,
+          "necessary": 8,
+          "quote_recall": 0.0,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 0,
+          "review": 8,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 8,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 1,
+          "macro_recall": 0.125,
+          "covers": 1,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1646,
+          "completion_tokens": 128,
+          "search": {
+            "n": 8,
+            "mean_ms": 3.6824,
+            "p95_ms": 5.1693
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 820.0945,
+            "p95_ms": 1074.2041
+          }
+        },
+        "支持": {
+          "n": 8,
+          "correct": 8,
+          "accuracy": 1.0,
+          "wrong_assertion": 0,
+          "asserted": 8,
+          "error_all": 0.0,
+          "error_asserted": 0.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "keyword": 8
+          },
+          "cited": 1,
+          "necessary": 10,
+          "quote_recall": 0.1,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 1,
+          "review": 7,
+          "gate_correct": 1,
+          "lost_correct": 7,
+          "blocked_errors": 0,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 1,
+          "macro_recall": 0.125,
+          "covers": 1,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1657,
+          "completion_tokens": 161,
+          "search": {
+            "n": 8,
+            "mean_ms": 3.7674,
+            "p95_ms": 8.1113
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 868.1463,
+            "p95_ms": 1361.6894
+          }
+        },
+        "未知": {
+          "n": 6,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 6,
+          "asserted": 6,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 6,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 6
+          },
+          "channels": {
+            "keyword": 6
+          },
+          "cited": 0,
+          "necessary": 0,
+          "quote_recall": null,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 2,
+          "review": 4,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 4,
+          "gate_errors": 2,
+          "eligible": 0,
+          "top1": 0,
+          "macro_recall": null,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1360,
+          "completion_tokens": 242,
+          "search": {
+            "n": 6,
+            "mean_ms": 3.9158,
+            "p95_ms": 6.5961
+          },
+          "generation": {
+            "n": 6,
+            "mean_ms": 1372.2383,
+            "p95_ms": 3580.0907
+          }
+        }
+      }
+    },
+    "hybrid": {
+      "overall": {
+        "n": 24,
+        "correct": 8,
+        "accuracy": 0.333333,
+        "wrong_assertion": 16,
+        "asserted": 24,
+        "error_all": 0.666667,
+        "error_asserted": 0.666667,
+        "opposite": 8,
+        "over_unknown": 6,
+        "over_conflict": 2,
+        "miss_conflict": 2,
+        "failed": {},
+        "decisions": {
+          "支持": 24
+        },
+        "channels": {
+          "hybrid": 24
+        },
+        "cited": 14,
+        "necessary": 22,
+        "quote_recall": 0.636364,
+        "strict": 4,
+        "strict_unknown": 0,
+        "passed": 21,
+        "review": 3,
+        "gate_correct": 8,
+        "lost_correct": 0,
+        "blocked_errors": 3,
+        "gate_errors": 13,
+        "eligible": 18,
+        "top1": 14,
+        "macro_recall": 0.972222,
+        "covers": 17,
+        "correct_on_covered": 7,
+        "tokens_missing": 0,
+        "prompt_tokens": 6179,
+        "completion_tokens": 1435,
+        "search": {
+          "n": 24,
+          "mean_ms": 14.8626,
+          "p95_ms": 28.7554
+        },
+        "generation": {
+          "n": 24,
+          "mean_ms": 1783.6939,
+          "p95_ms": 2528.0727
+        }
+      },
+      "scope": {
+        "a": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 2,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 1,
+          "necessary": 3,
+          "quote_recall": 0.333333,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 948,
+          "completion_tokens": 182,
+          "search": {
+            "n": 4,
+            "mean_ms": 12.6853,
+            "p95_ms": 15.6609
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1366.0931,
+            "p95_ms": 1620.9799
+          }
+        },
+        "b": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 4,
+          "necessary": 4,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 953,
+          "completion_tokens": 266,
+          "search": {
+            "n": 4,
+            "mean_ms": 13.0426,
+            "p95_ms": 17.7046
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1767.0865,
+            "p95_ms": 2005.3411
+          }
+        },
+        "c": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 3,
+          "quote_recall": 0.666667,
+          "strict": 2,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 1,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 2,
+          "tokens_missing": 0,
+          "prompt_tokens": 864,
+          "completion_tokens": 167,
+          "search": {
+            "n": 4,
+            "mean_ms": 12.7292,
+            "p95_ms": 16.9051
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1250.2091,
+            "p95_ms": 1453.1803
+          }
+        },
+        "x": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 2,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 3,
+          "necessary": 5,
+          "quote_recall": 0.6,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 4,
+          "top1": 1,
+          "macro_recall": 0.875,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1152,
+          "completion_tokens": 296,
+          "search": {
+            "n": 4,
+            "mean_ms": 16.752,
+            "p95_ms": 30.4786
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 2022.8363,
+            "p95_ms": 2270.9037
+          }
+        },
+        "y": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 2,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 2,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1054,
+          "completion_tokens": 234,
+          "search": {
+            "n": 4,
+            "mean_ms": 15.1833,
+            "p95_ms": 18.5474
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1841.902,
+            "p95_ms": 2209.3415
+          }
+        },
+        "z": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 5,
+          "quote_recall": 0.4,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1208,
+          "completion_tokens": 290,
+          "search": {
+            "n": 4,
+            "mean_ms": 18.7834,
+            "p95_ms": 28.7554
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 2454.0365,
+            "p95_ms": 3502.1574
+          }
+        }
+      },
+      "sector": {
+        "dining": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "hybrid": 12
+          },
+          "cited": 7,
+          "necessary": 10,
+          "quote_recall": 0.7,
+          "strict": 3,
+          "strict_unknown": 0,
+          "passed": 10,
+          "review": 2,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 2,
+          "gate_errors": 6,
+          "eligible": 9,
+          "top1": 8,
+          "macro_recall": 1.0,
+          "covers": 9,
+          "correct_on_covered": 4,
+          "tokens_missing": 0,
+          "prompt_tokens": 2765,
+          "completion_tokens": 615,
+          "search": {
+            "n": 12,
+            "mean_ms": 12.819,
+            "p95_ms": 17.7046
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1461.1296,
+            "p95_ms": 2005.3411
+          }
+        },
+        "mouse": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "hybrid": 12
+          },
+          "cited": 7,
+          "necessary": 12,
+          "quote_recall": 0.583333,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 11,
+          "review": 1,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 7,
+          "eligible": 9,
+          "top1": 6,
+          "macro_recall": 0.944444,
+          "covers": 8,
+          "correct_on_covered": 3,
+          "tokens_missing": 0,
+          "prompt_tokens": 3414,
+          "completion_tokens": 820,
+          "search": {
+            "n": 12,
+            "mean_ms": 16.9062,
+            "p95_ms": 30.4786
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 2106.2582,
+            "p95_ms": 3502.1574
+          }
+        }
+      },
+      "gold": {
+        "冲突": {
+          "n": 2,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 2,
+          "asserted": 2,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 2,
+          "miss_conflict": 2,
+          "failed": {},
+          "decisions": {
+            "支持": 2
+          },
+          "channels": {
+            "hybrid": 2
+          },
+          "cited": 3,
+          "necessary": 4,
+          "quote_recall": 0.75,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 2,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 584,
+          "completion_tokens": 152,
+          "search": {
+            "n": 2,
+            "mean_ms": 23.23,
+            "p95_ms": 28.7554
+          },
+          "generation": {
+            "n": 2,
+            "mean_ms": 2074.6744,
+            "p95_ms": 2144.0077
+          }
+        },
+        "反驳": {
+          "n": 8,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 8,
+          "asserted": 8,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 8,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "hybrid": 8
+          },
+          "cited": 4,
+          "necessary": 8,
+          "quote_recall": 0.5,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 5,
+          "review": 3,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 3,
+          "gate_errors": 5,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 1.0,
+          "covers": 8,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1980,
+          "completion_tokens": 417,
+          "search": {
+            "n": 8,
+            "mean_ms": 14.5513,
+            "p95_ms": 30.4786
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1697.6942,
+            "p95_ms": 2528.0727
+          }
+        },
+        "支持": {
+          "n": 8,
+          "correct": 8,
+          "accuracy": 1.0,
+          "wrong_assertion": 0,
+          "asserted": 8,
+          "error_all": 0.0,
+          "error_asserted": 0.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "hybrid": 8
+          },
+          "cited": 7,
+          "necessary": 10,
+          "quote_recall": 0.7,
+          "strict": 4,
+          "strict_unknown": 0,
+          "passed": 8,
+          "review": 0,
+          "gate_correct": 8,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 0.9375,
+          "covers": 7,
+          "correct_on_covered": 7,
+          "tokens_missing": 0,
+          "prompt_tokens": 2067,
+          "completion_tokens": 472,
+          "search": {
+            "n": 8,
+            "mean_ms": 14.1213,
+            "p95_ms": 16.9051
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1710.9022,
+            "p95_ms": 2270.9037
+          }
+        },
+        "未知": {
+          "n": 6,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 6,
+          "asserted": 6,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 6,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 6
+          },
+          "channels": {
+            "hybrid": 6
+          },
+          "cited": 0,
+          "necessary": 0,
+          "quote_recall": null,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 6,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 6,
+          "eligible": 0,
+          "top1": 0,
+          "macro_recall": null,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1548,
+          "completion_tokens": 394,
+          "search": {
+            "n": 6,
+            "mean_ms": 13.477,
+            "p95_ms": 18.5474
+          },
+          "generation": {
+            "n": 6,
+            "mean_ms": 1898.4224,
+            "p95_ms": 3502.1574
+          }
+        }
+      }
+    },
+    "adaptive_no_graph": {
+      "overall": {
+        "n": 24,
+        "correct": 8,
+        "accuracy": 0.333333,
+        "wrong_assertion": 16,
+        "asserted": 24,
+        "error_all": 0.666667,
+        "error_asserted": 0.666667,
+        "opposite": 8,
+        "over_unknown": 6,
+        "over_conflict": 2,
+        "miss_conflict": 2,
+        "failed": {},
+        "decisions": {
+          "支持": 24
+        },
+        "channels": {
+          "hybrid": 24
+        },
+        "cited": 14,
+        "necessary": 22,
+        "quote_recall": 0.636364,
+        "strict": 4,
+        "strict_unknown": 0,
+        "passed": 21,
+        "review": 3,
+        "gate_correct": 8,
+        "lost_correct": 0,
+        "blocked_errors": 3,
+        "gate_errors": 13,
+        "eligible": 18,
+        "top1": 14,
+        "macro_recall": 0.972222,
+        "covers": 17,
+        "correct_on_covered": 7,
+        "tokens_missing": 0,
+        "prompt_tokens": 6179,
+        "completion_tokens": 1435,
+        "search": {
+          "n": 24,
+          "mean_ms": 13.4328,
+          "p95_ms": 19.5703
+        },
+        "generation": {
+          "n": 24,
+          "mean_ms": 1706.7363,
+          "p95_ms": 2255.8415
+        }
+      },
+      "scope": {
+        "a": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 2,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 1,
+          "necessary": 3,
+          "quote_recall": 0.333333,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 948,
+          "completion_tokens": 182,
+          "search": {
+            "n": 4,
+            "mean_ms": 11.5519,
+            "p95_ms": 12.1716
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1329.8494,
+            "p95_ms": 1623.4367
+          }
+        },
+        "b": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 4,
+          "necessary": 4,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 953,
+          "completion_tokens": 266,
+          "search": {
+            "n": 4,
+            "mean_ms": 9.9478,
+            "p95_ms": 10.8213
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1726.3251,
+            "p95_ms": 1977.6869
+          }
+        },
+        "c": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 3,
+          "quote_recall": 0.666667,
+          "strict": 2,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 1,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 2,
+          "tokens_missing": 0,
+          "prompt_tokens": 864,
+          "completion_tokens": 167,
+          "search": {
+            "n": 4,
+            "mean_ms": 11.6725,
+            "p95_ms": 13.8003
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1225.9409,
+            "p95_ms": 1439.0405
+          }
+        },
+        "x": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 2,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 3,
+          "necessary": 5,
+          "quote_recall": 0.6,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 4,
+          "top1": 1,
+          "macro_recall": 0.875,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1152,
+          "completion_tokens": 296,
+          "search": {
+            "n": 4,
+            "mean_ms": 14.8924,
+            "p95_ms": 18.1374
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1977.1662,
+            "p95_ms": 2181.5071
+          }
+        },
+        "y": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 2,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 2,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1054,
+          "completion_tokens": 234,
+          "search": {
+            "n": 4,
+            "mean_ms": 14.8165,
+            "p95_ms": 18.5292
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1732.0605,
+            "p95_ms": 1815.562
+          }
+        },
+        "z": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 5,
+          "quote_recall": 0.4,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1208,
+          "completion_tokens": 290,
+          "search": {
+            "n": 4,
+            "mean_ms": 17.716,
+            "p95_ms": 20.2162
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 2249.0758,
+            "p95_ms": 3187.9274
+          }
+        }
+      },
+      "sector": {
+        "dining": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "hybrid": 12
+          },
+          "cited": 7,
+          "necessary": 10,
+          "quote_recall": 0.7,
+          "strict": 3,
+          "strict_unknown": 0,
+          "passed": 10,
+          "review": 2,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 2,
+          "gate_errors": 6,
+          "eligible": 9,
+          "top1": 8,
+          "macro_recall": 1.0,
+          "covers": 9,
+          "correct_on_covered": 4,
+          "tokens_missing": 0,
+          "prompt_tokens": 2765,
+          "completion_tokens": 615,
+          "search": {
+            "n": 12,
+            "mean_ms": 11.0574,
+            "p95_ms": 13.8003
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1427.3718,
+            "p95_ms": 1977.6869
+          }
+        },
+        "mouse": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "hybrid": 12
+          },
+          "cited": 7,
+          "necessary": 12,
+          "quote_recall": 0.583333,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 11,
+          "review": 1,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 7,
+          "eligible": 9,
+          "top1": 6,
+          "macro_recall": 0.944444,
+          "covers": 8,
+          "correct_on_covered": 3,
+          "tokens_missing": 0,
+          "prompt_tokens": 3414,
+          "completion_tokens": 820,
+          "search": {
+            "n": 12,
+            "mean_ms": 15.8083,
+            "p95_ms": 20.2162
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1986.1009,
+            "p95_ms": 3187.9274
+          }
+        }
+      },
+      "gold": {
+        "冲突": {
+          "n": 2,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 2,
+          "asserted": 2,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 2,
+          "miss_conflict": 2,
+          "failed": {},
+          "decisions": {
+            "支持": 2
+          },
+          "channels": {
+            "hybrid": 2
+          },
+          "cited": 3,
+          "necessary": 4,
+          "quote_recall": 0.75,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 2,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 584,
+          "completion_tokens": 152,
+          "search": {
+            "n": 2,
+            "mean_ms": 15.5188,
+            "p95_ms": 20.2162
+          },
+          "generation": {
+            "n": 2,
+            "mean_ms": 2116.7642,
+            "p95_ms": 2255.8415
+          }
+        },
+        "反驳": {
+          "n": 8,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 8,
+          "asserted": 8,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 8,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "hybrid": 8
+          },
+          "cited": 4,
+          "necessary": 8,
+          "quote_recall": 0.5,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 5,
+          "review": 3,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 3,
+          "gate_errors": 5,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 1.0,
+          "covers": 8,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1980,
+          "completion_tokens": 417,
+          "search": {
+            "n": 8,
+            "mean_ms": 13.6324,
+            "p95_ms": 18.1374
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1539.6977,
+            "p95_ms": 2181.5071
+          }
+        },
+        "支持": {
+          "n": 8,
+          "correct": 8,
+          "accuracy": 1.0,
+          "wrong_assertion": 0,
+          "asserted": 8,
+          "error_all": 0.0,
+          "error_asserted": 0.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "hybrid": 8
+          },
+          "cited": 7,
+          "necessary": 10,
+          "quote_recall": 0.7,
+          "strict": 4,
+          "strict_unknown": 0,
+          "passed": 8,
+          "review": 0,
+          "gate_correct": 8,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 0.9375,
+          "covers": 7,
+          "correct_on_covered": 7,
+          "tokens_missing": 0,
+          "prompt_tokens": 2067,
+          "completion_tokens": 472,
+          "search": {
+            "n": 8,
+            "mean_ms": 12.5695,
+            "p95_ms": 19.5703
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1678.8474,
+            "p95_ms": 2156.6941
+          }
+        },
+        "未知": {
+          "n": 6,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 6,
+          "asserted": 6,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 6,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 6
+          },
+          "channels": {
+            "hybrid": 6
+          },
+          "cited": 0,
+          "necessary": 0,
+          "quote_recall": null,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 6,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 6,
+          "eligible": 0,
+          "top1": 0,
+          "macro_recall": null,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1548,
+          "completion_tokens": 394,
+          "search": {
+            "n": 6,
+            "mean_ms": 13.6226,
+            "p95_ms": 18.5292
+          },
+          "generation": {
+            "n": 6,
+            "mean_ms": 1829.9638,
+            "p95_ms": 3187.9274
+          }
+        }
+      }
+    },
+    "adaptive": {
+      "overall": {
+        "n": 24,
+        "correct": 8,
+        "accuracy": 0.333333,
+        "wrong_assertion": 16,
+        "asserted": 24,
+        "error_all": 0.666667,
+        "error_asserted": 0.666667,
+        "opposite": 8,
+        "over_unknown": 6,
+        "over_conflict": 2,
+        "miss_conflict": 2,
+        "failed": {},
+        "decisions": {
+          "支持": 24
+        },
+        "channels": {
+          "graph": 3,
+          "hybrid": 21
+        },
+        "cited": 15,
+        "necessary": 22,
+        "quote_recall": 0.681818,
+        "strict": 5,
+        "strict_unknown": 0,
+        "passed": 21,
+        "review": 3,
+        "gate_correct": 8,
+        "lost_correct": 0,
+        "blocked_errors": 3,
+        "gate_errors": 13,
+        "eligible": 18,
+        "top1": 15,
+        "macro_recall": 0.972222,
+        "covers": 17,
+        "correct_on_covered": 7,
+        "tokens_missing": 0,
+        "prompt_tokens": 6153,
+        "completion_tokens": 1442,
+        "search": {
+          "n": 24,
+          "mean_ms": 13.3328,
+          "p95_ms": 25.8316
+        },
+        "generation": {
+          "n": 24,
+          "mean_ms": 1734.6165,
+          "p95_ms": 2171.0211
+        }
+      },
+      "scope": {
+        "a": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 2,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "graph": 1,
+            "hybrid": 3
+          },
+          "cited": 2,
+          "necessary": 3,
+          "quote_recall": 0.666667,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 922,
+          "completion_tokens": 189,
+          "search": {
+            "n": 4,
+            "mean_ms": 9.7801,
+            "p95_ms": 12.2047
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1376.5931,
+            "p95_ms": 1733.0574
+          }
+        },
+        "b": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "graph": 1,
+            "hybrid": 3
+          },
+          "cited": 4,
+          "necessary": 4,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 953,
+          "completion_tokens": 266,
+          "search": {
+            "n": 4,
+            "mean_ms": 8.4376,
+            "p95_ms": 10.2811
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1740.5492,
+            "p95_ms": 2029.8797
+          }
+        },
+        "c": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 3,
+            "graph": 1
+          },
+          "cited": 2,
+          "necessary": 3,
+          "quote_recall": 0.666667,
+          "strict": 2,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 1,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 2,
+          "tokens_missing": 0,
+          "prompt_tokens": 864,
+          "completion_tokens": 167,
+          "search": {
+            "n": 4,
+            "mean_ms": 8.4915,
+            "p95_ms": 11.773
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1237.9289,
+            "p95_ms": 1428.9445
+          }
+        },
+        "x": {
+          "n": 4,
+          "correct": 2,
+          "accuracy": 0.5,
+          "wrong_assertion": 2,
+          "asserted": 4,
+          "error_all": 0.5,
+          "error_asserted": 0.5,
+          "opposite": 2,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 3,
+          "necessary": 5,
+          "quote_recall": 0.6,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 2,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 4,
+          "top1": 1,
+          "macro_recall": 0.875,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1152,
+          "completion_tokens": 296,
+          "search": {
+            "n": 4,
+            "mean_ms": 15.4341,
+            "p95_ms": 18.4686
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1949.2353,
+            "p95_ms": 2170.0116
+          }
+        },
+        "y": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 2,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 2,
+          "quote_recall": 1.0,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 4,
+          "review": 0,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 3,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1054,
+          "completion_tokens": 234,
+          "search": {
+            "n": 4,
+            "mean_ms": 20.3526,
+            "p95_ms": 29.8938
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 1702.9248,
+            "p95_ms": 1784.0403
+          }
+        },
+        "z": {
+          "n": 4,
+          "correct": 1,
+          "accuracy": 0.25,
+          "wrong_assertion": 3,
+          "asserted": 4,
+          "error_all": 0.75,
+          "error_asserted": 0.75,
+          "opposite": 1,
+          "over_unknown": 1,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 4
+          },
+          "channels": {
+            "hybrid": 4
+          },
+          "cited": 2,
+          "necessary": 5,
+          "quote_recall": 0.4,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 3,
+          "review": 1,
+          "gate_correct": 1,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 2,
+          "eligible": 3,
+          "top1": 3,
+          "macro_recall": 1.0,
+          "covers": 3,
+          "correct_on_covered": 1,
+          "tokens_missing": 0,
+          "prompt_tokens": 1208,
+          "completion_tokens": 290,
+          "search": {
+            "n": 4,
+            "mean_ms": 17.501,
+            "p95_ms": 25.8316
+          },
+          "generation": {
+            "n": 4,
+            "mean_ms": 2400.4678,
+            "p95_ms": 3908.8762
+          }
+        }
+      },
+      "sector": {
+        "dining": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "graph": 3,
+            "hybrid": 9
+          },
+          "cited": 8,
+          "necessary": 10,
+          "quote_recall": 0.8,
+          "strict": 4,
+          "strict_unknown": 0,
+          "passed": 10,
+          "review": 2,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 2,
+          "gate_errors": 6,
+          "eligible": 9,
+          "top1": 9,
+          "macro_recall": 1.0,
+          "covers": 9,
+          "correct_on_covered": 4,
+          "tokens_missing": 0,
+          "prompt_tokens": 2739,
+          "completion_tokens": 622,
+          "search": {
+            "n": 12,
+            "mean_ms": 8.9031,
+            "p95_ms": 12.2047
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 1451.6904,
+            "p95_ms": 2029.8797
+          }
+        },
+        "mouse": {
+          "n": 12,
+          "correct": 4,
+          "accuracy": 0.333333,
+          "wrong_assertion": 8,
+          "asserted": 12,
+          "error_all": 0.666667,
+          "error_asserted": 0.666667,
+          "opposite": 4,
+          "over_unknown": 3,
+          "over_conflict": 1,
+          "miss_conflict": 1,
+          "failed": {},
+          "decisions": {
+            "支持": 12
+          },
+          "channels": {
+            "hybrid": 12
+          },
+          "cited": 7,
+          "necessary": 12,
+          "quote_recall": 0.583333,
+          "strict": 1,
+          "strict_unknown": 0,
+          "passed": 11,
+          "review": 1,
+          "gate_correct": 4,
+          "lost_correct": 0,
+          "blocked_errors": 1,
+          "gate_errors": 7,
+          "eligible": 9,
+          "top1": 6,
+          "macro_recall": 0.944444,
+          "covers": 8,
+          "correct_on_covered": 3,
+          "tokens_missing": 0,
+          "prompt_tokens": 3414,
+          "completion_tokens": 820,
+          "search": {
+            "n": 12,
+            "mean_ms": 17.7626,
+            "p95_ms": 29.8938
+          },
+          "generation": {
+            "n": 12,
+            "mean_ms": 2017.5426,
+            "p95_ms": 3908.8762
+          }
+        }
+      },
+      "gold": {
+        "冲突": {
+          "n": 2,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 2,
+          "asserted": 2,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 2,
+          "miss_conflict": 2,
+          "failed": {},
+          "decisions": {
+            "支持": 2
+          },
+          "channels": {
+            "graph": 1,
+            "hybrid": 1
+          },
+          "cited": 3,
+          "necessary": 4,
+          "quote_recall": 0.75,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 2,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 2,
+          "eligible": 2,
+          "top1": 2,
+          "macro_recall": 1.0,
+          "covers": 2,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 584,
+          "completion_tokens": 152,
+          "search": {
+            "n": 2,
+            "mean_ms": 11.9181,
+            "p95_ms": 18.7356
+          },
+          "generation": {
+            "n": 2,
+            "mean_ms": 2100.4504,
+            "p95_ms": 2171.0211
+          }
+        },
+        "反驳": {
+          "n": 8,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 8,
+          "asserted": 8,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 8,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "hybrid": 8
+          },
+          "cited": 4,
+          "necessary": 8,
+          "quote_recall": 0.5,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 5,
+          "review": 3,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 3,
+          "gate_errors": 5,
+          "eligible": 8,
+          "top1": 6,
+          "macro_recall": 1.0,
+          "covers": 8,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1980,
+          "completion_tokens": 417,
+          "search": {
+            "n": 8,
+            "mean_ms": 12.1857,
+            "p95_ms": 15.3553
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1544.545,
+            "p95_ms": 2170.0116
+          }
+        },
+        "支持": {
+          "n": 8,
+          "correct": 8,
+          "accuracy": 1.0,
+          "wrong_assertion": 0,
+          "asserted": 8,
+          "error_all": 0.0,
+          "error_asserted": 0.0,
+          "opposite": 0,
+          "over_unknown": 0,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 8
+          },
+          "channels": {
+            "graph": 2,
+            "hybrid": 6
+          },
+          "cited": 8,
+          "necessary": 10,
+          "quote_recall": 0.8,
+          "strict": 5,
+          "strict_unknown": 0,
+          "passed": 8,
+          "review": 0,
+          "gate_correct": 8,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 0,
+          "eligible": 8,
+          "top1": 7,
+          "macro_recall": 0.9375,
+          "covers": 7,
+          "correct_on_covered": 7,
+          "tokens_missing": 0,
+          "prompt_tokens": 2041,
+          "completion_tokens": 479,
+          "search": {
+            "n": 8,
+            "mean_ms": 11.6224,
+            "p95_ms": 20.0438
+          },
+          "generation": {
+            "n": 8,
+            "mean_ms": 1697.4502,
+            "p95_ms": 2086.7692
+          }
+        },
+        "未知": {
+          "n": 6,
+          "correct": 0,
+          "accuracy": 0.0,
+          "wrong_assertion": 6,
+          "asserted": 6,
+          "error_all": 1.0,
+          "error_asserted": 1.0,
+          "opposite": 0,
+          "over_unknown": 6,
+          "over_conflict": 0,
+          "miss_conflict": 0,
+          "failed": {},
+          "decisions": {
+            "支持": 6
+          },
+          "channels": {
+            "hybrid": 6
+          },
+          "cited": 0,
+          "necessary": 0,
+          "quote_recall": null,
+          "strict": 0,
+          "strict_unknown": 0,
+          "passed": 6,
+          "review": 0,
+          "gate_correct": 0,
+          "lost_correct": 0,
+          "blocked_errors": 0,
+          "gate_errors": 6,
+          "eligible": 0,
+          "top1": 0,
+          "macro_recall": null,
+          "covers": 0,
+          "correct_on_covered": 0,
+          "tokens_missing": 0,
+          "prompt_tokens": 1548,
+          "completion_tokens": 394,
+          "search": {
+            "n": 6,
+            "mean_ms": 17.6143,
+            "p95_ms": 29.8938
+          },
+          "generation": {
+            "n": 6,
+            "mean_ms": 1915.6556,
+            "p95_ms": 3908.8762
+          }
+        }
+      }
+    }
+  },
+  "adaptive_minus": {
+    "direct": {
+      "same_prompt": 0,
+      "correct": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "strict": {
+        "by_store": {
+          "a": 1,
+          "b": 1,
+          "c": 2,
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "plus": 5,
+        "minus": 0,
+        "delta_pp": 20.8333,
+        "combinations": 729,
+        "low": 12.5,
+        "high": 29.1667
+      },
+      "wrong_assertion": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      }
+    },
+    "vector": {
+      "same_prompt": 22,
+      "correct": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "strict": {
+        "by_store": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 1,
+        "minus": 0,
+        "delta_pp": 4.1667,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 12.5
+      },
+      "wrong_assertion": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      }
+    },
+    "keyword": {
+      "same_prompt": 3,
+      "correct": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "strict": {
+        "by_store": {
+          "a": 1,
+          "b": 1,
+          "c": 1,
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "plus": 4,
+        "minus": 0,
+        "delta_pp": 16.6667,
+        "combinations": 729,
+        "low": 12.5,
+        "high": 25.0
+      },
+      "wrong_assertion": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      }
+    },
+    "hybrid": {
+      "same_prompt": 23,
+      "correct": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "strict": {
+        "by_store": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 1,
+        "minus": 0,
+        "delta_pp": 4.1667,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 12.5
+      },
+      "wrong_assertion": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      }
+    },
+    "adaptive_no_graph": {
+      "same_prompt": 23,
+      "correct": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "strict": {
+        "by_store": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 1,
+        "minus": 0,
+        "delta_pp": 4.1667,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 12.5
+      },
+      "wrong_assertion": {
+        "by_store": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "plus": 0,
+        "minus": 0,
+        "delta_pp": 0.0,
+        "combinations": 729,
+        "low": 0.0,
+        "high": 0.0
+      }
+    }
+  }
+}
