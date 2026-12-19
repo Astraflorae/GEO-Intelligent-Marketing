@@ -25,20 +25,24 @@ import reproduce_geo
 BUNDLE = {
     "apps/api/scripts": (
         "attribute_geo.py probe_geo_bm25.py probe_geo_patches.py reproduce_geo.py run_geo_trial.py "
-        "benchmark_retrieval.py benchmark_diagnosis.py benchmark_local_llm.py isolated_check.py"
+        "benchmark_retrieval.py benchmark_diagnosis.py benchmark_local_llm.py isolated_check.py "
+        "pilot_qa.py pilot_report.py blind_review.py"
     ),
     "apps/api/app/research": (
         "attribution.py bm25.py bm25_probe.py dataset.py evaluation.py evaluation_io.py manifest.py "
-        "patches.py reproduction.py reproduction_report.py trial.py trial_store.py"
+        "patches.py reproduction.py reproduction_report.py trial.py trial_store.py blind.py blind_form.py"
     ),
     "apps/api/app": "models.py",
+    "apps/api/research/tests": "test_pilot_qa.py",
     "apps/api/app/monitor": "questions.py",
     "research/fixtures/retrieval": (
         "dining.json relevance.json result.json result_v2.json result_v3.json result_v4.json result_v5.json result_v6.json"
     ),
-    "research/fixtures/diagnosis_dev": "inputs.json gold.json before.json after.json",
+    "research/fixtures/diagnosis_dev": "inputs.json gold.json before.json after.json combined.json",
     "research/fixtures/local_llm_dev": "result.jsonl review.json",
-    "research/reports": "retrieval_benchmark.md diagnosis_benchmark.md local_llm.md reproduction_engineering.md",
+    "research/fixtures/pilot_dev": "answers.jsonl",
+    "research/reports": ("retrieval_benchmark.md diagnosis_benchmark.md local_llm.md reproduction_engineering.md "
+                         "pilot_qa.md blind_review.md"),
 }
 for folder in ("apps/api/app/knowledge", "apps/api/app/retrieval", "apps/api/app/degeo"):
     BUNDLE[folder] = reproduce_clean.SOURCES[folder]
@@ -47,6 +51,8 @@ CHECKS = {
     "retrieval": ["benchmark_retrieval.py", "--replay", "research/fixtures/retrieval/result_v6.json"],
     "diagnosis_before": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/before.json"],
     "diagnosis_after": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/after.json"],
+    "diagnosis_combined": ["benchmark_diagnosis.py", "--replay", "research/fixtures/diagnosis_dev/combined.json"],
+    "pilot": ["pilot_qa.py", "--verify", "research/fixtures/pilot_dev/answers.jsonl"],
     "local_llm": ["benchmark_local_llm.py", "--verify", "research/fixtures/local_llm_dev/result.jsonl",
                   "--review", "research/fixtures/local_llm_dev/review.json"],
     "synthetic": ["reproduce_geo.py", "--verify", "research/local/synthetic"],
@@ -72,6 +78,8 @@ def readme():
 3. research/reports/local_llm.md 对比 96 次本地模型生成。正文核对由助手完成，缺少独立人工盲审。
 4. research/local/synthetic/report.md 为 18 个合成单元的演练。包含一次故意注入的失败，
    不能把这些单元和实际模型生成相加，也不能从中推断真实推荐效果。
+5. research/reports/pilot_qa.md 单独记录 6 道虚构餐饮题、3 组、3 次重复的本地模型结果。
+   标识匹配和引用支持分开处理。盲审说明另见 blind_review.md。请勿把本包交给独立评审。
 
 ## 如何复核
 
@@ -83,7 +91,7 @@ def readme():
 {commands}
 ```
 
-前四条重算已保存的观察，第五条从头重建合成实验并核对逐项输出。checks/ 保存打包时的输出。
+最后一条从头重建合成实验并核对逐项输出，其余命令重算已保存的观察。checks/ 保存打包时的输出。
 SHA256.json 是各文件的字节摘要，用于比对传输前后的一致性。它不能证明学术结论或作者身份。
 本包不含完整 Web 应用。报告中指向新测、模型安装、测试和其他研发文件的链接需在原项目中使用。
 """
