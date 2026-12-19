@@ -76,6 +76,7 @@ CHECKS = {
 
 def eligible():
     files = {f"{folder}/{name}" for folder, names in BUNDLE.items() for name in names.split()}
+    files.update(verify_delivery.V8_COPY_ROOT + path for path in verify_delivery.V8_COPIES)
     return sorted(files | {"research/" + name for name in reproduce_geo.INPUTS})
 
 
@@ -91,7 +92,7 @@ def readme():
 ## 阅读顺序
 
 1. research/reports/retrieval_benchmark.md 记录 24 道餐饮开发题的检索结果。
-   checks/retrieval.json 保留 v6，供原 96 次本地问答核对。v7 是中间版本，v8 是本包检索源码对应的基准。
+   checks/retrieval.json 保留 v6，供原 96 次本地问答核对。v7 是中间版本，v8 是后续修订前的历史基准。
    retrieval_support.md 说明同一组问题中哪些说法有直接依据。第二组复算分别读取 v7、v8 的检索轨迹，
    只检查覆盖情况。不能用新轨迹替换历史问答的原始输入，也不能把覆盖率当作回答正确率。
 2. research/reports/diagnosis_benchmark.md 比较同一组 28 题在规则修复前后的变化。
@@ -107,8 +108,19 @@ def readme():
 
 先解压整个目录。进入含本文件的目录，使用生成时的 CPython {sys.version.split()[0]}，无需安装第三方包。
 其他系统可将 py -3.14 换为相应解释器。不要先转换换行符。原始记录保留每次运行时的代码指纹。
-检索 v6、v7 和三份诊断记录与当前源码不同，复算时会提示差异。检索 v8 已单独核对源码。
+检索和诊断的复算命令会在当前源码与历史记录有差异时提示。旧记录只说明当时版本的表现。
 复算无法重新测量当时的时延。包内应用依赖源码供查阅，以下命令不会连接数据库、调用模型或启动应用。
+
+## v8 源码核对
+
+{verify_delivery.V8_INDEX} 列出 v8 记录的 18 个文件摘要、核对路径和当前应用文件摘要。
+apps/api/ 保留当前版本。{verify_delivery.V8_COPY_ROOT} 存放 {len(verify_delivery.V8_COPIES)} 份历史副本，
+取自 Git 提交 {verify_delivery.V8_COPY_REVISION}。该提交是核对副本的来源，原测量以记录中的摘要为准。
+其余文件直接核对当前应用源码。只允许整份文件统一转换 LF 或 CRLF 换行符，不执行历史副本。
+这些文件只覆盖原测量所记录的源码范围。新增的 {verify_delivery.POST_V8_SOURCE} 仅列在 current_only 中，
+本次复算不会测量新规则的效果。
+
+## 离线复算命令
 
 ```powershell
 {commands}
@@ -187,7 +199,11 @@ def create(folder, destination):
         if members[name] != (ROOT / name).read_bytes():
             raise ValueError("study source drift: " + name)
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in members.items()}
-    verify_delivery.check_retrieval(hashes, members.__getitem__, latest=True)
+    record = json.loads(members[verify_delivery.RETRIEVAL + "result_v8.json"], object_pairs_hook=verify_delivery.unique)
+    index = verify_delivery.v8_source_index(record, hashes)
+    members[verify_delivery.V8_INDEX] = json.dumps(index, sort_keys=True, indent=2).encode("utf-8")
+    hashes[verify_delivery.V8_INDEX] = verify_delivery.digest(members[verify_delivery.V8_INDEX])
+    verify_delivery.check_retrieval(hashes, members.__getitem__, latest=True, snapshot=True)
     members["SHA256.json"] = json.dumps(hashes, indent=2, sort_keys=True).encode("utf-8")
     with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in members.items():
@@ -196,7 +212,7 @@ def create(folder, destination):
         if archive.testzip() or any(archive.read(name) != data for name, data in members.items()):
             raise RuntimeError("zip read-back failed")
         archived = verify_delivery.check_archive(archive)
-        verify_delivery.check_retrieval(archived, archive.read, latest=True)
+        verify_delivery.check_retrieval(archived, archive.read, latest=True, snapshot=True)
     return {"file": destination.relative_to(ROOT).as_posix(), "files": len(members),
             "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
             "reproduction_hash": receipt["reproduction_hash"], "verified": list(CHECKS)}

@@ -27,6 +27,18 @@ SUPPORT_FILES = {
     "checks/retrieval_v7.json", "checks/retrieval_v8.json",
     "checks/retrieval_support_v7.json", "checks/retrieval_support_v8.json",
 }
+# A local Git tree whose 18 relevant blobs match the measured v8 sources,
+# modulo whole-file checkout line endings. This identifies the copy source,
+# not a claim about the commit checked out on the original measurement day.
+V8_COPY_REVISION = "3fdaa3116158d186501494e850bed5793c3d98c3"
+V8_HISTORY = RETRIEVAL + "source_v8/"
+V8_COPY_ROOT = V8_HISTORY + V8_COPY_REVISION[:7] + "/"
+V8_COPIES = {
+    "app/knowledge/conflicts.py", "app/knowledge/service.py",
+    "app/retrieval/adapt.py", "app/retrieval/hybrid.py", "app/retrieval/routing.py", "scripts/benchmark_retrieval.py",
+}
+V8_INDEX = "checks/retrieval_v8_sources.json"
+POST_V8_SOURCE = "apps/api/app/knowledge/warranty.py"
 
 
 def require(ok, what):
@@ -146,12 +158,35 @@ def source_matches(checksums, read, name, reference):
     return digest(alternate) == reference
 
 
-def check_retrieval(checksums, read, *, latest=False):
+def v8_source_index(record, checksums):
+    """Derive the only accepted mapping. Never follow paths supplied by an index."""
+    require(canonical(record) == RUN_DIGESTS[8], "retrieval v8 reference mismatch")
+    sources = record["sources"]
+    require(len(sources) == 18 and V8_COPIES <= sources.keys(), "invalid v8 source list")
+    rows = {}
+    for path, reference in sources.items():
+        current = "apps/api/" + path
+        saved = V8_COPY_ROOT + path if path in V8_COPIES else current
+        require(current in checksums and saved in checksums, "missing v8 or current application source")
+        rows[path] = dict(measured_sha256=reference, source=saved, source_sha256=checksums[saved],
+                          current=current, current_sha256=checksums[current])
+    require(POST_V8_SOURCE in checksums, "missing current application source")
+    return dict(protocol="retrieval-v8-source-map-v1", copy_revision=V8_COPY_REVISION,
+                recorded_run=RUN_DIGESTS[8], sources=rows,
+                current_only={POST_V8_SOURCE: checksums[POST_V8_SOURCE]})
+
+
+def _has_snapshot(names):
+    return any(name in (V8_INDEX, POST_V8_SOURCE) or name.startswith(V8_HISTORY) for name in names)
+
+
+def check_retrieval(checksums, read, *, latest=False, snapshot=False):
     def value(key):
         require(key in checksums, "missing retrieval record")
         return json.loads(read(key), object_pairs_hook=unique)
 
-    latest = latest or bool(SUPPORT_FILES.intersection(checksums))
+    snapshot = snapshot or _has_snapshot(checksums)
+    latest = latest or snapshot or bool(SUPPORT_FILES.intersection(checksums))
     if latest:
         require(SUPPORT_FILES <= checksums.keys(), "incomplete retrieval support release")
         labels = value(RETRIEVAL + "support_v1.json")
@@ -171,16 +206,28 @@ def check_retrieval(checksums, read, *, latest=False):
             require(canonical(result) == canonical(expected_coverage(record, labels)),
                     f"retrieval v{version} coverage mismatch")
         if version == 8:
-            require(all(source_matches(checksums, read, "apps/api/" + path, sha)
-                        for path, sha in record["sources"].items()),
-                    "retrieval v8 source mismatch")
+            if not snapshot:
+                # Earlier bundles used the app tree itself for all 18 sources.
+                require(all(source_matches(checksums, read, "apps/api/" + path, sha)
+                            for path, sha in record["sources"].items()), "retrieval v8 source mismatch")
+                continue
+            require({key for key in checksums if key.startswith(V8_HISTORY)}
+                    == {V8_COPY_ROOT + path for path in V8_COPIES}, "unexpected v8 snapshot members")
+            index = v8_source_index(record, checksums)
+            for row in index["sources"].values():
+                require(source_matches(checksums, read, row["source"], row["measured_sha256"]),
+                        "retrieval v8 source mismatch")
+                require(digest(read(row["current"])) == row["current_sha256"], "current application source mismatch")
+            require(digest(read(POST_V8_SOURCE)) == checksums[POST_V8_SOURCE], "current application source mismatch")
+            require(value(V8_INDEX) == index, "retrieval v8 source index mismatch")
 
 
 def check_study(archive, members):
     with zipfile.ZipFile(BytesIO(archive.read("03-实验复算.zip"))) as study:
         checksums = check_archive(study)
         latest = any(name in checksums or "project/" + name in members for name in SUPPORT_FILES)
-        check_retrieval(checksums, study.read, latest=latest)
+        snapshot = _has_snapshot(name.removeprefix("project/") for name in members)
+        check_retrieval(checksums, study.read, latest=latest, snapshot=snapshot)
         for name, value in checksums.items():
             key = "project/" + name
             if name.startswith(("apps/api/", "research/fixtures/", "research/configs/", "research/reports/")):

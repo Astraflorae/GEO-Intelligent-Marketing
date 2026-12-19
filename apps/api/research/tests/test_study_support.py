@@ -24,6 +24,21 @@ def hashes(files):
     return {name: verify.digest(data) for name, data in files.items()}
 
 
+def with_index(files):
+    record = json.loads(files[verify.RETRIEVAL + "result_v8.json"])
+    index = verify.v8_source_index(record, hashes(files))
+    return {**files, verify.V8_INDEX: encoded(index)}
+
+
+def previous_v8(files):
+    """Model the original package format, with measured sources in apps/api."""
+    legacy = {k: v for k, v in files.items()
+              if k not in (verify.V8_INDEX, verify.POST_V8_SOURCE) and not k.startswith(verify.V8_HISTORY)}
+    for path in verify.V8_COPIES:
+        legacy["apps/api/" + path] = files[verify.V8_COPY_ROOT + path]
+    return legacy
+
+
 def fixture(latest):
     base = verify.RETRIEVAL
     files = {base + name: (ROOT / base / name).read_bytes() for name in ("dining.json", "relevance.json")}
@@ -44,6 +59,11 @@ def fixture(latest):
             for source in record["sources"]:
                 path = "apps/api/" + source
                 files[path] = (ROOT / path).read_bytes()
+            for source in verify.V8_COPIES:
+                path = verify.V8_COPY_ROOT + source
+                files[path] = (ROOT / path).read_bytes()
+            files[verify.POST_V8_SOURCE] = (ROOT / verify.POST_V8_SOURCE).read_bytes()
+            files = with_index(files)
     return files
 
 
@@ -75,6 +95,8 @@ class LegacyTests(unittest.TestCase):
     def test_only_public_development_inputs_in_package(self):
         names = set(package.eligible()) | {"checks/" + label + ".json" for label in package.CHECKS}
         self.assertTrue(verify.SUPPORT_FILES <= names)
+        self.assertEqual({name for name in names if name.startswith(verify.V8_HISTORY)},
+                         {verify.V8_COPY_ROOT + path for path in verify.V8_COPIES})
         self.assertTrue(all(name.startswith(("research/fixtures/", "research/reports/", "research/configs/",
                                              "apps/api/", "checks/")) for name in names))
         self.assertEqual(package.CHECKS["retrieval"][-1], verify.RETRIEVAL + "result_v6.json")
@@ -160,6 +182,45 @@ class CurrentStudyTests(unittest.TestCase):
                     self.assertEqual(verify.canonical(json.loads(raw)),
                                      verify.canonical(json.loads(self.files[f"checks/{label}.json"])))
 
+    def test_legacy_v8_snapshot_still_requires_original_source(self):
+        legacy = previous_v8(self.files)
+        verify_files(legacy, latest=True)
+        for key in verify.V8_COPIES:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "source mismatch"):
+                verify_files({**legacy, "apps/api/" + key: b"# changed"})
+
+    def test_all_measured_sources_are_checked_even_with_rewritten_index_and_hashes(self):
+        index = json.loads(self.files[verify.V8_INDEX])
+        record = json.loads(self.files[verify.RETRIEVAL + "result_v8.json"])
+        self.assertEqual(len(index["sources"]), 18)
+        self.assertEqual(index["current_only"], {verify.POST_V8_SOURCE: verify.digest(self.files[verify.POST_V8_SOURCE])})
+        self.assertEqual(index["sources"].keys(), record["sources"].keys())
+        for path, row in index["sources"].items():
+            self.assertEqual(row["measured_sha256"], record["sources"][path])
+            self.assertEqual(row["current"], "apps/api/" + path)
+            self.assertEqual(row["source"], (verify.V8_COPY_ROOT if path in verify.V8_COPIES else "apps/api/") + path)
+            with self.subTest(key=path), self.assertRaisesRegex(ValueError, "source mismatch"):
+                verify_files(with_index({**self.files, row["source"]: b"# changed"}))
+
+    def test_snapshot_rejects_missing_or_unexpected_copies_and_forged_provenance(self):
+        for path in verify.V8_COPIES:
+            for prefix in (verify.V8_COPY_ROOT, "apps/api/"):
+                with self.subTest(prefix=prefix, path=path), self.assertRaises(ValueError):
+                    verify_files({k: v for k, v in self.files.items() if k != prefix + path})
+        with self.assertRaisesRegex(ValueError, "unexpected v8"):
+            verify_files({**self.files, verify.V8_COPY_ROOT + "extra.py": b""})
+        with self.assertRaisesRegex(ValueError, "missing"):
+            verify_files({k: v for k, v in self.files.items() if k != verify.V8_INDEX})
+        with self.assertRaisesRegex(ValueError, "missing"):
+            verify_files({k: v for k, v in self.files.items() if k != verify.POST_V8_SOURCE})
+        with self.assertRaisesRegex(ValueError, "unexpected v8"):
+            verify_files({**previous_v8(self.files), verify.POST_V8_SOURCE: self.files[verify.POST_V8_SOURCE]})
+        for field in ("source", "current", "measured_sha256", "current_sha256"):
+            index = json.loads(self.files[verify.V8_INDEX])
+            index["sources"]["app/knowledge/service.py"][field] = "../elsewhere"
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "source index mismatch"):
+                verify_files({**self.files, verify.V8_INDEX: encoded(index)})
+
     def test_missing_v7_or_v8_cannot_downgrade_to_legacy(self):
         for path in verify.SUPPORT_FILES:
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "incomplete"):
@@ -191,7 +252,7 @@ class CurrentStudyTests(unittest.TestCase):
         lf = self.files[name].replace(b"\r\n", b"\n")
         crlf = lf.replace(b"\n", b"\r\n")
         for version in (lf, crlf):
-            verify_files({**self.files, name: version})
+            verify_files(with_index({**self.files, name: version}))
         for altered in (lf.replace(b"\n", b"\r\n", 1), lf + b"\n", crlf + b"# added code\r\n"):
             with self.assertRaisesRegex(ValueError, "source mismatch"):
                 verify_files({**self.files, name: altered})
@@ -212,9 +273,14 @@ class CurrentStudyTests(unittest.TestCase):
         members["05-逐题核查.html"] = verify.digest(b"mock")
         with zipfile.ZipFile(BytesIO(as_zip({"03-实验复算.zip": study(self.files)}))) as outer:
             self.assertGreater(verify.check_study(outer, members), 0)
-            changed = {**members, "project/apps/api/app/retrieval/dietary.py": verify.digest(b"changed")}
-            with self.assertRaisesRegex(ValueError, "application differ"):
-                verify.check_study(outer, changed)
+            for path in ("apps/api/app/retrieval/dietary.py", "apps/api/app/knowledge/service.py",
+                         verify.V8_COPY_ROOT + "app/knowledge/service.py"):
+                changed = {**members, "project/" + path: verify.digest(b"changed")}
+                with self.subTest(path=path), self.assertRaisesRegex(ValueError, "application differ"):
+                    verify.check_study(outer, changed)
+        with zipfile.ZipFile(BytesIO(as_zip({"03-实验复算.zip": study(previous_v8(self.files))}))) as outer:
+            with self.assertRaisesRegex(ValueError, "unexpected v8"):
+                verify.check_study(outer, members)
         with zipfile.ZipFile(BytesIO(as_zip({"03-实验复算.zip": study(fixture(False))}))) as outer:
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 verify.check_study(outer, members)

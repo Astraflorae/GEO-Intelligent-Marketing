@@ -208,7 +208,7 @@ def installed_version(name):
 
 def source_hashes():
     files = [Path(__file__), *sorted((API / "app/retrieval").glob("*.py")),
-             *(API / "app/knowledge" / name for name in ("conflicts.py", "limits.py", "service.py", "credibility.py"))]
+             *(API / "app/knowledge" / name for name in ("conflicts.py", "limits.py", "service.py", "credibility.py", "warranty.py"))]
     return {p.relative_to(API).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 
 
