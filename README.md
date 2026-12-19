@@ -17,7 +17,9 @@ npm.cmd --prefix apps/web run build
 
 在“效果评估 → 副本审核”可以演练补写、驳回和撤销。在“事实核查”可以逐句比对商家资料与实际引用。临时演示库没有真实平台记录，完整演示见[核查视频讲稿](research/reports/review_demo.md)。[三组餐饮重复试验](research/reports/pilot_qa.md)和[无线鼠标逐条核对](research/reports/mouse_source_audit.md)分开报告。
 
-如需在没有模型密钥的情况下练习事实核查，启动时在 `demo_web.py` 后加 `--practice`，打开终端中的「虚构核查练习」。练习使用单独的虚构商家和临时数据库。
+在 `demo_web.py` 后加 `--practice` 可打开终端中的「虚构核查练习」和「两期对照练习」。练习使用虚构商家和临时数据库，无需模型密钥。可检查同题前后回答、失败分母、参照题与[离线复算](research/reports/paired_monitoring.md)。[副本审核](research/reports/scoped_copy_engineering.md)另含餐饮时段和无线鼠标连接条件的补句与拒绝示例。
+
+准备真实实验时先看[资料收集单](docs/delivery/evidence_request.md)和[封存前预检](research/reports/intake_engineering.md)。截至 2026-12-19，无线鼠标正式实验仍为 0/90。软著和竞赛见[团队核对稿](docs/delivery/filing/README.md)。
 
 [验收表与测试入口](docs/acceptance.md) · [隔离安装](docs/clean_install.md) · [操作手册](docs/delivery/user_acceptance.md) · [案例与署名](research/datasets/open_examples_v1/README.md) · [研发阶段报告](docs/delivery/stage_report.md) · [无线鼠标数据缺口](research/reports/data_readiness.md)
 
