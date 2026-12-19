@@ -1,18 +1,19 @@
 # 规则诊断的开发集对照与误改复核
 
-2026-12-19，Python 3.14.3。用 6 家虚构餐饮商家、14 条网页摘录、20 条知识、28 道开发题，在临时 PostgreSQL 中实际运行检索、双层证据判断、缺口判断和动作建议。两轮各有 112 个题目与方法组合，未丢弃失败。外部模型调用、真实网页修改和发布均为 0。
+2026-12-19，Python 3.14.3。用 6 家虚构餐饮商家、14 条网页摘录、20 条知识、28 道开发题，在临时 PostgreSQL 中实际运行检索、双层证据判断、缺口判断和动作建议。三轮各有 112 个题目与方法组合，未丢弃失败。外部模型调用、真实网页修改和发布均为 0。
 
-**本报告记录的是同一开发集上的调试。** 测试用例和参考判断由开发侧编写，未独立盲审，且修复参考了第一轮错误。两轮是相同问题的前后记录，不能合并成更多独立样本。尚未验证真实商家泛化、大模型对照或平台推荐效果。
+**本报告记录的是同一开发集上的调试。** 测试用例和参考判断由开发侧编写，未独立盲审。两次修复都参考了上一轮的错误。第三轮完整规则匹配 28/28 个参考判断，其中 11 题按证据不足拒判。三轮不能合并成更多独立样本。尚未验证真实商家泛化、大模型对照或平台推荐效果。
 
 ## 可直接复算
 
-在仓库根目录运行。前两条复算只用 Python 标准库，分别重算[初次轨迹](../fixtures/diagnosis_dev/before.json)和[修复后轨迹](../fixtures/diagnosis_dev/after.json)。程序会提示当前源代码与历史版本的差异。
+在仓库根目录运行。以下复算只用 Python 标准库，分别重算[初次轨迹](../fixtures/diagnosis_dev/before.json)、[修复单条条件后轨迹](../fixtures/diagnosis_dev/after.json)和[合并多段证据后轨迹](../fixtures/diagnosis_dev/combined.json)。程序会提示当前源代码与历史版本的差异。
 
 ```powershell
 $py = 'apps/api/.venv/Scripts/python.exe'
 $tool = 'apps/api/scripts/benchmark_diagnosis.py'
 & $py -I -S $tool --replay research/fixtures/diagnosis_dev/before.json
 & $py -I -S $tool --replay research/fixtures/diagnosis_dev/after.json
+& $py -I -S $tool --replay research/fixtures/diagnosis_dev/combined.json
 ```
 
 要重做实验，需安装已有 API 依赖和 PostgreSQL 工具。默认在 `.local/pgsql/bin` 或 PATH 中查找，也可设置 `GEO_TEST_PG_BIN`。以下命令启动一次性本地集群、迁移空库、插入虚构资料、测量后回滚并关闭集群。只写新文件。
@@ -21,12 +22,12 @@ $tool = 'apps/api/scripts/benchmark_diagnosis.py'
 $run = 'research/local/diagnosis-' + [Guid]::NewGuid().ToString('N') + '.json'
 & $py -I $tool --output $run
 & $py -I -S $tool --replay $run
-& $py -I apps/api/scripts/isolated_check.py tests/test_diagnosis_benchmark.py tests/test_degeo_conditions.py tests/test_degeo_gates.py tests/test_degeo.py tests/test_degeo_product.py tests/test_degeo_experiments.py tests/test_conflict_scopes.py
+& $py -I apps/api/scripts/isolated_check.py tests/test_degeo_requirements.py tests/test_degeo_conditions.py tests/test_degeo_gates.py tests/test_degeo.py tests/test_degeo_product.py tests/test_degeo_experiments.py tests/test_diagnosis_benchmark.py tests/test_conflict_scopes.py --tb=short
 ```
 
-上述隔离回归 140 项通过，有 1 项 TestClient 依赖弃用提示。[基准测试](../../apps/api/tests/test_diagnosis_benchmark.py)还把题号全部换成盲码，禁止预测阶段访问评分函数，检查结果、回滚和事实门控恢复。[独立条件测试](../../apps/api/tests/test_degeo_conditions.py)覆盖日期、联系方式用途、否定和不应提出改站建议的反例。
+上述隔离回归 187 项通过，有 1 项 TestClient 依赖弃用提示。[基准测试](../../apps/api/tests/test_diagnosis_benchmark.py)还把题号全部换成盲码，禁止预测阶段访问评分函数，检查结果、回滚和事实门控恢复。[独立条件测试](../../apps/api/tests/test_degeo_conditions.py)覆盖日期、联系方式用途、否定和不应提出改站建议的反例。[多段测试](../../apps/api/tests/test_degeo_requirements.py)另测分店、日期、亲子设施和组合引用，检查复算时能拒绝把缺一项的轨迹改成已覆盖。
 
-## 两轮原始计数
+## 三轮原始计数
 
 |阶段|方法|诊断正确|无法判断或拒判|误改建议/全部改站建议|漏建议/应改|内部问题误改|知识召回|证据覆盖|额外采信|
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -38,14 +39,18 @@ $run = 'research/local/diagnosis-' + [Guid]::NewGuid().ToString('N') + '.json'
 |修复后|关闭路由|27/28|12/28|0/3|0/3|0/8|11/13|21/25|0|
 |修复后|关闭图谱查询|24/28|12/28|0/2|1/3|0/8|7/13|21/25|0|
 |修复后|关闭事实充分性校验|20/28|4/28|5/8|0/3|0/8|11/13|22/25|9|
+|多段核对|完整规则|28/28|11/28|0/3|0/3|0/8|11/13|25/25|0|
+|多段核对|关闭路由|28/28|11/28|0/3|0/3|0/8|11/13|25/25|0|
+|多段核对|关闭图谱查询|24/28|11/28|0/2|1/3|0/8|7/13|25/25|0|
+|多段核对|关闭事实充分性校验|20/28|4/28|5/8|0/3|0/8|11/13|24/25|9|
 
 完整规则和关闭路由的准确率相同。每家只有少数记录，固定查询所有属性就可能全部取回。固定组还额外执行了两条检索通道，本实验未衡量耗时或等计算量下的收益。**没有证据支持路由在本集提高准确率。**
 
-修复后关闭图谱查询时，d07 的纯号码、d24 的地址和 d26 的开门时间都没有召回正确知识。d24 因此漏掉一条改站建议。关闭事实充分性校验后，证据覆盖多了 1 条，却额外采信 9 条不合格材料，产生 5 条错误改站建议。只看覆盖率会掩盖这个问题。每个方法只有 28 道相关联的题，完整组只提出 3 条改站建议，0/3 不能推断真实错误率为零。未进行推断统计。
+第二、三轮关闭图谱查询时，d07 的纯号码、d24 的地址和 d26 的开门时间都没有召回正确知识。d24 因此漏掉一条改站建议。第三轮关闭图谱时 d06 也因缺失营业时间无法完整回答。关闭单条事实充分性校验后，第三轮额外采信 9 条不合格材料，d05、d09、d10、d25、d28 产生 5 条错误改站建议。每个方法只有 28 道相关联的题，完整组只提出 3 条改站建议，0/3 不能推断真实错误率为零。未进行推断统计。
 
 ## 错误如何定位
 
-|题号|初次完整规则|处理后|
+|题号|初次完整规则|第二轮单条条件修复后|
 |---|---|---|
 |d25 订餐电话|把 f12 的加盟电话当成订餐号码，建议补到网页。原文明确不接受订餐。|拒判，不提出改站。|
 |d23 订座电话|e02、e12 都是加盟电话，误判两个来源都能回答订座问题。|按号码所在分句检查用途，拒判。|
@@ -55,6 +60,21 @@ $run = 'research/local/diagnosis-' + [Guid]::NewGuid().ToString('N') + '.json'
 [条件检查](../../apps/api/app/degeo/facts.py)保留通用联系方式查询对未标用途号码的兼容性，具体业务用途要求同一分句存在匹配的联系方式。按日期询问营业时间时需要对应日期与时段。规则可能漏掉依赖标题的用途、跨句指代、节日调休或复杂否定，仍需人工核实。
 
 初次和修复后四组的逐题检索结果完全相同。记录中变动的源文件是 `app/degeo/facts.py` 和同期修改的 `app/degeo/tools.py`。脚本直接调用检索模块，独立测试阻止调用后者的 `search_knowledge`。本次复算可核验历史轨迹，重新执行只运行当前工作区代码。
+
+## 第三轮如何处理 d06
+
+第二轮和第三轮逐题核对，四组都只有 d06 的轨迹发生改变，所有检索 ID 及顺序一致。三轮输入与参考判断的摘要一致。第三轮轨迹协议为 `diagnosis-dev-v2`，增加逐项来源、未覆盖项和门店关联依据，原两份轨迹仍可复算。
+
+|所问事实|官网摘录|知识条目|完整组命中|关闭图谱命中|
+|---|---|---|---|---|
+|周末营业时间|a01|a11|a11|无|
+|门店地址|a02|a12|a12|a12|
+
+海朵食堂的四条材料共用一个商家 ID 和同一官网域名。两层资料一致给出晴湾区木香路16号和周末 09:00–20:00。检索库中没有显式门店 ID。[合并规则](../../apps/api/app/degeo/requirements.py)只在有商家名称、唯一一致完整地址、两层均有一致营业时段且没有其他分店线索时，采用跨页同店推断 `corroborated_single_address`。按一个来源计，保留人工核实提示。若未采集到其他分店，推断仍可能出错。仅凭同域名或同品牌无法合并。
+
+完整组及固定检索组对两项均有实际命中，判为 `covered`，未提出改站。关闭图谱只命中 a12，判为 `retrieve_gap` 并记录缺少营业时间。这一组的供给证据覆盖仍为 25/25，因为完整扫描可以看到 a11。命中一条知识不能证明实际检索已经集齐两项。关闭单条充分性校验仍保留组合条件、来源、时效、审核及发布保护，不能解释成移除全部校验的效果。
+
+额外回归取[餐饮检索开发题](../fixtures/retrieval/dining.json)中的 q24 和 a01、a02、a08 文本，在测试内构造同一门店的双层资料。周六晚上应找到周末营业时段及儿童座椅，排除工作日时段。亲子设施限午餐、门店标识不一致、周六店休、知识条目未确认或只命中一项时均不能确认完整覆盖。座椅说明不能证明实时余量，缺少定位也不能声称商家就在附近。组合证据不能直接生成整段改站建议。此回归未并入 28 题统计。
 
 ## 输入边界与对照条件
 
@@ -73,5 +93,6 @@ $run = 'research/local/diagnosis-' + [Guid]::NewGuid().ToString('N') + '.json'
 
 - 诊断正确率按六类参考判断计分。将 `theme_only` 归到 `insufficient`，保留原始判定。所有题都进分母。无法判断或拒判按 `unknown` 或 `next_action=abstain` 计数。证据确实不足时拒判可以是正确诊断。
 - 改站只计 `publish_on_site` 建议。非应改题出现建议，或建议没有引用已采信且匹配参考判断的知识，记为错误。应改题缺少合格建议计漏。内部问题包括 4 个抽取缺口、2 个索引滞后及 2 个未采集案例。
-- 知识召回按实际命中的正确知识 ID 除以 13 个题目与知识配对计，包含索引滞后的两个机会。证据覆盖按双层供给扫描选中并采信的正确证据 ID 除以 25 个题目与证据配对计。每层仅选一条，d06 参考判断要求四条。另计参考范围外被采信的证据数。零分母返回 null。
+- 知识召回按实际命中的正确知识 ID 除以 13 个题目与知识配对计，包含索引滞后的两个机会。证据覆盖按双层供给扫描选中并采信的正确证据 ID 除以 25 个题目与证据配对计。前两轮每层最多选一条，第三轮每个要求每层最多选一条并按 ID 去重。d06 参考判断始终要求四条。另计参考范围外被采信的证据数。零分母返回 null。
 - 轨迹按 `traces[方法]` 中的题号与输入、参考判断连接。每题可核对检索 ID、选中来源、分数、拒绝理由、判定、建议及证据。初次 `trace_hash` 为 `f26fffba06118a77a963cbef51b75daa509ac892795be7147fb080c23b0a3e1e`，修复后为 `8176fd6cbc3371c85cb27b84b35ce1e99014d78d0a606040ff7a8dcea2c9fbd6`。
+- 第三轮 `trace_hash` 为 `b7d0188a384ad1e241f58e011ef5c1b86931005df8d4ff9dcc46b114089768ac`。可从 `traces.full[5].requirements` 查看 d06 的四个 ID，从 `traces.no_graph[5].missing_requirements.retrieval` 核对缺项。

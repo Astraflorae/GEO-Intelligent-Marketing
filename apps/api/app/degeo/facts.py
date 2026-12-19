@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.degeo.scenes import Scene
+from app.degeo.requirements import family_fact
 from app.knowledge.conflicts import _days, _periods
 
 PHONE_RE = re.compile(
@@ -315,6 +316,11 @@ def evaluate_layers(
             layers.reject_reasons.append("消费者口碑表述还不够回答该问句")
         return layers
 
+    if scene.kind in {"child_seat", "child_meal", "family"}:
+        layers.supports_fact = layers.sufficient = family_fact(scene.kind, blob)
+        if not layers.supports_fact:
+            layers.reject_reasons.append("缺少明确提供所问儿童服务或设施的说明")
+        return layers
     if not scene.requires_fact:
         ok = related and scene.kind == "brand" and bool(re.search("主营|创立于|成立于|专注于", blob)) and "推荐" not in question
         layers.supports_fact = ok

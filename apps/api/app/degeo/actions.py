@@ -302,6 +302,8 @@ def instantiate(
         doc = dual.get("site_doc") or {}
         if isinstance(doc, dict) and doc.get("id"):
             target = [str(doc["id"])]
+        if dual.get("site_docs"):
+            target = [str(row["id"]) for row in dual["site_docs"]]
         actions.append(
             _action(
                 "fix_extract",
@@ -349,7 +351,8 @@ def instantiate(
         )
     elif label == "missing_site" and dual.get("sufficient_kb"):
         kb_doc = dual.get("kb_doc") or {}
-        if (kb_doc.get("review_status") == "confirmed" and kb_doc.get("freshness_status") == "fresh"
+        # A single publication contract cannot safely represent a joint claim.
+        if (not dual.get("requirements") and kb_doc.get("review_status") == "confirmed" and kb_doc.get("freshness_status") == "fresh"
                 and kb_doc.get("source_class") in {"manual", "official_site", "same_brand_host"}
                 and kb_doc.get("id") and kb_doc.get("table") and kb_doc.get("excerpt") and not kb_doc.get("reject_reasons")
                 and kb_doc.get("supports_fact") and dual.get("fact_kb")

@@ -24,6 +24,11 @@ from app.knowledge.limits import MAX_PAGES
 from app.monitor.questions import is_vague_question
 
 
+def _missing_retrieval(dual):
+    retrieved = set(dual.get("retrieved_kb_ids", []))
+    return [r["label"] for r in dual.get("requirements", []) if r["kb_id"] and r["kb_id"] not in retrieved]
+
+
 def classify_gap(
     *,
     crawl: dict[str, Any],
@@ -51,10 +56,12 @@ def classify_gap(
     kb_ok = fact_kb if requires_fact else m_kb >= tau_kb
     if dual.get("conflict"):
         return "insufficient"
+    if kb_ok and dual.get("requirements") and "retrieved_kb_ids" not in dual:
+        return "insufficient"
     # An unrelated hit can have a very high lexical score. Check whether a
     # supporting item actually arrived. Offline snapshots may lack hit IDs.
     if kb_ok and "retrieved_kb_ids" in dual:
-        if not set(dual["retrieved_kb_ids"]).intersection(dual.get("supporting_kb_ids", [])):
+        if _missing_retrieval(dual) or not set(dual["retrieved_kb_ids"]).intersection(dual.get("supporting_kb_ids", [])):
             return "retrieve_gap"
     elif site_ok and kb_ok and retrieve_score < tau_retrieve and "supporting_kb_ids" not in dual:
         return "retrieve_gap"
@@ -241,8 +248,27 @@ def judge(
         if reasons:
             uncertainty["reason"] = "；".join(dict.fromkeys(reasons))
 
+    details = {}
+    evidence_layers = dual.get("evidence_layers")
+    if dual.get("requirements"):
+        evidence_layers = {**(evidence_layers or {}), "sufficient_to_answer": verdict == "covered"}
+        missing = {**dual["missing_requirements"], "retrieval": _missing_retrieval(dual)}
+        scope = dual["scope_check"]
+        summary = [scope["reason"]] if not scope["linked"] else []
+        for key, source in (("site", "官网"), ("kb", "知识库"), ("retrieval", "本次检索")):
+            if missing[key]:
+                summary.append(source + "未核实" + "、".join(missing[key]))
+        if not summary:
+            summary.append("营业与服务信息按各项证据共同核对，不保证实时可用。")
+        if scope["basis"] == "corroborated_single_address":
+            summary.append("同商家官网和知识库仅发现一个一致地址与时段，据此推断同店，仍需核实。")
+        uncertainty["reason"] = "。".join(summary)
+        details = {"missing_requirements": missing, "scope_check": scope, "requirements": dual["requirements"]}
+        for gap in gaps:
+            gap["missing_requirements"] = missing
+            gap["description"] = uncertainty["reason"]
     return {
-        "sufficient": bool(sufficient),
+        **details, "sufficient": bool(sufficient),
         "gaps": gaps,
         "evidence_ids": evidence_ids,
         "uncertainty": uncertainty,
@@ -250,8 +276,8 @@ def judge(
         "label": label,
         "verdict": verdict,
         "merchant_headline": merchant_headline,
-        "scene": scene.label,
-        "scene_kind": scene.kind,
+        "scene": dual.get("scene") if details else scene.label,
+        "scene_kind": slot if details else scene.kind,
         "scores": {
             "match_site": m_site,
             "match_kb": m_kb,
@@ -265,7 +291,7 @@ def judge(
         "max_gap_retrieve": MAX_GAP_RETRIEVE,
         "schema": "jianyin-s2g-rules-v2",
         "note": "规则版 sufficiency/gap，不是 S2G-RAG LoRA 复现。相似度仅用于排序，以可回指的事实为准。",
-        "evidence_layers": dual.get("evidence_layers")
+        "evidence_layers": evidence_layers
         or {
             "retrieved_or_related": m_site >= tau_site or m_kb >= tau_kb,
             "supports_required_facts": bool(dual.get("fact_site") or dual.get("fact_kb")),

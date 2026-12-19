@@ -7,8 +7,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
+from app.degeo import requirements
 from app.degeo.facts import (
     AWARD_ONLY_RE,
     MODEL_RE,
@@ -59,7 +60,7 @@ def load_site_docs(db: Session, merchant_id: str) -> list[Doc]:
     if library is None:
         return []
     docs: list[Doc] = []
-    for passage in db.scalars(select(PagePassage).where(
+    for passage in db.scalars(select(PagePassage).options(undefer(PagePassage.section_title)).where(
         PagePassage.library_id == library.id, PagePassage.source_class.in_(SITE_CLASSES),
         (PagePassage.merchant_id == merchant_id) | PagePassage.merchant_id.is_(None),
     )).all():
@@ -73,7 +74,8 @@ def load_site_docs(db: Session, merchant_id: str) -> list[Doc]:
                 source_class=passage.source_class or "",
                 source_url=passage.source_url or "",
                 vector=passage.embedding if isinstance(passage.embedding, list) else None,
-                extra={"page_id": passage.page_id, "freshness_status": passage.freshness_status,
+                extra={"merchant_id": merchant_id, "section_title": passage.section_title,
+                       "page_id": passage.page_id, "freshness_status": passage.freshness_status,
                        "credibility": passage.credibility_score},
             )
         )
@@ -87,7 +89,8 @@ def load_kb_docs(db: Session, merchant_id: str) -> list[Doc]:
         return []
     docs: list[Doc] = []
     items = db.scalars(
-        select(KnowledgeItem).where(KnowledgeItem.library_id == library.id)
+        select(KnowledgeItem).options(undefer(KnowledgeItem.entity_key), undefer(KnowledgeItem.section_title))
+        .where(KnowledgeItem.library_id == library.id)
     ).all()
     for item in items:
         docs.append(
@@ -99,7 +102,8 @@ def load_kb_docs(db: Session, merchant_id: str) -> list[Doc]:
                 content=item.content or "",
                 source_class=item.source_class or "",
                 source_url=item.source_url or "",
-                extra={"page_id": item.page_id, "item_kind": item.kind, "credibility": item.credibility_score,
+                extra={"merchant_id": merchant_id, "section_title": item.section_title, "entity_key": item.entity_key,
+                       "page_id": item.page_id, "item_kind": item.kind, "credibility": item.credibility_score,
                        "freshness_status": item.freshness_status, "review_status": item.review_status,
                        "trust_status": item.trust_status, "conflict_group_id": item.conflict_group_id},
             )
@@ -241,7 +245,21 @@ def match_documents(
     qv: list[float] | None = None, tau_site: float = TAU_SITE, tau_kb: float = TAU_KB,
 ) -> dict[str, Any]:
     """Same fact gate for live stored data and offline replay. Scores only rank candidates."""
-    scene = detect_scene(question, question_type)
+    parts = requirements.split_question(question)
+    if not parts:
+        return _match_one(question, site_docs, kb_docs, scene=detect_scene(question, question_type),
+                          merchant_name=merchant_name, tracer=tracer, qv=qv, tau_site=tau_site, tau_kb=tau_kb)
+    checks = {
+        key: _match_one(atom, site_docs, kb_docs, scene=requirements.scene_for(key), scope_question=question,
+                        merchant_name=merchant_name, tracer=tracer, qv=qv, tau_site=tau_site, tau_kb=tau_kb)
+        for key, atom in parts.items()
+    }
+    return _join_checks(question, merchant_name, checks, site_docs + kb_docs)
+
+
+def _match_one(
+    question, site_docs, kb_docs, *, scene, merchant_name, tracer, qv, tau_site, tau_kb, scope_question=None,
+):
     layers: list[list[dict]] = []
     for docs, tau in ((site_docs, tau_site), (kb_docs, tau_kb)):
         rows = []
@@ -249,6 +267,8 @@ def match_documents(
             match = best_match(question, [doc], qv, tau, scene.kind)
             row = _doc_payload(match, scene, merchant_name=merchant_name, question=question)
             if row:
+                if scope_question:
+                    requirements.qualify(row, scope_question, scene.kind)
                 rows.append(row)
         layers.append(rows)
     sites, items = layers
@@ -274,6 +294,10 @@ def match_documents(
         kb_hit = next((row for row in items if row.get("supports_fact")), None)
         if site_hit and kb_hit and product_model_conflict(site_hit["excerpt"], kb_hit["excerpt"], question):
             conflict = True
+    if scope_question and scene.kind == "address":
+        addresses = {addr for row in sites + items if row["sufficient"]
+                     for addr in requirements._addresses(row["excerpt"])}
+        conflict |= len(addresses) > 1
     if conflict:
         for row in sites + items:
             if row["supports_fact"]:
@@ -324,6 +348,60 @@ def match_documents(
             "sufficient_to_answer": site_ok or kb_ok,
         },
     }
+
+
+def _join_checks(question, merchant, checks, docs):
+    """Preserve one source per requirement and per layer, never concatenate raw excerpts."""
+    dual = dict(next(iter(checks.values())))
+    selected = {"site": {}, "kb": {}}
+    resolved = []
+    for key, part in checks.items():
+        result = {"key": key, "label": requirements.LABEL[key]}
+        for layer, rows in selected.items():
+            row = part[layer + "_doc"]
+            result[layer + "_id"] = row["id"] if row and row["sufficient"] else None
+            result[layer + "_evidence_id"] = row.get("evidence_id") if row and row["sufficient"] else None
+            if row and row["sufficient"]:
+                rows.setdefault(row["id"], {**row, "requirements": []})["requirements"].append(key)
+            elif row:
+                result[layer + "_rejected"] = {
+                    "id": row["id"], "evidence_id": row.get("evidence_id"), "reasons": row["reject_reasons"],
+                }
+        resolved.append(result)
+    winners = [row for rows in selected.values() for row in rows.values()]
+    scope = requirements.scope_check(question, merchant, winners, docs)
+    conflict = any(r["conflict"] for r in checks.values()) or scope["basis"] == "conflict"
+    if conflict and scope["basis"] != "conflict":
+        scope = {"linked": False, "basis": "conflict", "reason": "相关证据有冲突，需人工核实"}
+    if not scope["linked"]:
+        for row in winners:
+            row["sufficient"] = row["fact_supported"] = False
+            row["reject_reasons"] = [*row["reject_reasons"], scope["reason"]]
+    missing = {}
+    for layer, rows in selected.items():
+        missing[layer] = [r["label"] for r in resolved if not r[layer + "_id"] or not scope["linked"]]
+        complete = not missing[layer]
+        dual["sufficient_" + layer] = dual["fact_" + layer] = complete
+        dual[layer + "_covered"] = complete
+        dual["related_" + layer] = any(p["related_" + layer] for p in checks.values())
+        dual[layer + "_docs"] = list(rows.values())
+        dual[layer + "_doc"] = next(iter(rows.values()), None)
+        dual[layer + "_kind"] = (dual[layer + "_doc"] or {}).get("kind")
+        dual["match_" + layer + "_score"] = min(p["match_" + layer + "_score"] for p in checks.values())
+    site_ok, kb_ok = dual["fact_site"], dual["fact_kb"]
+    duplicate = any(p["duplicate_layers"] for p in checks.values()) or scope["basis"] in {
+        "same_page", "corroborated_single_address"}
+    dual.update(
+        scene="及".join(r["label"] for r in resolved), requirements=resolved, scope_check=scope,
+        missing_requirements=missing, candidates=winners, conflict=conflict,
+        evidence_ids=list(dict.fromkeys(r["evidence_id"] for r in winners if r.get("evidence_id"))),
+        supporting_kb_ids=list(selected["kb"]) if kb_ok else [],
+        match_fused_score=max(dual["match_site_score"], dual["match_kb_score"]),
+        duplicate_layers=duplicate, independent_source_n=int(site_ok) + int(kb_ok and not (site_ok and duplicate)),
+        evidence_layers={"retrieved_or_related": dual["related_site"] or dual["related_kb"],
+                         "supports_required_facts": site_ok or kb_ok, "sufficient_to_answer": site_ok or kb_ok},
+    )
+    return dual
 
 
 def dual_match(

@@ -170,11 +170,27 @@ def diagnose(question, name, site, kb, retrieval, identities, *, check):
     actions = instantiate(judge_out=decision, diagnosis={}, exposure={}, crawl=crawl, dual=dual, question=question)
     require(all(a["auto_publish"] is False for a in actions), "unexpected automatic action")
     selected = []
-    for doc in (dual["site_doc"], dual["kb_doc"]):
+    for doc in (dual["candidates"] if dual.get("requirements") else (dual["site_doc"], dual["kb_doc"])):
         if doc:
             selected.append({"id": identities[doc["id"]], "score": doc["score"], "sufficient": doc["sufficient"],
                              "rejection": doc["reject_reasons"]})
+    joint = {}
+    if dual.get("requirements"):
+        slots = []
+        for r in dual["requirements"]:
+            slot = {"key": r["key"], "label": r["label"]}
+            for layer in ("site", "kb"):
+                slot[layer] = identities.get(r[layer + "_id"])
+                refused = r.get(layer + "_rejected")
+                if refused:
+                    slot[layer + "_rejected"] = {"id": identities[refused["id"]], "reasons": refused["reasons"]}
+            slots.append(slot)
+        joint = {
+            "requirements": slots,
+            "missing_requirements": decision["missing_requirements"], "scope_check": dual["scope_check"],
+        }
     return {
+        **joint,
         "channel": route, "retrieved": [identities[h.item_id] for h in hits], "selected": selected,
         "verdict": decision["verdict"], "next_action": decision["next_action"],
         "scene": decision["scene_kind"], "conflict": dual["conflict"],
@@ -229,8 +245,32 @@ def summarize(data, gold, traces):
             chosen = [d["id"] for d in selected]
             require(len(hits) <= LIMIT and len(set(hits)) == len(hits) and set(hits) <= eligible
                     and all(type(d["sufficient"]) is bool and 0 <= d["score"] <= 1 for d in selected)
-                    and len(chosen) == len(set(chosen)) <= 2 and set(chosen) <= all_docs
+                    and len(chosen) == len(set(chosen)) <= 2 * max(1, len(row.get("requirements", [])))
+                    and set(chosen) <= all_docs
                     and all(doc[0] == owner for doc in hits + chosen), "invalid evidence trace")
+            if row.get("requirements"):
+                slots = row["requirements"]
+                bound = {slot[k] for slot in slots for k in ("kb", "site") if slot[k]}
+                require(bound == set(chosen) and 2 <= len({s["key"] for s in slots}) == len(slots)
+                        and all((not s["kb"] or s["kb"] in kb) and s["site"] not in kb for s in slots),
+                        "bad joint evidence binding")
+                for layer in ("site", "kb"):
+                    for slot in slots:
+                        rejected = slot.get(layer + "_rejected")
+                        if rejected:
+                            require(slot[layer] is None and rejected["id"] in all_docs and rejected["id"][0] == owner
+                                    and (rejected["id"] in kb) == (layer == "kb"), "invalid rejected source")
+                missing = row["missing_requirements"]
+                linked = row["scope_check"]["linked"]
+                require(missing == {
+                    "kb": [s["label"] for s in slots if not linked or not s["kb"]],
+                    "site": [s["label"] for s in slots if not linked or not s["site"]],
+                    "retrieval": [s["label"] for s in slots if s["kb"] and s["kb"] not in hits],
+                }, "incorrect unmet requirements")
+                if actual == "covered":
+                    require(linked and not any(missing.values())
+                            and all(s["kb"] in hits and s["site"] for s in slots)
+                            and all(d["sufficient"] for d in selected), "unsupported joint coverage")
             if method == "no_fact_check":
                 require((hits, row["channel"]) == (base["retrieved"], base["channel"]), "retrieval changed")
             if method in ("no_route", "no_graph"):
@@ -288,7 +328,7 @@ def measure():
         db.rollback()
     gold = gold_for(data)
     require(snapshot == sources(), "source code changed during run")
-    record = {"protocol": "diagnosis-dev-v1", "origin": "synthetic", "split": "development", "limit": LIMIT,
+    record = {"protocol": "diagnosis-dev-v2", "origin": "synthetic", "split": "development", "limit": LIMIT,
               "extra_retrieval": 0, "embeddings": False, "llm_calls": 0, "published": 0,
               "python": list(sys.version_info[:3]), "sources": snapshot, "inputs_hash": digest(data),
               "gold_hash": digest(gold), "traces": traces, "trace_hash": digest(traces),
@@ -302,9 +342,10 @@ def replay(record):
     require(record["record_hash"] == digest({k: v for k, v in record.items() if k != "record_hash"})
             and record["inputs_hash"] == digest(data) and record["gold_hash"] == digest(gold)
             and record["trace_hash"] == digest(record["traces"]), "record or fixture drift")
-    require((record["protocol"], record["origin"], record["split"], record["limit"], record["extra_retrieval"],
+    require(record["protocol"] in {"diagnosis-dev-v1", "diagnosis-dev-v2"}, "unexpected protocol")
+    require((record["origin"], record["split"], record["limit"], record["extra_retrieval"],
              record["embeddings"], record["llm_calls"], record["published"]) ==
-            ("diagnosis-dev-v1", "synthetic", "development", LIMIT, 0, False, 0, 0), "unexpected experiment")
+            ("synthetic", "development", LIMIT, 0, False, 0, 0), "unexpected experiment")
     recomputed = summarize(data, gold, record["traces"])
     require(record["summary"] == recomputed, "summary mismatch")
     return {m: {k: v for k, v in group.items() if isinstance(v, dict) and "rate" in v}
