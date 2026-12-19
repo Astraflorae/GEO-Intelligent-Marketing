@@ -1,0 +1,1664 @@
+{
+  "protocol": "551365888971223939791fa7b7edc59ab3ca7a6a7ba5adafdff748a2b6dd1ff4",
+  "vector_hash": "dc84277f4eae93f5c99dfdf276e0054decdaac7e839cfa16ef6b7239d731f3ef",
+  "vector_model": "BAAI/bge-small-zh-v1.5",
+  "vector_floor": 0.6,
+  "fastembed": "0.9.1",
+  "onnxruntime": "1.32.0",
+  "conflict_flags": [
+    "b02",
+    "b03"
+  ],
+  "traces": [
+    {
+      "qid": "d01",
+      "method": "vector",
+      "ms": 8.7123,
+      "ids": [
+        "a03",
+        "a02"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d01",
+      "method": "keyword",
+      "ms": 2.9011,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d01",
+      "method": "hybrid",
+      "ms": 11.944,
+      "ids": [
+        "a03",
+        "a02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d01",
+      "method": "adaptive_no_graph",
+      "ms": 11.7954,
+      "ids": [
+        "a03",
+        "a02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "已关闭图谱查询，使用基础检索。"
+    },
+    {
+      "qid": "d01",
+      "method": "adaptive",
+      "ms": 4.2435,
+      "ids": [
+        "a02"
+      ],
+      "channel": "graph",
+      "attempts": [
+        "graph"
+      ],
+      "reason": "问题指向具体商家属性，优先查找可追溯的结构化事实。"
+    },
+    {
+      "qid": "d02",
+      "method": "vector",
+      "ms": 6.1473,
+      "ids": [
+        "a03"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d02",
+      "method": "keyword",
+      "ms": 5.1451,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d02",
+      "method": "hybrid",
+      "ms": 15.6609,
+      "ids": [
+        "a03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d02",
+      "method": "adaptive_no_graph",
+      "ms": 11.197,
+      "ids": [
+        "a03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d02",
+      "method": "adaptive",
+      "ms": 11.0067,
+      "ids": [
+        "a03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d03",
+      "method": "keyword",
+      "ms": 5.1693,
+      "ids": [
+        "a04"
+      ],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d03",
+      "method": "hybrid",
+      "ms": 12.4717,
+      "ids": [
+        "a04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d03",
+      "method": "adaptive_no_graph",
+      "ms": 12.1716,
+      "ids": [
+        "a04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d03",
+      "method": "adaptive",
+      "ms": 12.2047,
+      "ids": [
+        "a04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d03",
+      "method": "vector",
+      "ms": 5.8769,
+      "ids": [
+        "a04"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d04",
+      "method": "hybrid",
+      "ms": 10.6645,
+      "ids": [
+        "a05",
+        "a03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d04",
+      "method": "adaptive_no_graph",
+      "ms": 11.0435,
+      "ids": [
+        "a05",
+        "a03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d04",
+      "method": "adaptive",
+      "ms": 11.6654,
+      "ids": [
+        "a05",
+        "a03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d04",
+      "method": "vector",
+      "ms": 6.5828,
+      "ids": [
+        "a05",
+        "a03"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d04",
+      "method": "keyword",
+      "ms": 3.2615,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d05",
+      "method": "adaptive_no_graph",
+      "ms": 10.8213,
+      "ids": [
+        "b03",
+        "b02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "已关闭图谱查询，使用基础检索。"
+    },
+    {
+      "qid": "d05",
+      "method": "adaptive",
+      "ms": 5.1006,
+      "ids": [
+        "b03",
+        "b02"
+      ],
+      "channel": "graph",
+      "attempts": [
+        "graph"
+      ],
+      "reason": "仅有冲突证据，需核对来源。"
+    },
+    {
+      "qid": "d05",
+      "method": "vector",
+      "ms": 7.6865,
+      "ids": [
+        "b03",
+        "b02"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d05",
+      "method": "keyword",
+      "ms": 3.4292,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d05",
+      "method": "hybrid",
+      "ms": 17.7046,
+      "ids": [
+        "b03",
+        "b02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d06",
+      "method": "adaptive",
+      "ms": 10.2811,
+      "ids": [
+        "b05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d06",
+      "method": "vector",
+      "ms": 6.5864,
+      "ids": [
+        "b05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d06",
+      "method": "keyword",
+      "ms": 3.3177,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d06",
+      "method": "hybrid",
+      "ms": 12.3621,
+      "ids": [
+        "b05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d06",
+      "method": "adaptive_no_graph",
+      "ms": 10.1949,
+      "ids": [
+        "b05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d07",
+      "method": "vector",
+      "ms": 10.9241,
+      "ids": [
+        "b05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d07",
+      "method": "keyword",
+      "ms": 3.4086,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d07",
+      "method": "hybrid",
+      "ms": 12.504,
+      "ids": [
+        "b05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d07",
+      "method": "adaptive_no_graph",
+      "ms": 8.9962,
+      "ids": [
+        "b05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d07",
+      "method": "adaptive",
+      "ms": 9.1502,
+      "ids": [
+        "b05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d08",
+      "method": "vector",
+      "ms": 6.8782,
+      "ids": [
+        "b04"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d08",
+      "method": "keyword",
+      "ms": 3.1112,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d08",
+      "method": "hybrid",
+      "ms": 9.5995,
+      "ids": [
+        "b04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d08",
+      "method": "adaptive_no_graph",
+      "ms": 9.7789,
+      "ids": [
+        "b04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d08",
+      "method": "adaptive",
+      "ms": 9.2186,
+      "ids": [
+        "b04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d09",
+      "method": "keyword",
+      "ms": 3.2148,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d09",
+      "method": "hybrid",
+      "ms": 14.5487,
+      "ids": [
+        "c02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d09",
+      "method": "adaptive_no_graph",
+      "ms": 10.0872,
+      "ids": [
+        "c02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d09",
+      "method": "adaptive",
+      "ms": 10.8249,
+      "ids": [
+        "c02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d09",
+      "method": "vector",
+      "ms": 6.2579,
+      "ids": [
+        "c02"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d10",
+      "method": "hybrid",
+      "ms": 10.8941,
+      "ids": [
+        "c03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d10",
+      "method": "adaptive_no_graph",
+      "ms": 10.3302,
+      "ids": [
+        "c03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d10",
+      "method": "adaptive",
+      "ms": 11.773,
+      "ids": [
+        "c03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d10",
+      "method": "vector",
+      "ms": 7.3039,
+      "ids": [
+        "c03"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d10",
+      "method": "keyword",
+      "ms": 3.2898,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d11",
+      "method": "adaptive_no_graph",
+      "ms": 12.4723,
+      "ids": [
+        "c05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d11",
+      "method": "adaptive",
+      "ms": 9.3949,
+      "ids": [
+        "c05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "d11",
+      "method": "vector",
+      "ms": 7.6801,
+      "ids": [
+        "c05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d11",
+      "method": "keyword",
+      "ms": 3.5392,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d11",
+      "method": "hybrid",
+      "ms": 8.5688,
+      "ids": [
+        "c05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d12",
+      "method": "adaptive",
+      "ms": 1.973,
+      "ids": [
+        "c04"
+      ],
+      "channel": "graph",
+      "attempts": [
+        "graph"
+      ],
+      "reason": "问题指向具体商家属性，优先查找可追溯的结构化事实。"
+    },
+    {
+      "qid": "d12",
+      "method": "vector",
+      "ms": 8.1947,
+      "ids": [
+        "c04"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d12",
+      "method": "keyword",
+      "ms": 8.1113,
+      "ids": [
+        "c04"
+      ],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d12",
+      "method": "hybrid",
+      "ms": 16.9051,
+      "ids": [
+        "c04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "d12",
+      "method": "adaptive_no_graph",
+      "ms": 13.8003,
+      "ids": [
+        "c04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "已关闭图谱查询，使用基础检索。"
+    },
+    {
+      "qid": "m01",
+      "method": "vector",
+      "ms": 10.5219,
+      "ids": [
+        "x02",
+        "x01",
+        "x03",
+        "x04"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m01",
+      "method": "keyword",
+      "ms": 3.3323,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m01",
+      "method": "hybrid",
+      "ms": 13.7963,
+      "ids": [
+        "x02",
+        "x01",
+        "x03",
+        "x04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m01",
+      "method": "adaptive_no_graph",
+      "ms": 11.818,
+      "ids": [
+        "x02",
+        "x01",
+        "x03",
+        "x04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m01",
+      "method": "adaptive",
+      "ms": 14.5991,
+      "ids": [
+        "x02",
+        "x01",
+        "x03",
+        "x04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m02",
+      "method": "vector",
+      "ms": 7.9512,
+      "ids": [
+        "x02",
+        "x01",
+        "x04",
+        "x03"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m02",
+      "method": "keyword",
+      "ms": 3.132,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m02",
+      "method": "hybrid",
+      "ms": 11.12,
+      "ids": [
+        "x02",
+        "x01",
+        "x04",
+        "x03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m02",
+      "method": "adaptive_no_graph",
+      "ms": 17.4675,
+      "ids": [
+        "x02",
+        "x01",
+        "x04",
+        "x03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m02",
+      "method": "adaptive",
+      "ms": 13.3133,
+      "ids": [
+        "x02",
+        "x01",
+        "x04",
+        "x03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m03",
+      "method": "keyword",
+      "ms": 2.6362,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m03",
+      "method": "hybrid",
+      "ms": 11.6131,
+      "ids": [
+        "x04",
+        "x03",
+        "x05",
+        "x02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m03",
+      "method": "adaptive_no_graph",
+      "ms": 12.1468,
+      "ids": [
+        "x04",
+        "x03",
+        "x05",
+        "x02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m03",
+      "method": "adaptive",
+      "ms": 18.4686,
+      "ids": [
+        "x04",
+        "x03",
+        "x05",
+        "x02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m03",
+      "method": "vector",
+      "ms": 12.0699,
+      "ids": [
+        "x04",
+        "x03",
+        "x05",
+        "x02"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m04",
+      "method": "hybrid",
+      "ms": 30.4786,
+      "ids": [
+        "x04",
+        "x03",
+        "x02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m04",
+      "method": "adaptive_no_graph",
+      "ms": 18.1374,
+      "ids": [
+        "x04",
+        "x03",
+        "x02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m04",
+      "method": "adaptive",
+      "ms": 15.3553,
+      "ids": [
+        "x04",
+        "x03",
+        "x02"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m04",
+      "method": "vector",
+      "ms": 8.4173,
+      "ids": [
+        "x04",
+        "x03",
+        "x02"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m04",
+      "method": "keyword",
+      "ms": 2.8165,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m05",
+      "method": "adaptive_no_graph",
+      "ms": 18.5292,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m05",
+      "method": "adaptive",
+      "ms": 17.3035,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m05",
+      "method": "vector",
+      "ms": 7.3362,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m05",
+      "method": "keyword",
+      "ms": 2.944,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m05",
+      "method": "hybrid",
+      "ms": 14.5328,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m06",
+      "method": "adaptive",
+      "ms": 29.8938,
+      "ids": [
+        "y03",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m06",
+      "method": "vector",
+      "ms": 9.5783,
+      "ids": [
+        "y03",
+        "y05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m06",
+      "method": "keyword",
+      "ms": 4.2925,
+      "ids": [
+        "y03"
+      ],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m06",
+      "method": "hybrid",
+      "ms": 18.5474,
+      "ids": [
+        "y03",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m06",
+      "method": "adaptive_no_graph",
+      "ms": 14.6772,
+      "ids": [
+        "y03",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m07",
+      "method": "vector",
+      "ms": 22.6799,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m07",
+      "method": "keyword",
+      "ms": 3.4275,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m07",
+      "method": "hybrid",
+      "ms": 15.6162,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m07",
+      "method": "adaptive_no_graph",
+      "ms": 11.1432,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m07",
+      "method": "adaptive",
+      "ms": 20.0438,
+      "ids": [
+        "y04",
+        "y02",
+        "y01",
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m08",
+      "method": "vector",
+      "ms": 24.7993,
+      "ids": [
+        "y05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m08",
+      "method": "keyword",
+      "ms": 3.2694,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m08",
+      "method": "hybrid",
+      "ms": 12.0367,
+      "ids": [
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m08",
+      "method": "adaptive_no_graph",
+      "ms": 14.9163,
+      "ids": [
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m08",
+      "method": "adaptive",
+      "ms": 14.1692,
+      "ids": [
+        "y05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m09",
+      "method": "keyword",
+      "ms": 8.0369,
+      "ids": [
+        "z01",
+        "z02"
+      ],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m09",
+      "method": "hybrid",
+      "ms": 28.7554,
+      "ids": [
+        "z01",
+        "z02",
+        "z03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m09",
+      "method": "adaptive_no_graph",
+      "ms": 20.2162,
+      "ids": [
+        "z01",
+        "z02",
+        "z03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m09",
+      "method": "adaptive",
+      "ms": 18.7356,
+      "ids": [
+        "z01",
+        "z02",
+        "z03"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m09",
+      "method": "vector",
+      "ms": 15.3349,
+      "ids": [
+        "z01",
+        "z02",
+        "z03"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m10",
+      "method": "hybrid",
+      "ms": 16.1849,
+      "ids": [
+        "z03",
+        "z05",
+        "z04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m10",
+      "method": "adaptive_no_graph",
+      "ms": 19.5703,
+      "ids": [
+        "z03",
+        "z05",
+        "z04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m10",
+      "method": "adaptive",
+      "ms": 12.5455,
+      "ids": [
+        "z03",
+        "z05",
+        "z04"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m10",
+      "method": "vector",
+      "ms": 8.0396,
+      "ids": [
+        "z03",
+        "z05",
+        "z04"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m10",
+      "method": "keyword",
+      "ms": 3.1985,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m11",
+      "method": "adaptive_no_graph",
+      "ms": 13.701,
+      "ids": [
+        "z04",
+        "z03",
+        "z05",
+        "z02",
+        "z01"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m11",
+      "method": "adaptive",
+      "ms": 12.8914,
+      "ids": [
+        "z04",
+        "z03",
+        "z05",
+        "z02",
+        "z01"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m11",
+      "method": "vector",
+      "ms": 9.3504,
+      "ids": [
+        "z04",
+        "z03",
+        "z05",
+        "z02",
+        "z01"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m11",
+      "method": "keyword",
+      "ms": 2.9791,
+      "ids": [],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m11",
+      "method": "hybrid",
+      "ms": 13.5698,
+      "ids": [
+        "z04",
+        "z03",
+        "z05",
+        "z02",
+        "z01"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m12",
+      "method": "adaptive",
+      "ms": 25.8316,
+      "ids": [
+        "z01",
+        "z02",
+        "z04",
+        "z05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    },
+    {
+      "qid": "m12",
+      "method": "vector",
+      "ms": 9.1505,
+      "ids": [
+        "z05"
+      ],
+      "channel": "vector",
+      "attempts": [
+        "vector"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m12",
+      "method": "keyword",
+      "ms": 6.5961,
+      "ids": [
+        "z01",
+        "z02",
+        "z04",
+        "z05"
+      ],
+      "channel": "keyword",
+      "attempts": [
+        "keyword"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m12",
+      "method": "hybrid",
+      "ms": 16.6236,
+      "ids": [
+        "z01",
+        "z02",
+        "z04",
+        "z05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "固定检索方式"
+    },
+    {
+      "qid": "m12",
+      "method": "adaptive_no_graph",
+      "ms": 17.3764,
+      "ids": [
+        "z01",
+        "z02",
+        "z04",
+        "z05"
+      ],
+      "channel": "hybrid",
+      "attempts": [
+        "hybrid"
+      ],
+      "reason": "问题需要综合多条线索，合并结构化知识、关键词与可用的向量证据。"
+    }
+  ]
+}

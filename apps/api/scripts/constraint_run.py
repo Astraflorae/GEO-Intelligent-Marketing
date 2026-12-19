@@ -93,7 +93,7 @@ def _seed(db, data, vectors):
     for key, name in data["merchants"].items():
         sector = next(row["sector"] for row in data["evidence"] if row["id"][0] == key)
         scopes[key], libraries[key] = uid("merchant-" + key), uid("library-" + key)
-        db.add(Merchant(id=scopes[key], name=name, industry={"dining": "餐饮", "mouse": "无线鼠标"}[sector],
+        db.add(Merchant(id=scopes[key], name=name, industry={"dining": "餐饮", "mouse": "零售"}[sector],
                         site=f"https://{key}.test"))
         db.add(KnowledgeLibrary(id=libraries[key], merchant_id=scopes[key]))
     db.flush()
@@ -197,7 +197,7 @@ def make_plan(retrieval):
 
 
 
-FROZEN_PLAN = "__PLAN__"
+FROZEN_PLAN = "d15a3d5a41c333c39332bdcdb7abf6944a769e416e9e4baaff26329c34342913"
 
 
 def manifest(retrieval):
