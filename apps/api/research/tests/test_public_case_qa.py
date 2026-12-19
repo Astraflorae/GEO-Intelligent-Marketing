@@ -20,6 +20,7 @@ class PublicSummaryTests(unittest.TestCase):
     def test_frozen_counts_and_no_inference(self):
         self.assertEqual(qa.digest(qa.plan()), PLAN)
         report = qa.report(self.packet)
+        self.assertTrue(report["matches_release"])
         self.assertEqual((report["planned"], report["distinct_prompts"], report["formal_answers"]), (24, 20, 0))
         self.assertEqual([report["arms"][arm]["target_marker"] for arm in qa.ARMS], [7, 8, 2, 1])
         self.assertEqual([p["same_answer"] for p in report["repeated"]], [True] * 4)
@@ -62,6 +63,15 @@ class PublicSummaryTests(unittest.TestCase):
         self.packet["plan"]["jobs"][0]["inputs"].reverse()
         self.rehash()
         with self.assertRaisesRegex(ValueError, "drift"):
+            qa.verify(self.packet)
+
+    def test_matching_protocol_does_not_certify_a_different_run(self):
+        self.packet["responses"][0]["usage"]["latency_ms"] += 1
+        self.rehash()
+        self.assertFalse(qa.report(self.packet)["matches_release"])
+        self.packet["model"].pop("model_sha256")
+        self.rehash()
+        with self.assertRaisesRegex(ValueError, "wrong model"):
             qa.verify(self.packet)
 
     def test_no_fictitious_sources_on_failure(self):

@@ -56,4 +56,6 @@ if __name__ == "__main__":
     else:
         packet = json.loads((args.verify or qa.BASE / "case_answers.json").read_text(encoding="utf8"))
     qa.require(qa.digest(packet["plan"]) == PLAN, "wrong plan")
+    if not args.run and (not args.verify or args.verify.resolve() == (qa.BASE / "case_answers.json").resolve()):
+        qa.require(packet["run_hash"] == qa.RUN_HASH, "release record changed")
     print(json.dumps(qa.report(packet), indent=2, ensure_ascii=False, allow_nan=False))

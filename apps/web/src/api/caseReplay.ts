@@ -32,6 +32,7 @@ export type CaseSource = {
   citation_id: string;
   text: string;
   title: string;
+  source_title: string;
   url: string;
   author: string;
   target: boolean;

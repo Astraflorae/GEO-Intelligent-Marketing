@@ -149,6 +149,7 @@ def _label(labels, task, row, question, urls):
     mapping = _index(row["context_map"], "citation_id")
     mentioned = recommended = False
     _require(isinstance(labels.get("mentions"), list), "entity spans required")
+    _require(not labels["refused"] or not labels["mentions"], "pure refusal cannot contain any entity mention")
     for mention in labels["mentions"]:
         start, end = _span(mention, answer)
         _require(_text(mention.get("merchant_id")), "missing entity ID")

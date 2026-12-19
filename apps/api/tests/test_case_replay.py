@@ -57,6 +57,7 @@ def test_answer_history_matches_replay_sources_and_attribution():
                     ref = next(c for c in cases if c["title"] == source["title"])
                     assert ref["industry"] == case["industry"] and ref["source_url"] == source["url"]
                     assert ref["source_author"] == source["author"]
+                    assert ref["source_title"] == source["source_title"]
                     assert source["target"] == (i == record["target_rank"]) == (ref["id"] == case["id"])
         for record, v in zip(groups[0]["records"][:2], ("original", "candidate"), strict=True):
             replay = client.post(path + "/replay", json={"version": v}).json()

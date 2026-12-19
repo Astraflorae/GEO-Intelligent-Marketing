@@ -73,6 +73,7 @@ function AnswerPair({ question }: { question: CaseAnswerSet["questions"][number]
         )}
       </div>
       {split && <p className="text-xs text-pine">「仅换文字」沿用原版排序，替换目标摘要。「仅换顺序」保留原文，按候选副本的顺序排列来源。</p>}
+      {question.kind === "paraphrase" && <p className="text-xs text-pine">新问法会重新排序。下方卡片按实际输入标明位置，上方的排名仅对应原问题。</p>}
       {pair[0].prompt_hash === pair[1].prompt_hash && (
         <p className="border-l-2 border-gold pl-3 text-pine">两次输入完全相同，可检查回答是否一致。</p>
       )}
@@ -150,7 +151,8 @@ function Excerpt({ source }: { source: CaseSource }) {
     <div className="rounded-xl bg-jade/60 p-3 text-xs leading-5 text-pine">
       <p className="font-semibold">[{source.citation_id}] {source.target ? "目标摘要" : "其他同业摘要"}</p>
       <blockquote className="my-1 whitespace-pre-wrap text-sm leading-6 text-ink">{source.text}</blockquote>
-      {source.author} · <a className="underline underline-offset-2" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+      {source.author} · <a className="underline underline-offset-2" href={source.url} target="_blank" rel="noreferrer">{source.source_title}</a>
+      {" · "}中文改编 · <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
     </div>
   );
 }

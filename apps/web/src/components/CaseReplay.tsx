@@ -146,7 +146,7 @@ function Results({ before, after, restored }: Comparison) {
     && restored.pool_size === before.pool_size && restored.index_hash === before.index_hash;
   return (
     <section aria-label="BM25 对照结果" className="mb-5 rounded-2xl bg-white/85 p-4">
-      <h3 className="text-sm font-semibold text-ink">BM25 对照结果</h3>
+      <h3 className="text-sm font-semibold text-ink">原问题 · BM25 对照结果</h3>
       <div className={`mt-3 grid gap-4 ${restored ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
         <Rank label="原版排名" result={before} />
         <Rank label="候选副本排名" result={after} />

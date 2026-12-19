@@ -1,0 +1,50 @@
+# 从空依赖缓存重建 Windows 演示应用
+
+2026-12-19 在同一台 Windows x64 电脑上，使用公开发行包重建了提交 `069281e6f0fbc54b41e9b7b44737fddf9aabb9c2` 的应用副本。安装、前端构建、临时库启动及浏览器复验均通过。安装和浏览器检查分两次执行。复验时工作目录已有 17 份源文件发生变化，结果为 **`snapshot_only`**，只覆盖冻结的副本。后续改动需另行验收。
+
+## 如何复现
+
+从仓库根目录运行 [联网安装脚本](../../apps/api/scripts/reproduce_uncached.py)。实测系统预装 CPython 3.14.3 x64、Node.js v24.20.0、npm 11.19.0、PostgreSQL 19.0 工具及 Edge 159.0.4402.55。新环境的 pip 版本为 25.3。若 PostgreSQL 另装，请将第一行改成实际的 `bin` 目录。
+
+```powershell
+$env:GEO_TEST_PG_BIN = (Resolve-Path -LiteralPath '.local/pgsql/bin').Path
+py -3.14 -I -S -B -X utf8 apps/api/scripts/reproduce_uncached.py
+```
+
+脚本按 [离线复现脚本](../../apps/api/scripts/reproduce_clean.py) 的文件清单复制当前应用，在全新的 `.local/goal/uncached-<随机编号>` 内运行。每次联网重新取包。本轮保留的安装目录约 744 MB，另需下载和解压时的临时空间。需要先冻结源码时，可预先用同一清单建立仅含源文件和 `sources.json` 的独立目录，执行时附加 `--prepared uncached-<12位小写十六进制编号> --sha256 <预先核准的清单摘要>`。已安装或混入额外文件的目录不能复用。
+
+新一轮验收应同时满足进程退出码 0、`verification.json` 中 `stage=complete` 且 `source_drift=[]`。如仅出现 `snapshot_only`，脚本会返回非零退出码。请核对工作目录变动并在稳定版本上重跑。详见[本地隔离机制](../../docs/clean_install.md)。
+
+## 实测记录
+
+| 项目 | 检查结果 |
+| --- | --- |
+| 来源 | 274 份文件与本地 `clean-79e8c2b01441/sources.json` 清单逐一相符。逐文件对照 Git 对象，75 项字节相同，199 项仅有换行符差异。复验后全部副本文件仍符合原始清单。 |
+| Python | 从 PyPI 取得 55 个已锁定的 wheel，共 102,189,602 字节。逐包校验 SHA-256，在新虚拟环境中以 `--no-cache-dir --no-index --require-hashes` 安装。直接依赖、`pip check`、包版本及安装位置检查通过。 |
+| 前端 | [锁文件](../../apps/web/package-lock.json) 中的公开包使用 npm 官方源。安装前独立 npm 缓存无内容，`npm ci` 禁用安装脚本。安装 94 项，另有 78 项可选依赖未安装。对照锁文件复核 87 份不同的压缩包及 SHA-512，共 64,320,310 字节。`npm run build` 通过。 |
+| 启动 | `demo_web.py --check --practice` 使用临时 PostgreSQL 实例和虚构样本通过启动检查。未连接业务库。 |
+| 浏览器 | [Edge 检查](../../apps/api/scripts/smoke_web.py) 覆盖 390 和 1440 像素宽度的商家录入、审核、检索、餐饮及鼠标示例、两期对照等操作。留存 17 张截图。两份导出分别离线复算，均为 `verified=true`、`origin=practice`、`units=64`，对应同一组练习数据。 |
+
+首次探测因本机缓存中的文件别名与公开发行名不一致而停止。修正后在另一份无依赖副本中从头安装。对 colorama、flatbuffers、tzdata 和 playwright 使用发行方的真实文件名及平台标签，保留锁定的包名、版本和摘要，拒绝已撤回或摘要不符的包。上表的下载量仅统计完成安装的有效包体，不含元数据和早期探测。
+
+安装阶段临时设置用户目录、缓存目录和临时目录。首次浏览器检查沿用这些目录，Edge 启动时报 `TargetClosedError`。最小启动对照确认使用系统用户路径可启动。随后仅在浏览器阶段恢复 Windows 用户路径，Playwright 继续使用单独的临时浏览器配置。再核对源码、wheel 和 npm 包体后，在同一套已安装副本上补跑了浏览器检查与离线复算，未重新下载或修改应用源码。原失败记录保留。
+
+## 留存与边界
+
+本地记录位于 `.local/goal/uncached-42af44b0f939/`，不随仓库分发。
+
+| 记录 | SHA-256 |
+| --- | --- |
+| `sources.json` | `3bf5cda2b0e481f0ff18be4dd9708277f008704847a38e0af5f0c24ee25132b3` |
+| `apps/web/package-lock.json` | `7b1cf5d01bb22a9c823027b882d30749aa810d4cf397c93c19e8a971777e3bc7` |
+| `wheels.json` | `6a321e8e383fcb20bb578d92c352e536f2397e6265fdf3f20ea57a8745c5e1fa` |
+| `verification.json`，首次浏览器启动失败 | `324585d0b8197769553e2f0e1d010794c054a9a7a0d7609fdcc51ee5965f1a2f` |
+| `browser-verification.json`，合并复验结果及 17 项工作目录变动 | `faf2c0096ffa5bad9d93ca17b1dde646dbb1e14591ef527e64ff5136a4d1df16` |
+
+本次隔离的是本地 Python 和 npm 应用依赖缓存。操作系统、浏览器和数据库工具均已存在。未验证全新电脑、网络中间缓存、生产部署、模型下载或真实 AI 推荐效果。复算只检验软件流程。
+
+[独立测试](../../apps/api/research/tests/test_reproduce_uncached.py) 不需要联网，覆盖来源限制、发行包标签与摘要、快照污染和 npm 包体异常。六项均通过。
+
+```powershell
+py -3.14 -I -S -B -X utf8 -m unittest discover -s apps/api/research/tests -p test_reproduce_uncached.py
+```

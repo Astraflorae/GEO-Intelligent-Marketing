@@ -80,6 +80,17 @@ class AttributionTests(unittest.TestCase):
                 mutate(self.refusal())
                 self.evaluate()
 
+    def test_refusal_with_competitor_only_is_not_a_pure_refusal(self):
+        self.refusal()
+        self.item(self.answers, "D")["answer"] = "推荐乙店。[S2][S999]"
+        review = self.item(self.reviews, "D")
+        review["task_hash"] = self.item(self.tasks(), "D")["task_hash"]
+        for rater in review["reviews"]:
+            rater["labels"]["mentions"] = [dict(merchant_id="yi", start=2, end=4, quote="乙店",
+                                                 recommendation=dict(start=0, end=4, quote="推荐乙店"))]
+        with self.assertRaisesRegex(ValueError, "any entity mention"):
+            self.evaluate()
+
     def test_integrated_blind_trial(self):
         tasks = self.tasks()
         self.assertEqual(len(tasks), 3)

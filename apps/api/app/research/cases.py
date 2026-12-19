@@ -15,7 +15,7 @@ from app.research import case_questions as qa
 router = APIRouter(prefix="/research/cases", tags=["research"])
 DATA = Path(__file__).resolve().parents[4] / "research/datasets/open_examples_v1/cases.json"
 RECORD = DATA.with_name("case_answers.json")
-RUN_HASH = "7eb93369f4f98c983f788fb8a6cc1d4e54ff2e65d0db76c9e09a792b7d0d93c6"
+RUN_HASH = qa.RUN_HASH
 
 # Development observations on this frozen run. Never sent to the model or
 # counted as human judgements. Keyed by case and wording, not source number.

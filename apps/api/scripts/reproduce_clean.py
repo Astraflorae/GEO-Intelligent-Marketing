@@ -59,12 +59,12 @@ SOURCES = {
     "apps/api/app/llm": "__init__.py base.py deepseek.py mock.py openai.py openai_compat.py qwen.py",
     "apps/api/app/monitor": (
         "__init__.py adapters.py admission.py ark.py bank.py catalog.py claims.py comparability.py confirmation.py "
-        "cost.py dashscope.py errors.py evals.py execution_scope.py extract.py fake_adapter.py "
+        "cost.py dashscope.py errors.py evals.py execution_scope.py extract.py extract_v71.py fake_adapter.py "
         "history_inspect.py history_links.py history_routes.py limits.py metrics.py questions.py routes.py "
         "paired.py paired_mentions.py paired_stats.py scheduler.py service.py"
     ),
     "apps/api/app/qa": "__init__.py adapter.py grounding.py routes.py service.py",
-    "apps/api/app/research": "bm25.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
+    "apps/api/app/research": "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
     "apps/api/app/retrieval": (
         "__init__.py adapt.py diagnostics.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
@@ -84,7 +84,7 @@ SOURCES = {
     ),
     "apps/web/src/assets": "hero.png react.svg vite.svg",
     "apps/web/src/components": (
-        "AppShell.tsx BrandMark.tsx CaseReplay.tsx ComparePanel.tsx ConfirmDialog.tsx CopyReview.tsx CountUp.tsx "
+        "AppShell.tsx BrandMark.tsx CaseAnswers.tsx CaseReplay.tsx ComparePanel.tsx ConfirmDialog.tsx CopyReview.tsx CountUp.tsx "
         "ClaimReview.tsx Drawer.tsx EmptyState.tsx EvalKindsPanel.tsx GeoProgress.tsx HighlightAnswer.tsx "
         "HistoryLinkPanel.tsx JadeChart.tsx MerchantSelect.tsx MetricExplain.tsx MonitorBatchControls.tsx "
         "MonitorChartsPanel.tsx MonitorConfirmPanel.tsx MonitorExecution.tsx MonitorHistoryReviewPanel.tsx "
@@ -111,7 +111,7 @@ SOURCES = {
         "KnowledgeGraph.tsx buildGraph.ts buildMind.ts draw2d.ts forceSim.ts layoutMind.ts types.ts "
         "view3d.ts"
     ),
-    "research/datasets/open_examples_v1": "README.md cases.json",
+    "research/datasets/open_examples_v1": "README.md case_answers.json cases.json protocol.md",
     "research/fixtures/bm25": "documents.jsonl queries_dev.jsonl",
     "research/fixtures/patches": "cases.json",
     "research/fixtures": "scoped_copies.json",
