@@ -1,0 +1,74 @@
+# T07 主张与引用双人复核
+
+本页供主持人使用。给练习同学的文件仅包括各自的 HTML 和[中立操作说明](claim_rehearsal_guide.md)。两名同学分开填写。出现不同意见时，交第三人独立裁决。
+
+## 适用范围
+
+[工具](../../apps/api/scripts/claim_blind.py) 调用 [T07 的原始核验逻辑](../../apps/api/app/research/attribution.py)，从计划、检索轨迹、上下文和回答重建全部可复核任务，与 `review_tasks.jsonl` 逐项核对。只有一份任务文件时无法验证原始回答、核对来源定位或完成计分。失败记录继续保留在分母中，不分配给审核人。原有的 [96 条餐饮盲审](blind_review.md) 使用另一套问卷和指标，不能混用。
+
+| 模式 | 输入与边界 | 批次输出目录 |
+| --- | --- | --- |
+| `rehearsal`，默认 | [本地演练](local_rehearsal.md)的固定餐饮合成材料。核验原始日志、请求、回答与基准摘要。即使由同学真实填写，标签仍标记为 `kind=synthetic`，正式样本数为零。 | `.local/goal/claim-blind-<批次名>` |
+| `synthetic` | `--source <目录>` 指定其他合成 T07 记录。目录含 `plan.json`、`audit.jsonl`、`contexts.jsonl`、`answers.jsonl`、`review_tasks.jsonl`。仅供开发。 | 同上 |
+| `controlled` | 依照[受控运行要求](controlled_run.md)准备 `--bundle`、`--custody`、`--seal`、`--edits`，按需指定 `--config` 和 `--model-dir`。每条命令重新调用原有 `conduct(action="verify")`，只接受核验通过的 `answers-v1` 完整留出批次。正式记录为 `kind=human`。 | 保管目录中的 `claim-blind-<批次名>` |
+
+正式模式不接收任意任务路径，不生成批准，不启动推理。正式资料进入人工环节前，主持人还须核实授权允许交给相应审核人。若核验不通过，保留原始输入并核对权限或版本，不能把资料改标为合成样本绕过核验。
+
+## 从发放到复算
+
+在仓库根目录用 Windows PowerShell 运行。以下以默认练习为例。每次新发放使用新批次名，后续命令保留相同的批次名、输入路径和模式选项。所有选项放在子命令前。
+
+```powershell
+$tool = 'apps/api/scripts/claim_blind.py'
+$batch = 'practice-01'
+$run = @('-3.14', '-I', '-S', '-B', '-X', 'utf8', $tool, '--batch', $batch)
+py @run prepare
+py @run verify
+```
+
+1. `prepare` 写入 `review-1.html`、`review-2.html` 和私有映射。已有批次不会被覆盖。复用原批次请直接执行 `verify`。生成的两个文件使用独立随机盲码和任务顺序。不得将整个文件夹、原始映射、评测计划、私有日志或答案统计提供给审核人。
+2. 分别发放不同的审核代号，使用 1–32 位英文字母、数字、下划线或短横线。收卷时核实身份和独立填写过程。代号大小写视作相同。主持人单独保管代号对应关系。
+3. 自备经授权、覆盖完整商家范围的中性编号表。默认接受计划中的商家代号，需要额外商家时，可在首轮及所有后续命令加 `--extra-merchants <JSON文件>`，内容为额外代号的字符串数组。事实核对资料按获准的统一目录发放，不能按题列出应采纳事实或目标页面。练习材料没有登记采纳事实。其他研究若不能提供中性核对资料或无法明确编号，先暂停对应判断，禁止猜填。
+4. 两份完整 JSON 分别回收至私有目录。草稿无法回收。将下列路径改为实际文件。初审的两份文件可以任意顺序提交。
+
+```powershell
+$a = '.local/goal/returned/a.json'
+$b = '.local/goal/returned/b.json'
+py @run check $a
+py @run check $b
+py @run compare $a $b
+```
+
+若 `adjudication_required` 为真，单独将新产生的 `adjudicate.html` 交第三人。只展示有分歧的任务与两份去身份的意见，随机交换展示次序，去除初审自由文字。第三人独立重填全部相关判断并逐项写明理由，回收后执行以下命令。
+
+```powershell
+$c = '.local/goal/returned/decision.json'
+py @run check $c
+py @run finalize $c
+```
+
+若无分歧，直接运行 `py @run finalize`，不附第三份答卷。两种情况最后均执行 `py @run replay`。仅在退出码为 0 且复算成功后，消费 `private/final/` 中的记录。
+
+| 文件 | 用途 |
+| --- | --- |
+| `reviews.jsonl` | 两份初审及必要的第三人决定，保留原任务哈希，可按 [T07](attribution_engineering.md) 独立重算。 |
+| `results.jsonl` | 送入同批次 [T08 计分](evaluation_engineering.md)，与原 `plan.json` 和 `repairs.jsonl` 对齐。 |
+| `evidence.jsonl` | 审核主张、角标、实际入模片段及页面双重位置。 |
+| `summary.json`、`receipt.json` | T07 一致性、覆盖和复算凭据。原始初审答卷另存于 `private/initial.json`。 |
+
+## 核验规则和局限
+
+- [收卷校验](../../apps/api/app/research/claim_blind.py)核对票据、版本、顺序、任务覆盖、两个不同的初审代号和带时区的填写时间。原句位置按 Unicode 码点计算，从零开始，左闭右开。每个引用必须对应实际角标，越界角标只能登记无法判断、原因及空证据。纯拒答如有角标须逐一说明。采纳事实必须属于预登记范围且主张正确。
+- 原始表格完整保留。对比时按原文位置排序并统一生成主张编号。标签或解释出现差异就交第三人处理，裁决者不得与两名初审重名，裁决时间不得早于任何初审。
+- 新批次在生成时保存 HTML 的 SHA-256 和任务包摘要。未变动的原始表单可跨模板更新回收。早期本地无摘要格式需保留原渲染版本。修改原始来源、盲码、表单或已归档输出会使相应校验失败。遇到错误先保存原件，必要时以新批次重新发放，勿直接编辑归档。摘要用于发现记录变化，不能鉴定提交人身份，也不能防止有权改写所有材料的人同时篡改原件与摘要。
+- 界面隐藏分组和目标标记，问题、回答与原文中的商家名称仍然可见。软件不判断事实真假、独立性或审核人是否接触其他材料。主办方负责身份核查、资料访问、原始答卷保管以及疑难项处置。
+
+## 工程验收
+
+2026-12-19 复核固定练习批次的 18 条任务，覆盖 6 道题、61 个显式角标，其中 3 个无法映射到入模来源。两份初审表通过文件核验。未代填任何一条练习意见，未生成练习一致性或正式实验结果。正式批次仅测试拒绝路径，尚无获准的真实留出批次可做正向验收。
+
+[11 项独立测试](../../apps/api/research/tests/test_claim_blind.py)使用三条已有虚构测试记录，验证双人发放、收卷、争议裁决、T07/T08 衔接、旧票据拒绝、模板变化及损坏档案。另通过原有 T07 的 14 项测试和餐饮盲审的 6 项测试。预写标签只检验程序行为。
+
+```powershell
+py -3.14 -I -S -B -X utf8 -m unittest discover -s apps/api/research/tests -p test_claim_blind.py
+```
