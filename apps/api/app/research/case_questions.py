@@ -98,13 +98,16 @@ def verify(packet):
             digest([packet["plan"], packet["model"], packet["responses"]]) == packet["run_hash"],
             "record drift")
     model = packet["model"]
-    require(model["network_allowed"] is False and model["cost_cny_per_call"] == 0
+    require(model["network_allowed"] is False and type(model["cost_cny_per_call"]) is int
+            and model["cost_cny_per_call"] == 0 and model["settings"]["temperature"] == 0
             and all(model["settings"][k] == v for k, v in OPTIONS.items()), "wrong model settings")
     for n, (job, res) in enumerate(zip(protocol["jobs"], packet["responses"], strict=True), 1):
-        require(res["ordinal"] == n and res["prompt_hash"] == job["prompt_hash"], "wrong response order")
+        require(type(res["ordinal"]) is int and res["ordinal"] == n and res["prompt_hash"] == job["prompt_hash"],
+                "wrong response order")
         require(res["status"] in ("succeeded", "invalid", "failed"), "wrong response state")
         usage = res["usage"]
-        require(usage["cost_cny"] == 0 and type(usage["latency_ms"]) in (int, float)
+        require(type(usage["cost_cny"]) in (int, float) and usage["cost_cny"] == 0
+                and type(usage["latency_ms"]) in (int, float)
                 and usage["latency_ms"] >= 0, "invalid resources")
         for key, size in (("input_tokens", "max_input_tokens"), ("output_tokens", "max_new_tokens")):
             val = usage[key]
@@ -118,9 +121,9 @@ def verify(packet):
     return packet
 
 
-def view(packet, case_id):
+def view(packet, case_id, summaries):
     # Caller verifies the immutable packet once, before looking up any record.
-    rows = {c["id"]: c for c in corpus()}
+    rows = {c["id"]: c for c in summaries}
     questions = []
     for kind in ("original", "paraphrase"):
         records = []
@@ -154,6 +157,17 @@ def report(packet):
         c["unmapped"] += int(bool(flags["unmapped"]))
         cells.setdefault(key, {})[job["arm"]] = {**flags, "ordinal": res["ordinal"],
                                                  "prompt_hash": job["prompt_hash"]}
+    repeated = []
+    for key, arms in cells.items():
+        a, b = arms["before"], arms["after"]
+        if a["prompt_hash"] == b["prompt_hash"]:
+            left, right = (packet["responses"][r["ordinal"] - 1] for r in (a, b))
+            repeated.append(dict(key=key, same_answer=left["answer"] == right["answer"]
+                                 if left["status"] == right["status"] == "succeeded" else None))
+    resources = {}
+    for metric in ("input_tokens", "output_tokens", "latency_ms", "cost_cny"):
+        values = [r["usage"][metric] for r in packet["responses"]]
+        resources[metric] = {"known_sum": sum(v for v in values if v is not None), "missing": values.count(None)}
     return dict(verified=True, run_hash=packet["run_hash"], formal_answers=0,
                 planned=len(packet["responses"]), distinct_prompts=len({r["prompt_hash"] for r in packet["responses"]}),
-                arms=counts, cells=cells)
+                arms=counts, repeated=repeated, resources=resources, cells=cells)

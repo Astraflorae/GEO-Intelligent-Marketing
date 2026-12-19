@@ -10,9 +10,32 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.research.bm25 import BM25Index, Config, Page, tokenize
+from app.research import case_questions as qa
 
 router = APIRouter(prefix="/research/cases", tags=["research"])
 DATA = Path(__file__).resolve().parents[4] / "research/datasets/open_examples_v1/cases.json"
+RECORD = DATA.with_name("case_answers.json")
+RUN_HASH = "7eb93369f4f98c983f788fb8a6cc1d4e54ff2e65d0db76c9e09a792b7d0d93c6"
+
+# Development observations on this frozen run. Never sent to the model or
+# counted as human judgements. Keyed by case and wording, not source number.
+OBSERVATIONS = {
+    "qing-dumplings": (
+        "两版都答出了店名和门牌。候选版补全了城区，地址仍需向商家核实。",
+        "两版都找到了目标门牌。原版中唯一的方括号角标指向另一家店。"),
+    "seafood-branches": (
+        "模型把条目中的营业时段当成了最后点餐时间。两家店共用一条记录，无法据此确认今晚九点还接单。",
+        "回答复述了两个地址和营业时段，仍缺人民路店今晚最后接单的依据。"),
+    "arc-touch-bt": (
+        "前后都提到了蓝牙。仅替换文字时，模型还复述了另一款鼠标的无线连接信息。可点开角标核对型号。",
+        "虽然目标文字有变化，两次回答都明确给出了蓝牙连接，措辞相同。"),
+    "magic-mouse-gen1": (
+        "原版把 M185 的一节 AA 套给了初代 Magic Mouse。仅改文字时错误仍在，仅调顺序时答出了两节 AA。顺序变化也改变了来源编号。",
+        "两次都答出了两节 AA 和蓝牙。原版使用了不带方括号的编号，无法按本次规则识别为角标。"),
+    "m185": (
+        "同一回答中既说无法确认，又说支持蓝牙。目标摘要只写了 RF，其他型号的蓝牙信息不能用来补全这款鼠标。",
+        "回答罗列了三款鼠标的参数。M185 的 RF 字段不足以确认或排除蓝牙直连。"),
+}
 
 
 class Case(BaseModel):
@@ -60,6 +83,31 @@ class ReplayIn(BaseModel):
 @router.get("")
 def list_cases() -> dict[str, tuple[Case, ...]]:
     return {"cases": cases()}
+
+
+@lru_cache(maxsize=1)
+def recorded_answers() -> dict:
+    packet = qa.verify(json.loads(RECORD.read_text(encoding="utf8")))
+    qa.require(packet["run_hash"] == RUN_HASH, "unknown run")
+    rows = [case.model_dump(exclude_unset=True) for case in cases()]
+    qa.require(qa.digest(rows) == packet["plan"]["corpus_hash"], "summary drift")
+    views = {}
+    for case in cases():
+        view = qa.view(packet, case.id, rows)
+        for group, note in zip(view["questions"], OBSERVATIONS[case.id], strict=True):
+            group["observation"] = note
+        views[case.id] = view
+    return views
+
+
+@router.get("/{case_id}/answers")
+def answers(case_id: str) -> dict:
+    if not any(row.id == case_id for row in cases()):
+        raise HTTPException(status_code=404, detail="找不到该公开案例。")
+    try:
+        return recorded_answers()[case_id]
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        raise HTTPException(status_code=503, detail="本地回答记录缺失或与资料版本不符。") from None
 
 
 @router.post("/{case_id}/replay")

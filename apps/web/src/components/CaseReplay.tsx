@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getCases, replayCase, type ReplayCase, type ReplayResult } from "../api/caseReplay";
+import { CaseAnswers } from "./CaseAnswers";
 
 export function CaseReplay() {
   const [items, setItems] = useState<ReplayCase[] | null>(null);
@@ -125,6 +126,7 @@ function CaseSession({ item }: { item: ReplayCase }) {
       <div aria-live="polite" aria-busy={busy}>
         {comparison && <Results {...comparison} />}
       </div>
+      {comparison && <CaseAnswers item={item} />}
 
       <footer className="border-t border-line pt-4 text-sm leading-6 text-ink">
         <p><strong className="mr-3 text-pine">依据</strong>{item.evidence}</p>
