@@ -15,6 +15,10 @@ npm.cmd --prefix apps/web run build
 
 进入“知识检索”，在青杏茶社演示档案询问“周末几点打烊？”，查看命中路径和证据。进入“效果评估 → 公开资料复测”，对比餐饮和无线鼠标的原版、候选副本和撤销结果。案例排名只衡量本地 BM25 检索，不能说明 AI 平台推荐率发生变化。
 
+在“效果评估 → 副本审核”可以演练补写、驳回和撤销。在“事实核查”可以逐句比对商家资料与实际引用。临时演示库没有真实平台记录，完整演示见[核查视频讲稿](research/reports/review_demo.md)。[三组餐饮重复试验](research/reports/pilot_qa.md)和[无线鼠标逐条核对](research/reports/mouse_source_audit.md)分开报告。
+
+如需在没有模型密钥的情况下练习事实核查，启动时在 `demo_web.py` 后加 `--practice`，打开终端中的「虚构核查练习」。练习使用单独的虚构商家和临时数据库。
+
 [验收表与测试入口](docs/acceptance.md) · [隔离安装](docs/clean_install.md) · [操作手册](docs/delivery/user_acceptance.md) · [案例与署名](research/datasets/open_examples_v1/README.md) · [研发阶段报告](docs/delivery/stage_report.md) · [无线鼠标数据缺口](research/reports/data_readiness.md)
 
 ## 诚实边界
