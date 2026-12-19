@@ -6,6 +6,7 @@ export function readMerchantQuery(search: URLSearchParams): string {
 
 export function writeMerchantQuery(search: URLSearchParams, merchantId: string): URLSearchParams {
   const next = new URLSearchParams(search);
+  if (readMerchantQuery(search) !== merchantId) next.delete("claim_run");
   if (merchantId) {
     next.set("merchant_id", merchantId);
     next.set("merchant", merchantId);

@@ -66,6 +66,11 @@ function modeLabel(mode: string) {
 }
 
 export function KnowledgePage() {
+  const { merchantId } = useMerchant();
+  return <MerchantKnowledge key={merchantId} />;
+}
+
+function MerchantKnowledge() {
   const reduce = useReducedMotion();
   const { merchantId, merchant } = useMerchant();
   const [library, setLibrary] = useState<KnowledgeLibrary | null>(null);
@@ -88,6 +93,7 @@ export function KnowledgePage() {
   const [manualKind, setManualKind] = useState("stores");
   const [manualContent, setManualContent] = useState("");
   const [manualEvidence, setManualEvidence] = useState("");
+  const [savingManual, setSavingManual] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -257,21 +263,38 @@ export function KnowledgePage() {
   }
 
   function addManual() {
+    if (savingManual) return;
     const content = manualContent.trim();
     if (!merchantId || !content) {
       setError("请填写要手工录入的内容。");
       return;
     }
+    setSavingManual(true);
+    setError("");
+    setNotice("");
     createItem({ merchant_id: merchantId, kind: manualKind, content, evidence: manualEvidence.trim() })
       .then((row) => {
-        setItems((current) => [row, ...current]);
+        setAttentionOnly(false);
+        setKind("");
+        setStatus("");
+        setQuery("");
+        setSection("");
+        setSourceClass("");
+        setFreshness("");
+        setTier("");
+        setSelected([]);
+        setItems((current) => [row, ...current.filter((item) => item.id !== row.id)]);
+        setOpenId(row.id);
+        setDraft(row.content);
+        setHumanOpen("");
         setManualContent("");
         setManualEvidence("");
         setNotice("手工条目已保存，来源标记为手工录入。");
-        return getLibrary(merchantId);
+        window.requestAnimationFrame(() => document.getElementById("knowledge-" + row.id)?.scrollIntoView({ block: "center" }));
+        return getLibrary(merchantId).then(setLibrary).catch(() => setError("条目已保存，统计暂未刷新。"));
       })
-      .then(setLibrary)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "手工条目没有保存。"));
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "手工条目没有保存。"))
+      .finally(() => setSavingManual(false));
   }
 
   function stopCrawl() {
@@ -502,7 +525,7 @@ export function KnowledgePage() {
               const open = openId === item.id;
               return (
                 <motion.li layout key={item.id} initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease }} className="rounded-[24px] bg-white px-5 py-4">
-                  <div className="flex items-start gap-3">
+                  <div id={"knowledge-" + item.id} className="flex items-start gap-3 [overflow-wrap:anywhere]">
                     <input
                       type="checkbox"
                       className="mt-1"
@@ -517,6 +540,7 @@ export function KnowledgePage() {
                     </span>
                     <span className="text-xs text-muted">{open ? "收起" : "证据"}</span>
                   </button>
+                  </div>
                   <AnimatePresence initial={false}>
                     {open ? (
                       <motion.div key="detail" initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease }} className="overflow-hidden">
@@ -554,7 +578,6 @@ export function KnowledgePage() {
                       </motion.div>
                     ) : null}
                   </AnimatePresence>
-                  </div>
                 </motion.li>
               );
             })}
@@ -566,16 +589,18 @@ export function KnowledgePage() {
       <section className="mt-10 rounded-[28px] bg-jade p-6">
         <h2 className="text-lg font-semibold text-ink">手工录入</h2>
         <p className="mt-2 text-sm text-pine">只保存你写下的内容，不会替你补全其他字段。</p>
+        <fieldset disabled={savingManual} className="min-w-0">
         <div className="mt-4 flex flex-wrap gap-3">
-          <select value={manualKind} onChange={(event) => setManualKind(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
+          <select aria-label="录入类别" value={manualKind} onChange={(event) => setManualKind(event.target.value)} className="bg-transparent text-sm text-ink outline-none">
             {(library?.kinds ?? []).map((item) => (
               <option key={item.key} value={item.key}>{item.title}</option>
             ))}
           </select>
-          <input value={manualContent} onChange={(event) => setManualContent(event.target.value)} placeholder="知识内容" className="min-w-[220px] flex-1 bg-transparent text-sm outline-none" />
+          <input aria-label="知识内容" value={manualContent} onChange={(event) => setManualContent(event.target.value)} placeholder="知识内容" className="min-w-0 basis-56 grow bg-transparent text-sm outline-none" />
         </div>
-        <input value={manualEvidence} onChange={(event) => setManualEvidence(event.target.value)} placeholder="备注，可选" className="mt-3 w-full bg-transparent text-sm outline-none" />
-        <button type="button" onClick={addManual} className="mt-4 rounded-full bg-ink px-4 py-2 text-sm text-white">保存条目</button>
+        <input aria-label="备注，可选" value={manualEvidence} onChange={(event) => setManualEvidence(event.target.value)} placeholder="备注，可选" className="mt-3 w-full bg-transparent text-sm outline-none" />
+        <button type="button" onClick={addManual} className="mt-4 rounded-full bg-ink px-4 py-2 text-sm text-white">{savingManual ? "正在保存…" : "保存条目"}</button>
+        </fieldset>
       </section>
       <ConfirmDialog
         open={dialog?.kind === "item"}

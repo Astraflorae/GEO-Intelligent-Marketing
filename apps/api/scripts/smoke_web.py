@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from isolated_check import API, ROOT, cluster, free_port
+from smoke_onboarding import check_onboarding
 
 DIST = ROOT / "apps/web/dist"
 CHART_FIXTURE_ID = "00000000-0000-4000-8000-000000000042"
@@ -21,11 +22,16 @@ def seed_chart_fixture():
     """Only used by automated browser checks, never by the interactive demo."""
     from datetime import datetime, timezone
     from app.db import SessionLocal
-    from app.models import Merchant, MonitorBatch, MonitorRun
+    from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, MonitorBatch, MonitorRun
 
     with SessionLocal() as db:
         db.add(Merchant(id=CHART_FIXTURE_ID, name="指标合成测试", industry="零售", site="https://charts.test/"))
         db.flush()
+        library = KnowledgeLibrary(merchant_id=CHART_FIXTURE_ID)
+        db.add(library)
+        db.flush()
+        db.add(KnowledgeItem(library_id=library.id, kind="hours", content="虚构门店周六营业至 19:30。",
+                             review_status="confirmed", trust_status="manual", evidence="仅供隔离浏览器测试"))
         for day in (1, 2, 3):
             stamp = datetime(2026, 12, day, 10, tzinfo=timezone.utc)
             batch = MonitorBatch(merchant_id=CHART_FIXTURE_ID, status="completed", current_step="完成",
@@ -45,7 +51,8 @@ def seed_chart_fixture():
                     platform="fixture", model="test", kind="web_search_api" if web else "chat",
                     web_search=web, search_requested=web, search_executed=web and success,
                     status="succeeded" if success else "failed", created_at=stamp, finished_at=stamp,
-                    answer="仅用于界面测试。" if success else "", evidence=evidence if success else {},
+                    answer="仅用于界面测试。虚构门店周六营业至 20:00[ref_3]。" if success else "", evidence=evidence if success else {},
+                    search_sources=[{"index": 3, "url": "https://charts.test/"}] if web and success else [],
                     cited_urls=["https://charts.test/"] if success else [],
                 ))
         db.commit()
@@ -222,6 +229,48 @@ def check_monitor(page, url):
     assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
 
 
+def check_claims(page, output, width):
+    from playwright.sync_api import expect
+
+    def fill_identity(reason):
+        page.get_by_label("核查人代号", exact=True).fill("test-" + str(width))
+        page.get_by_label("判断或撤回理由", exact=True).fill(reason)
+
+    page.get_by_role("button", name="事实核查", exact=True).click()
+    stats = page.get_by_role("region", name="人工核查统计")
+    expect(page.get_by_text("所有回答、引用和指标均为界面测试数据", exact=False)).to_be_visible()
+    expect(stats).to_contain_text("0 / 6")
+    expect(stats).to_contain_text("暂无判断")
+    page.get_by_role("textbox", name="回答原句", exact=True).fill("虚构门店周六营业至 20:00")
+    page.get_by_label("已确认的商家资料", exact=True).select_option(index=1)
+    page.get_by_role("checkbox", name="已核对资料适用于回答当日").check()
+    expect(page.get_by_text("[ref_3]　https://charts.test/", exact=True)).to_be_visible()
+    page.get_by_label("事实判断", exact=True).select_option("incorrect")
+    page.get_by_label("引用判断 1", exact=True).select_option("supported")
+    fill_identity("隔离测试，当前资料和旧网页不同")
+    save = page.get_by_role("button", name="保存核查", exact=True)
+    expect(save).to_be_disabled()
+    page.get_by_label("引用定位 1", exact=True).fill("模拟旧版网页营业时间栏")
+    save.click()
+    expect(stats).to_contain_text("1 / 6")
+    page.reload()
+    expect(stats).to_contain_text("0 / 1")
+    expect(stats).to_contain_text("1 / 1")
+    expect(page.get_by_role("region", name="核查历史")).to_contain_text("与资料矛盾")
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.screenshot(path=output / f"claims-{width}.png", full_page=True, animations="disabled")
+    page.get_by_role("button", name="复核或撤回", exact=True).click()
+    page.get_by_role("textbox", name="回答原句", exact=True).fill("仅用于界面测试")
+    expect(page.get_by_label("事实判断", exact=True)).to_have_value("")
+    expect(page.get_by_label("引用判断 1", exact=True)).to_have_value("")
+    page.get_by_role("button", name="复核或撤回", exact=True).click()
+    fill_identity("回滚本次测试记录")
+    page.get_by_role("button", name="撤回这句判断", exact=True).click()
+    expect(stats).to_contain_text("0 / 6")
+    expect(stats).to_contain_text("暂无判断")
+    expect(page.get_by_role("region", name="核查历史")).to_contain_text("已撤回")
+
+
 def seed_demo(api) -> str:
     import httpx
 
@@ -285,6 +334,8 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
                 check_replays(page, url, output, width)
                 check_review(page, output, width)
                 check_monitor(page, url)
+                check_claims(page, output, width)
+                check_onboarding(page, url, width)
                 page.close()
             browser.close()
         assert not errors, errors
@@ -292,7 +343,8 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
         assert len(history) == 2 and all(r["mode"] == "adaptive" and r["result_count"] == 1 for r in history)
     print("PASS: synthetic merchant, evidence, review, graph, adaptive search, history, "
           "desktop, mobile drawer, keyboard, page navigation, responsive widths, 5 public summary replays, "
-          "copy review, rollback, export, internal fault, no-op, import, rejection, synthetic metrics, charts")
+          "copy review, rollback, export, internal fault, no-op, import, rejection, synthetic metrics, charts, "
+          "claim accuracy vs citation support, reload, withdrawal, merchant creation and manual entry via UI")
 
 
 @contextmanager

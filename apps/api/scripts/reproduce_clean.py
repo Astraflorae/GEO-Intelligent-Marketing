@@ -31,7 +31,8 @@ SOURCES = {
         "202611250015_monitor_v71_qwen.py 202611250016_monitor_run_http_errors.py "
         "202611250017_monitor_batch_concurrency.py 202611260018_monitor_v72_doubao.py "
         "202611260019_crawl_job_progress.py 202611270020_degeo_v80.py 202612010021_degeo_jobs_tasks.py "
-        "202612140022_question_bank.py 202612140023_history_links.py 202612140024_monitor_confirmations.py"
+        "202612140022_question_bank.py 202612140023_history_links.py 202612140024_monitor_confirmations.py "
+        "202612190025_claim_reviews.py"
     ),
     "apps/api/app": (
         "__init__.py adapters.py config.py db.py http_errors.py main.py merchants.py models.py "
@@ -39,7 +40,7 @@ SOURCES = {
     ),
     "apps/api/app/degeo": (
         "__init__.py actions.py diagnose.py evidence.py facts.py features.py intent.py jobs.py judge.py "
-        "labels.py planner.py replay_export.py report.py retrieve.py routes.py scenes.py similarity.py "
+        "labels.py planner.py replay_export.py report.py requirements.py retrieve.py routes.py scenes.py similarity.py "
         "tasks.py tools.py traces.py"
     ),
     "apps/api/app/degeo/experiments": (
@@ -57,7 +58,7 @@ SOURCES = {
     ),
     "apps/api/app/llm": "__init__.py base.py deepseek.py mock.py openai.py openai_compat.py qwen.py",
     "apps/api/app/monitor": (
-        "__init__.py adapters.py admission.py ark.py bank.py catalog.py comparability.py confirmation.py "
+        "__init__.py adapters.py admission.py ark.py bank.py catalog.py claims.py comparability.py confirmation.py "
         "cost.py dashscope.py errors.py evals.py execution_scope.py extract.py fake_adapter.py "
         "history_inspect.py history_links.py history_routes.py limits.py metrics.py questions.py routes.py "
         "scheduler.py service.py"
@@ -68,7 +69,7 @@ SOURCES = {
         "__init__.py adapt.py diagnostics.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
     ),
-    "apps/api/scripts": "isolated_check.py smoke_web.py demo_web.py",
+    "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py demo_web.py",
     "apps/web": (
         "index.html package-lock.json package.json tsconfig.app.json tsconfig.json tsconfig.node.json "
         "vite.config.ts"
@@ -78,13 +79,13 @@ SOURCES = {
         "App.css App.tsx index.css main.tsx merchant.ts metrics.ts motion.ts onboarding.ts store.tsx"
     ),
     "apps/web/src/api": (
-        "caseReplay.ts copyReview.ts degeo.ts diagnosis.ts http.ts knowledge.ts merchants.ts monitorConfirm.ts "
+        "caseReplay.ts claims.ts copyReview.ts degeo.ts diagnosis.ts http.ts knowledge.ts merchants.ts monitorConfirm.ts "
         "monitoring.ts qa.ts retrieval.ts"
     ),
     "apps/web/src/assets": "hero.png react.svg vite.svg",
     "apps/web/src/components": (
         "AppShell.tsx BrandMark.tsx CaseReplay.tsx ComparePanel.tsx ConfirmDialog.tsx CopyReview.tsx CountUp.tsx "
-        "Drawer.tsx EmptyState.tsx EvalKindsPanel.tsx GeoProgress.tsx HighlightAnswer.tsx "
+        "ClaimReview.tsx Drawer.tsx EmptyState.tsx EvalKindsPanel.tsx GeoProgress.tsx HighlightAnswer.tsx "
         "HistoryLinkPanel.tsx JadeChart.tsx MerchantSelect.tsx MetricExplain.tsx MonitorBatchControls.tsx "
         "MonitorChartsPanel.tsx MonitorConfirmPanel.tsx MonitorExecution.tsx MonitorHistoryReviewPanel.tsx "
         "MonitorRunPanel.tsx Onboarding.tsx ScoreRing.tsx TrendChart.tsx WaveField.tsx"

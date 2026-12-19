@@ -17,10 +17,12 @@ import time
 from html import escape
 from pathlib import Path
 
-from isolated_check import API, ROOT, cluster, free_port
-from smoke_web import DIST, serve
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_check import ROOT
+from smoke_web import CHART_FIXTURE_ID, DIST, local_site, serve
 
 OUTPUT = ROOT / ".local/goal/demo/geo-walkthrough.mp4"
+REVIEW_OUTPUT = OUTPUT.with_name("geo-review-v2.mp4")
 FPS, SCALE = 25, 1.5
 ASS = """[Script Info]
 ScriptType: v4.00+
@@ -96,7 +98,14 @@ class Timeline:
             main.evaluate("(el, top) => { el.scrollTop = top }", top)
             self.still(page, 1 / FPS)
 
-    def encode(self, output):
+    def align(self, page, locator, y):
+        """Scroll the recording viewport to show a control with its surrounding evidence."""
+        main = page.locator("main")
+        start, maximum = main.evaluate("el => [el.scrollTop, el.scrollHeight - el.clientHeight]")
+        if maximum:
+            self.scroll(page, min(1, max(0, (start + locator.bounding_box()["y"] - y) / maximum)))
+
+    def encode(self, output, *, create_only=False):
         for i, (start, stage, line) in enumerate(self.captions):
             end = self.captions[i + 1][0] if i + 1 < len(self.captions) else self.length
             self.event(start, end, r"{\pos(60,1020)\fs35\b1\1c&H9BD4EA&}" + stage)
@@ -120,13 +129,24 @@ class Timeline:
         if (result["codec_name"] != "h264" or (result["width"], result["height"]) != (1920, 1080)
                 or int(result["nb_frames"]) != self.length or not 45 <= float(result["duration"]) <= 75):
             raise ValueError(result)
-        (self.path / "render.mp4").replace(output)
+        if create_only:
+            os.link(self.path / "render.mp4", output)
+        else:
+            (self.path / "render.mp4").replace(output)
         print(output, result, flush=True)
 
 
-def card(page, cases=None):
+def card(page, cases=None, *, review=None):
     """Opening and closing cards. Credits come from the exact case payloads."""
-    if cases:
+    if review == "start":
+        headline = "核对原句，再决定是否修改"
+        lead = "两项练习使用虚构门店和模拟回答，只演示操作流程。"
+        body = "<div class='index'>01　保留原文　　 /　　 02　审核与撤销　　 /　　 03　事实与引用</div>"
+    elif review == "end":
+        headline = "引用支持和事实准确要分开看"
+        lead = "引文可能忠实复述旧资料，实际情况仍需核实。"
+        body = "<div class='index'>虚构界面测试　 /　 无真实平台调用　 /　 未发布网站</div>"
+    elif cases:
         headline = "这次复测能说明什么？"
         lead = "改写影响了本地排序。实际推荐率和经营效果仍需独立验证。"
         body = "".join(
@@ -165,18 +185,22 @@ def card(page, cases=None):
     """ + f"<h1>{headline}</h1><h2>{lead}</h2>{body}")
 
 
+def wait_for_site(client):
+    import httpx
+    for _ in range(60):
+        try:
+            if client.get("/api/health").json() == {"status": "ok"}:
+                return
+        except httpx.TransportError:
+            pass
+        time.sleep(.4)
+    raise RuntimeError("isolated service not ready")
+
+
 def setup(url):
     import httpx
     with httpx.Client(base_url=url, trust_env=False, timeout=5) as client:
-        for _ in range(60):
-            try:
-                if client.get("/api/health").json() == {"status": "ok"}:
-                    break
-            except httpx.TransportError:
-                pass
-            time.sleep(.4)
-        else:
-            raise RuntimeError("isolated service not ready")
+        wait_for_site(client)
         mid = client.post("/api/merchants", json={
             "name": "青杏茶社（虚构演示）", "site": "https://tea.example/", "city": "大连",
             "industry": "餐饮", "competitors": [],
@@ -301,10 +325,182 @@ def walkthrough(page, url, film):
     film.still(page, 6.48)
 
 
+def review_walkthrough(page, url, film):
+    """Exercise the copy and claim editors only on smoke_web's disposable test site."""
+    import httpx
+    from playwright.sync_api import expect
+
+    button = lambda text: page.get_by_role("button", name=text, exact=True)
+    field = lambda text: page.get_by_label(text, exact=True)
+    region = lambda text: page.get_by_role("region", name=text, exact=True)
+    errors = []
+    page.set_default_timeout(8000)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url + "/") else route.abort())
+    with httpx.Client(base_url=url, trust_env=False, timeout=5) as client:
+        wait_for_site(client)
+
+    card(page, review="start")
+    film.caption("见引   /   演示", "全程使用隔离测试库。门店、监测回答和核查判断均为虚构。")
+    film.still(page, 3.84)
+    page.goto(f"{url}/evaluation?merchant_id={CHART_FIXTURE_ID}")
+    button("跳过").click()
+    expect(field("当前商家")).to_have_value(CHART_FIXTURE_ID)
+    button("收起导航").click()
+    button("副本审核").click()
+    fault = button("云芽面屋 · 素食套餐")
+    expect(fault).to_be_visible()
+    page.wait_for_timeout(300)
+    film.caption("01   保留原文", "进入「副本审核」，先看云芽面屋的素食套餐。")
+    film.still(page, 1.96)
+    film.click(fault)
+    expect(page.get_by_text("检索未返回该事实。", exact=False)).to_be_visible()
+    expect(button("通过并复测副本")).to_have_count(0)
+    film.still(page, .48)
+    film.scroll(page, 1)
+    film.caption("01   保留原文", "原文已写明周三套餐。模拟检索漏掉了它，先排查检索。")
+    film.hold(3.84)
+
+    film.caption("02   审核副本", "换到青铃小馆。原文只说能借高脚椅，数量要查服务须知。")
+    film.scroll(page, 0)
+    film.click(button("青铃小馆 · 周末儿童餐椅"))
+    expect(button("通过并复测副本")).to_be_disabled()
+    expect(page.locator("ins")).to_have_text("周末儿童餐椅数量为6把。")
+    film.still(page, .8)
+    film.scroll(page, 1)
+    film.hold(2.52)
+    film.caption("02   审核副本", "核实周末有六把，填入练习代号，只在副本上补充原句。")
+    film.click(field("复核人代号"))
+    for char in "demo-01":
+        page.keyboard.insert_text(char)
+        film.still(page, .12)
+    film.hold(.8)
+    film.click(button("通过并复测副本"))
+    result = region("审核结果")
+    expect(result).to_contain_text("已在副本补充原句")
+    expect(result).to_contain_text("命中问题词 4 / 16")
+    film.still(page, .48)
+    film.scroll(page, 1)
+    film.caption("02   审核副本", "证据原句已出现。命中词从一个变为四个，只反映文字变化。")
+    film.hold(3.68)
+    film.click(button("撤销并核对原文"))
+    expect(result).to_contain_text("已撤销，原文校验通过")
+    film.caption("02   撤销复测", "撤销后，当前副本和首次核对的原文完全一致。")
+    film.still(page, .64)
+    film.scroll(page, 1)
+    film.hold(2.68)
+    with page.expect_download() as download:
+        film.click(button("保存含原文的复核记录"))
+    first, undo = json.loads(download.value.path().read_text(encoding="utf-8"))["records"]
+    assert first["before"] == undo["restored"] and first["review"]["status"] == "synthetic_accept"
+    assert undo["review"]["status"] == "synthetic_undone" and not first["published"]
+    assert len(first["before"]["matches"]) == 1 and len(first["after"]["matches"]) == 4
+
+    film.caption("03   虚构核查", "进入「事实核查」。六份模拟回答还没有核查记录。")
+    film.scroll(page, 0)
+    film.click(button("事实核查"))
+    stats = region("人工核查统计")
+    history = region("核查历史")
+    expect(stats).to_contain_text("0 / 6")
+    expect(stats).to_contain_text("暂无判断")
+    film.still(page, 2.32)
+
+    answer = page.locator("blockquote")
+    quote = "虚构门店周六营业至 20:00"
+    expect(answer).to_contain_text(quote)
+    film.caption("03   虚构核查", "在模拟回答里划选一句话，核对周六的闭店时间。")
+    film.align(page, answer, 108)
+    film.hold(.92)
+    # Use the browser's actual mouse selection, without changing the DOM or the response.
+    left, right, y = answer.evaluate("""(el, quote) => {
+        const text = el.firstChild, offset = text.textContent.indexOf(quote);
+        const range = document.createRange();
+        range.setStart(text, offset); range.setEnd(text, offset + quote.length);
+        const rect = range.getBoundingClientRect();
+        return [rect.left + 1, rect.right - 1, rect.y + rect.height / 2];
+    }""", quote)
+    page.mouse.move(left, y)
+    page.mouse.down()
+    for i in range(1, 9):
+        page.mouse.move(left + (right - left) * i / 8, y)
+        film.still(page, .08)
+    page.mouse.up()
+    answer_box = page.get_by_role("textbox", name="回答原句", exact=True)
+    expect(answer_box).to_have_value(quote)
+    film.still(page, .92)
+    reference = field("已确认的商家资料")
+    film.point(reference)
+    reference.select_option(index=1)
+    expect(page.get_by_text("虚构门店周六营业至 19:30。", exact=True)).to_be_visible()
+    film.caption("03   虚构核查", "回答写着 20:00，当前资料是 19:30。事实判断选「与资料矛盾」。")
+    film.still(page, 1.72)
+    film.align(page, answer_box, 116)
+    applies = page.get_by_role("checkbox", name="已核对资料适用于回答当日")
+    if applies.count():
+        expect(answer).to_contain_text("[ref_3]")
+        expect(page.get_by_text("[ref_3]　https://charts.test/", exact=True)).to_be_visible()
+        film.caption("03   虚构核查", "这次练习假设资料适用于回答当日，核对日期后再判断。")
+        film.point(applies)
+        applies.check()
+        film.still(page, 1.4)
+        film.align(page, field("事实判断"), 422)
+    film.point(field("事实判断"))
+    field("事实判断").select_option("incorrect")
+    film.still(page, 1.48)
+    film.caption("03   虚构核查", "假设所引旧公告确实写着 20:00，就可以单独标记引用支持。")
+    film.point(field("引用判断 1"))
+    field("引用判断 1").select_option("supported")
+    film.still(page, .88)
+    film.click(field("引用定位 1"))
+    field("引用定位 1").fill("模拟旧公告 · 营业时间栏写明 20:00")
+    film.still(page, 2.6)
+    film.caption("03   虚构核查", "在临时库保存模拟判断。这里没有访问外部网页。")
+    film.scroll(page, 1)
+    field("核查人代号").fill("demo-01")
+    film.still(page, .56)
+    field("判断或撤回理由").fill("虚构测试，模拟旧公告与当前资料不一致")
+    film.still(page, 1.44)
+    film.click(button("保存核查"))
+    for text in ("1 / 6", "0 / 1", "1 / 1"):
+        expect(stats).to_contain_text(text)
+    expect(history).to_contain_text("与资料矛盾")
+    expect(history).to_contain_text("引用支持")
+    film.still(page, .32)
+    film.scroll(page, 0)
+    film.caption("03   虚构核查", "只核查了一句。事实符合零条，引用支持一条，两个指标分开统计。")
+    film.hold(4.36)
+    film.caption("04   撤回判断", "下方保留判断、资料版本和依据。现在撤回这次练习。")
+    film.scroll(page, 1)
+    film.hold(1.96)
+    film.click(button("复核或撤回"))
+    expect(button("撤回这句判断")).to_be_visible()
+    film.still(page, .44)
+    film.align(page, button("撤回这句判断"), 470)
+    field("核查人代号").fill("demo-01")
+    field("判断或撤回理由").fill("撤回本次虚构练习")
+    film.still(page, 1.08)
+    film.click(button("撤回这句判断"))
+    expect(stats).to_contain_text("0 / 6")
+    expect(stats).to_contain_text("暂无判断")
+    expect(history).to_contain_text("已撤回")
+    film.caption("04   撤回判断", "历史记录仍可查。撤回后，这条判断退出统计。")
+    film.still(page, .44)
+    film.scroll(page, 1)
+    film.hold(1.84)
+    film.scroll(page, 0)
+    film.hold(2.08)
+    assert not errors, errors
+    page.goto("about:blank")
+    card(page, review="end")
+    film.caption("范围与限制", "以上是虚构界面测试，不能用来评价真实商家或 AI 推荐效果。")
+    film.still(page, 4.28)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--channel", default="msedge" if os.name == "nt" else None)
+    parser.add_argument("--review", action="store_true", help="Record the isolated copy and claim review supplement")
     args = parser.parse_args()
     if args.serve:
         return serve(args.serve)
@@ -314,26 +510,25 @@ def main():
     OUTPUT.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="stage-", dir=OUTPUT.parent) as directory:
         film = Timeline(Path(directory))
-        with cluster() as env:
-            subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=API, env=env, check=True)
-            port = free_port()
-            server = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--serve", str(port)],
-                                      cwd=API, env=env)
+        with local_site(chart_fixture=args.review) as (url, _), sync_playwright() as driver:
+            browser = driver.chromium.launch(headless=True, channel=args.channel,
+                                             args=["--disable-background-networking"])
+            page = browser.new_page(viewport={"width": 1280, "height": 640},
+                                    device_scale_factor=SCALE, reduced_motion="reduce",
+                                    locale="zh-CN", service_workers="block")
             try:
-                with sync_playwright() as driver:
-                    browser = driver.chromium.launch(headless=True, channel=args.channel,
-                                                     args=["--disable-background-networking"])
-                    page = browser.new_page(viewport={"width": 1280, "height": 640},
-                                            device_scale_factor=SCALE, reduced_motion="reduce",
-                                            locale="zh-CN", service_workers="block")
-                    walkthrough(page, f"http://127.0.0.1:{port}", film)
-                    browser.close()
+                (review_walkthrough if args.review else walkthrough)(page, url, film)
             finally:
-                server.terminate()
-                server.wait(timeout=10)
+                browser.close()
         for start, _, line in film.captions:
             print(f"{start / FPS:.2f}s {line}", flush=True)
-        film.encode(OUTPUT)
+        if args.review:
+            output = REVIEW_OUTPUT
+            if output.exists():
+                output = output.with_name(f"geo-review-v2-{time.time_ns()}.mp4")
+            film.encode(output, create_only=True)
+        else:
+            film.encode(OUTPUT)
 
 
 if __name__ == "__main__":

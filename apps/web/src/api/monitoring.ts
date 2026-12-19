@@ -97,6 +97,7 @@ export type MonitorBatch = {
 
 export type MonitorRun = {
   id: string;
+  merchant_id?: string;
   batch_id: string;
   prompt_text: string;
   platform: string;

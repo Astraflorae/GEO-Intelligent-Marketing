@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { ClaimReview } from "../components/ClaimReview";
 import { getCharts, getOverview, type MonitorBatch, type MonitorCharts, type MonitorComparability, type MonitorMetrics } from "../api/monitoring";
 import { CaseReplay } from "../components/CaseReplay";
 import { CopyReview } from "../components/CopyReview";
@@ -12,7 +14,20 @@ import { PageFrame } from "../visual/PageFrame";
 
 export function EvaluationPage() {
   const { merchant, merchantId } = useMerchant();
-  const [view, setView] = useState("监测历史");
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState("监测历史");
+  const checking = params.get("review") === "claims";
+  const view = checking ? "事实核查" : tab;
+  function setView(label: string) {
+    const next = new URLSearchParams(params);
+    if (label === "事实核查") next.set("review", "claims");
+    else {
+      next.delete("review");
+      next.delete("claim_run");
+      setTab(label);
+    }
+    setParams(next, { replace: true });
+  }
   const cases = view === "公开资料复测";
   const review = view === "副本审核";
 
@@ -20,12 +35,12 @@ export function EvaluationPage() {
     <PageFrame
       kicker="EVALUATION"
       title="效果评估"
-      lede={review ? "从问题和证据出发，核对一处修改。仅生成可撤销的文本副本，不会改动商家网站或写入监测结果。" : cases
+      lede={checking ? "从联网回答中选一句话，对照商家资料核实事实，再判断每条引用能否支持它。人工核查单独统计。" : review ? "从问题和证据出发，核对一处修改。仅生成可撤销的文本副本，不会改动商家网站或写入监测结果。" : cases
         ? "用同一个问题复测公开资料的中文副本。排名只反映本地 BM25 检索结果，不计入商家监测或 AI 推荐率。"
         : `${merchant ? "" : "全部商家只提供汇总，不跨商家对照。"}仅在商家、题库、模型和统计口径一致时并排查看历史记录。这里不计算改站前后的变化。`}
       actions={
         <div role="group" aria-label="评估方式" className="inline-flex max-w-full flex-wrap rounded-3xl border border-line bg-card p-1">
-          {["监测历史", "公开资料复测", "副本审核"].map((label) => (
+          {["监测历史", "事实核查", "公开资料复测", "副本审核"].map((label) => (
             <button
               key={label}
               type="button"
@@ -39,7 +54,8 @@ export function EvaluationPage() {
         </div>
       }
     >
-      {review ? <CopyReview key={merchantId} /> : cases ? <CaseReplay /> : <MonitorHistory key={merchantId} />}
+      {checking ? <ClaimReview key={merchantId + params.get("claim_run")} merchant={merchantId} />
+        : review ? <CopyReview key={merchantId} /> : cases ? <CaseReplay /> : <MonitorHistory key={merchantId} />}
     </PageFrame>
   );
 }

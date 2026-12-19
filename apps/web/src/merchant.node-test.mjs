@@ -20,4 +20,8 @@ assert.equal(cleared.get("merchant_id"), null);
 assert.equal(cleared.get("merchant"), null);
 assert.equal(cleared.get("q"), "1");
 
+const review = new URLSearchParams("merchant_id=m1&review=claims&claim_run=r123");
+assert.equal(writeMerchantQuery(review, "m1").get("claim_run"), "r123");
+assert.equal(writeMerchantQuery(review, "m2").has("claim_run"), false);
+assert.equal(writeMerchantQuery(review, "").has("claim_run"), false);
 console.log("merchant.node-test ok");

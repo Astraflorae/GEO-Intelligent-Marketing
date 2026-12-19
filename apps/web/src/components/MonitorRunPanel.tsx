@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { asSources, sourceUrl, type SearchSource } from "../monitor/display";
 import type { MonitorBatch, MonitorMetrics, MonitorRun } from "../api/monitoring";
 import { HighlightAnswer } from "./HighlightAnswer";
@@ -26,7 +27,7 @@ function Sources({ title, items }: { title: string; items: SearchSource[] }) {
         {items.map((item, index) => (
           <li key={`${sourceUrl(item)}-${index}`}>
             [{item.index ?? index + 1}] {item.title || item.site_name || "来源"}{" "}
-            {sourceUrl(item) ? (
+            {/^https?:\/\/[^\s/@]+(?:[/?#]|$)/i.test(sourceUrl(item)) ? (
               <a href={sourceUrl(item)} className="text-gold underline-offset-2 hover:underline" target="_blank" rel="noreferrer">
                 {sourceUrl(item)}
               </a>
@@ -84,6 +85,12 @@ export function MonitorRunPanel({ run, debug = false }: { run: MonitorRun; debug
           ) : null}
           <Sources title="检索来源（平台返回，不等于引用）" items={sources} />
           <Sources title="实际引用（角标命中）" items={cited} />
+          {run.merchant_id && !incomplete && run.web_search && run.search_executed && run.answer?.trim() && (
+            <Link className="inline-block text-sm text-gold underline underline-offset-4"
+              to={"/evaluation?" + new URLSearchParams({ merchant_id: run.merchant_id, review: "claims", claim_run: run.id })}>
+              核查这条回答的事实与引用
+            </Link>
+          )}
           <p className="text-[11px] text-[#8aa292]">
             时延 {run.latency_ms || "—"} ms
             {run.cost_cny != null ? ` · 费用 ${run.cost_cny} 元` : ""}

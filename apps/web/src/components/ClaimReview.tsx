@@ -1,0 +1,271 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { facts, verdicts, loadClaims, saveDecision, type Workspace, type Answer, type Citation, type Decision, type AuditEvent } from "../api/claims";
+
+const input = "mt-1 block w-full min-w-0 max-w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink";
+const button = "rounded-full border border-line bg-white px-4 py-2 text-sm text-pine hover:bg-jade disabled:opacity-50";
+const status = { active: "计入统计", stale: "依据已变，需复核", superseded: "已有新版", withdrawn: "已撤回" };
+const date = (value: string) => new Date(value).toLocaleString("zh-CN", { hour12: false });
+const message = (err: unknown) => err instanceof Error ? err.message : "核查记录处理失败。";
+
+function Summary({ stats }: { stats: Workspace["summary"] }) {
+  return (
+    <section className="jade-glass-report space-y-3 p-5" aria-label="人工核查统计">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {([
+          ["回答核查覆盖率", stats.coverage, "核查过至少一句 / 确已联网且有正文的成功回答"],
+          ["事实准确率", stats.accuracy, "符合所选资料 / 能判断对错的主张"],
+          ["引用支持率", stats.support, "支持 / 能判断的主张与引用配对"],
+        ] as const).map(([name, fraction, note]) => (
+          <div key={name}>
+            <h2 className="text-sm text-pine">{name}</h2>
+            <p className="my-1 font-display text-2xl text-ink">
+              {fraction.rate == null ? "暂无判断" : (fraction.rate * 100).toFixed(1) + "%"}
+              <span className="ml-3 font-sans text-sm text-muted">{fraction.n} / {fraction.d}</span>
+            </p>
+            <p className="text-xs leading-5 text-muted">{note}</p>
+          </div>
+        ))}
+      </div>
+      <p className="border-t border-line pt-3 text-xs leading-6 text-muted">
+        当前商家历次核查共 {stats.claims} 条有效主张 · 事实待定 {stats.facts.unknown ?? 0} · 未关联引用 {stats.no_citation} ·
+        引用待定 {stats.citations.unknown ?? 0} · 失效待复核 {stats.stale}。待定不进入相应比率。人工选取的片段只代表已核查部分，不计入 GEO Score。
+      </p>
+    </section>
+  );
+}
+
+export function ClaimReview({ merchant }: { merchant: string }) {
+  const [params, setParams] = useSearchParams();
+  const runId = params.get("claim_run") || "";
+  const [data, setData] = useState<Workspace>();
+  const [failure, setFailure] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!merchant) return;
+    let alive = true;
+    loadClaims(merchant, runId).then((result) => {
+      if (alive) setData(result);
+    }).catch((err) => { if (alive) setFailure(message(err)); });
+    return () => { alive = false; };
+  }, [merchant, runId, refresh]);
+
+  function choose(id: string) {
+    const next = new URLSearchParams(params);
+    if (id) next.set("claim_run", id);
+    else next.delete("claim_run");
+    setParams(next, { replace: true });
+  }
+  function reload() {
+    setData(undefined);
+    setFailure("");
+    setRefresh((n) => n + 1);
+  }
+  if (!merchant) return <p>请先选择一家商家，再核查该商家的回答。</p>;
+  if (failure) return <div role="alert">{failure} <button className={button} onClick={() => runId ? choose("") : reload()}>重新载入列表</button></div>;
+  if (!data) return <p role="status">正在读取核查记录…</p>;
+  const { current, queue } = data;
+  const row = queue.find((item) => item.id === current?.id);
+  return (
+    <div className="min-w-0 space-y-5 text-sm leading-6 [overflow-wrap:anywhere]">
+      {row?.platform === "fixture" && <p className="rounded-2xl border border-line bg-jade p-3 font-medium text-pine">
+        虚构练习 · 所有回答、引用和指标均为界面测试数据，未访问真实平台。
+      </p>}
+      <Summary stats={data.summary} />
+      {notice && <p role="status" className="text-pine">{notice}</p>}
+      {!current || !row ? (
+        <section className="jade-glass-report p-5">
+          <h2 className="text-base font-medium">当前没有可核查的联网回答</h2>
+          <p className="mt-2 text-muted">这里只接收已执行联网检索并返回正文的成功记录。离线对照、失败和仅请求联网的记录都不计入。可先在「副本审核」用虚构样例练习。</p>
+        </section>
+      ) : <>
+        <section className="jade-glass-report space-y-3 p-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-1 text-pine">选择监测回答
+              <select aria-label="选择监测回答" className={input} value={row.id} disabled={busy} onChange={(e) => choose(e.target.value)}>
+                {queue.map((item, i) => <option key={item.id} value={item.id}>
+                  {i + 1} · {item.active ? "已核 " + item.active + " 句" : "待核"} · {item.platform} · {item.prompt} · {date(item.created_at)}
+                </option>)}
+              </select>
+            </label>
+            <button className={button} disabled={busy} onClick={reload}>刷新记录</button>
+          </div>
+          <h2 className="text-lg font-medium">{row.prompt}</h2>
+          <p className="text-xs text-muted">{row.platform} · {current.model_version || row.model} · {date(row.created_at)} · 批次 {current.batch_id}</p>
+          <Editor run={current} data={data} busy={busy} setBusy={setBusy} onSaved={(withdrawn) => {
+            setNotice(withdrawn ? "已撤回判断，历史记录保留。" : "已保存核查，原回答保持不变。");
+            if (!runId) choose(current.id);
+            reload();
+          }} />
+        </section>
+      </>}
+    </div>
+  );
+}
+
+function Editor({ run, data, busy, setBusy, onSaved }: {
+  run: Answer; data: Workspace; busy: boolean; setBusy: (value: boolean) => void; onSaved: (withdrawn: boolean) => void;
+}) {
+  const [quote, setQuote] = useState("");
+  const [fact, setFact] = useState<Decision["fact"] | "">("");
+  const [reference, setReference] = useState("");
+  const [periodChecked, setPeriodChecked] = useState(false);
+  const [pairs, setPairs] = useState<Citation[]>([]);
+  const [reviewer, setReviewer] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const selected = data.references.find((r) => r.key === reference);
+  const previous = run.history.find((event) => event.quote === quote.trim() && ["active", "stale"].includes(event.state));
+  const size = Array.from(quote.trim()).length;
+  const unique = size >= 2 && size <= 600 && run.answer.includes(quote.trim()) && run.answer.indexOf(quote.trim()) === run.answer.lastIndexOf(quote.trim());
+
+  function changeQuote(value: string) {
+    setQuote(value);
+    if (value.trim() !== quote.trim()) {
+      setFact("");
+      setReference("");
+      setPeriodChecked(false);
+      setPairs([]);
+      setReason("");
+      setError("");
+    }
+  }
+
+  function loadExisting(event: AuditEvent) {
+    setQuote(event.quote);
+    setFact(event.state === "active" ? event.fact : "");
+    setReference(event.state === "active" ? event.reference ?? "" : "");
+    setPeriodChecked(false);
+    setPairs(event.state === "active" ? event.citations : []);
+    setReason("");
+    setError("");
+    field.current?.focus();
+  }
+  function collectSelection(element: HTMLElement) {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !element.contains(selection.anchorNode) || !element.contains(selection.focusNode)) return;
+    const value = selection.toString().trim();
+    if (value && !busy) changeQuote(value);
+  }
+  async function submit(withdraw = false) {
+    if (!withdraw && !fact) return;
+    setBusy(true);
+    setError("");
+    try {
+      await saveDecision(data.merchant_id, run, {
+        quote: quote.trim(), reviewer, reason, period_checked: !withdraw && periodChecked,
+        fact: withdraw ? "withdrawn" : fact as Decision["fact"],
+        reference: withdraw ? null : reference || null, citations: withdraw ? [] : pairs,
+      });
+      onSaved(withdraw);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const identified = !!reviewer.trim() && reason.trim().length >= 4;
+  return <>
+    <blockquote className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl bg-jade/60 p-4 leading-7"
+      onMouseUp={(e) => collectSelection(e.currentTarget)} onTouchEnd={(e) => collectSelection(e.currentTarget)}>
+      {run.answer}
+    </blockquote>
+    <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <fieldset className="min-w-0 space-y-4" disabled={busy}>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="min-w-0 space-y-3">
+            <h3 className="font-semibold text-pine">1　核实一句事实</h3>
+            <label className="block">回答原句
+              <textarea ref={field} className={input} placeholder="在上方划选，或粘贴一段只出现一次的原文"
+                value={quote} onChange={(e) => changeQuote(e.target.value)} />
+            </label>
+            {quote && !unique && <p className="text-xs text-[#914522]">请选择 2 至 600 个字，确保片段只在回答中出现一次。</p>}
+            {previous && <p className="text-pine">这句话已有记录。再次保存会新增一版，统计只采用最新判断。</p>}
+            <label className="block">已确认的商家资料
+              <select aria-label="已确认的商家资料" className={input} value={reference} onChange={(e) => {
+                setReference(e.target.value);
+                setFact("");
+                setPeriodChecked(false);
+              }}>
+                <option value="">未选择资料，仅可记录待定</option>
+                {data.references.map((r) => <option key={r.key} value={r.key}>{r.kind} · {r.content.slice(0, 70)}</option>)}
+              </select>
+            </label>
+            {selected ? <div className="space-y-1 rounded-xl bg-white/80 p-3">
+              <p>{selected.content}</p><p className="text-xs text-muted">{selected.evidence}</p>
+              <p className="text-xs text-muted">{selected.url || "未附网址"} · v{selected.version} · 采集于 {date(selected.extracted_at)} {selected.aging && " · 注意时效"}</p>
+              {new Date(selected.updated_at) > new Date(data.queue.find((row) => row.id === run.id)!.created_at) &&
+                <p className="text-xs text-[#914522]">资料更新晚于回答，不能仅凭现在的情况判断当时对错。</p>}
+              <label className="flex items-start gap-2 pt-2">
+                <input type="checkbox" className="mt-1" checked={periodChecked} onChange={(e) => setPeriodChecked(e.target.checked)} />
+                已核对资料适用于回答当日
+              </label>
+            </div> : <p className="text-xs text-muted">已排除过期和存在冲突的资料。请核对门店、型号和适用日期。
+              <Link to={"/knowledge?merchant_id=" + data.merchant_id} className="text-pine underline">查看知识库</Link></p>}
+            <label className="block">事实判断
+              <select aria-label="事实判断" className={input} value={fact} onChange={(e) => setFact(e.target.value as Decision["fact"])}>
+                <option value="">请选择</option>
+                <option value="correct" disabled={!selected}>符合资料</option>
+                <option value="incorrect" disabled={!selected}>与资料矛盾</option>
+                <option value="unknown">暂无法判断</option>
+              </select>
+            </label>
+          </section>
+          <section className="min-w-0 space-y-3">
+            <h3 className="font-semibold text-pine">2　逐条核对引用</h3>
+            <p className="text-xs leading-6 text-muted">下列网址来自整篇回答。请先核对原句的角标，只关联对应网址。请自行查看获准查阅的页面，写下章节和依据。系统不会打开外部网址。</p>
+            {!run.urls.length && <p>没有可关联的实际引用。</p>}
+            {run.urls.map((url, index) => {
+              const pair = pairs.find((p) => p.url === url);
+              return <div className="rounded-xl border border-line p-3" key={url}>
+                <p className="text-xs text-muted">{run.markers[url]?.join(" ") || "角标位置待核"}　{url}</p>
+                <select className={input} aria-label={"引用判断 " + (index + 1)} value={pair?.verdict ?? ""} onChange={(e) => {
+                  const filtered = pairs.filter((p) => p.url !== url);
+                  setPairs(e.target.value ? [...filtered, { url, verdict: e.target.value as Citation["verdict"], locator: pair?.locator ?? "" }] : filtered);
+                }}>
+                  <option value="">未关联这句话</option>
+                  {Object.entries(verdicts).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+                </select>
+                {pair && <input className={input} aria-label={"引用定位 " + (index + 1)} maxLength={300}
+                  placeholder="页面位置和依据，或无法核实的原因" value={pair.locator}
+                  onChange={(e) => setPairs(pairs.map((p) => p.url === url ? { ...p, locator: e.target.value } : p))} />}
+              </div>;
+            })}
+            {run.urls.length > 0 && !pairs.length && <p className="text-xs text-muted">当前未关联引用，这句不进入引用支持率。</p>}
+          </section>
+        </div>
+        <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-[10rem_1fr]">
+          <label>核查人代号<input className={input} value={reviewer} maxLength={40} onChange={(e) => setReviewer(e.target.value)} /></label>
+          <label>判断或撤回理由<input className={input} placeholder="至少 4 个字，请勿填写个人信息" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="rounded-full bg-ink px-5 py-2 text-white disabled:opacity-50"
+            disabled={!identified || !unique || !fact || (fact !== "unknown" && (!selected || !periodChecked)) || pairs.some((p) => p.locator.trim().length < 2)}>
+            {previous ? "保存新版判断" : "保存核查"}
+          </button>
+          {previous && <button type="button" className={button} disabled={!identified} onClick={() => void submit(true)}>撤回这句判断</button>}
+          <span className="text-xs text-muted">代号由核查人自填。记录仅供团队内部复核。</span>
+        </div>
+        {error && <p role="alert" className="text-[#914522]">{error}</p>}
+      </fieldset>
+    </form>
+    {run.history.length > 0 && <section aria-label="核查历史" className="space-y-3 border-t border-line pt-4">
+      <h3 className="font-semibold text-pine">核查历史</h3>
+      {run.history.map((event) => {
+        const ref = data.references.find((r) => r.key === event.reference);
+        return <article key={event.revision} className="space-y-1 rounded-xl bg-white/70 p-4">
+          <p className="text-xs text-muted">第 {event.revision} 版 · {date(event.created_at)} · {event.reviewer} · {status[event.state]}</p>
+          <p>「{event.quote}」　<strong>{facts[event.fact]}</strong></p>
+          {event.reference && <p>核对资料　{ref ? ref.content + " · v" + ref.version : "原版本已不可用"}</p>}
+          {event.citations.map((p) => <p key={p.url}>引用{verdicts[p.verdict]}　{p.locator} · {p.url}</p>)}
+          <p>理由　{event.reason}</p>
+          {(event.state === "active" || event.state === "stale") &&
+            <button type="button" disabled={busy} className={button} onClick={() => loadExisting(event)}>复核或撤回</button>}
+        </article>;
+      })}
+    </section>}
+  </>;
+}

@@ -19,6 +19,7 @@ from app.qa.routes import router as qa_router
 from app.degeo.routes import router as degeo_router
 from app.research.cases import router as case_router
 from app.research.review import router as review_router
+from app.monitor.claims import router as claims_router
 
 
 @asynccontextmanager
@@ -66,6 +67,7 @@ app.include_router(qa_router, prefix="/api")
 app.include_router(degeo_router, prefix="/api")
 app.include_router(case_router, prefix="/api")
 app.include_router(review_router, prefix="/api")
+app.include_router(claims_router, prefix="/api")
 
 
 @app.get("/api/health")

@@ -277,6 +277,20 @@ class MonitorRun(Base):
     batch: Mapped[MonitorBatch] = relationship(back_populates="runs")
 
 
+class ClaimReview(Base):
+    """One immutable human decision. Revisions are serialized on the parent run."""
+    __tablename__ = "claim_reviews"
+    __table_args__ = (UniqueConstraint("run_id", "revision", name="uq_claim_reviews_run_revision"),)
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    run_id: Mapped[str] = mapped_column(ForeignKey("monitor_runs.id", ondelete="CASCADE"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    run_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    quote: Mapped[str] = mapped_column(Text, nullable=False)
+    decision: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class MonitorHistoryLink(Base):
     __tablename__ = "monitor_history_links"
     __table_args__ = (
