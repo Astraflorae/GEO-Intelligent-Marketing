@@ -224,6 +224,7 @@ def test_unverifiable_urls_do_not_create_positives_negatives_or_trends(platform,
         report = summarize([row])
         assert report["valid_n"] == report["citation_unverified_n"] == 1
         assert report["citation_valid_n"] == 0 and report["mention_n"] == 1
+        assert chart_payload([row])["funnel"]["citation_valid_n"] == 0
         assert report["citation_rate"] is report["official_cite_rate"] is report["visibility_score"] is None
         assert summarize_eval_kinds([row])["brand_fact"]["metrics"]["cite"] is None
         assert not align([row], [row])[0]
@@ -246,6 +247,8 @@ def test_restored_annotation_and_qualified_citation_denominators(platform, citat
     assert summarize([eligible])["visibility_score"] == 50
     body = summarize([eligible, unknown])
     assert body["citation_valid_n"] == body["citation_unverified_n"] == 1
+    funnel = chart_payload([eligible, unknown])["funnel"]
+    assert (funnel["valid_n"], funnel["citation_valid_n"], funnel["official_cite_n"]) == (2, 1, 1)
     assert body["valid_n"] == 2 and body["citation_rate"] == body["official_cite_rate"] == 1
     assert body["visibility_score"] is None
     assert summarize_eval_kinds([eligible, unknown])["brand_fact"]["metrics"]["cite"] == 1

@@ -240,7 +240,7 @@ export type MonitorCharts = ScoringScope & {
   citation_domains: { domain: string; n: number }[];
   source_domains?: { domain: string; n: number }[];
   web_vs_offline: { web_valid_n: number; offline_valid_n: number };
-  funnel: { valid_n: number; mention_n: number; recommend_n: number; first_recommend_n: number; official_cite_n: number };
+  funnel: { valid_n: number; mention_n: number; recommend_n: number; first_recommend_n: number; official_cite_n: number; citation_valid_n?: number };
   outcomes: Record<string, number>;
   latency: { avg_ms: number | null; actual_cost_cny: number | null };
   scope?: { label?: string; merchant_id?: string | null; batch_id?: string | null; merchant_scope?: string };

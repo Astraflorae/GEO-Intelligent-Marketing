@@ -38,6 +38,7 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
     ],
   };
   const funnel = charts.funnel;
+  const traceable = funnel.citation_valid_n ?? funnel.valid_n;
   const funnelOption: EChartsOption = {
     tooltip: { trigger: "item" },
     series: [
@@ -104,7 +105,11 @@ export function MonitorChartsPanel({ charts }: { charts: MonitorCharts | null })
       </article>
       <article className="lift jade-glass p-5">
         <p className="text-[11px] tracking-[0.16em] text-pine">曝光漏斗</p>
-        <p className="mt-2 text-xs text-muted">首位 ⊂ 推荐 ⊂ 提及。含官网引用的回答 {funnel.official_cite_n} 条，单独统计，不进入漏斗。</p>
+        <p className="mt-2 text-xs text-muted">
+          首位 ⊂ 推荐 ⊂ 提及。官网引用单独统计。
+          {!funnel.valid_n ? "尚无联网成功回答。" : !traceable ? "官网引用无法核实。" :
+            `含官网引用的回答 ${funnel.official_cite_n} / ${traceable}（仅计可核实记录）。`}
+        </p>
         <JadeChart option={funnelOption} label="曝光漏斗" />
       </article>
       <article className="lift jade-glass p-5">

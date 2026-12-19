@@ -426,6 +426,7 @@ def chart_payload(runs: Iterable[dict], *, merchant_scoped: bool = True) -> dict
         "web_vs_offline": {"web_valid_n": web_n, "offline_valid_n": offline_n},
         "funnel": {
             "valid_n": funnel_web["valid_n"],
+            "citation_valid_n": funnel_web["citation_valid_n"],
             "mention_n": funnel_web["mention_n"],
             "recommend_n": funnel_web["recommend_n"],
             "first_recommend_n": funnel_web["first_recommend_n"],
