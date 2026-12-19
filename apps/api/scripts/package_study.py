@@ -26,14 +26,14 @@ BUNDLE = {
     "apps/api/scripts": (
         "attribute_geo.py probe_geo_bm25.py probe_geo_patches.py reproduce_geo.py run_geo_trial.py "
         "benchmark_retrieval.py benchmark_diagnosis.py benchmark_local_llm.py isolated_check.py "
-        "pilot_qa.py pilot_report.py blind_review.py"
+        "pilot_qa.py pilot_report.py blind_review.py build_pilot_view.py"
     ),
     "apps/api/app/research": (
         "attribution.py bm25.py bm25_probe.py dataset.py evaluation.py evaluation_io.py manifest.py "
         "patches.py reproduction.py reproduction_report.py trial.py trial_store.py blind.py blind_form.py"
     ),
     "apps/api/app": "models.py",
-    "apps/api/research/tests": "test_pilot_qa.py",
+    "apps/api/research/tests": "test_pilot_qa.py test_pilot_view.py",
     "apps/api/app/monitor": "questions.py",
     "research/fixtures/retrieval": (
         "dining.json relevance.json result.json result_v2.json result_v3.json result_v4.json result_v5.json result_v6.json"
@@ -70,6 +70,8 @@ def readme():
 
 仅供团队在本地核查。本包只含开发用的虚构商家样本、记录、所需代码及报告。
 未包含商家原文、付费调用、独立留出题、模型权重、数据库或正式平台实验。
+
+先解压，再用浏览器打开「逐题核查.html」。可选任意问题和重复次序，查看三组回答及模型实际收到的资料。浏览器无需联网。
 
 ## 阅读顺序
 
@@ -121,6 +123,8 @@ def create(folder, destination):
     (folder / "checks").mkdir()
     for label, args in CHECKS.items():
         (folder / "checks" / (label + ".json")).write_bytes(run_check(folder, args))
+    subprocess.run([sys.executable, "-I", "-B", "-S", "-X", "utf8", "apps/api/scripts/build_pilot_view.py",
+                    "逐题核查.html"], cwd=folder, check=True, timeout=45)
     (folder / "README.md").write_text(readme(), encoding="utf-8", newline="\n")
     receipt = json.loads((synthetic / "manifest.json").read_text(encoding="utf-8"))
     members = {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*"))
