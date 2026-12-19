@@ -22,6 +22,15 @@
 **/build/
 coverage/
 
+# Private research material: only reviewed metadata belongs in Git
+research/local/
+research/**/raw/
+research/**/snapshots/
+research/**/holdout/
+research/**/results/
+research/**/queries_holdout*.jsonl
+research/**/candidate_holdout*.jsonl
+
 # Logs and system files
 *.log
 apps/api/scripts/bench_concurrency_last.json

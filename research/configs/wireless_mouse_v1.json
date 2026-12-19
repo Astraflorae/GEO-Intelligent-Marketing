@@ -1,0 +1,24 @@
+{
+  "experiment_id": "wireless_mouse_mvp_v1",
+  "dataset_version": "0.1.0-candidate",
+  "category": "wireless_office_mouse",
+  "region": "CN",
+  "arms": {"A": "original", "B": "generic_llm_rewrite", "D": "simplified_degeo"},
+  "retrieval": {"method": "BM25", "candidate_depth": 20, "page_k": 10, "context_pages": 5, "reranker": "none"},
+  "model": null,
+  "repeat_count": 1,
+  "planned_answer_count": 90,
+  "actual_answer_count": 0,
+  "budget_approved": false,
+  "generation_enabled": false,
+  "external_monitoring_enabled": false,
+  "network_allowed": false,
+  "budget_cny": 0,
+  "goals": {"merchants": 3, "target_pages": 9, "background_pages": 36, "dev_questions": 18, "holdout_questions": 30},
+  "metrics_contract": {
+    "Target Hit@5": "Designated target canonical page occurs in first five deduplicated pages, otherwise zero.",
+    "Target MRR@10": "Reciprocal rank of designated target canonical page within first ten deduplicated pages, otherwise zero.",
+    "zero_denominator": null,
+    "competition": "Each holdout question requires reviewed satisfying evidence from both other core merchants and a hard distractor."
+  }
+}
