@@ -6,7 +6,8 @@ from decimal import Decimal
 import re
 
 from app.qa import (
-    delivery_fee, device_capabilities, meal_services, order_schedule, package_details, pairing, part_warranty,
+    booking_window, delivery_fee, device_capabilities, implicit_mouse, meal_services,
+    order_schedule, package_details, pairing, part_warranty,
 )
 from app.qa.scope_support import (
     Reply, _CONDITIONAL, _CONFLICT, _PRODUCT_TOPICS, _codes, _compact, _neutral_context,
@@ -422,7 +423,7 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
 
 def product_rule(question: str):
     """Route multi-clause questions before the generic single-property checks."""
-    return next((rule for rule in (part_warranty, pairing, package_details) if rule.request(question)), None)
+    return next((rule for rule in (part_warranty, implicit_mouse, pairing, package_details) if rule.request(question)), None)
 
 
 def rule_scope(question: str) -> tuple[str, str] | None:
@@ -441,7 +442,8 @@ def rule_scope(question: str) -> tuple[str, str] | None:
         return question, ""
     if product:
         return question, codes[0]
-    if (order or delivery_fee.minimum_request(q) or order_schedule.request(q) or visit_request(q) or delivery_fee.request(q) or delivery_fee.basket_request(q)
+    if (order or booking_window.request(q) or delivery_fee.minimum_request(q) or order_schedule.request(q)
+            or visit_request(q) or delivery_fee.request(q) or delivery_fee.basket_request(q)
             or meal_services.request(q) or device_capabilities.component_request(q)):
         return question, ""
     return None
@@ -452,7 +454,8 @@ def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
     if (product_rule(question) or device_capabilities.component_request(question)
             or (code and device_capabilities.request(question))):
         return ("products", "faq", "introduction")
-    if not code and (delivery_fee.minimum_request(question) or delivery_fee.request(question) or delivery_fee.basket_request(question)
+    if not code and (booking_window.request(question) or delivery_fee.minimum_request(question)
+                     or delivery_fee.request(question) or delivery_fee.basket_request(question)
                      or meal_services.request(question) or order_schedule.request(question)):
         return ("hours", "faq", "products", "stores", "contact", "introduction")
     if not code and visit_request(question):
@@ -463,6 +466,8 @@ def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
 def related_clause(text: str, code: str, question: str = "", name: str = "") -> bool:
     if rule := product_rule(question):
         return rule.related(text, question, name) if rule is pairing else rule.related(text, question)
+    if not code and booking_window.request(question):
+        return booking_window.related(text, question)
     if device_capabilities.component_request(question):
         return device_capabilities.component_related(text, question)
     if code and device_capabilities.request(question):
@@ -502,6 +507,8 @@ def scoped_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> Re
     name = names.pop()
     if rule := product_rule(question):
         return rule.reply(question, name, hits)
+    if not code and booking_window.request(question):
+        return booking_window.reply(question, name, hits)
     if device_capabilities.component_request(question):
         return device_capabilities.component_reply(question, name, hits)
     if code and device_capabilities.request(question):

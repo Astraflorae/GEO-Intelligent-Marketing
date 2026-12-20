@@ -23,7 +23,7 @@ from app.knowledge.limits import (
 )
 from app.llm import provider_name
 from app.models import ChatMessage, Conversation, KnowledgeItem, KnowledgeLibrary, Merchant, MessageSource
-from app.qa import part_warranty
+from app.qa import implicit_mouse, part_warranty
 from app.qa.adapter import LanguageModel, ModelCallError
 from app.qa.grounding import (
     LOW_CRED_HINT,
@@ -54,6 +54,12 @@ def select_qa_hits(hits: list[EvidenceHit], min_credibility: int | None = None) 
     return ranked, bool(ranked)
 
 
+def _generic_warranty(question: str, request: tuple[str, str] | None) -> bool:
+    if not warranty.TERM.search(question):
+        return False
+    return not request or not (part_warranty.request(request[0]) or implicit_mouse.request(request[0]))
+
+
 def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confirmed_only: bool,
                   hits: list[EvidenceHit]) -> tuple[list[EvidenceHit], bool]:
     """Check for counterevidence outside the first lexical matches before quoting.
@@ -62,7 +68,7 @@ def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confi
     filtered exception can veto an answer without being quoted or exposed.
     """
     request = rule_scope(question)
-    if not merchant_id or not request or (warranty.TERM.search(question) and not part_warranty.request(request[0])):
+    if not merchant_id or not request or _generic_warranty(question, request):
         return [], False
     question, code = request
     kinds = supplementary_kinds(question, code)
@@ -195,7 +201,7 @@ def answer_events(
     # Inspect low-ranked candidates too. A lower score is not permission to
     # disregard a contradictory source. Only displayed items can be cited.
     scope_request = rule_scope(question)
-    if warranty.TERM.search(question) and not (scope_request and part_warranty.request(scope_request[0])):
+    if _generic_warranty(question, scope_request):
         total = (outcome.diagnostics or {}).get("structured_candidates", 0)
         reply = _warranty_reply(question, outcome.hits if total <= len(outcome.hits) else [], merchant_id)
     else:
