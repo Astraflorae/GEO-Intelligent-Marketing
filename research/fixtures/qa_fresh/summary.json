@@ -1,0 +1,1308 @@
+{
+  "changed_replies": [
+    "x1-short",
+    "x1-casual",
+    "x2-casual",
+    "x2-short",
+    "x3-short",
+    "x3-casual",
+    "y1-short",
+    "y1-casual",
+    "y3-short",
+    "y3-casual"
+  ],
+  "disagreements": [
+    "d3-short"
+  ],
+  "fresh": {
+    "all": {
+      "answer_elapsed_ms": 74984.3,
+      "answers": 32,
+      "answers_with_citations": 9,
+      "by_style": {
+        "casual": {
+          "answerable": 12,
+          "candidate_complete": 8,
+          "citation_complete": 1,
+          "prompt_complete": 7,
+          "requested": 9,
+          "unknown": 4
+        },
+        "short": {
+          "answerable": 12,
+          "candidate_complete": 10,
+          "citation_complete": 2,
+          "prompt_complete": 7,
+          "requested": 8,
+          "unknown": 4
+        }
+      },
+      "calls": 22,
+      "complete_but_unverified": [
+        "d2-casual"
+      ],
+      "complete_refs": 3,
+      "covered_refs": 7,
+      "extras": 7,
+      "failed_after_retrieval": [
+        "e1-short",
+        "e1-casual",
+        "e2-casual",
+        "e2-short",
+        "e3-short",
+        "f1-short",
+        "f1-casual",
+        "f3-short",
+        "c1-short",
+        "c1-casual",
+        "c2-casual",
+        "c3-casual",
+        "d1-short",
+        "d2-short",
+        "d3-casual"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 21,
+      "missing_candidates": [
+        "e3-casual",
+        "f2-casual",
+        "f2-short",
+        "f3-casual",
+        "c3-short",
+        "d1-casual"
+      ],
+      "paired_candidates": {
+        "both": 7,
+        "casual_only": 1,
+        "neither": 1,
+        "short_only": 3
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 1,
+        "neither": 9,
+        "short_only": 2
+      },
+      "reference_questions": 24,
+      "required_refs": 32,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 18,
+            "correct": 3,
+            "partial": 1,
+            "wrong": 2
+          },
+          "unknown": {
+            "abstain": 1,
+            "correct": 6,
+            "wrong": 1
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 18,
+            "correct": 2,
+            "partial": 2,
+            "wrong": 2
+          },
+          "unknown": {
+            "abstain": 1,
+            "correct": 6,
+            "wrong": 1
+          }
+        }
+      },
+      "status": {
+        "completed": 26,
+        "no_knowledge": 6
+      },
+      "tokens": {
+        "completion_tokens": 2250,
+        "prompt_tokens": 11196,
+        "total_tokens": 13446
+      },
+      "truncated_requests": 1,
+      "trust": {
+        "grounded": 7,
+        "not_applicable": 6,
+        "unverified": 19
+      },
+      "unique_prompts": 22,
+      "unknown_cited": [
+        "e4-casual",
+        "e4-short"
+      ],
+      "unknown_requested": 4,
+      "unknown_usage": 0,
+      "unknown_with_citations": 2
+    },
+    "c": {
+      "answer_elapsed_ms": 26254.42,
+      "answers": 8,
+      "answers_with_citations": 2,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 0,
+          "prompt_complete": 3,
+          "requested": 3,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 2,
+          "citation_complete": 1,
+          "prompt_complete": 2,
+          "requested": 3,
+          "unknown": 1
+        }
+      },
+      "calls": 7,
+      "complete_but_unverified": [],
+      "complete_refs": 1,
+      "covered_refs": 2,
+      "extras": 0,
+      "failed_after_retrieval": [
+        "c1-short",
+        "c1-casual",
+        "c2-casual",
+        "c3-casual"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 6,
+      "missing_candidates": [
+        "c3-short"
+      ],
+      "paired_candidates": {
+        "both": 2,
+        "casual_only": 1,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 0,
+        "neither": 2,
+        "short_only": 1
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 4,
+            "correct": 1,
+            "partial": 1
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 4,
+            "correct": 1,
+            "partial": 1
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 6,
+        "no_knowledge": 2
+      },
+      "tokens": {
+        "completion_tokens": 813,
+        "prompt_tokens": 3814,
+        "total_tokens": 4627
+      },
+      "truncated_requests": 1,
+      "trust": {
+        "grounded": 2,
+        "not_applicable": 2,
+        "unverified": 4
+      },
+      "unique_prompts": 7,
+      "unknown_cited": [],
+      "unknown_requested": 0,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "d": {
+      "answer_elapsed_ms": 16626.06,
+      "answers": 8,
+      "answers_with_citations": 3,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 2,
+          "citation_complete": 1,
+          "prompt_complete": 2,
+          "requested": 2,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 1,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 1
+        }
+      },
+      "calls": 4,
+      "complete_but_unverified": [
+        "d2-casual"
+      ],
+      "complete_refs": 2,
+      "covered_refs": 4,
+      "extras": 3,
+      "failed_after_retrieval": [
+        "d1-short",
+        "d2-short",
+        "d3-casual"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 4,
+      "missing_candidates": [
+        "d1-casual"
+      ],
+      "paired_candidates": {
+        "both": 2,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 1
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 1,
+        "neither": 1,
+        "short_only": 1
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 3,
+            "correct": 2,
+            "wrong": 1
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 3,
+            "correct": 1,
+            "partial": 1,
+            "wrong": 1
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 6,
+        "no_knowledge": 2
+      },
+      "tokens": {
+        "completion_tokens": 522,
+        "prompt_tokens": 2168,
+        "total_tokens": 2690
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 1,
+        "not_applicable": 2,
+        "unverified": 5
+      },
+      "unique_prompts": 4,
+      "unknown_cited": [],
+      "unknown_requested": 1,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "dining": {
+      "answer_elapsed_ms": 32103.82,
+      "answers": 16,
+      "answers_with_citations": 4,
+      "by_style": {
+        "casual": {
+          "answerable": 6,
+          "candidate_complete": 3,
+          "citation_complete": 0,
+          "prompt_complete": 2,
+          "requested": 4,
+          "unknown": 2
+        },
+        "short": {
+          "answerable": 6,
+          "candidate_complete": 5,
+          "citation_complete": 0,
+          "prompt_complete": 4,
+          "requested": 4,
+          "unknown": 2
+        }
+      },
+      "calls": 11,
+      "complete_but_unverified": [],
+      "complete_refs": 0,
+      "covered_refs": 1,
+      "extras": 4,
+      "failed_after_retrieval": [
+        "e1-short",
+        "e1-casual",
+        "e2-casual",
+        "e2-short",
+        "e3-short",
+        "f1-short",
+        "f1-casual",
+        "f3-short"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 11,
+      "missing_candidates": [
+        "e3-casual",
+        "f2-casual",
+        "f2-short",
+        "f3-casual"
+      ],
+      "paired_candidates": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 1,
+        "short_only": 2
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 0,
+        "neither": 6,
+        "short_only": 0
+      },
+      "reference_questions": 12,
+      "required_refs": 16,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 11,
+            "wrong": 1
+          },
+          "unknown": {
+            "abstain": 1,
+            "correct": 2,
+            "wrong": 1
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 11,
+            "wrong": 1
+          },
+          "unknown": {
+            "abstain": 1,
+            "correct": 2,
+            "wrong": 1
+          }
+        }
+      },
+      "status": {
+        "completed": 14,
+        "no_knowledge": 2
+      },
+      "tokens": {
+        "completion_tokens": 915,
+        "prompt_tokens": 5214,
+        "total_tokens": 6129
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 4,
+        "not_applicable": 2,
+        "unverified": 10
+      },
+      "unique_prompts": 11,
+      "unknown_cited": [
+        "e4-casual",
+        "e4-short"
+      ],
+      "unknown_requested": 3,
+      "unknown_usage": 0,
+      "unknown_with_citations": 2
+    },
+    "e": {
+      "answer_elapsed_ms": 14045.01,
+      "answers": 8,
+      "answers_with_citations": 2,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 2,
+          "citation_complete": 0,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 0,
+          "prompt_complete": 2,
+          "requested": 2,
+          "unknown": 1
+        }
+      },
+      "calls": 5,
+      "complete_but_unverified": [],
+      "complete_refs": 0,
+      "covered_refs": 0,
+      "extras": 3,
+      "failed_after_retrieval": [
+        "e1-short",
+        "e1-casual",
+        "e2-casual",
+        "e2-short",
+        "e3-short"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 5,
+      "missing_candidates": [
+        "e3-casual"
+      ],
+      "paired_candidates": {
+        "both": 2,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 1
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 0,
+        "neither": 3,
+        "short_only": 0
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 6
+          },
+          "unknown": {
+            "abstain": 1,
+            "wrong": 1
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 6
+          },
+          "unknown": {
+            "abstain": 1,
+            "wrong": 1
+          }
+        }
+      },
+      "status": {
+        "completed": 8
+      },
+      "tokens": {
+        "completion_tokens": 407,
+        "prompt_tokens": 2306,
+        "total_tokens": 2713
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 2,
+        "unverified": 6
+      },
+      "unique_prompts": 5,
+      "unknown_cited": [
+        "e4-casual",
+        "e4-short"
+      ],
+      "unknown_requested": 2,
+      "unknown_usage": 0,
+      "unknown_with_citations": 2
+    },
+    "f": {
+      "answer_elapsed_ms": 18058.81,
+      "answers": 8,
+      "answers_with_citations": 2,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 1,
+          "citation_complete": 0,
+          "prompt_complete": 1,
+          "requested": 3,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 2,
+          "citation_complete": 0,
+          "prompt_complete": 2,
+          "requested": 2,
+          "unknown": 1
+        }
+      },
+      "calls": 6,
+      "complete_but_unverified": [],
+      "complete_refs": 0,
+      "covered_refs": 1,
+      "extras": 1,
+      "failed_after_retrieval": [
+        "f1-short",
+        "f1-casual",
+        "f3-short"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 6,
+      "missing_candidates": [
+        "f2-casual",
+        "f2-short",
+        "f3-casual"
+      ],
+      "paired_candidates": {
+        "both": 1,
+        "casual_only": 0,
+        "neither": 1,
+        "short_only": 1
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 0,
+        "neither": 3,
+        "short_only": 0
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 5,
+            "wrong": 1
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 5,
+            "wrong": 1
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 6,
+        "no_knowledge": 2
+      },
+      "tokens": {
+        "completion_tokens": 508,
+        "prompt_tokens": 2908,
+        "total_tokens": 3416
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 2,
+        "not_applicable": 2,
+        "unverified": 4
+      },
+      "unique_prompts": 6,
+      "unknown_cited": [],
+      "unknown_requested": 1,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "mouse": {
+      "answer_elapsed_ms": 42880.48,
+      "answers": 16,
+      "answers_with_citations": 5,
+      "by_style": {
+        "casual": {
+          "answerable": 6,
+          "candidate_complete": 5,
+          "citation_complete": 1,
+          "prompt_complete": 5,
+          "requested": 5,
+          "unknown": 2
+        },
+        "short": {
+          "answerable": 6,
+          "candidate_complete": 5,
+          "citation_complete": 2,
+          "prompt_complete": 3,
+          "requested": 4,
+          "unknown": 2
+        }
+      },
+      "calls": 11,
+      "complete_but_unverified": [
+        "d2-casual"
+      ],
+      "complete_refs": 3,
+      "covered_refs": 6,
+      "extras": 3,
+      "failed_after_retrieval": [
+        "c1-short",
+        "c1-casual",
+        "c2-casual",
+        "c3-casual",
+        "d1-short",
+        "d2-short",
+        "d3-casual"
+      ],
+      "failed_requests": 0,
+      "generation_questions": 10,
+      "missing_candidates": [
+        "c3-short",
+        "d1-casual"
+      ],
+      "paired_candidates": {
+        "both": 4,
+        "casual_only": 1,
+        "neither": 0,
+        "short_only": 1
+      },
+      "paired_refs": {
+        "both": 0,
+        "casual_only": 1,
+        "neither": 3,
+        "short_only": 2
+      },
+      "reference_questions": 12,
+      "required_refs": 16,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "abstain": 7,
+            "correct": 3,
+            "partial": 1,
+            "wrong": 1
+          },
+          "unknown": {
+            "correct": 4
+          }
+        },
+        "B": {
+          "answerable": {
+            "abstain": 7,
+            "correct": 2,
+            "partial": 2,
+            "wrong": 1
+          },
+          "unknown": {
+            "correct": 4
+          }
+        }
+      },
+      "status": {
+        "completed": 12,
+        "no_knowledge": 4
+      },
+      "tokens": {
+        "completion_tokens": 1335,
+        "prompt_tokens": 5982,
+        "total_tokens": 7317
+      },
+      "truncated_requests": 1,
+      "trust": {
+        "grounded": 3,
+        "not_applicable": 4,
+        "unverified": 9
+      },
+      "unique_prompts": 11,
+      "unknown_cited": [],
+      "unknown_requested": 1,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    }
+  },
+  "previous": "2f47cca18b7c071e17f6bae2b5c7479ee727db69896026f34891fb117daaa51d",
+  "seen": {
+    "a": {
+      "answer_elapsed_ms": 9502.4,
+      "answers": 8,
+      "answers_with_citations": 6,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 1
+        }
+      },
+      "calls": 3,
+      "complete_but_unverified": [],
+      "complete_refs": 6,
+      "covered_refs": 8,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 3,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 7,
+        "no_knowledge": 1
+      },
+      "tokens": {
+        "completion_tokens": 224,
+        "prompt_tokens": 1308,
+        "total_tokens": 1532
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 6,
+        "not_applicable": 1,
+        "unverified": 1
+      },
+      "unique_prompts": 3,
+      "unknown_cited": [],
+      "unknown_requested": 1,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "all": {
+      "answer_elapsed_ms": 20747.04,
+      "answers": 32,
+      "answers_with_citations": 24,
+      "by_style": {
+        "casual": {
+          "answerable": 12,
+          "candidate_complete": 12,
+          "citation_complete": 12,
+          "prompt_complete": 2,
+          "requested": 2,
+          "unknown": 4
+        },
+        "short": {
+          "answerable": 12,
+          "candidate_complete": 12,
+          "citation_complete": 12,
+          "prompt_complete": 2,
+          "requested": 2,
+          "unknown": 4
+        }
+      },
+      "calls": 7,
+      "complete_but_unverified": [],
+      "complete_refs": 24,
+      "covered_refs": 32,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 7,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 12,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 12,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 24,
+      "required_refs": 32,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 24
+          },
+          "unknown": {
+            "correct": 8
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 24
+          },
+          "unknown": {
+            "correct": 8
+          }
+        }
+      },
+      "status": {
+        "completed": 31,
+        "no_knowledge": 1
+      },
+      "tokens": {
+        "completion_tokens": 519,
+        "prompt_tokens": 3361,
+        "total_tokens": 3880
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 24,
+        "not_applicable": 1,
+        "unverified": 7
+      },
+      "unique_prompts": 7,
+      "unknown_cited": [],
+      "unknown_requested": 3,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "b": {
+      "answer_elapsed_ms": 6181.7,
+      "answers": 8,
+      "answers_with_citations": 6,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "unknown": 1
+        }
+      },
+      "calls": 2,
+      "complete_but_unverified": [],
+      "complete_refs": 6,
+      "covered_refs": 8,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 2,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 8
+      },
+      "tokens": {
+        "completion_tokens": 194,
+        "prompt_tokens": 868,
+        "total_tokens": 1062
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 6,
+        "unverified": 2
+      },
+      "unique_prompts": 2,
+      "unknown_cited": [],
+      "unknown_requested": 2,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "dining": {
+      "answer_elapsed_ms": 15684.1,
+      "answers": 16,
+      "answers_with_citations": 12,
+      "by_style": {
+        "casual": {
+          "answerable": 6,
+          "candidate_complete": 6,
+          "citation_complete": 6,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 2
+        },
+        "short": {
+          "answerable": 6,
+          "candidate_complete": 6,
+          "citation_complete": 6,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 2
+        }
+      },
+      "calls": 5,
+      "complete_but_unverified": [],
+      "complete_refs": 12,
+      "covered_refs": 16,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 5,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 6,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 6,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 12,
+      "required_refs": 16,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 12
+          },
+          "unknown": {
+            "correct": 4
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 12
+          },
+          "unknown": {
+            "correct": 4
+          }
+        }
+      },
+      "status": {
+        "completed": 15,
+        "no_knowledge": 1
+      },
+      "tokens": {
+        "completion_tokens": 418,
+        "prompt_tokens": 2176,
+        "total_tokens": 2594
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 12,
+        "not_applicable": 1,
+        "unverified": 3
+      },
+      "unique_prompts": 5,
+      "unknown_cited": [],
+      "unknown_requested": 3,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "mouse": {
+      "answer_elapsed_ms": 5062.94,
+      "answers": 16,
+      "answers_with_citations": 12,
+      "by_style": {
+        "casual": {
+          "answerable": 6,
+          "candidate_complete": 6,
+          "citation_complete": 6,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 2
+        },
+        "short": {
+          "answerable": 6,
+          "candidate_complete": 6,
+          "citation_complete": 6,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 2
+        }
+      },
+      "calls": 2,
+      "complete_but_unverified": [],
+      "complete_refs": 12,
+      "covered_refs": 16,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 2,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 6,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 6,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 12,
+      "required_refs": 16,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 12
+          },
+          "unknown": {
+            "correct": 4
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 12
+          },
+          "unknown": {
+            "correct": 4
+          }
+        }
+      },
+      "status": {
+        "completed": 16
+      },
+      "tokens": {
+        "completion_tokens": 101,
+        "prompt_tokens": 1185,
+        "total_tokens": 1286
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 12,
+        "unverified": 4
+      },
+      "unique_prompts": 2,
+      "unknown_cited": [],
+      "unknown_requested": 0,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "x": {
+      "answer_elapsed_ms": 138.82,
+      "answers": 8,
+      "answers_with_citations": 6,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "unknown": 1
+        }
+      },
+      "calls": 0,
+      "complete_but_unverified": [],
+      "complete_refs": 6,
+      "covered_refs": 8,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 0,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 8
+      },
+      "tokens": {
+        "completion_tokens": 0,
+        "prompt_tokens": 0,
+        "total_tokens": 0
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 6,
+        "unverified": 2
+      },
+      "unique_prompts": 0,
+      "unknown_cited": [],
+      "unknown_requested": 0,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    },
+    "y": {
+      "answer_elapsed_ms": 4924.12,
+      "answers": 8,
+      "answers_with_citations": 6,
+      "by_style": {
+        "casual": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 1
+        },
+        "short": {
+          "answerable": 3,
+          "candidate_complete": 3,
+          "citation_complete": 3,
+          "prompt_complete": 1,
+          "requested": 1,
+          "unknown": 1
+        }
+      },
+      "calls": 2,
+      "complete_but_unverified": [],
+      "complete_refs": 6,
+      "covered_refs": 8,
+      "extras": 0,
+      "failed_after_retrieval": [],
+      "failed_requests": 0,
+      "generation_questions": 2,
+      "missing_candidates": [],
+      "paired_candidates": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "paired_refs": {
+        "both": 3,
+        "casual_only": 0,
+        "neither": 0,
+        "short_only": 0
+      },
+      "reference_questions": 6,
+      "required_refs": 8,
+      "reviews": {
+        "A": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        },
+        "B": {
+          "answerable": {
+            "correct": 6
+          },
+          "unknown": {
+            "correct": 2
+          }
+        }
+      },
+      "status": {
+        "completed": 8
+      },
+      "tokens": {
+        "completion_tokens": 101,
+        "prompt_tokens": 1185,
+        "total_tokens": 1286
+      },
+      "truncated_requests": 0,
+      "trust": {
+        "grounded": 6,
+        "unverified": 2
+      },
+      "unique_prompts": 2,
+      "unknown_cited": [],
+      "unknown_requested": 0,
+      "unknown_usage": 0,
+      "unknown_with_citations": 0
+    }
+  },
+  "terminal": "e15c97840ce3f772706a9358bb93e0a34137e06217460bad221771b8ddb8dc86"
+}

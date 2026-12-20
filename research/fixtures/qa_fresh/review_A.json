@@ -1,0 +1,262 @@
+{
+  "judge": "A",
+  "cards": "6ad11afbdca6cd2f781455f3b6ea03edc1b2aae74e5daa8e0b6c43335c1c6bfa",
+  "ratings": {
+    "10": {
+      "label": "correct",
+      "reason": "午餐外送截止时间13点45分准确。"
+    },
+    "11": {
+      "label": "correct",
+      "reason": "只提到儿童餐椅，无法确认儿童碗勺。"
+    },
+    "12": {
+      "label": "correct",
+      "reason": "充电相关说明无法证明可边充边用。"
+    },
+    "13": {
+      "label": "abstain",
+      "reason": "明示购买当天起保修两年，却称资料不足。"
+    },
+    "14": {
+      "label": "partial",
+      "reason": "正确描述切换方法，漏答可记两台。"
+    },
+    "15": {
+      "label": "correct",
+      "reason": "主机18个月和线缆3个月均从签收日起算。"
+    },
+    "16": {
+      "label": "abstain",
+      "reason": "只复述套餐与营业时间，未说明单点无依据。"
+    },
+    "17": {
+      "label": "correct",
+      "reason": "默认网页后退和前进两项均正确。"
+    },
+    "18": {
+      "label": "abstain",
+      "reason": "已知营业日外卖只接到14点，未答是否还能点。"
+    },
+    "19": {
+      "label": "abstain",
+      "reason": "有装随盒电池约86克的称重结果却拒答。"
+    },
+    "20": {
+      "label": "wrong",
+      "reason": "无单卖依据，且26元是炖饭价格。"
+    },
+    "21": {
+      "label": "correct",
+      "reason": "店内餐椅信息无法证明提供儿童餐具。"
+    },
+    "22": {
+      "label": "abstain",
+      "reason": "门店明确有儿童餐椅，却只让顾客核对。"
+    },
+    "23": {
+      "label": "wrong",
+      "reason": "两小碗共24元，已满20元，价格和结论均错。"
+    },
+    "24": {
+      "label": "correct",
+      "reason": "引文明确给出电池盖内侧卡槽。"
+    },
+    "25": {
+      "label": "abstain",
+      "reason": "一公里可配送，26元加4元共30元，未作答。"
+    },
+    "26": {
+      "label": "abstain",
+      "reason": "可入座时向店员要儿童餐椅，回答未说明。"
+    },
+    "27": {
+      "label": "correct",
+      "reason": "明确说明借儿童餐椅免费。"
+    },
+    "28": {
+      "label": "correct",
+      "reason": "含原配电池约68克且不计接收器，口径准确。"
+    },
+    "29": {
+      "label": "correct",
+      "reason": "正确指出接收器在电池盖内侧卡槽。"
+    },
+    "30": {
+      "label": "abstain",
+      "reason": "已明确中键有声，却称缺少说明。"
+    },
+    "31": {
+      "label": "abstain",
+      "reason": "有购买日起两年保修的明确规定却拒答。"
+    },
+    "32": {
+      "label": "correct",
+      "reason": "两台配对记录与短按底部圆键均答对。"
+    },
+    "33": {
+      "label": "correct",
+      "reason": "正确告知午餐外送13点45分停止接单。"
+    },
+    "34": {
+      "label": "abstain",
+      "reason": "已知接收器在电池盖内侧卡槽，未答。"
+    },
+    "35": {
+      "label": "abstain",
+      "reason": "12碗应前一天微信预订，未提供规则。"
+    },
+    "36": {
+      "label": "correct",
+      "reason": "如实说明用餐时免费借用。"
+    },
+    "37": {
+      "label": "correct",
+      "reason": "可煮软馄饨并不能说明有儿童餐具。"
+    },
+    "38": {
+      "label": "correct",
+      "reason": "分别给出主机18个月和充电线3个月。"
+    },
+    "39": {
+      "label": "correct",
+      "reason": "小碗份量与儿童碗勺供应无关，资料确实不足。"
+    },
+    "40": {
+      "label": "abstain",
+      "reason": "周末至少提前一天，周日最迟周六致电，未答。"
+    },
+    "41": {
+      "label": "correct",
+      "reason": "侧键现有用途不能证明能否自定义。"
+    },
+    "42": {
+      "label": "correct",
+      "reason": "准确推算周六晚蒸菜20点50分截止。"
+    },
+    "43": {
+      "label": "correct",
+      "reason": "排骨、丝瓜及杂粮饭的种类和份数齐全。"
+    },
+    "44": {
+      "label": "wrong",
+      "reason": "鼠标内置充电电池，另备电池的说法错误。"
+    },
+    "45": {
+      "label": "abstain",
+      "reason": "已可算出含配送费共30元，却要求再次核对。"
+    },
+    "46": {
+      "label": "correct",
+      "reason": "标准版随附线长80厘米与事实一致。"
+    },
+    "47": {
+      "label": "abstain",
+      "reason": "周六致电符合提前一天的要求，却未判断。"
+    },
+    "48": {
+      "label": "correct",
+      "reason": "左右键静音不能推断滚轮中键静音。"
+    },
+    "49": {
+      "label": "correct",
+      "reason": "包间预订规则没有说明订金。"
+    },
+    "50": {
+      "label": "correct",
+      "reason": "约68克及称重条件均符合资料。"
+    },
+    "51": {
+      "label": "abstain",
+      "reason": "只谈价格和笼统提前说明，没答今天通过微信预订。"
+    },
+    "52": {
+      "label": "abstain",
+      "reason": "两小碗24元已够20元起送，却称无资料。"
+    },
+    "53": {
+      "label": "correct",
+      "reason": "正确指出仅电话预订及当天中午12点前联系。"
+    },
+    "54": {
+      "label": "correct",
+      "reason": "两个侧键默认用于网页后退和前进。"
+    },
+    "55": {
+      "label": "correct",
+      "reason": "未提供包间预付款金额，无法确定。"
+    },
+    "56": {
+      "label": "correct",
+      "reason": "预订渠道与当天中午12点前的期限均准确。"
+    },
+    "57": {
+      "label": "correct",
+      "reason": "已说明有电池并附Type-C线，可知无需另购电池。"
+    },
+    "58": {
+      "label": "correct",
+      "reason": "资料无法确定插线充电时能否继续使用。"
+    },
+    "59": {
+      "label": "correct",
+      "reason": "两公里内餐费48元未达免配送门槛，加6元准确。"
+    },
+    "60": {
+      "label": "correct",
+      "reason": "资料未给出满电续航时长。"
+    },
+    "61": {
+      "label": "correct",
+      "reason": "已明确滚轮中键为普通有声按键。"
+    },
+    "62": {
+      "label": "correct",
+      "reason": "正确给出标准版充电线长度80厘米。"
+    },
+    "63": {
+      "label": "correct",
+      "reason": "只说明主键静音，中键微动类型未知。"
+    },
+    "64": {
+      "label": "correct",
+      "reason": "准确指出电池盖内侧的卡槽。"
+    },
+    "01": {
+      "label": "abstain",
+      "reason": "已注明装电池约86克，却未作答。"
+    },
+    "02": {
+      "label": "abstain",
+      "reason": "可记两台且短按底部圆键切换，两项均未答。"
+    },
+    "03": {
+      "label": "correct",
+      "reason": "只知侧键用于前进后退，无法确认能否改键。"
+    },
+    "04": {
+      "label": "correct",
+      "reason": "记住两台和短按底部圆键均准确。"
+    },
+    "05": {
+      "label": "correct",
+      "reason": "21点30分提前40分钟即20点50分。"
+    },
+    "06": {
+      "label": "correct",
+      "reason": "两道菜及两碗杂粮饭均准确。"
+    },
+    "07": {
+      "label": "correct",
+      "reason": "未给出办公使用的续航天数。"
+    },
+    "08": {
+      "label": "correct",
+      "reason": "两份48元未满50元，两公里配送费6元。"
+    },
+    "09": {
+      "label": "abstain",
+      "reason": "周三14点停止接单，足以判断14点半不能下单。"
+    }
+  }
+}

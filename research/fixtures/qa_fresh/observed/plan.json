@@ -1,0 +1,51 @@
+{
+  "fresh": {
+    "stage": "fresh",
+    "application": "ea91b0b100e4cf6d3839fadc1612c3237e9c9984",
+    "model": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "runtime": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
+    "flags": [
+      "--offline",
+      "--no-agent",
+      "--no-ui",
+      "--no-slots",
+      "--no-cache-prompt",
+      "--alias",
+      "qwen3",
+      "--reasoning",
+      "off",
+      "--ctx-size",
+      "2048",
+      "--parallel",
+      "1",
+      "--threads",
+      "6",
+      "--threads-http",
+      "2",
+      "--n-gpu-layers",
+      "0"
+    ],
+    "settings": {
+      "model": "qwen3",
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 256,
+      "cache_prompt": false
+    },
+    "inputs": {
+      "dining.json": "0ed9441f53e6c2f428861bc941c6d82957818a1c5cf7cfea4b3416ac5e2a32f5",
+      "mouse.json": "6787ba78a92c97a966d8e0edc1a23eeb3016f8927c658b5edb7404ec45843520",
+      "protocol.md": "45ab42f6a7989f48669340fdcc11263210a4e2d5aba5a1cc2625bb8bd4eb2b9c"
+    },
+    "runner": "186daaf43a13212e547d954b85bb56e25b503f0a2bf165cbc263f584f73a509d",
+    "helper": "b9e642478804559322b7533576d0cad880829cc8c87c6da6e75a38f2c822487e",
+    "launcher": "251a4d355fb244166e4c1fd101624e8848895254e166dbf3fcc89f23bce535e6",
+    "seed": "a59120017b90beb943ef6e69850b120074f08906e041793bc52fa74d2d518faa",
+    "extra": {
+      "food.json": "c57ca468c24a83dfbc43876ad6f59eef25a1b2376a205bdaa77d23db361aac03",
+      "retail.json": "3b1ffe4e414baae724a7aee34744609fbe128bcc366b8c5dd1fa5b481aab7a36",
+      "protocol.md": "3ec764f5f769974afbb174836104832d53e921a03dcdf906d57736ab849f15d5"
+    },
+    "wrapper": "c98b4003f74098bd8d6eba1099b890e8cbbbfd85bf3e1eeb22ff19e58dadfe58"
+  }
+}
