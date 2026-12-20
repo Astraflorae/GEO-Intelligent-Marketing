@@ -129,3 +129,14 @@ def test_booking_channel_and_cutoff_must_share_period_and_source():
                  text.split("，")[0], text + "节假日除外。"]:
         assert reply(q, NAME, [fact(rule)])[2]
     assert reply(q, NAME, [fact(text), fact("包厢周末另行预约。", key="extra")])[2]
+
+
+def test_dining_room_paraphrase_without_hotel_or_calendar_inference():
+    q = "中午吃饭要个单间，怎么预订，最迟什么时候联系你们？"
+    t = "午餐包间仅接受电话预订，最晚请在当天上午十点前联系门店。"
+    assert request(q) and related(t, q)
+    body, ids, reason = reply(q, NAME, [fact(t)])
+    assert not reason and ids == ["item"] and t in body
+    assert not request("住酒店怎么订个单间？")
+    assert reply("节假日" + q, NAME, [fact(t)])[2]
+    assert reply(q, NAME, [fact(t.replace("午餐", "晚餐"))])[2]

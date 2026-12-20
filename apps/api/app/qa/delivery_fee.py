@@ -9,7 +9,8 @@ from app.retrieval.evidence_builder import EvidenceHit
 
 _FEE = r"(?:配送费|运费|外送费|送餐费)"
 _CUE = re.compile(_FEE + r"|免配送|免费配送|包邮|免邮|配送附加|配送加收|配送收费")
-_AMOUNT = r"(?:[1-9][0-9]{0,4}(?:\.[0-9]{1,2})?|0\.[0-9]{1,2}|[一二两三四五六七八九十]{1,3})元"
+_VALUE = r"(?:[1-9][0-9]{0,4}(?:\.[0-9]{1,2})?|0\.[0-9]{1,2}|[一二两三四五六七八九十]{1,3})"
+_AMOUNT = _VALUE + "元"
 _BASE = r"(?P<channel>外送|外卖|配送)?餐费"
 _SPLIT_DIGITS = re.compile(r"(?<=[\d.一二两三四五六七八九十])\s+(?=[\d.一二两三四五六七八九十])")
 _FREE = rf"(?:免(?:收)?{_FEE}|免费配送)"
@@ -37,7 +38,10 @@ def related(text: str) -> bool:
 
 
 def _money(token: str) -> Decimal | None:
-    number = token[:-1]
+    return _value(token[:-1])
+
+
+def _value(number: str) -> Decimal | None:
     if number.isascii():
         value = Decimal(number)
     elif number.startswith(("一十", "两十")):
@@ -99,3 +103,110 @@ def reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     threshold = "超过" if strict else "满"
     return _quote(policies[(limit, strict, fee)],
                   f"按餐费{threshold} {limit} 元免配送费的规则，餐费 {amount} 元时{result}。")
+
+
+# A delivery estimate needs a matching menu price AND the same service's tariff.
+_QUANTITY = r"(?:[1-9][0-9]?|[一二两三四五六七八九十]{1,3})"
+_DISTANCE = rf"(?P<distance>{_VALUE})(?P<unit>公里|千米|km|米)"
+_DISH = r"(?P<dish>[\u4e00-\u9fffA-Za-z0-9]{2,28}?)"
+_ORDER = rf"(?:想|准备|打算)?(?:只|就)?(?:点|买|叫|订|要|下单)(?P<count>{_QUANTITY})份{_DISH}"
+_PLACE = rf"(?:送到|距离门店|距离店里|距门店|离门店|离店|离你们店|距店)?{_DISTANCE}"
+_ASK_FEE = (
+    rf"(?:的)?(?:{_FEE}(?:是|为|要|需要)?多少(?:钱)?|(?:收|要|加收)多少{_FEE}|"
+    rf"(?:能|可以)?{_FREE}|(?:送过来|送到家|配送|送上门)(?:得|要|还要|需要)?(?:另)?(?:加|付|收)多少(?:钱)?)"
+    r"(?:呀|啊|呢|吗)?"
+)
+_BASKETS = (
+    re.compile(rf"(?:我家|我这里|我这儿|这里)?{_PLACE}(?P<away>外)?,?{_ORDER}"
+               rf"(?:,?(?:别的都不要|不点别的|不加别的))?,?{_ASK_FEE}"),
+    re.compile(rf"{_ORDER},?{_PLACE}(?P<away>外)?,?{_ASK_FEE}"),
+)
+_PRICE = re.compile(
+    rf"的?(?P<channel>外送|外卖|配送)(?:菜单(?:上)?)?的?{_DISH}(?:每份|单价)(?:为|是|售价)?"
+    rf"(?P<price>{_AMOUNT})(?:/份)?"
+)
+_TARIFF = re.compile(
+    rf"的?(?:距离|距|离)?(?:本店|门店|店铺|店)?{_DISTANCE}(?P<edge>以内|内|范围内)的?"
+    rf"(?P<channel>外送|外卖|配送)(?:订单)?每单(?:收取|收|加收)(?P<fee>{_AMOUNT}){_FEE}[,;]"
+    rf"(?:餐品|餐费|餐品金额|菜品金额)(?P<op>满|达到|超过)(?P<limit>{_AMOUNT})(?:就|即可|可|则)?{_FREE}"
+)
+_PRICE_TOPICS = _CONTEXT | {"菜单", "商品", "产品及服务", "外送菜单", "外卖菜单", "菜品", "价格"}
+_SPECIAL = re.compile(r"不含|不送|暂停|节假日|限时|限量|优惠|活动|折扣|满减|另加|另算|另计|门槛|起送|会员|仅限|除外|涨价|调价|售罄")
+
+
+def basket_request(question: str) -> bool:
+    q = _compact(question)
+    return "份" in q and bool(_CUE.search(q) or re.search(r"送过来|送到家|送上门|配送.{0,6}多少钱", q))
+
+
+def _basket(q: str):
+    return next((m for regex in _BASKETS if (m := regex.fullmatch(q))), None)
+
+
+def basket_related(text: str, question: str, name: str = "") -> bool:
+    body = _compact(text)
+    if related(body) or (_SPECIAL.search(body) and re.search(r"外送|外卖|配送|送餐", body)):
+        return True
+    ask = _basket(_without_name(question, name))
+    return bool(ask and ask["dish"] in body)
+
+
+def _metres(match: re.Match) -> Decimal | None:
+    value = _value(match["distance"])
+    if value is None:
+        return None
+    return value if match["unit"] == "米" else value * 1000
+
+
+def basket_reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    unclear = _uncertain("请核对配送距离、菜名、份数和适用的外送单价与运费规则。暂不能确认这笔配送费。")
+    q = _without_name(question, name)
+    ask = _basket(q)
+    if (not ask or _SPLIT_DIGITS.search(question) or (ask["away"] and "送到" not in q)
+            or _SPECIAL.search(q) or re.search(r"份|送到|加上|另点|还有|以及|再来", ask["dish"])):
+        return unclear
+    distance, count = _metres(ask), _value(ask["count"])
+    if distance is None or count is None:
+        return unclear
+    prices, tariffs = {}, {}
+    for hit in hits:
+        text = _without_name(hit.content, name)
+        if not basket_related(text, q):
+            continue
+        if (not _reliable(hit) or _SPLIT_DIGITS.search(hit.content)
+                or hit.content.strip() != (hit.evidence or "").strip()
+                or not _neutral_context(hit, _PRICE_TOPICS) or _SPECIAL.search(text)):
+            return unclear
+        if tariff := _TARIFF.fullmatch(text):
+            radius = _metres(tariff)
+            fee, limit = _money(tariff["fee"]), _money(tariff["limit"])
+            if radius is None or fee is None or limit is None or hit.kind not in {"faq", "products"}:
+                return unclear
+            tariffs.setdefault((tariff["channel"], radius, fee, limit, tariff["op"]), hit)
+        elif price := _PRICE.fullmatch(text):
+            unit = _money(price["price"])
+            if unit is None or price["dish"] != ask["dish"] or hit.kind not in {"faq", "products"}:
+                return unclear
+            prices.setdefault((price["channel"], unit), hit)
+        else:
+            return unclear
+    if len(prices) > 1 or len(tariffs) > 1:
+        return "发现不同的单价或配送条件，请先核对适用范围和生效时间。", [], _CONFLICT
+    if not prices:
+        return _uncertain("没有可核对的菜品外送单价，无法计算餐品小计和配送费。请核对菜名与外送菜单。")
+    if not tariffs:
+        return _uncertain("缺少适用的配送费规则，请确认配送距离、每单费用和免运费门槛。")
+    (menu, unit), price_hit = next(iter(prices.items()))
+    (channel, radius, fee, limit, op), policy_hit = next(iter(tariffs.items()))
+    if channel != menu or price_hit.item_id == policy_hit.item_id:
+        return unclear
+    if distance > radius:
+        return _uncertain("所问距离超出这条配送费规则的适用范围，不能据此计算运费或判断是否可送。")
+    amount = count * unit
+    free = amount > limit if op == "超过" else amount >= limit
+    result = "免收配送费" if free else f"配送费为 {fee} 元"
+    conclusion = (f"按距离 {distance:f} 米、只点{ask['dish']}计算，餐品小计为 {count} 份 × {unit} 元"
+                  f" = {amount} 元。适用范围为 {radius:f} 米以内，餐品{op} {limit} 元免配送费，本单{result}。")
+    selected = (price_hit, policy_hit)
+    quotes = "\n".join(f"资料原文：“{h.content.strip()}”" for h in selected)
+    return conclusion + "\n" + quotes, [h.item_id for h in selected], ""

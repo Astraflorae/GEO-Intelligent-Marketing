@@ -277,3 +277,19 @@ def test_child_seat_conditions_must_match(changes):
 ])
 def test_child_meals_and_special_chairs_cannot_prove_regular_child_seating(text):
     check_abstention(FAMILY, [SAT, SUN, hit(text, "s", "faq", merchant_name=SAT.merchant_name)])
+
+
+def test_seat_charge_must_be_explicit_and_does_not_prove_stock():
+    q = "用儿童座椅需要付费吗？"
+    free = hit("可免费借用儿童座椅。", "free", "faq")
+    paid = hit("使用儿童座椅需付费。", "paid", "faq")
+    for row, expected in ((free, "免费"), (paid, "需要付费")):
+        body, ids, reason = scoped_reply(q, [row], "shop")
+        assert ids == [row.item_id] and not reason
+        assert expected in body and "余量请另行确认" in body
+    check_abstention(q, [paid, free], conflict=True)
+    for row in [hit("有儿童座椅。", "s", "faq"), hit("会员免费使用儿童座椅。", "s", "faq"),
+                hit("有免费儿童餐具。", "s", "faq"), replace(free, review_status="pending")]:
+        check_abstention(q, [row])
+    check_abstention("用婴儿高脚椅要收费吗？", [free])
+    check_abstention("周末用儿童座椅要收费吗？", [free])

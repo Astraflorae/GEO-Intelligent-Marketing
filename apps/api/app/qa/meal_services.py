@@ -32,10 +32,23 @@ _BOOK_FACT = (r"(?P<verb>只接受|仅接受|仅支持|只支持|只允许|仅�
 _NEGATIVE = {"不接受", "不支持", "不能", "不允许", "不可", "不可以"}
 _MEAL_TOPICS = {"菜单", "套餐", "套餐说明", "产品及服务", "菜品", "餐品", "套餐内容"}
 _ROOM_TOPICS = {"联系方式", "包间", "包厢", "预订", "预订方式", "包间预订", "包厢预订", "预约方式"}
+_MEAL_NAMES = {"早上吃饭": "早餐", "吃早饭": "早餐", "早饭": "早餐",
+               "中午吃饭": "午餐", "吃午饭": "午餐", "午饭": "午餐",
+               "晚上吃饭": "晚餐", "吃晚饭": "晚餐", "晚饭": "晚餐"}
+
+
+def _booking_query(text: str) -> str:
+    # Keep "单间" outside a dining context out of restaurant policy lookup.
+    text = _compact(text)
+    for cue, meal in _MEAL_NAMES.items():
+        text = text.replace(cue, meal)
+    if re.search(r"早餐|午餐|晚餐|早市|午市|晚市", text):
+        text = text.replace("单间", "包间")
+    return text
 
 
 def request(q: str) -> bool:
-    q = _compact(q)
+    q = _booking_query(q)
     return bool(("套餐" in q and re.search(_DRINK, q)) or
                 (re.search(_ROOM, q) and re.search(_BOOK, q) and
                  re.search(_CHANNEL + r"|方式|怎么|如何", q)))
@@ -44,9 +57,9 @@ def request(q: str) -> bool:
 def related(text: str, question: str) -> bool:
     """Catch potential exceptions even when a full sentence cannot be parsed."""
     text = _compact(text)
-    q = _compact(question)
+    q = _booking_query(question)
     return bool(("套餐" in q and re.search(r"套餐|饮料|饮品", text))
-                or (re.search(_ROOM, q) and re.search(_ROOM + r"|预订|预定|预约|订位|订座", text)))
+                or (re.search(_ROOM, q) and re.search(_ROOM + r"|单间|预订|预定|预约|订位|订座", text)))
 
 
 def _body(text: str, name: str) -> str:
@@ -98,8 +111,12 @@ def _method(match: re.Match) -> str:
 
 
 _PERIOD = r"(早餐|午餐|晚餐|早市|午市|晚市)"
-_DEADLINE_ASK = re.compile(_PERIOD + _ROOM + r"(?:如何|怎么)" + _BOOK +
-                           r"[,;]?(?:最晚|最迟)(?:需在|要在)?(?:几点|何时|什么时候)(?:前)?(?:联系|预订|预约)(?:门店|商家)?")
+_DEADLINE_ASK = re.compile(
+    _PERIOD + r"(?:想要|需要|想订|要)?(?:一个|个)?" + _ROOM + r"[,;]?(?:得|要)?(?:如何|怎么)"
+    r"(?:跟你们|找你们|跟店里)?" + _BOOK +
+    r"[,;]?(?:最晚|最迟)(?:需在|要在)?(?:几点|何时|什么时候|啥时候)(?:前)?"
+    r"(?:联系|预订|预约|说一声|通知)(?:门店|商家|你们)?(?:还来得及|才行)?"
+)
 _TIME = r"(?:(?:[01]?\d|2[0-3]):[0-5]\d|中午十二点|(?:上午|下午|晚上)(?:十[一]?|[一二两三四五六七八九])点半?)"
 _DEADLINE_FACT = re.compile(_PERIOD + _ROOM + r"(?:只接受|仅接受|仅支持|只支持)" + _METHOD + _BOOK +
                             r"[,;](?:最晚|最迟)(?:请|须|需)?在(?:用餐)?(?:当天|当日|前一天)" + _TIME +
@@ -108,7 +125,7 @@ _DEADLINE_FACT = re.compile(_PERIOD + _ROOM + r"(?:只接受|仅接受|仅支持
 
 def _room(q: str, name: str, hits: list[EvidenceHit]) -> Reply:
     unknown = _uncertain("无法核实所问的包间预订方式，请核对商家的预订说明与限制。")
-    body = re.sub(r"[吗呢么]$", "", q)
+    body = re.sub(r"[吗呢么呀啊]$", "", _booking_query(q))
     if deadline := _DEADLINE_ASK.fullmatch(body):
         # Keep the day, time and channel in a single quote. A second policy
         # can change the applicable period or introduce a date exception.
