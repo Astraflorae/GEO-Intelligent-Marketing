@@ -1,0 +1,193 @@
+{
+  "material": {
+    "page": {
+      "origin": "synthetic",
+      "document_id": "jia-family",
+      "merchant_id": "jia",
+      "role": "target",
+      "source_url": "https://jia.test/jia-family",
+      "canonical_url": "https://jia.test/jia-family",
+      "text": "青铃小馆的周末客席在花园旁，上午九点开门，晚间八点打烊。到店可借用小朋友的高脚椅。",
+      "normalized_text_hash": "ee80d2ae3f4217dda0b2d7871012e883fdfa2af3d9a9d2c44097f92afc3ac1db"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "jia",
+      "product_id": "jia-family",
+      "atom": {
+        "attribute": "儿童餐椅数量",
+        "condition": "周末",
+        "normalized_value": 6,
+        "unit": "把",
+        "operator": "eq",
+        "negated": false
+      },
+      "document_id": "jia-family",
+      "parent_hash": "ee80d2ae3f4217dda0b2d7871012e883fdfa2af3d9a9d2c44097f92afc3ac1db",
+      "raw_parent_hash": "e7c3f1bfe100b12a18f1f19450f6da52609d20d18ab22577b03fe1c1e8760b56",
+      "as_of": "2026-12-19",
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "jia",
+        "product_id": "jia-family",
+        "atom": {
+          "attribute": "儿童餐椅数量",
+          "condition": "周末",
+          "normalized_value": 6,
+          "unit": "把",
+          "operator": "eq",
+          "negated": false
+        },
+        "fact_id": "fixture-fact-1",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "fixture-source-1",
+        "source_url": "https://jia.test/services",
+        "source_text": "青铃小馆周末服务须知。周末儿童餐椅数量为6把。",
+        "source_hash": "e8e1797fb9559c577a8cd1c7cf6c2776f1a49fd3080ed815d851884b1ef520e3",
+        "evidence_span": {
+          "start": 11,
+          "end": 23,
+          "quote": "周末儿童餐椅数量为6把。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      },
+      "protected_claims": [
+        "青铃小馆的周末客席在花园旁，上午九点开门，晚间八点打烊。"
+      ],
+      "anchor": {
+        "block_id": "family-service",
+        "text": "到店可借用小朋友的高脚椅。"
+      }
+    },
+    "question": "周末营业时间和儿童餐椅的安排是什么？"
+  },
+  "records": [
+    {
+      "preview_id": "d04649c9154a314a90d97fe2fde9ec53b4719b15c15595569a484146f5e161d9",
+      "proposal": {
+        "synthetic": true,
+        "document_id": "jia-family",
+        "action": "edit",
+        "reason": "verified_fact_missing",
+        "parent_hash": "ee80d2ae3f4217dda0b2d7871012e883fdfa2af3d9a9d2c44097f92afc3ac1db",
+        "raw_parent_hash": "e7c3f1bfe100b12a18f1f19450f6da52609d20d18ab22577b03fe1c1e8760b56",
+        "case_hash": "0da9e6a95e04787c5c5b4dc1b28fd6988bc07cccf759b1956aad19442a5238ef",
+        "page_hash": "1ad4790017359687612efc601fc1beb5f033bf0cb3c77cfe9e02c0fa66e169eb",
+        "patch": {
+          "op": "replace_text",
+          "block_id": "family-service",
+          "start": 28,
+          "old_hash": "ba9ed34926d751caf84553bfe8bed89d22d72d529653fb2961c9e5082dc31873",
+          "before": "到店可借用小朋友的高脚椅。",
+          "after": "到店可借用小朋友的高脚椅。周末儿童餐椅数量为6把。",
+          "result_hash": "2a36f4ec7f412824f0f2303adf9ed82fe6983fed65e42748c4b7a786107a37ce",
+          "atomic_claim_ids": [
+            "fixture-fact-1"
+          ],
+          "protected_claims": [
+            "青铃小馆的周末客席在花园旁，上午九点开门，晚间八点打烊。"
+          ],
+          "evidence_span": {
+            "start": 11,
+            "end": 23,
+            "quote": "周末儿童餐椅数量为6把。"
+          },
+          "source_hash": "e8e1797fb9559c577a8cd1c7cf6c2776f1a49fd3080ed815d851884b1ef520e3",
+          "source_url": "https://jia.test/services",
+          "source_root_id": "fixture-source-1",
+          "edit_ratio": 0.22641509433962265,
+          "inverse_patch": {
+            "document_id": "jia-family",
+            "block_id": "family-service",
+            "start": 28,
+            "before": "到店可借用小朋友的高脚椅。周末儿童餐椅数量为6把。",
+            "after": "到店可借用小朋友的高脚椅。",
+            "raw_parent_hash": "3fcad9cb884b5d10028a4cea1e400852b309a8e81cd8b4320807bfb53b2b8480",
+            "raw_result_hash": "e7c3f1bfe100b12a18f1f19450f6da52609d20d18ab22577b03fe1c1e8760b56"
+          },
+          "risk": "quantitative_fact_requires_review"
+        },
+        "review_status": "pending",
+        "proposal_id": "79dda4053c5915915886613617f57562d3fa0e18f7deba3e7751188537b63a5f"
+      },
+      "review": {
+        "reviewer_id": "synthetic-demo",
+        "proposal_id": "79dda4053c5915915886613617f57562d3fa0e18f7deba3e7751188537b63a5f",
+        "status": "synthetic_accept",
+        "origin": "synthetic"
+      },
+      "operation": "accept",
+      "current_hash": "2a36f4ec7f412824f0f2303adf9ed82fe6983fed65e42748c4b7a786107a37ce",
+      "recorded_at": "2026-12-20T02:36:18.248859+00:00",
+      "question": "周末营业时间和儿童餐椅的安排是什么？",
+      "before": {
+        "text": "青铃小馆的周末客席在花园旁，上午九点开门，晚间八点打烊。到店可借用小朋友的高脚椅。",
+        "hash": "ee80d2ae3f4217dda0b2d7871012e883fdfa2af3d9a9d2c44097f92afc3ac1db",
+        "terms": [
+          "业时",
+          "什么",
+          "儿童",
+          "周末",
+          "和儿",
+          "安排",
+          "排是",
+          "时间",
+          "是什",
+          "末营",
+          "椅的",
+          "的安",
+          "童餐",
+          "营业",
+          "间和",
+          "餐椅"
+        ],
+        "matches": [
+          "周末"
+        ],
+        "exact_quote": false
+      },
+      "after": {
+        "text": "青铃小馆的周末客席在花园旁，上午九点开门，晚间八点打烊。到店可借用小朋友的高脚椅。周末儿童餐椅数量为6把。",
+        "hash": "2a36f4ec7f412824f0f2303adf9ed82fe6983fed65e42748c4b7a786107a37ce",
+        "terms": [
+          "业时",
+          "什么",
+          "儿童",
+          "周末",
+          "和儿",
+          "安排",
+          "排是",
+          "时间",
+          "是什",
+          "末营",
+          "椅的",
+          "的安",
+          "童餐",
+          "营业",
+          "间和",
+          "餐椅"
+        ],
+        "matches": [
+          "儿童",
+          "周末",
+          "童餐",
+          "餐椅"
+        ],
+        "exact_quote": true
+      },
+      "restored": null,
+      "published": false,
+      "metric": "local_question_terms_and_exact_quote",
+      "model_calls": 0
+    }
+  ]
+}

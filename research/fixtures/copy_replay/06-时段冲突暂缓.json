@@ -1,0 +1,114 @@
+{
+  "material": {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "sun",
+      "product_id": "sun-hours-conflict-cn",
+      "copy_scope": {
+        "kind": "hours",
+        "brand": "晴葵茶屋",
+        "branch": "杏桥店",
+        "region": "CN"
+      },
+      "document_id": "sun-hours-conflict",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://sun.test/sun-hours-conflict",
+      "canonical_url": "https://sun.test/sun-hours-conflict",
+      "source_root_id": "page-sun-hours-conflict",
+      "text": "晴葵茶屋（杏桥店）设有靠窗座位。本店提供纸质菜单。周六周日早九点半开始接待，到晚上七点停止堂食。",
+      "normalized_text_hash": "0de69dacda1d03fe5e40e9b580c6e6ede7cd5dd66281cac206135c7b2253d5e4"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "sun",
+      "product_id": "sun-hours-conflict-cn",
+      "copy_scope": {
+        "kind": "hours",
+        "brand": "晴葵茶屋",
+        "branch": "杏桥店",
+        "region": "CN"
+      },
+      "document_id": "sun-hours-conflict",
+      "as_of": "2026-12-19",
+      "parent_hash": "0de69dacda1d03fe5e40e9b580c6e6ede7cd5dd66281cac206135c7b2253d5e4",
+      "raw_parent_hash": "36a57df07081681c5d58262d50443b401bad245176e4ad93f0e19c81c7a86a13",
+      "atom": {
+        "attribute": "营业时段",
+        "condition": "周末堂食",
+        "normalized_value": "09:30至20:00",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "晴葵茶屋（杏桥店）设有靠窗座位。"
+      },
+      "protected_claims": [
+        "晴葵茶屋（杏桥店）设有靠窗座位。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "sun",
+        "product_id": "sun-hours-conflict-cn",
+        "copy_scope": {
+          "kind": "hours",
+          "brand": "晴葵茶屋",
+          "branch": "杏桥店",
+          "region": "CN"
+        },
+        "fact_id": "fact-sun-hours-conflict",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-sun-hours-conflict",
+        "source_url": "https://sun.test/sun-hours-conflict-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "营业时段",
+          "condition": "周末堂食",
+          "normalized_value": "09:30至20:00",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "晴葵茶屋（杏桥店）周末堂食的营业时段为09:30至20:00。",
+        "source_hash": "2a0e2e13d70b7e055edf22f8dd640a15a85126ff3c560dbf9424e1b2a1e81a41",
+        "raw_source_hash": "8d1c0bf3e21696487e596919a06013eaf1c916a75d10c2b1422f84c7c257de55",
+        "evidence_span": {
+          "start": 0,
+          "end": 31,
+          "quote": "晴葵茶屋（杏桥店）周末堂食的营业时段为09:30至20:00。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "晴葵茶屋（杏桥店）周末堂食的营业时段是什么？"
+  },
+  "preview": {
+    "preview_id": "56091a78daf68a07f26b6e5aa70e58343b8b560c09ce5dec2d7aa99e4dd3abee",
+    "proposal": {
+      "strategy": "scoped_copy_v1",
+      "synthetic": true,
+      "document_id": "sun-hours-conflict",
+      "action": "abstain",
+      "reason": "check_existing_scope",
+      "parent_hash": "0de69dacda1d03fe5e40e9b580c6e6ede7cd5dd66281cac206135c7b2253d5e4",
+      "raw_parent_hash": "36a57df07081681c5d58262d50443b401bad245176e4ad93f0e19c81c7a86a13",
+      "case_hash": "1b7cba08487a845aa59f5892c6bb664e826a58a5da6db185c1737c8723ffe543",
+      "page_hash": "302d5d47fe541cd5f1e4e27b12f343a03e7300c9b1c10ddae35c1701a8b8d93f",
+      "question_hash": "f0db12d44849af70a50d980470627edd9c3952df00d4f415f5a5d203eba18f0e",
+      "patch": null,
+      "review_status": "pending",
+      "proposal_id": "3259b46c5ad6b9e7d8f52461ef206be45a544831c8c923fb021d971a7ca5fb83"
+    }
+  }
+}

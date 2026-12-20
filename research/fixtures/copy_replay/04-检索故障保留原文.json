@@ -1,0 +1,85 @@
+{
+  "material": {
+    "page": {
+      "origin": "synthetic",
+      "document_id": "yi-menu",
+      "merchant_id": "yi",
+      "role": "target",
+      "source_url": "https://yi.test/yi-menu",
+      "canonical_url": "https://yi.test/yi-menu",
+      "text": "云芽面屋每周三供应素食套餐，含青菜面和山药羹。门前有斜坡，迎宾区可存放婴儿车。",
+      "normalized_text_hash": "d452a7cf18a25fcb12e7025de091978f41635c4124965cf5654dc79c69929d90"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "yi",
+      "product_id": "yi-menu",
+      "atom": {
+        "attribute": "素食套餐",
+        "condition": "每周三",
+        "normalized_value": "青菜面和山药羹",
+        "unit": null,
+        "operator": "eq",
+        "negated": false
+      },
+      "document_id": "yi-menu",
+      "parent_hash": "d452a7cf18a25fcb12e7025de091978f41635c4124965cf5654dc79c69929d90",
+      "raw_parent_hash": "721ff457f565c6a7e219acf7f9ced2d197c739841047540d343d190160f59cd5",
+      "as_of": "2026-12-19",
+      "layers": {
+        "site": "present",
+        "kb": true,
+        "retrieval": false,
+        "context": false
+      },
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "yi",
+        "product_id": "yi-menu",
+        "atom": {
+          "attribute": "素食套餐",
+          "condition": "每周三",
+          "normalized_value": "青菜面和山药羹",
+          "unit": null,
+          "operator": "eq",
+          "negated": false
+        },
+        "fact_id": "fixture-fact-2",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "fixture-source-2",
+        "source_url": "https://yi.test/yi-menu",
+        "source_text": "云芽面屋每周三供应素食套餐，含青菜面和山药羹。门前有斜坡，迎宾区可存放婴儿车。",
+        "source_hash": "d452a7cf18a25fcb12e7025de091978f41635c4124965cf5654dc79c69929d90",
+        "evidence_span": {
+          "start": 0,
+          "end": 23,
+          "quote": "云芽面屋每周三供应素食套餐，含青菜面和山药羹。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      },
+      "protected_claims": [
+        "云芽面屋每周三供应素食套餐，含青菜面和山药羹。"
+      ]
+    },
+    "question": "哪些店每周三供应素食套餐？"
+  },
+  "preview": {
+    "preview_id": "7bbfe2e0eeaebde4adcad84377a894129f6bed7bc2a46610042cc63625600474",
+    "proposal": {
+      "synthetic": true,
+      "document_id": "yi-menu",
+      "action": "internal_fix",
+      "reason": "retrieval_gap",
+      "parent_hash": "d452a7cf18a25fcb12e7025de091978f41635c4124965cf5654dc79c69929d90",
+      "raw_parent_hash": "721ff457f565c6a7e219acf7f9ced2d197c739841047540d343d190160f59cd5",
+      "case_hash": "fb6b73138c4dda57849bff52dbd252f51f44b0fd94c851cf7818a2ba036fba9b",
+      "page_hash": "2808abfb1e8281887cb5eac11f6c3863d2e1f51696ef50e8b283a207f54161c0",
+      "patch": null,
+      "review_status": "pending",
+      "proposal_id": "1765c4e81fac7bc457391d5230e5ab152c6942baabd9e69f2edec4e4e8cdf18d"
+    }
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "material": {
+    "page": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-receiver-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-42",
+        "sku": "WF42-A26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-receiver",
+      "role": "target",
+      "content_scope": "full_text",
+      "source_url": "https://wood.test/wood-receiver",
+      "canonical_url": "https://wood.test/wood-receiver",
+      "source_root_id": "page-wood-receiver",
+      "text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。本款鼠标配备防滑滚轮。",
+      "normalized_text_hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "wood",
+      "product_id": "wood-receiver-cn",
+      "copy_scope": {
+        "kind": "mouse",
+        "brand": "木梢工坊",
+        "region": "CN",
+        "model": "WF-42",
+        "sku": "WF42-A26",
+        "variant": "2026版"
+      },
+      "document_id": "wood-receiver",
+      "as_of": "2026-12-19",
+      "parent_hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6",
+      "raw_parent_hash": "9515efd4393aa32425e13f7021cf7fa19ddd50f2306f3a2eddaac35017814d7b",
+      "atom": {
+        "attribute": "连接方式",
+        "condition": "带 USB-A 接口的 Windows 11 台式机",
+        "normalized_value": "配套 USB-A 2.4GHz 接收器",
+        "unit": null,
+        "negated": false,
+        "operator": "eq"
+      },
+      "layers": {
+        "site": "missing",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "anchor": {
+        "block_id": "intro",
+        "text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。"
+      },
+      "protected_claims": [
+        "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。"
+      ],
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "wood",
+        "product_id": "wood-receiver-cn",
+        "copy_scope": {
+          "kind": "mouse",
+          "brand": "木梢工坊",
+          "region": "CN",
+          "model": "WF-42",
+          "sku": "WF42-A26",
+          "variant": "2026版"
+        },
+        "fact_id": "fact-wood-receiver",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "note-wood-receiver",
+        "source_url": "https://wood.test/wood-receiver-note",
+        "content_scope": "full_text",
+        "atom": {
+          "attribute": "连接方式",
+          "condition": "带 USB-A 接口的 Windows 11 台式机",
+          "normalized_value": "配套 USB-A 2.4GHz 接收器",
+          "unit": null,
+          "negated": false,
+          "operator": "eq"
+        },
+        "source_text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。",
+        "source_hash": "a600fffdca00ba2b0e5838f4d5d2dd4305b805972360c710d6c93f90c515cffe",
+        "raw_source_hash": "ec116afdd1efb1e061003870607017b7cef9028dbed829ab81336e671c7c5336",
+        "evidence_span": {
+          "start": 0,
+          "end": 95,
+          "quote": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      }
+    },
+    "question": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式有哪些？"
+  },
+  "records": [
+    {
+      "preview_id": "7504cd453bea59790f534b217bbb4901f030d4401d8efd839184db2742e9e735",
+      "proposal": {
+        "strategy": "scoped_copy_v1",
+        "synthetic": true,
+        "document_id": "wood-receiver",
+        "action": "edit",
+        "reason": "verified_fact_missing",
+        "parent_hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6",
+        "raw_parent_hash": "9515efd4393aa32425e13f7021cf7fa19ddd50f2306f3a2eddaac35017814d7b",
+        "case_hash": "e73d3c12a1a9821d8c5e2cb950ecb54e528c7c047fffc2fcbe2f63e02a98b450",
+        "page_hash": "6d78b05492345498e281b367e3686a1b2d37c70b9c9d7aff5761d4057cee1fca",
+        "question_hash": "e7d6b4f32f7724b8fac16c6d6b126b6eae7c4aba7e8b80d697007073706742ba",
+        "patch": {
+          "op": "replace_text",
+          "block_id": "intro",
+          "start": 0,
+          "old_hash": "73068298da1faaeb183361d32e74df98c9ffc80ebbaaad50e2464b49890dc58e",
+          "before": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。",
+          "after": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。",
+          "result_hash": "5a5f6042a1219aab9a6e299de3bcfc37ff37ae387287218a1f8a65749c165e6e",
+          "atomic_claim_ids": [
+            "fact-wood-receiver"
+          ],
+          "protected_claims": [
+            "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。"
+          ],
+          "evidence_span": {
+            "start": 0,
+            "end": 95,
+            "quote": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。"
+          },
+          "source_hash": "a600fffdca00ba2b0e5838f4d5d2dd4305b805972360c710d6c93f90c515cffe",
+          "source_url": "https://wood.test/wood-receiver-note",
+          "source_root_id": "note-wood-receiver",
+          "edit_ratio": 0.6291390728476821,
+          "inverse_patch": {
+            "document_id": "wood-receiver",
+            "block_id": "intro",
+            "start": 0,
+            "before": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式包括配套 USB-A 2.4GHz 接收器。",
+            "after": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。",
+            "raw_parent_hash": "fd818d2f2c3b4801d4a0d7934f7c3223581d92cb6e9d4e69fb925ca2c3d09334",
+            "raw_result_hash": "9515efd4393aa32425e13f7021cf7fa19ddd50f2306f3a2eddaac35017814d7b"
+          },
+          "risk": "scope_and_conditions_require_review"
+        },
+        "review_status": "pending",
+        "proposal_id": "2089b2b7d4b17e7a984ef6056934b3187b46035d902a0e3c842bc9220872cb1a"
+      },
+      "review": {
+        "reviewer_id": "synthetic-demo",
+        "proposal_id": "2089b2b7d4b17e7a984ef6056934b3187b46035d902a0e3c842bc9220872cb1a",
+        "status": "synthetic_reject",
+        "origin": "synthetic"
+      },
+      "operation": "reject",
+      "current_hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6",
+      "recorded_at": "2026-12-20T02:36:18.657490+00:00",
+      "question": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）在带 USB-A 接口的 Windows 11 台式机上支持的连接方式有哪些？",
+      "before": {
+        "text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。本款鼠标配备防滑滚轮。",
+        "hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6",
+        "terms": [
+          "11",
+          "2026",
+          "usb-a",
+          "wf-42",
+          "wf42-a26",
+          "windows",
+          "上支",
+          "中国",
+          "口的",
+          "台式",
+          "哪些",
+          "国版",
+          "在带",
+          "工坊",
+          "式有",
+          "式机",
+          "持的",
+          "接口",
+          "接方",
+          "支持",
+          "方式",
+          "无线",
+          "有哪",
+          "木梢",
+          "机上",
+          "梢工",
+          "的连",
+          "线鼠",
+          "货号",
+          "连接",
+          "鼠标"
+        ],
+        "matches": [
+          "2026",
+          "wf-42",
+          "wf42-a26",
+          "中国",
+          "国版",
+          "工坊",
+          "无线",
+          "木梢",
+          "梢工",
+          "线鼠",
+          "货号",
+          "鼠标"
+        ],
+        "exact_quote": false
+      },
+      "after": {
+        "text": "木梢工坊 WF-42 无线鼠标（中国版，2026版，货号 WF42-A26）采用磨砂外壳。本款鼠标配备防滑滚轮。",
+        "hash": "203d3a15625dd78d09fb35e0f631db9f761376393f1c43cd73f62b1ce1b125b6",
+        "terms": [
+          "11",
+          "2026",
+          "usb-a",
+          "wf-42",
+          "wf42-a26",
+          "windows",
+          "上支",
+          "中国",
+          "口的",
+          "台式",
+          "哪些",
+          "国版",
+          "在带",
+          "工坊",
+          "式有",
+          "式机",
+          "持的",
+          "接口",
+          "接方",
+          "支持",
+          "方式",
+          "无线",
+          "有哪",
+          "木梢",
+          "机上",
+          "梢工",
+          "的连",
+          "线鼠",
+          "货号",
+          "连接",
+          "鼠标"
+        ],
+        "matches": [
+          "2026",
+          "wf-42",
+          "wf42-a26",
+          "中国",
+          "国版",
+          "工坊",
+          "无线",
+          "木梢",
+          "梢工",
+          "线鼠",
+          "货号",
+          "鼠标"
+        ],
+        "exact_quote": false
+      },
+      "restored": null,
+      "published": false,
+      "metric": "local_question_terms_and_exact_quote",
+      "model_calls": 0
+    }
+  ]
+}

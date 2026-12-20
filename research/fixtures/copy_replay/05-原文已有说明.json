@@ -1,0 +1,85 @@
+{
+  "material": {
+    "page": {
+      "origin": "synthetic",
+      "document_id": "bing-order",
+      "merchant_id": "bing",
+      "role": "target",
+      "source_url": "https://bing.test/bing-order",
+      "canonical_url": "https://bing.test/bing-order",
+      "text": "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。大米粥和小米粥均可选择无糖。",
+      "normalized_text_hash": "e5e676a58f9d3f168598f850d1daf7895a10eea066538a7aee31728185f83cb2"
+    },
+    "case": {
+      "origin": "synthetic",
+      "merchant_id": "bing",
+      "product_id": "bing-order",
+      "atom": {
+        "attribute": "取餐时间",
+        "condition": "清晨",
+        "normalized_value": "06:00 至 09:00",
+        "unit": null,
+        "operator": "eq",
+        "negated": false
+      },
+      "document_id": "bing-order",
+      "parent_hash": "e5e676a58f9d3f168598f850d1daf7895a10eea066538a7aee31728185f83cb2",
+      "raw_parent_hash": "eb2653a59621ef1a7139e2b28065393f714ada70e3827c32f3a1f8fc18a1a33b",
+      "as_of": "2026-12-19",
+      "layers": {
+        "site": "present",
+        "kb": true,
+        "retrieval": true,
+        "context": true
+      },
+      "evidence": {
+        "origin": "synthetic",
+        "merchant_id": "bing",
+        "product_id": "bing-order",
+        "atom": {
+          "attribute": "取餐时间",
+          "condition": "清晨",
+          "normalized_value": "06:00 至 09:00",
+          "unit": null,
+          "operator": "eq",
+          "negated": false
+        },
+        "fact_id": "fixture-fact-3",
+        "party": "first_party",
+        "relation": "supports",
+        "conflict_status": "clear",
+        "source_root_id": "fixture-source-3",
+        "source_url": "https://bing.test/bing-order",
+        "source_text": "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。大米粥和小米粥均可选择无糖。",
+        "source_hash": "e5e676a58f9d3f168598f850d1daf7895a10eea066538a7aee31728185f83cb2",
+        "evidence_span": {
+          "start": 0,
+          "end": 32,
+          "quote": "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。"
+        },
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31"
+      },
+      "protected_claims": [
+        "豆灯粥铺可预约清晨取餐，取餐时间为 06:00 至 09:00。"
+      ]
+    },
+    "question": "清晨取餐时间是几点？"
+  },
+  "preview": {
+    "preview_id": "2cab665e5c42465ba346c140b4a7fedb51413486106358422bb8ac9a7b00c57e",
+    "proposal": {
+      "synthetic": true,
+      "document_id": "bing-order",
+      "action": "noop",
+      "reason": "already_supported",
+      "parent_hash": "e5e676a58f9d3f168598f850d1daf7895a10eea066538a7aee31728185f83cb2",
+      "raw_parent_hash": "eb2653a59621ef1a7139e2b28065393f714ada70e3827c32f3a1f8fc18a1a33b",
+      "case_hash": "0e7e9311f82799729182203e9a18a79f281bbb4783452be7f2d8f9448216a370",
+      "page_hash": "6f178421bd548634e5cd84d3ff11856d8295e90971a0f7e89d6cd35548c948f1",
+      "patch": null,
+      "review_status": "pending",
+      "proposal_id": "53489797a8947aeb36fa97056168a0b7ac99d9a9d84a3cd29c2018b92cdf4549"
+    }
+  }
+}
