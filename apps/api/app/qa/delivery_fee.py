@@ -210,3 +210,78 @@ def basket_reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     selected = (price_hit, policy_hit)
     quotes = "\n".join(f"资料原文：“{h.content.strip()}”" for h in selected)
     return conclusion + "\n" + quotes, [h.item_id for h in selected], ""
+
+
+# A minimum order concerns the food subtotal. It is distinct from free delivery.
+_MINIMUM = re.compile(r"起送|凑(?:单|点|钱|够)")
+_BOWLS = r"(?P<count>[1-9]\d?|[一二两三四五六七八九十])"
+_DISH = r"(?P<dish>[\u4e00-\u9fff]{2,16})"
+_SIZE = r"(?P<size>[小中大])碗"
+_MIN_ASK = (
+    re.compile(_BOWLS + _SIZE + r"的?" + _DISH + r"(?:够起送|能起送|达到起送价|够起送价)吗?"),
+    re.compile(r"(?:我俩都想吃|想点|想吃)" + _SIZE + r"的?" + _DISH + r",就点这" + _BOWLS
+               + r"碗能给送吗,还是得再凑点"),
+)
+_MIN_POLICY = re.compile(rf"(?:外送|外卖|配送)餐费满(?P<min>{_VALUE})元起送,配送费每单(?P<fee>{_VALUE})元")
+_BOWL_PRICE = re.compile(rf"([小中大])碗({_VALUE})元")
+
+
+def minimum_request(q: str) -> bool:
+    q = _compact(q)
+    return "碗" in q and bool(_MINIMUM.search(q))
+
+
+def _bowls(q):
+    return next((m for pattern in _MIN_ASK if (m := pattern.fullmatch(q))), None)
+
+
+def minimum_related(text: str, question: str) -> bool:
+    body = _compact(text)
+    ask = _bowls(_compact(question))
+    return bool(related(body) or "起送" in body or (ask and ask["dish"] in body and
+                re.search(r"元|价格|折扣|售罄|限购|优惠|涨价|调价|不送|不支持|仅限", body)))
+
+
+def minimum_reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    unknown = _uncertain("请核对餐品规格、数量、单价和起送条件。配送费不能直接当作餐品金额。")
+    q = _without_name(question, name)
+    ask = _bowls(q)
+    if not ask or _SPLIT_DIGITS.search(question) or re.search(r"另|还要|加上|以及|再来|碗", ask["dish"]):
+        return unknown
+    prices, policies = {}, {}
+    for hit in hits:
+        if not minimum_related(hit.content, q):
+            continue
+        if (not _reliable(hit) or hit.kind not in {"faq", "products"} or _SPLIT_DIGITS.search(hit.content)
+                or hit.content.strip() != (hit.evidence or "").strip() or not _neutral_context(hit, _PRICE_TOPICS)):
+            return unknown
+        body = _without_name(hit.content, name)
+        if policy := _MIN_POLICY.fullmatch(body):
+            terms = _value(policy["min"]), _value(policy["fee"])
+            if not all(terms):
+                return unknown
+            policies.setdefault(terms, hit)
+        elif body.startswith(ask["dish"]):
+            options = {}
+            for clause in body[len(ask["dish"]):].split(","):
+                price = _BOWL_PRICE.fullmatch(clause)
+                if not price or price[1] in options or not (amount := _value(price[2])):
+                    return unknown
+                options[price[1]] = amount
+            if ask["size"] in options:
+                prices.setdefault(options[ask["size"]], hit)
+        else:
+            return unknown
+    if len(prices) > 1 or len(policies) > 1:
+        return "单价或起送政策存在冲突，请先核对原文。", [], _CONFLICT
+    if not prices or not policies:
+        return unknown
+    unit, menu = next(iter(prices.items()))
+    (minimum, fee), policy = next(iter(policies.items()))
+    count = _number(ask["count"])
+    amount = count * unit
+    status = "已达到" if amount >= minimum else "未达到"
+    answer = (f"{ask['dish']}{ask['size']}碗，{count} 碗 × {unit} 元 = {amount} 元，"
+              f"{status} {minimum} 元起送门槛。每单配送费另计 {fee} 元。配送地址与时段需另行确认。")
+    return (answer + "\n" + "\n".join(f"资料原文：“{h.content.strip()}”" for h in (menu, policy)),
+            [menu.item_id, policy.item_id], "")

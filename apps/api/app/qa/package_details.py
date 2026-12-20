@@ -43,6 +43,8 @@ _CUES = {
 
 def _query(question):
     q = re.sub(r"^(?:请问|我想知道|想知道|想问一下),?", "", _compact(question))
+    if ("电池" in q and re.search(r"充电线|带线|送线", q) and re.search(r"买|备|另购", q)):
+        return "power", ""
     if len(q) > 96:
         return None
     for topic, patterns in _ASK.items():
@@ -63,6 +65,8 @@ def related(text: str, question: str) -> bool:
         return False
     body = _compact(text)
     topic, _ = query
+    if topic == "power":
+        return bool(re.search(r"电池|充电线|数据线|带线|包装清单|另购", body))
     if topic == "cable" and re.search(r"保修|质保", body) and not re.search(r"长|厘米|米|cm", body):
         return False
     if topic == "receiver" and re.fullmatch(_ITEM + _FACT["weight"], body):
@@ -76,6 +80,8 @@ def reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     if not query:
         return unknown
     topic, item = query
+    if topic == "power":
+        return _power(question, name, hits)
     if _UNCLEAR.search(item) or any(hit.merchant_name != name for hit in hits):
         return unknown
     found = {}
@@ -99,3 +105,37 @@ def reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
         "cable": "长度仅适用于原文所述版本随附的充电线。",
     }
     return _quote(next(iter(found.values())), notes[topic])
+
+
+_POWER_ASK = re.compile(
+    r"(?:我下单)?(?:还得|需要|要|需不需要|还要)?(?:另外|另)?(?:买|备|购)电池吗[,?]"
+    r"(?:要是充电用的,)?(?:盒子里|包装里)?(?:带|送|附带)(?:充电)?线(?:不|吗)?"
+)
+_SUBJECT = r"(?P<model>[\u4e00-\u9fffa-z0-9_-]{2,20}(?:无线)?鼠标)"
+_BUILTIN = re.compile(_SUBJECT + r"内置(?:可)?充电电池(?:,拔掉充电线后整机重约\d{1,3}克)?")
+_INCLUDED = re.compile(_SUBJECT + r"包装(?:里|内)(?:附有|含有|附带)一根(?:type-c|usb-c)?充电线(?:,不含充电头)?")
+
+
+def _power(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    unknown = _uncertain("请核对具体型号的电池配置和包装清单。仅凭充电接口无法判断是否随附充电线。")
+    if not _POWER_ASK.fullmatch(_without_name(question, name)):
+        return unknown
+    parts = {}
+    models = set()
+    for hit in hits:
+        if not related(hit.content, question):
+            continue
+        body = _without_name(hit.content, name)
+        match = _BUILTIN.fullmatch(body) or _INCLUDED.fullmatch(body)
+        if (not match or _UNCLEAR.search(match["model"]) or re.search(r"仅限|旧款|非|假设|可能|据说|未|不|除", match["model"]) or not _reliable(hit)
+                or hit.kind not in {"products", "faq"} or hit.content.strip() != (hit.evidence or "").strip()
+                or not _neutral_context(hit, _PRODUCT_TOPICS | {"包装", "包装清单"}, match["model"])):
+            return unknown
+        models.add(match["model"])
+        parts.setdefault(match.re, hit)
+    if len(models) != 1 or len(parts) != 2:
+        return unknown
+    ordered = parts[_BUILTIN], parts[_INCLUDED]
+    answer = f"如果你问的是{models.pop()}，机身内置充电电池，无需另购电池。包装内附有充电线。"
+    return (answer + "\n" + "\n".join(f"资料原文：“{h.content.strip()}”" for h in ordered),
+            [h.item_id for h in ordered], "")

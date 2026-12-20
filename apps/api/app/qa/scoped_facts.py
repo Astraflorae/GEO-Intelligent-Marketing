@@ -359,10 +359,11 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     if _SEAT.search(q) and _SEAT_COST.search(q):
         return _seat_fee(q, name, hits)
     unclear = _uncertain("请分别核对具体星期、门店营业时间与儿童餐椅。临时安排需另行确认。")
+    q = re.sub(r"^(?:我们|我)?带(?:个|着)?(?:[一二两三四五六七八九0-9]岁(?:的)?)?(?:小孩|孩子|宝宝)来吃饭,", "", q)
     wanted = []
     for part in re.split(r"[,;?]|并且|而且", q):
-        if re.fullmatch(r"(?:需要|是否有|有没有|有|是否提供|可提供|提供|能否提供|可以提供|备有)"
-                        r"儿童(?:餐椅|座椅|椅)(?:吗|呢)?", part):
+        if re.fullmatch(r"(?:店里)?(?:能给[他她]安排个|需要|是否有|有没有|有|是否提供|可提供|提供|能否提供|可以提供|备有)"
+                        r"(?:儿童|宝宝)(?:餐椅|座椅|椅)(?:吗|呢)?", part):
             wanted.append("椅")
             continue
         day = _WHEN.match(part)
@@ -387,7 +388,8 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
                 or " ".join((hit.evidence or "").split()) != " ".join(hit.content.split())):
             return unclear
         if seat:
-            chair = re.fullmatch(r"(不提供|没有|有|备有|提供|可提供)儿童(?:餐椅|椅|座椅)", text)
+            chair = re.fullmatch(r"(?:店里)?(不提供|没有|有|备有|提供|可提供)(?:儿童|宝宝)(?:餐椅|椅|座椅)"
+                                 r"(?:,入座时跟店员说一声就行)?", text)
             if not chair or hit.kind != "faq":
                 return unclear
             values = {"椅": "不提供" if chair[1] in {"不提供", "没有"} else "提供"}
@@ -439,7 +441,7 @@ def rule_scope(question: str) -> tuple[str, str] | None:
         return question, ""
     if product:
         return question, codes[0]
-    if (order or order_schedule.request(q) or visit_request(q) or delivery_fee.request(q) or delivery_fee.basket_request(q)
+    if (order or delivery_fee.minimum_request(q) or order_schedule.request(q) or visit_request(q) or delivery_fee.request(q) or delivery_fee.basket_request(q)
             or meal_services.request(q) or device_capabilities.component_request(q)):
         return question, ""
     return None
@@ -450,7 +452,7 @@ def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
     if (product_rule(question) or device_capabilities.component_request(question)
             or (code and device_capabilities.request(question))):
         return ("products", "faq", "introduction")
-    if not code and (delivery_fee.request(question) or delivery_fee.basket_request(question)
+    if not code and (delivery_fee.minimum_request(question) or delivery_fee.request(question) or delivery_fee.basket_request(question)
                      or meal_services.request(question) or order_schedule.request(question)):
         return ("hours", "faq", "products", "stores", "contact", "introduction")
     if not code and visit_request(question):
@@ -465,6 +467,8 @@ def related_clause(text: str, code: str, question: str = "", name: str = "") -> 
         return device_capabilities.component_related(text, question)
     if code and device_capabilities.request(question):
         return device_capabilities.related(text, code, question)
+    if not code and delivery_fee.minimum_request(question):
+        return delivery_fee.minimum_related(text, _without_name(question, name))
     if not code and delivery_fee.basket_request(question):
         return delivery_fee.basket_related(text, question, name)
     if not code and delivery_fee.request(question):
@@ -502,6 +506,8 @@ def scoped_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> Re
         return device_capabilities.component_reply(question, name, hits)
     if code and device_capabilities.request(question):
         return device_capabilities.reply(question, code, name, hits)
+    if not code and delivery_fee.minimum_request(question):
+        return delivery_fee.minimum_reply(question, name, hits)
     if not code and delivery_fee.basket_request(question):
         return delivery_fee.basket_reply(question, name, hits)
     if not code and delivery_fee.request(question):

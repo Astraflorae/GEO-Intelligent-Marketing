@@ -140,3 +140,19 @@ def test_dining_room_paraphrase_without_hotel_or_calendar_inference():
     assert not request("住酒店怎么订个单间？")
     assert reply("节假日" + q, NAME, [fact(t)])[2]
     assert reply(q, NAME, [fact(t.replace("午餐", "晚餐"))])[2]
+
+
+@pytest.mark.parametrize("q", ["能单点酸梅汤吗？", "酸梅汤可以单独买吗？", "酸梅汤单卖吗？"])
+def test_independent_sale_needs_a_separate_policy(q):
+    included = fact("套餐每份38元，含酸梅汤。")
+    abstain(q, [included])
+    yes = fact("酸梅汤可以单点。", key="a")
+    no = fact("酸梅汤不可单独购买。", key="b")
+    assert request(q) and related(yes.content, q)
+    for hit in (yes, no):
+        answer, refs, reason = reply(q, NAME, [included, hit])
+        assert refs == [hit.item_id] and not reason and hit.content in answer and "38" not in answer
+    abstain(q, [yes, no], conflict=True)
+    abstain(q, [yes, fact("周末不能单点酸梅汤。")])
+    abstain(q, [replace(yes, review_status="pending")])
+    abstain(q, [fact("酸梅汁可以单点。")])

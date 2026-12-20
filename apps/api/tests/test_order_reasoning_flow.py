@@ -8,7 +8,7 @@ import pytest
 from app.db import SessionLocal, engine
 from app.models import ChatMessage, Conversation, KnowledgeItem
 from app.qa.service import answer_events, message_payload
-from scripts import run_qa_transfer as trial
+from scripts import run_qa_transfer as trial, run_qa_fresh
 
 
 @pytest.fixture
@@ -16,7 +16,7 @@ def catalog():
     if os.getenv("GEO_ISOLATED") != "1":
         pytest.skip("Requires scripts/isolated_check.py")
     assert engine.url.host == "127.0.0.1" and engine.url.username == "geo_isolated"
-    merchants, items, questions, _ = trial.documents()
+    merchants, items, questions, _ = run_qa_fresh.documents()
     with engine.connect() as conn:
         outer = conn.begin()
         try:
@@ -113,3 +113,43 @@ def test_updated_price_reaches_free_delivery_threshold(catalog):
         assert updated in row["content"] and previous not in row["content"]
         assert re.search(r"25\s*元\s*=\s*50\s*元", row["content"])
         assert "本单免收配送费" in row["content"]
+
+
+@pytest.mark.parametrize("style", ["short", "casual"])
+@pytest.mark.parametrize("pair,refs,expected", [
+    ("e1", {"e03"}, "提供儿童餐椅"),
+    ("e4", set(), "不足以确认"),
+    ("f3", {"f04", "f05"}, "24 元，已达到 20 元"),
+    ("d3", {"d01", "d04"}, "无需另购电池"),
+])
+def test_fresh_questions_after_review(catalog, pair, refs, expected, style):
+    _, ids, items, _ = catalog
+    _, final, saved = ask(catalog, pair + "-" + style)
+    for row in (final, saved):
+        assert row["trust"] == ("grounded" if refs else "unverified")
+        assert {ids[s["item_id"]] for s in row["sources"] if s["cited"]} == refs
+        assert expected in row["content"]
+        assert all(items[ref]["text"] in row["content"] for ref in refs)
+        if not refs:
+            assert "26" not in row["content"]
+
+
+@pytest.mark.parametrize("pair,entry,before,after", [
+    ("f3", "f04", "12元", "8元"),
+    ("f3", "f05", "20元", "24元"),
+    ("d3", "d04", "浅湾", "浅湾新版"),
+    ("d3", "d01", "内置充电电池", "需另购电池"),
+])
+def test_changed_facts_take_precedence(catalog, pair, entry, before, after):
+    db = catalog[0]
+    fact = db.get(KnowledgeItem, trial.uid("item-" + entry))
+    assert before in fact.content
+    fact.content = fact.evidence = fact.content.replace(before, after)
+    db.commit()
+    _, row, _ = ask(catalog, pair + "-casual")
+    if pair == "d3":
+        assert row["trust"] == "unverified" and "无需另购" not in row["content"]
+        assert not any(s["cited"] for s in row["sources"])
+    else:
+        assert row["trust"] == "grounded"
+        assert ("16 元，未达到 20 元" if entry == "f04" else "24 元，已达到 24 元") in row["content"]

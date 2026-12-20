@@ -9,6 +9,8 @@ from app.qa.scope_support import (
 from app.retrieval.evidence_builder import EvidenceHit
 
 _DRINK = r"(?:饮料|饮品)"
+_SALE = r"(?:(?<!下)(?<!订)(?<!菜)单点(?!故障|登录)|单卖|单买|单独(?:买|购买|点|出售|售卖)|另售)"
+_SEPARATE = re.compile(_SALE)
 _SIZE = r"(?P<size>10|[1-9单双一二两三四五六七八九十])人套餐"
 _NUMBERS = {c: str(n) for n, c in enumerate("一二三四五六七八九十", 1)}
 _NUMBERS.update({"单": "1", "双": "2", "两": "2"})
@@ -49,7 +51,7 @@ def _booking_query(text: str) -> str:
 
 def request(q: str) -> bool:
     q = _booking_query(q)
-    return bool(("套餐" in q and re.search(_DRINK, q)) or
+    return bool(_SEPARATE.search(q) or ("套餐" in q and re.search(_DRINK, q)) or
                 (re.search(_ROOM, q) and re.search(_BOOK, q) and
                  re.search(_CHANNEL + r"|方式|怎么|如何", q)))
 
@@ -58,7 +60,8 @@ def related(text: str, question: str) -> bool:
     """Catch potential exceptions even when a full sentence cannot be parsed."""
     text = _compact(text)
     q = _booking_query(question)
-    return bool(("套餐" in q and re.search(r"套餐|饮料|饮品", text))
+    return bool((_SEPARATE.search(q) and _SEPARATE.search(text))
+                or ("套餐" in q and re.search(r"套餐|饮料|饮品", text))
                 or (re.search(_ROOM, q) and re.search(_ROOM + r"|单间|预订|预定|预约|订位|订座", text)))
 
 
@@ -168,9 +171,36 @@ def _room(q: str, name: str, hits: list[EvidenceHit]) -> Reply:
     return unknown
 
 
+def _separate(q: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    """Bundle membership and a bundle price never establish a separate sale."""
+    unknown = _uncertain("资料不足以确认能否单独购买。随餐或随商品附送的说明不能证明可以单买，也不能确定单价。")
+    item = r"(?P<item>[\u4e00-\u9fffa-z0-9-]{2,20}?)"
+    ability = r"(?:能不能|能否|可以|能|是否可以)?"
+    ask = re.fullmatch(item + ability + _SALE + r"吗?", q)
+    if not ask:
+        ask = re.fullmatch(ability + _SALE + item + r"吗?", q)
+    if not ask or re.search(r"晚上|中午|早餐|午餐|晚餐|今天|周末|那个|这个|套餐|除外", ask["item"]):
+        return unknown
+    policy = re.compile(re.escape(ask["item"]) + r"(?P<verb>可以|可|能|不能|不可以|不可|不支持|支持)"
+                        + _SALE)
+    decisions = {}
+    for hit in hits:
+        m = policy.fullmatch(_body(hit.content, name))
+        if not m or not _eligible(hit, name, True):
+            return unknown
+        decisions.setdefault(m["verb"].startswith("不"), hit)
+    if len(decisions) > 1:
+        return "单独购买的说明存在冲突，请先核对销售条件。", [], _CONFLICT
+    if not decisions:
+        return unknown
+    return _quote(next(iter(decisions.values())), "以上仅说明能否单独购买，未确认价格或库存。")
+
+
 def reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     q = _body(question, name)
     candidates = [hit for hit in hits if related(hit.content, q)]
+    if _SEPARATE.search(q):
+        return _separate(q, name, candidates)
     if "套餐" in q:
         return _meal(q, name, candidates)
     return _room(q, name, candidates)
