@@ -9,12 +9,23 @@
 ```powershell
 $python = 'apps/api/.venv/Scripts/python.exe'
 & $python -I -m unittest discover -s apps/api/research/tests -p 'test_evaluation.py' -v
+& $python -I -m unittest discover -s apps/api/research/tests -p 'test_sensitivity.py' -v
 $example = 'research/fixtures/evaluation'
 $output = 'research/local/evaluation-' + [Guid]::NewGuid().ToString('N')
 & $python -I apps/api/scripts/evaluate_geo.py --plan "$example/plan.json" --results "$example/results.jsonl" --repairs "$example/repairs.jsonl" --out-dir $output
 ```
 
 [evaluate_geo.py](../../apps/api/scripts/evaluate_geo.py) 写出私有的 `evaluation.json` 和带 UTF-8 BOM 的 `metrics.csv`。总表在 `groups[0]`，后续分组按商家 ID 排序。个案使用预先匿名化的题号和页号，保留状态和计数。不得向公开目录输出正式记录。CSV 空单元格对应缺失值或不适用的列，精确原因和逐案结果以 JSON 为准。
+
+## 从配对题到全部适用题
+
+同一次复算另写出 `sensitivity.md` 和 `sensitivity.json`。两份文件均带计划、数据摘要。主比较仍是 D 减 B 的有支持目标页引用率。以下均为描述性补充分析，不能用于显著性推断。不要根据方向挑选报告哪一列。
+
+1. 配对差在两组均成功的题上计算。新增数减消失数，再除以配对数。三组齐全差限定在 A、B、D 均成功的题上，便于用同一批题比较两条基线。正向推荐仅含预登记的自然推荐题。拒答属于有效回答。
+2. 全部适用题有 N 道，每组有 p 个确定命中，m 个失败，u 个引用支持度待定且尚无其他明确支持。严格口径下单组范围为 p/N 到 (p+m)/N。放宽待定标签后上界为 (p+m+u)/N。D 的下界减基线的上界，反向再算上界，最后乘 100 得到百分点。这是逐项放宽的保守范围，不要求所有指标同时达到极值。没有适用题时不计算。全部失败时仅给出最大可能范围，不推断方向。
+3. 事实准确率按两组都成功的题分别汇总主张，分母含待判主张，将待判分别视为全错和全对。即使某题只有一组产出了主张，也保留该组的主张。任何一组总主张数为零时差值缺失。不能推断失败回答本会产生几条主张。这与原表只看两侧都有已判主张的配对口径分开。
+
+手写三题中，D 对 B 在两道配对题上多命中一道，差为 +50 个百分点。三组均成功的仅一道，差为 +100。改用三道计划题时，一道 D 失败，严格范围为 0 到 +33.33。另有一道 D 的目标页引用支持度待定，合并范围为 0 到 +66.67。这些数字用于核对分母变化，不是商家效果。测试穷举两道题两组各四种状态构成的 256 种组合，对照每种可能填补结果的最小和最大值。
 
 ## 手算基准
 

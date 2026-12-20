@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.research import evaluation
+from app.research import evaluation, sensitivity
 from app.research.evaluation_io import read_json, read_jsonl
 
 
@@ -54,8 +54,13 @@ def main():
         plan = read_json(args.plan)
         report = evaluation.evaluate(plan, read_jsonl(args.results), read_jsonl(args.repairs))
         data = json.dumps(report, allow_nan=False, ensure_ascii=False, sort_keys=True, indent=2)
+        analysis = sensitivity.describe(report)
+        bounds = json.dumps(analysis, allow_nan=False, ensure_ascii=False, sort_keys=True, indent=2)
+        summary = sensitivity.markdown(analysis)
         args.out_dir.mkdir(parents=True, exist_ok=False)
         (args.out_dir / "evaluation.json").write_text(data + "\n", encoding="utf-8")
+        (args.out_dir / "sensitivity.json").write_text(bounds + "\n", encoding="utf-8")
+        (args.out_dir / "sensitivity.md").write_text(summary, encoding="utf-8")
         with (args.out_dir / "metrics.csv").open("x", encoding="utf-8-sig", newline="") as stream:
             write_csv(stream, report)
     except (OSError, ValueError) as exc:
