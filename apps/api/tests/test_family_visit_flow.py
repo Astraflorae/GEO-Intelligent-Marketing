@@ -51,7 +51,7 @@ def restaurant(monkeypatch):
         client.close()
 
 
-def ask(restaurant, facts):
+def ask(restaurant, facts, question=QUESTION, *, filter_kind=""):
     client, mid, model = restaurant
     items = {}
     for index, (kind, text) in enumerate(facts):
@@ -65,7 +65,7 @@ def ask(restaurant, facts):
     cid = client.post(CHATS, json={"merchant_id": mid}).raise_for_status().json()["id"]
     url = f"{CHATS}/{cid}"
     try:
-        response = client.post(url + "/messages", json={"question": QUESTION}).raise_for_status()
+        response = client.post(url + "/messages", json={"question": question, "kind": filter_kind}).raise_for_status()
         assert response.headers["content-type"].startswith("text/event-stream")
         events = []
         for block in response.text.strip().split("\n\n"):
@@ -116,3 +116,26 @@ def test_incomplete_or_contradictory_visit_cannot_be_quoted(restaurant, facts):
     if HAS_CHAIR in facts:
         assert "conflict" in done["refuse_reason"]
         assert {s["item_id"] for s in done["sources"]} == set(items)
+
+
+@pytest.mark.parametrize("kind,fact,question,conclusion", [
+    ("faq", "外送餐费超过28元免费配送，不超过28元另收3元运费。",
+     "外送餐费28元免配送费吗？", "另付配送费 3 元"),
+    ("faq", "外送餐费满28元免费配送，未满28元另收3元运费。",
+     "外送餐费28元仍需另付运费吗？", "免收配送费"),
+    ("products", "三人套餐包含饮品。", "3人套餐含饮料吗？", "包含饮料"),
+    ("contact", "包厢只接受微信预订。", "可以打电话预订包间吗？", "仅接受微信"),
+])
+def test_policy_boundaries_in_saved_response(restaurant, kind, fact, question, conclusion):
+    items, done = ask(restaurant, [(kind, fact)], question)
+    assert done["trust"] == "grounded" and conclusion in done["content"]
+    assert [s["item_id"] for s in done["sources"] if s["cited"]] == list(items)
+
+
+def test_hidden_delivery_exception_vetoes_rule_without_disclosing_text(restaurant):
+    qualifier = "海港店周末配送另收服务费。"
+    _, done = ask(restaurant, [("faq", "外送餐费满28元免费配送。"), ("stores", qualifier)],
+                  "外送餐费30元免配送费吗？", filter_kind="faq")
+    assert done["trust"] == "unverified" and done["refuse_reason"] == "insufficient_scoped_evidence"
+    assert not any(s["cited"] for s in done["sources"])
+    assert qualifier not in str(done)

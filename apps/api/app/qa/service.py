@@ -36,7 +36,7 @@ from app.qa.grounding import (
     prepare_evidence,
     visible_answer,
 )
-from app.qa.scoped_facts import related_clause, rule_scope, scoped_reply, visit_request
+from app.qa.scoped_facts import related_clause, rule_scope, scoped_reply, supplementary_kinds
 from app.retrieval.adapt import classify_intent, llm_hits
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.ranker import Ranked
@@ -63,13 +63,12 @@ def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confi
     request = rule_scope(question)
     if not merchant_id or not request or warranty.TERM.search(question):
         return [], False
-    _, code = request
-    visit = not code and visit_request(question)
-    if not hits and not visit:
+    question, code = request
+    kinds = supplementary_kinds(question, code)
+    if not hits and not kinds:
         return [], False
-    kinds = ("products", "faq") if code else ("hours", "faq")
-    if visit:
-        kinds = ("hours", "faq", "products")
+    if not kinds:
+        kinds = ("products", "faq") if code else ("hours", "faq")
     existing = {hit.item_id for hit in hits if hit.source_kind == "item"}
     query = (select(KnowledgeItem, Merchant.name, Merchant.site)
              .join(KnowledgeLibrary, KnowledgeLibrary.id == KnowledgeItem.library_id)
