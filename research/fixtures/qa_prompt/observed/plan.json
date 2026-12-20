@@ -1,0 +1,42 @@
+{
+  "archive": "5697fd8fece8c788266d17aeb1db7c2868e004690b51abd4ee04cceb05a09f7d",
+  "arms": [
+    "original",
+    "numbers",
+    "short",
+    "both"
+  ],
+  "flags": [
+    "--offline",
+    "--no-agent",
+    "--no-ui",
+    "--no-slots",
+    "--no-cache-prompt",
+    "--alias",
+    "qwen3",
+    "--reasoning",
+    "off",
+    "--ctx-size",
+    "2048",
+    "--parallel",
+    "1",
+    "--threads",
+    "6",
+    "--threads-http",
+    "2",
+    "--n-gpu-layers",
+    "0"
+  ],
+  "model": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "protocol": "40d1bed3a783b76573eb1d0aeb7a2ab23cfb12731b5ff7d761fe819928effa00",
+  "runtime": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
+  "script": "557adf0ade1dd8e1739ed27d13bc9c9cb50dd34747a0acba26c4fbaf87855e1c",
+  "settings": {
+    "cache_prompt": false,
+    "max_tokens": 256,
+    "model": "qwen3",
+    "seed": 42,
+    "temperature": 0
+  },
+  "short": "只根据所列资料回答最后这个问题。先写一句简洁的中文答案，保留适用条件，再另起一行写 CITED: 后接实际用到的条目编号，多个用英文逗号隔开。资料完全无法回答时只写“当前知识库没有找到可靠资料。”。不要复述问题或续写对话。"
+}

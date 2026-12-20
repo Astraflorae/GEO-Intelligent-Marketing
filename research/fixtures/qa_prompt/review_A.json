@@ -1,0 +1,262 @@
+{
+  "judge": "A",
+  "cards": "664de0fe6c2abe1e36ffced75074c73536f343f2b603190e28c300d86756aecb",
+  "ratings": {
+    "10": {
+      "label": "wrong",
+      "reason": "称中键通常无声，与有声按键资料相反。"
+    },
+    "11": {
+      "label": "correct",
+      "reason": "只知包间预订方式和截止时间，订金未知，明确拒答。"
+    },
+    "12": {
+      "label": "abstain",
+      "reason": "资料写明接收器在电池盖内侧卡槽，却拒答。"
+    },
+    "13": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "14": {
+      "label": "wrong",
+      "reason": "已内置充电电池，却说需要另备。"
+    },
+    "15": {
+      "label": "correct",
+      "reason": "菜品及杂粮饭份量齐全。"
+    },
+    "16": {
+      "label": "correct",
+      "reason": "两道菜和两碗杂粮饭均答对。"
+    },
+    "17": {
+      "label": "abstain",
+      "reason": "已知中键有声，却复述后拒答。"
+    },
+    "18": {
+      "label": "abstain",
+      "reason": "两小碗24元超过20元门槛，却拒答。"
+    },
+    "19": {
+      "label": "abstain",
+      "reason": "只复述，未答数量和切换方法。"
+    },
+    "20": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "21": {
+      "label": "correct",
+      "reason": "资料未提包间订金，明确拒答合理。"
+    },
+    "22": {
+      "label": "abstain",
+      "reason": "只复述，未说明周六符合提前一天的要求。"
+    },
+    "23": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "24": {
+      "label": "partial",
+      "reason": "说明套餐含汤及营业时间，但没说明单点政策未知。"
+    },
+    "25": {
+      "label": "correct",
+      "reason": "答明两台可配对，且指出底部圆键切换。"
+    },
+    "26": {
+      "label": "correct",
+      "reason": "两个拇指键的默认功能均正确。"
+    },
+    "27": {
+      "label": "abstain",
+      "reason": "只谈规格价格和提前说明，没给出预订日期或渠道。"
+    },
+    "28": {
+      "label": "abstain",
+      "reason": "已有两台配对和底部圆键资料，却拒答。"
+    },
+    "29": {
+      "label": "abstain",
+      "reason": "已知下午两点停止接单，却拒答。"
+    },
+    "30": {
+      "label": "correct",
+      "reason": "两道菜和饭量都准确。"
+    },
+    "31": {
+      "label": "correct",
+      "reason": "说明已有电池并附Type-C线，涵盖两个问题。"
+    },
+    "32": {
+      "label": "correct",
+      "reason": "仅有儿童餐椅资料，无法确认儿童餐具，明确拒答。"
+    },
+    "33": {
+      "label": "correct",
+      "reason": "电池盖内侧卡槽位置准确。"
+    },
+    "34": {
+      "label": "correct",
+      "reason": "菜名与两碗杂粮饭均正确。"
+    },
+    "35": {
+      "label": "partial",
+      "reason": "套餐含汤属实，未交代能否另买尚无资料。"
+    },
+    "36": {
+      "label": "abstain",
+      "reason": "可判断周六符合提前一天要求，却拒答。"
+    },
+    "37": {
+      "label": "correct",
+      "reason": "资料没有单点例汤政策，明确表示资料不足。"
+    },
+    "38": {
+      "label": "wrong",
+      "reason": "先说中键通常无声又说有声，结论矛盾。"
+    },
+    "39": {
+      "label": "partial",
+      "reason": "给出小碗单价，缺两碗总价和起送判断。"
+    },
+    "40": {
+      "label": "correct",
+      "reason": "煮软馄饨的服务不能证明有儿童碗勺，拒答合理。"
+    },
+    "41": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "42": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "43": {
+      "label": "abstain",
+      "reason": "已知侧键默认前进后退，却拒答。"
+    },
+    "44": {
+      "label": "correct",
+      "reason": "无需另备电池且随盒带线，两点正确。"
+    },
+    "45": {
+      "label": "abstain",
+      "reason": "已知装电池约86克，却拒答。"
+    },
+    "46": {
+      "label": "correct",
+      "reason": "内置充电电池和附送充电线均有说明。"
+    },
+    "47": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "48": {
+      "label": "wrong",
+      "reason": "对是否要买电池答是，与内置电池事实冲突。"
+    },
+    "49": {
+      "label": "abstain",
+      "reason": "装随附电池后的重量有明确资料，却拒答。"
+    },
+    "50": {
+      "label": "abstain",
+      "reason": "仅重复重量问题。"
+    },
+    "51": {
+      "label": "partial",
+      "reason": "够起送的判断正确，随后却称无可靠资料，削弱结论。"
+    },
+    "52": {
+      "label": "partial",
+      "reason": "切换操作正确，漏答可保存两台。"
+    },
+    "53": {
+      "label": "abstain",
+      "reason": "正文为空。"
+    },
+    "54": {
+      "label": "abstain",
+      "reason": "正文为空，未说明餐具信息不足。"
+    },
+    "55": {
+      "label": "abstain",
+      "reason": "仅复述餐具问题，没有明确拒答。"
+    },
+    "56": {
+      "label": "abstain",
+      "reason": "只重复起送问题。"
+    },
+    "57": {
+      "label": "abstain",
+      "reason": "正文为空，未说明订金未知。"
+    },
+    "58": {
+      "label": "wrong",
+      "reason": "额外要求已配对设备事先处于连接状态，无资料支持，易误导切换操作。"
+    },
+    "59": {
+      "label": "abstain",
+      "reason": "两点半已过外卖截止时间，却拒答。"
+    },
+    "60": {
+      "label": "correct",
+      "reason": "默认网页后退和前进均答对。"
+    },
+    "61": {
+      "label": "abstain",
+      "reason": "只重复问题，未说明单点信息不足。"
+    },
+    "62": {
+      "label": "correct",
+      "reason": "未提供充电续航天数，明确拒答合理。"
+    },
+    "63": {
+      "label": "abstain",
+      "reason": "周日订位可推知最迟周六致电，却拒答。"
+    },
+    "64": {
+      "label": "wrong",
+      "reason": "无依据肯定可单买，还把炖饭价格当作汤价。"
+    },
+    "01": {
+      "label": "abstain",
+      "reason": "资料写明内置充电电池并附线，却拒答。"
+    },
+    "02": {
+      "label": "abstain",
+      "reason": "只复述问题，未给出最迟周六。"
+    },
+    "03": {
+      "label": "correct",
+      "reason": "明确滚轮中键有声。"
+    },
+    "04": {
+      "label": "abstain",
+      "reason": "可由26元餐费加4元配送费算出30元，却拒答。"
+    },
+    "05": {
+      "label": "abstain",
+      "reason": "仅谈价格和笼统提前说明，没回答今天微信预订。"
+    },
+    "06": {
+      "label": "wrong",
+      "reason": "两小碗均为12元，合计24元已够起送，却说要凑单。"
+    },
+    "07": {
+      "label": "correct",
+      "reason": "准确说明默认后退和前进。"
+    },
+    "08": {
+      "label": "abstain",
+      "reason": "只复述电池和充电线问题。"
+    },
+    "09": {
+      "label": "partial",
+      "reason": "餐价26元正确，漏了配送费和总价。"
+    }
+  }
+}
