@@ -108,9 +108,15 @@ def _check_page(doc, root, merchant):
                                                 "http_status", "content_scope")):
         yield "source_root_binding"
     if (not root or root.get("full_snapshot_stored") is not True
-            or not doc.get("full_text_hash") or root.get("full_text_hash") != doc["full_text_hash"]):
+            or not isinstance(doc.get("full_text_hash"), str)
+            or not re.fullmatch("[a-f0-9]{64}", doc["full_text_hash"])
+            or root.get("full_text_hash") != doc["full_text_hash"]):
         yield "snapshot_not_bound"
-    if urlsplit(doc["source_url"]).hostname not in merchant.get("official_domains", []):
+    domains = merchant.get("official_domains")
+    if (not isinstance(domains, list) or not domains
+            or not all(isinstance(d, str) and d == d.strip() and d and not re.search(r"[\s/:@?#*]", d)
+                       for d in domains)
+            or urlsplit(doc["source_url"]).hostname not in domains):
         yield "domain_not_registered"
     if doc.get("role") not in {"target", "background"}:
         yield "page_role_unassigned"

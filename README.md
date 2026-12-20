@@ -1,5 +1,7 @@
 # 见引 GEO Intelligent Marketing
 
+准备真实实验材料时，可从[逐页核对资料许可](docs/delivery/rights_check.md)开始，按品牌分工并检查私有元数据。
+
 本地可运行的 GEO（生成式引擎优化）工作台：商家档案、官网诊断与知识库、检索/问答、**V7 真实 AI 搜索可见性监测**，以及 **V8 DE-GEO**（双层证据 Diagnose-then-Repair，sufficiency 门控）。不是 AgentGEO 论文数字复现，也不会自动改商家网站。
 
 **研发基线**为 2026-12-19 核准的 `origin/main`（PR #10，`ed5d02c`，含 V8.0 DE-GEO）。大创研发在 `codex/geo-delivery` 继续。历史标签保持不变。

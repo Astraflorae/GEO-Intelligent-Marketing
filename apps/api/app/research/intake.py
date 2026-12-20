@@ -32,6 +32,10 @@ def _text(value):
     return isinstance(value, str) and bool(value.strip()) and value.strip() == value
 
 
+def _visible(value):
+    return _text(value) and not any(unicodedata.category(c).startswith("C") for c in value)
+
+
 def _instant(value):
     stamp = datetime.fromisoformat(value)
     _check(stamp.tzinfo is not None, "timezone_required")
@@ -39,7 +43,7 @@ def _instant(value):
 
 
 def _reviewer_key(value):
-    _check(_text(value) and not any(unicodedata.category(c).startswith("C") for c in value),
+    _check(_visible(value),
            "invalid_reviewer_id")
     return unicodedata.normalize("NFKC", value).casefold()
 
@@ -127,47 +131,79 @@ def candidates():
                 stage="candidate_only", permissions_checked=False, eligible_for_seal_check=False)
 
 
+def _valid_digest(digest):
+    return isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest) is not None
+
+
 def _private_blob(folder, kind, digest, suffix):
-    _check(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), "missing_blob_digest")
+    _check(_valid_digest(digest), "missing_blob_digest")
     path = _member(folder, kind + "/" + digest + suffix)
     data = path.read_bytes()
     _check(data and sha256(data).hexdigest() == digest, "blob_hash_mismatch")
     return data
 
 
+def _check_grant(page, g, key, now):
+    """Check one ledger entry without reading a proof or snapshot."""
+    rights = page["rights"]
+    needed = ["research_use", "local_retention"]
+    if page.get("role") == "target":
+        needed.append("adaptation")
+    _check(g.get("scope_hash") == key and g.get("rights") == rights
+           and all(rights.get(k) == "approved" for k in needed) and
+           rights.get("redistribution") in {"approved", "not_authorized"} and
+           g.get("capture_authorized") is True and g.get("access_method") == page.get("capture_method")
+           and _text(g.get("access_method")) and _text(g.get("reviewer_id"))
+           and _visible(g.get("reference")), "permission_scope")
+    _reviewer_key(g["reviewer_id"])
+    start, end, signed = map(_instant, (g["valid_from"], g["valid_until"], g["reviewed_at"]))
+    _check(start <= now < end and signed <= now, "permission_time")
+    _check_capture_time(page, start, end, now)
+    _check(g.get("origin") == "documented_permission", "documented_permission_required")
+
+
 def _grants(folder, tables, config, now):
     """Verify the entire permission ledger before opening the first snapshot."""
     rows = read_jsonl(_member(folder, "permissions.jsonl"))
-    grants = {g["document_id"]: g for g in rows}
+    grants = _index(rows, "document_id", "permission_coverage")
     docs = tables["documents"]
     key = scope(tables, config)
     _check(len(grants) == len(rows) == len(docs) and set(grants) == {d["document_id"] for d in docs},
            "permission_coverage")
     for page in docs:
         g = grants[page["document_id"]]
-        rights = page["rights"]
-        needed = ["research_use", "local_retention"]
-        if page.get("role") == "target":
-            needed.append("adaptation")
-        _check(g.get("scope_hash") == key and g.get("rights") == rights
-               and all(rights.get(k) == "approved" for k in needed) and
-               rights.get("redistribution") in {"approved", "not_authorized"} and
-               g.get("capture_authorized") is True and g.get("access_method") == page.get("capture_method")
-               and _text(g.get("access_method")) and _text(g.get("reviewer_id"))
-               and _text(g.get("reference")), "permission_scope")
-        start, end, signed = map(_instant, (g["valid_from"], g["valid_until"], g["reviewed_at"]))
-        _check(start <= now < end and signed <= now, "permission_time")
-        _check_capture_time(page, start, end, now)
-        _check(g.get("origin") == "documented_permission", "documented_permission_required")
+        _check_grant(page, g, key, now)
+    for g in rows:
+        _check(_valid_digest(g.get("proof_hash")), "missing_blob_digest")
+    for g in rows:
         _private_blob(folder, "proofs", g["proof_hash"], ".bin")
     return canonical_hash(rows)
+
+
+def _index(rows, field, reason="metadata_or_source_missing"):
+    """Reject shadowed or blank keys before any proof or full text is opened."""
+    result = {}
+    for row in rows:
+        key = row.get(field)
+        _check(_visible(key) and key not in result, reason)
+        result[key] = row
+    return result
+
+
+def _product_matches(doc, products):
+    product = products.get(doc.get("product_id"))
+    return bool(product) and all(_visible(doc.get(k)) and doc[k] == product.get(k)
+                                 for k in ("merchant_id", "region"))
 
 
 def _import(folder, config, now):
     tables = _tables(folder)
     docs = tables["documents"]
-    roots = {r["provenance_id"]: r for r in tables["provenance"]}
-    merchants = {m["merchant_id"]: m for m in tables["merchants"]}
+    _index(docs, "document_id")
+    products = _index(tables["products"], "product_id")
+    _check(all(_product_matches(d, products) for d in docs), "metadata_or_source_missing")
+    roots = _index(tables["provenance"], "provenance_id")
+    merchants = _index(tables["merchants"], "merchant_id")
     _check(docs and all("text" not in d and d.get("content_scope") == "full_text"
                         and d.get("origin") == "observed" and d.get("role") in {"target", "background"}
                         and d.get("review_status") == d.get("usage_status") == "approved"
@@ -187,7 +223,7 @@ def _import(folder, config, now):
 def _attest(path, expected_scope, now, *, private=False, excluded=(), not_before=None):
     approval = read_json(path)
     reviewer = approval["reviewer_id"]
-    _check(_text(reviewer) and approval.get("scope_hash") == expected_scope and _text(approval.get("reference"))
+    _check(_text(reviewer) and approval.get("scope_hash") == expected_scope and _visible(approval.get("reference"))
            and approval.get("approved") is True and _instant(approval["reviewed_at"]) <= now,
            "review_scope")
     if private:
