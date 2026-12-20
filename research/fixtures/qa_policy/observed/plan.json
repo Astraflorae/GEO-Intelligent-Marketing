@@ -1,0 +1,46 @@
+{
+  "header": {
+    "application": "fd2ab1c1a6094a2980313787b0ccab34d3218b0f",
+    "flags": [
+      "--offline",
+      "--no-agent",
+      "--no-ui",
+      "--no-slots",
+      "--no-cache-prompt",
+      "--alias",
+      "qwen3",
+      "--reasoning",
+      "off",
+      "--ctx-size",
+      "2048",
+      "--parallel",
+      "1",
+      "--threads",
+      "6",
+      "--threads-http",
+      "2",
+      "--n-gpu-layers",
+      "0"
+    ],
+    "helper": "b9e642478804559322b7533576d0cad880829cc8c87c6da6e75a38f2c822487e",
+    "inputs": {
+      "dining.json": "8f24968781305858e2e41031116ebbf0cbe35770f1fa73121498b27aaa95b3f7",
+      "mouse.json": "3594b7ea7c7a2314ecfe6da0623725f693319708f638b1f7f0e293f87b5f8aa4"
+    },
+    "launcher": "251a4d355fb244166e4c1fd101624e8848895254e166dbf3fcc89f23bce535e6",
+    "model": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "protocol": "829db20bae86c8662b8700f152cea57714792c0b5b3f93ad40128ba44ed8711c",
+    "runner": "a59120017b90beb943ef6e69850b120074f08906e041793bc52fa74d2d518faa",
+    "runtime": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
+    "settings": {
+      "cache_prompt": false,
+      "max_tokens": 256,
+      "model": "qwen3",
+      "seed": 42,
+      "temperature": 0
+    },
+    "stage": "policy"
+  },
+  "launcher": "5f139588d2461cb3786efe4c260c83d32198a0db6952fdc43444497941a6333e",
+  "supplement": "d3aaa5a4eb58e4bf5ba848a443d3f96714307eaed8a365b39e0a808a40d127b6"
+}
