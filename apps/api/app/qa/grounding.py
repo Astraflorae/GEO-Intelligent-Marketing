@@ -127,34 +127,60 @@ def conflict_kinds(hits: list[EvidenceHit]) -> list[str]:
     return list(dict.fromkeys(hit.kind for hit in conflicting_hits(hits)))
 
 
-CITED_SPLIT = re.compile(r"(?:^|\n)[ \t]*(?:CITED|引用条目)\s*[:：]\s*", re.I)
+# A model can put its footer on the same line, even repeating it later.
+# Keep prose such as "excited:" and "请检查引用条目：" intact.
+_FOOTER_BOUNDARY = r"(?:^|(?<=[\n\r。！？!?；;]))[ \t]*"
+CITED_SPLIT = re.compile(
+    _FOOTER_BOUNDARY + r"(?i:CITED|引用条目)\s*[:：]\s*|(?<![a-zA-Z0-9_])CITED\s*[:：]\s*"
+)
+_PENDING_FOOTER = re.compile(
+    _FOOTER_BOUNDARY + r"(?i:C|CI|CIT|CITE|CITED|引|引用|引用条|引用条目)[ \t]*$"
+    r"|(?<![a-zA-Z0-9_])(?:C|CI|CIT|CITE|CITED)[ \t]*$"
+)
 
 
-def visible_answer(raw: str) -> str:
+def visible_answer(raw: str, *, streaming: bool = False) -> str:
     text = _strip_fence(raw)
     if _looks_like_json(text) or text.lstrip().startswith("{"):
         match = re.search(r'"answer"\s*:\s*"((?:\\.|[^"\\])*)', text)
         if not match:
             return ""
         text = _decode_partial(match.group(1))
-    body = CITED_SPLIT.split(text, maxsplit=1)[0]
+    parts = CITED_SPLIT.split(text, maxsplit=1)
+    body = parts[0]
+    if streaming and len(parts) == 1:
+        # SSE tokens cannot be retracted. Hold an ambiguous prefix until
+        # punctuation or the next word disambiguates it.
+        body = _PENDING_FOOTER.sub("", body)
     return _looks_clean(body.rstrip(), nested=True)
 
 
 def parse_output(raw: str) -> dict[str, object]:
     text = _strip_fence(raw)
-    body, footer = _split_footer(text)
-    parsed = _load_json_object(body) if body.startswith("{") else None
+    # A string inside a valid JSON object can itself contain a footer.
+    # Decode first so it cannot hide invalid declared IDs later in that object.
+    parsed = None
+    if text.startswith("{"):
+        try:
+            parsed, offset = json.JSONDecoder().raw_decode(text)
+        except json.JSONDecodeError:
+            pass
+    if isinstance(parsed, dict):
+        _, footer = _split_footer(text[offset:].strip())
+    else:
+        body, footer = _split_footer(text)
+        parsed = _load_json_object(body) if body.startswith("{") else None
     if isinstance(parsed, dict):
         answer = parsed.get("answer")
         if isinstance(answer, list):
             answer = "\n".join(str(item) for item in answer)
         body, embedded = _split_footer(str(answer or "").strip())
+        note, note_ids = _split_footer(str(parsed.get("conflict_note") or ""))
         ids = parsed.get("cited_item_ids", [])
         return {
             "answer": _looks_clean(body),
-            "cited_item_ids": ids + embedded + footer if isinstance(ids, list) else ids,
-            "conflict_note": parsed.get("conflict_note") or "",
+            "cited_item_ids": ids + embedded + note_ids + footer if isinstance(ids, list) else ids,
+            "conflict_note": note,
         }
     # Malformed output with an explicit citation field is not an uncited answer.
     cited = None if '"cited_item_ids"' in text else footer
@@ -165,11 +191,17 @@ def parse_output(raw: str) -> dict[str, object]:
 
 
 def _split_footer(text: str) -> tuple[str, list[str]]:
-    parts = CITED_SPLIT.split(text, maxsplit=1)
+    parts = CITED_SPLIT.split(text)
     if len(parts) == 1:
         return text, []
     # Do not drop short or unknown IDs here. They must fail validation, not trigger backfill.
-    return parts[0].rstrip(), [item for item in re.split(r"[,，;；、\s]+", parts[1]) if item]
+    ids = []
+    for chunk in parts[1:]:
+        chunk = chunk.rstrip()
+        if chunk.endswith("。") and chunk[:-1].strip():
+            chunk = chunk[:-1]
+        ids.extend(item for item in re.split(r"[,，;；、\s]+", chunk) if item)
+    return parts[0].rstrip(), ids
 
 
 def _strip_fence(raw: str) -> str:
@@ -277,10 +309,13 @@ def finalize(raw: str, hits: list[EvidenceHit] | PromptEvidence) -> tuple[str, s
         answer = f"{answer}\n资料已过期，不能当作现行事实。".strip()
     if note and note not in answer:
         answer = f"{answer}\n{note}".strip()
-    if not invalid and (cited or refusal):
+    if refusal:
+        # Do not associate a refusal with any of the claimed sources, even
+        # when the footer repeats an otherwise valid ID.
+        trust = "unverified" if invalid or declared else "grounded"
+        refuse_reason = "no_knowledge"
+    elif not invalid and cited:
         trust = "grounded"
-        if refusal:
-            refuse_reason = refuse_reason or "no_knowledge"
     else:
         trust = "unverified"
         refuse_reason = "bad_citation"
@@ -322,7 +357,7 @@ def chunk_text(chunks: Iterator[str]) -> Iterator[tuple[str, str]]:
     shown = ""
     for chunk in chunks:
         raw += chunk
-        current = visible_answer(raw)
+        current = visible_answer(raw, streaming=True)
         if current.startswith(shown):
             fresh = current[len(shown) :]
             shown = current
@@ -331,3 +366,6 @@ def chunk_text(chunks: Iterator[str]) -> Iterator[tuple[str, str]]:
         else:
             shown = current
             yield current, raw
+    final = visible_answer(raw)
+    if final.startswith(shown) and len(final) > len(shown):
+        yield final[len(shown):], raw

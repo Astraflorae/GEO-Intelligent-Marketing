@@ -77,7 +77,7 @@ def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confi
     extra = []
     incomplete = False
     for fact, name, site in db.execute(query.execution_options(yield_per=128)):
-        if not related_clause(fact.content, code):
+        if not related_clause(fact.content, code, question):
             continue
         if ((kind and kind != fact.kind) or (confirmed_only and fact.review_status != "confirmed")
                 or len(fact.content) >= RETRIEVAL_SNIPPET_CHARS
@@ -285,7 +285,7 @@ def _stream_visible(
         if time.perf_counter() > deadline:
             raise ModelCallError("模型请求超时。没有生成已证实回答。")
         buf.raw += delta
-        current = visible_answer(buf.raw)
+        current = visible_answer(buf.raw, streaming=True)
         if not current or current.lstrip().startswith("{") or current.lstrip().startswith('"answer"'):
             continue
         if not buf.shown:

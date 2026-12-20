@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 import re
 import unicodedata
 
@@ -122,9 +123,10 @@ def _connection(question: str, code: str, name: str, hits: list[EvidenceHit]) ->
     ask = _ASK_CONNECTION.fullmatch(rest)
     # Without Bluetooth *direct* pairing does not imply a particular radio protocol.
     alternate = re.fullmatch(r"(?:不使用|不用|无需)蓝牙直连也?(?:能否|可以|能|可)?(?:无线)?连接电脑吗?", rest)
-    if not ask and not alternate:
+    without_receiver = re.fullmatch(r"(?:无需|不用|不插|不使用|不插入)(?:usb)?接收器也?(?:能否|可以|能|可)?(?:无线)?连接电脑吗?", rest)
+    if not ask and not alternate and not without_receiver:
         return unknown
-    requested = ask["mode"] if ask else "接收器"
+    requested = ask["mode"] if ask else ("蓝牙" if without_receiver else "接收器")
     receiver = "接收器" in requested
     facts = []
     # Record both capabilities. Even a clause about the *other* channel can
@@ -146,12 +148,17 @@ def _connection(question: str, code: str, name: str, hits: list[EvidenceHit]) ->
         if (not _neutral_context(hit, _PRODUCT_TOPICS, family + code)
                 or not _reliable(hit) or hit.kind not in {"products", "faq"}):
             return unknown
-        clauses = [_CLAUSE.fullmatch(part) for part in re.split("[,;]", description)]
+        # Bluetooth alone does not prove receiver-free operation. Keep the
+        # explicit exemption tied to the same item's affirmative statement.
+        exemption = re.fullmatch(r"([^,;]+)[,;](?:无须|无需|不用)(?:插入|使用)?接收器", description)
+        clauses = [_CLAUSE.fullmatch(part) for part in re.split("[,;]", exemption[1] if exemption else description)]
         if not all(clauses):
             return unknown
         for clause in clauses:
             mode = clause["mode"].replace("bluetooth", "蓝牙").replace("2.4ghz", "2.4g")
             is_receiver = "接收器" in mode
+            if exemption and (is_receiver or clause["verb"] in _NEGATIVE or "直连" not in clause[0]):
+                return unknown
             if clause["verb"] in _NEGATIVE:
                 negative.add(mode)
             else:
@@ -160,6 +167,8 @@ def _connection(question: str, code: str, name: str, hits: list[EvidenceHit]) ->
                 excluded.add(not is_receiver)
             if receiver != is_receiver:
                 continue
+            if without_receiver and not exemption:
+                return unknown
             if any(key in requested and key not in mode for key in ("2.4g", "usb", "专用")):
                 return unknown
             if alternate and ("单独" not in clause[0] or clause["verb"] in _NEGATIVE):
@@ -172,6 +181,90 @@ def _connection(question: str, code: str, name: str, hits: list[EvidenceHit]) ->
     if any("接收器" in mode for mode in positive) and any("接收器" in mode for mode in negative):
         return unknown  # Different receiver specifications need not be contradictory.
     return _quote(facts[0], "上述说明仅适用于原文中的型号和连接方式。")
+
+
+_MASS = re.compile(r"重量|多重|重于|重多少|重约|重\d|克重|\d(?:克|g\b)")
+_QUIET = re.compile(r"静音|左右键|左键|右键")
+_LOAD = r"(?:装入|装上|安装)原配电池后(?:的)?整机"
+_GRAMS = r"([1-9]\d{0,3}(?:\.\d{1,3})?)\s*(?:克|g)"
+_ASK_MASS = re.compile(_LOAD + r"(?:重量|重)?(?:是|为|是否|有)?(?:多重|多少克|"
+                       r"(?:高于|低于|重于|轻于|超过|不超过|不少于|等于|大于|小于)?" + _GRAMS + r")(?:吗|呢)?")
+_MASS_FACT = re.compile(_LOAD + r"(?:重量|重)(?:是|为)?" + _GRAMS)
+_ASK_QUIET = re.compile(r"左右键(?:是否)?(?:都|均)?(?:是|为|采用|支持)?静音(?:按键|设计)?(?:吗|呢)?")
+_QUIET_FACT = re.compile(
+    r"左右键(?:都|均)(?:是|为|采用|支持)?静音(?:按键|设计)?(?:,适合(?:共享|安静)?办公(?:空间|环境))?"
+)
+
+
+def _spec_reply(part: str, subject: tuple[str, str], code: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    """Quote a complete scoped measurement or an explicit two-button specification."""
+    mass = _ASK_MASS.fullmatch(part)
+    if not mass and not _ASK_QUIET.fullmatch(part):
+        return _uncertain("请分别核对完整型号、连接方式和其他产品条件。")
+    cue = _MASS if mass else _QUIET
+    label = "装入原配电池后的整机重量" if mass else "左右键是否都静音"
+    unknown = _uncertain(f"缺少适用于所问型号的完整原文，无法核实{label}。")
+    family, product_type = subject
+    found = {}
+    for hit in hits:
+        codes = _codes(hit.content)
+        if code not in codes or not cue.search(_compact(hit.content)):
+            continue
+        product = _product(hit.content, code, name)
+        if (not product or codes != [code] or product[0] != family
+                or (product_type and not product[1].endswith(product_type))
+                or hit.kind not in {"products", "faq"} or not _reliable(hit)
+                or " ".join(hit.content.split()) != " ".join((hit.evidence or "").split())
+                or not _neutral_context(hit, _PRODUCT_TOPICS | {"重量", "按键"}, family + code)):
+            return unknown
+        match = (_MASS_FACT if mass else _QUIET_FACT).fullmatch(product[2])
+        if not match:
+            return unknown
+        value = Decimal(match[1]) if mass else True
+        found.setdefault(value, hit)
+    if not found:
+        return unknown
+    if len(found) > 1:
+        return "同一型号在相同条件下有不同重量记录，请复核产品参数。", [], _CONFLICT
+    value, hit = next(iter(found.items()))
+    explanation = f"以上原文仅用于核对{label}。"
+    if mass and mass[1]:
+        limit = Decimal(mass[1])
+        relation = "高于" if value > limit else "低于" if value < limit else "等于"
+        explanation = f"装入原配电池后的整机重量为 {value} 克，{relation}问题中的 {limit} 克。"
+    return _quote(hit, explanation)
+
+
+def _product_reply(question: str, code: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    product = _product(question, code, name)
+    if not product or not (_MASS.search(product[2]) or _QUIET.search(product[2])):
+        return _connection(question, code, name, hits)
+    family, product_type, rest = product
+    parts = re.split(r",?(?:并且|而且|且|同时)", rest)
+    if len(parts) == 1:
+        return _spec_reply(rest, (family, product_type), code, name, hits)
+    unknown = _uncertain("尚未核对全部条件，请分开查询连接方式、按键或重量。")
+    if len(parts) != 2 or not all(parts):
+        return unknown
+    results = []
+    for part in parts:
+        if _MODE.search(part):
+            result = _connection(family + code + product_type + part, code, name, hits)
+        else:
+            result = _spec_reply(part, (family, product_type), code, name, hits)
+        if result[2]:
+            return result
+        results.append(result)
+    ids = [r[1][0] for r in results]
+    if len(set(ids)) != 2:
+        return unknown
+    # A bare model number can be reused for different product variants.
+    selected = [_product(hit.content, code, name) for hit in hits if hit.item_id in ids]
+    if len(selected) != 2 or any(not entry for entry in selected):
+        return unknown
+    if len({entry[1] for entry in selected}) != 1:
+        return _uncertain("两条资料的产品类别未能完整对应，请核对型号和版本。")
+    return "\n\n".join(r[0] for r in results), ids, ""
 
 
 _DAY = re.compile(r"每?(?:周|星期|礼拜)([一二三四五六日天])|每天|每日")
@@ -283,15 +376,18 @@ def rule_scope(question: str) -> tuple[str, str] | None:
     question = re.sub(r"^(?:请问|想问一下)[,，]?", "", question.strip())
     q = _compact(question)
     codes = _codes(question)
-    connect = (len(set(codes)) == 1 and _MODE.search(q) and _CONNECT.search(q)
-               and not _OTHER_INTENT.search(q))
+    product = (len(set(codes)) == 1 and not _OTHER_INTENT.search(q)
+               and ((_MODE.search(q) and _CONNECT.search(q)) or _MASS.search(q) or _QUIET.search(q)))
     order = _ORDER.search(q) and _CLOCK.search(_DAY.sub("", q))
-    return (question, codes[0] if connect else "") if connect or order else None
+    return (question, codes[0] if product else "") if product or order else None
 
 
-def related_clause(text: str, code: str) -> bool:
+def related_clause(text: str, code: str, question: str = "") -> bool:
     if code:
-        return code in _codes(text) and bool(_MODE.search(_compact(text)))
+        return code in _codes(text) and any(
+            cue.search(_compact(text)) and (not question or cue.search(_compact(question)))
+            for cue in (_MODE, _MASS, _QUIET)
+        )
     return bool(_ORDER.search(text) or (_SERVICE.search(text) and re.search(r"下单|订单|截止|延长|延迟|例外|除外", text)))
 
 
@@ -307,4 +403,4 @@ def scoped_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> Re
     if len(names) != 1:
         return _uncertain("本轮资料无法唯一确定所问商家。")
     name = names.pop()
-    return _connection(question, code, name, hits) if code else _order(question, name, hits)
+    return _product_reply(question, code, name, hits) if code else _order(question, name, hits)

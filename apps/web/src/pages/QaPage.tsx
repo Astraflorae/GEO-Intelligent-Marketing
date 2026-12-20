@@ -23,7 +23,7 @@ type QaDialog = "conversation" | "conversations" | "message" | null;
 
 const STATUS = { completed: "完成", failed: "调用失败", unconfigured: "尚未配置模型", no_knowledge: "知识库没有可靠资料" } as const;
 
-type DraftMessage = ChatMessage & { streaming?: boolean; liveStatus?: string; liveStage?: string };
+type DraftMessage = ChatMessage & { streaming?: boolean; stopped?: boolean; liveStatus?: string; liveStage?: string };
 
 const STAGE: Record<string, string> = {
   intent: "正在理解问题",
@@ -125,11 +125,12 @@ export function QaPage() {
       setConversations(await listConversations());
     } catch (reason: unknown) {
       const aborted = reason instanceof DOMException && reason.name === "AbortError";
-      setError(aborted ? "已停止生成。" : reason instanceof Error ? reason.message : "问答没有完成。");
+      const message = aborted ? "已停止生成。" : reason instanceof Error ? reason.message : "问答没有完成。";
+      setError(message);
       setMessages((items) =>
         items.map((item) =>
           item.id === placeholderId
-            ? { ...item, streaming: false, status: "failed", error_message: reason instanceof Error ? reason.message : "问答没有完成。" }
+            ? { ...item, streaming: false, stopped: aborted, status: "failed", error_message: aborted ? "" : message }
             : item,
         ),
       );
@@ -172,7 +173,15 @@ export function QaPage() {
           <button type="button" disabled={!conversationId || asking} onClick={() => setDialog("conversation")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">删除对话</button>
           <button type="button" disabled={asking || conversations.length === 0} onClick={() => setDialog("conversations")} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">清空对话</button>
           {asking ? (
-            <button type="button" onClick={() => abortRef.current?.abort()} className="ml-auto rounded-full bg-jade px-4 py-2 text-sm text-ink">
+            <button
+              type="button"
+              onClick={(event) => {
+                // An abort can turn this same DOM node back into a submit button during the click.
+                event.preventDefault();
+                abortRef.current?.abort();
+              }}
+              className="ml-auto rounded-full bg-jade px-4 py-2 text-sm text-ink"
+            >
               停止
             </button>
           ) : (
@@ -314,6 +323,33 @@ function unwrapJsonAnswer(text: string) {
   return match[1].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
 }
 
+// Stored answers can have a multiline footer followed by warnings added by the API.
+// Keep the warnings but never re-display IDs, copied prompts or streamed fragments.
+function footerWarnings(footer: string) {
+  const warnings = footer.split(/\r?\n/).slice(1).filter((line) =>
+    /^(?:这些资料可信度不足|资料已过期|这些资料存在冲突|（回答因长度限制被截断)/.test(line.trimStart()),
+  );
+  return warnings.length ? "\n" + warnings.join("\n") : "";
+}
+
+function displayAnswer(item: DraftMessage) {
+  let text = unwrapJsonAnswer(item.content)
+    .replace(/(?:^|(?<=[。！？!?；;]))[ \t]*(?:cited|引用条目)\s*[:：][\s\S]*/im, footerWarnings)
+    .replace(/(?<!\w)CITED\s*[:：][\s\S]*/, footerWarnings)
+    .trim();
+  if (item.streaming || item.id.startsWith("live-")) {
+    // Suppress ambiguous suffixes only while incomplete. "Type C" must survive done.
+    text = text
+      .replace(/(?<![^\n\r。！？!?；;])[ \t]*(?:C|CI|CIT|CITE|CITED|引|引用|引用条|引用条目)$/i, "")
+      .replace(/(?<!\w)(?:C|CI|CIT|CITE|CITED)$/, "")
+      .trimEnd();
+  }
+  const insufficient = !item.streaming && (item.status === "no_knowledge" || item.refuse_reason === "no_knowledge" ||
+    /(?:^|[\n。])\s*(?:当前知识库)?没有找到可靠资料(?:[。.!！]|$)/.test(text));
+  const historicalSources = insufficient && item.sources.some((source) => source.cited);
+  return { text, insufficient, historicalSources };
+}
+
 function MarkdownBody({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/);
   return (
@@ -356,15 +392,16 @@ function excerpt(text: string, limit = 160) {
   return `${flat.slice(0, limit)}…`;
 }
 
-function answerState(item: DraftMessage) {
+function answerState(item: DraftMessage, insufficient: boolean) {
+  if (item.stopped) return "已停止生成";
   if (item.streaming) return STAGE[item.liveStage || ""] || STAGE[item.liveStatus || ""] || "正在查询知识库";
   if (item.status === "failed") return "回答失败";
   if (item.status === "unconfigured") return "尚未配置模型";
   if (item.refuse_reason === "partial_dietary_evidence") return "仅有配料线索";
   if (item.refuse_reason === "conflicting_evidence" || item.refuse_reason === "conflicting_scoped_evidence") return "资料存在冲突";
   if (item.refuse_reason === "insufficient_scoped_evidence") return "核对条件不足";
+  if (insufficient) return "证据不足";
   if (item.refuse_reason === "bad_citation") return "引用未通过核对";
-  if (item.status === "no_knowledge" || item.refuse_reason === "no_knowledge") return "证据不足";
   const cited = item.sources.filter((source) => source.cited);
   if (item.refuse_reason === "stale_only" || cited.some((source) => source.freshness_status === "stale")) return "资料可能过期";
   if (item.trust === "unverified") return "依据待核实";
@@ -402,16 +439,19 @@ function AssistantBody({
   onRetry?: () => void;
   asking: boolean;
 }) {
+  const { text, insufficient, historicalSources } = displayAnswer(item);
   const cited = item.sources.filter((source) => source.cited).length;
   const canDelete = !item.streaming && !item.id.startsWith("live-");
   return (
     <div>
       <div className="text-base leading-8 text-ink">
-        {item.content ? <MarkdownBody text={unwrapJsonAnswer(item.content)} /> : item.streaming ? null : <p>还没有生成文字。</p>}
+        {text ? <MarkdownBody text={text} /> : item.streaming ? null : <p>还没有生成文字。</p>}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-full bg-jade px-3 py-1 text-ink">{answerState(item)}</span>
-        {item.streaming ? <span className="text-muted">引用尚未核对</span> : item.sources.length > 0 ? <span className="text-muted">候选 {item.sources.length} 条{item.timings?.llm_prompt_hits !== undefined ? `，送入模型 ${item.timings.llm_prompt_hits} 条` : ""}，关联 {cited} 条</span> : null}
+        <span className="rounded-full bg-jade px-3 py-1 text-ink">{answerState(item, insufficient)}</span>
+        {item.streaming ? <span className="text-muted">引用尚未核对</span> : historicalSources ? (
+          <span className="text-muted">历史来源 {item.sources.length} 条，仅供查阅</span>
+        ) : item.sources.length > 0 ? <span className="text-muted">候选 {item.sources.length} 条{item.timings?.llm_prompt_hits !== undefined ? `，送入模型 ${item.timings.llm_prompt_hits} 条` : ""}，关联 {cited} 条</span> : null}
         {item.timings && Object.keys(item.timings).length > 0 ? (
           <span className="text-muted">
             {[
@@ -452,6 +492,7 @@ function AssistantBody({
 function EvidenceDrawer({ message, onClose }: { message: DraftMessage | null; onClose: () => void }) {
   const reduce = useReducedMotion();
   const [openId, setOpenId] = useState("");
+  const historicalSources = message && displayAnswer(message).historicalSources;
   return (
     <Drawer open={Boolean(message)} title="回答依据" kicker="证据" onClose={onClose}>
       {message ? (
@@ -462,7 +503,7 @@ function EvidenceDrawer({ message, onClose }: { message: DraftMessage | null; on
             const open = openId === key;
             return (
               <article key={key} className="rounded-2xl bg-jade/60 px-4 py-3">
-                <p className="text-xs text-pine">{source.cited ? "回答关联" : "检索到，未关联"} · {source.source_kind === "passage" || source.kind === "passage" ? "网页正文" : "结构化知识"} · {source.kind_label} · 可信度 {source.credibility_score ?? 0}</p>
+                <p className="text-xs text-pine">{historicalSources ? "历史来源，未核实" : source.cited ? "回答关联" : "检索到，未关联"} · {source.source_kind === "passage" || source.kind === "passage" ? "网页正文" : "结构化知识"} · {source.kind_label} · 可信度 {source.credibility_score ?? 0}</p>
                 <p className="mt-2 text-sm text-ink">{source.merchant_name}</p>
                 <p className="mt-1 break-all text-xs text-muted">{source.source_url || "没有网页来源"}</p>
                 <p className="mt-2 text-sm text-ink">{source.snippet || excerpt(source.content, 160)}</p>

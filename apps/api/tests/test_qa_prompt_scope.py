@@ -143,6 +143,51 @@ def test_legacy_json_answer_and_footer_validate_all_declared_ids():
     assert grounding.finalize(malformed, [hit])[1:3] == ("unverified", [])
 
 
+@pytest.mark.parametrize("separator", ["。CITED: ", "！cited：", "。 引用条目：", "\nCITED: ", " CITED: "])
+def test_inline_footer_never_streams_or_becomes_history_content(monkeypatch, separator):
+    hit = _hit()
+    raw = VISIBLE + separator + hit.item_id + "。\nCITED: " + hit.item_id
+    expected = VISIBLE + separator[:1].strip()
+    done, events, _ = _ask(monkeypatch, [hit], ("stop", raw))
+    assert done["content"] == expected and done["trust"] == "grounded"
+    assert _cited(done) == {hit.item_id}
+    assert all(hit.item_id not in p.get("text", "") for event, p in events if event == "token")
+    shown = ""
+    for size in range(1, len(raw)+1):
+        visible = grounding.visible_answer(raw[:size], streaming=True)
+        assert expected.startswith(visible) and visible.startswith(shown)
+        shown = visible
+    assert shown == expected
+
+
+def test_partial_marker_release_and_prose_are_preserved():
+    for text in ("I was excited: no change.", "请检查引用条目：保修期", "Type C", "引用应注明出处。"):
+        assert grounding.visible_answer(text) == text
+        assert grounding.parse_output(text)["answer"] == text
+    assert grounding.visible_answer("产品为 C", streaming=True) == "产品为"
+    assert grounding.visible_answer("产品为 C 型", streaming=True) == "产品为 C 型"
+
+
+def test_repeated_invalid_footer_and_json_ids_do_not_gain_trust():
+    hit = _hit()
+    good = f"CITED: {hit.item_id}。"
+    for raw in (VISIBLE + "。CITED: x\n" + good, VISIBLE + "。" + good + "\nCITED: x",
+                json.dumps({"answer": VISIBLE + "。" + good, "cited_item_ids": ["wrong"]}, ensure_ascii=False),
+                json.dumps({"answer": VISIBLE + "。" + good, "conflict_note": "仍需核实。CITED: x"}, ensure_ascii=False)):
+        content, trust, cited, note, reason = grounding.finalize(raw, [hit])
+        assert trust == "unverified" and cited == [hit.item_id] and reason == "bad_citation"
+        assert "CITED" not in content + note and hit.item_id not in content + note
+
+
+def test_no_evidence_message_never_cites_a_real_item(monkeypatch):
+    hit = _hit()
+    raw = grounding.NO_KNOWLEDGE + f"CITED: {hit.item_id}。  \n\nCITED: {hit.item_id}"
+    done, _, _ = _ask(monkeypatch, [hit], ("stop", raw))
+    assert done["content"] == grounding.NO_KNOWLEDGE
+    assert not _cited(done) and done["refuse_reason"] == "no_knowledge"
+    assert done["trust"] == "unverified"
+
+
 def test_mixed_ids_keep_only_resolved_links_without_granting_trust():
     hit = _hit()
     raw = f"{VISIBLE}\nCITED: {hit.item_id}，{hit.item_id},x"
