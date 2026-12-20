@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.qa.device_capabilities import related, reply, request
+from app.qa.scoped_facts import scoped_reply
 from app.retrieval.evidence_builder import EvidenceHit
 
 MEMORY = "墨籽N3能同时保留三台设备的蓝牙配对记录。"
@@ -97,3 +98,32 @@ def test_counterevidence_and_hidden_exceptions_block_quote(question, code, fact,
 def test_other_bluetooth_questions_remain_with_connection_rules():
     assert not request("墨籽N3支持蓝牙直连吗？")
     assert not request("云稷V2可通过专用USB接收器连接电脑吗？")
+
+@pytest.mark.parametrize("question,fact", [
+    ("海棠的滚轮中键是否采用静音微动？", "海棠左右键采用静音微动。"),
+    ("海棠中键静音吗？", "海棠滚轮滚动时有段落感。"),
+    ("海棠侧键采用静音开关吗？", "海棠侧键支持静音设计。"),
+    ("海棠侧键静音吗？", "海棠Pro的侧键采用静音开关。"),
+    ("海棠M5滚轮按键静音吗？", "海棠M50滚轮按键采用静音微动。"),
+    ("海棠能边充边用吗？", "海棠的充电线保修3个月。"),
+    ("海棠充电时能用吗？", "海棠充电中指示灯亮红色。"),
+    ("海棠插上充电线还能继续用吗？", "海棠充电线支持供电。"),
+    ("海棠能边充边用吗？", "海棠可以边充边用，仅限蓝牙连接。"),
+    ("海棠能否边充电边使用？", "海棠标准版可以边充电边使用。"),
+])
+def test_unrelated_feature_is_not_proof(question, fact):
+    text, cited, reason = scoped_reply(question, [item(fact)], "shop")
+    assert reason == "insufficient_scoped_evidence" and not cited and fact not in text
+
+
+@pytest.mark.parametrize("question,yes,no", [
+    ("海棠的滚轮中键是否采用静音微动？", "海棠的滚轮中键采用静音微动。", "海棠的滚轮中键未采用静音微动。"),
+    ("海棠M2侧键静音吗？", "海棠M2侧键采用静音开关。", "海棠M2侧键不支持静音。"),
+    ("海棠能否边充电边使用？", "海棠支持边充边用。", "海棠不支持边充电边使用。"),
+])
+def test_explicit_component_positive_negative_conflict_and_stale(question, yes, no):
+    for fact in (yes, no):
+        text, refs, reason = scoped_reply(question, [item(fact)], "shop")
+        assert fact in text and refs == ["fact"] and not reason
+        assert scoped_reply(question, [item(fact, freshness_status="stale")], "shop")[2]
+    assert scoped_reply(question, [item(yes), item(no, "other")], "shop")[2] == "conflicting_scoped_evidence"

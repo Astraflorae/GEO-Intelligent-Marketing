@@ -390,14 +390,14 @@ def rule_scope(question: str) -> tuple[str, str] | None:
     order = _ORDER.search(q) and _CLOCK.search(_DAY.sub("", q))
     if product:
         return question, codes[0]
-    if order or visit_request(q) or delivery_fee.request(q) or meal_services.request(q):
+    if order or visit_request(q) or delivery_fee.request(q) or meal_services.request(q) or device_capabilities.component_request(q):
         return question, ""
     return None
 
 
 def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
     """Policies can be filed as contact, product, FAQ or store information."""
-    if code and device_capabilities.request(question):
+    if device_capabilities.component_request(question) or (code and device_capabilities.request(question)):
         return ("products", "faq", "introduction")
     if not code and (delivery_fee.request(question) or meal_services.request(question)):
         return ("hours", "faq", "products", "stores", "contact", "introduction")
@@ -407,6 +407,8 @@ def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
 
 
 def related_clause(text: str, code: str, question: str = "") -> bool:
+    if device_capabilities.component_request(question):
+        return device_capabilities.component_related(text, question)
     if code and device_capabilities.request(question):
         return device_capabilities.related(text, code, question)
     if not code and delivery_fee.request(question):
@@ -436,6 +438,8 @@ def scoped_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> Re
     if len(names) != 1:
         return _uncertain("本轮资料无法唯一确定所问商家。")
     name = names.pop()
+    if device_capabilities.component_request(question):
+        return device_capabilities.component_reply(question, name, hits)
     if code and device_capabilities.request(question):
         return device_capabilities.reply(question, code, name, hits)
     if not code and delivery_fee.request(question):

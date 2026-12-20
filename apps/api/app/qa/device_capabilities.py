@@ -158,3 +158,73 @@ def reply(question: str, code: str, name: str, hits: list[EvidenceHit]) -> Reply
     else:
         scope = f"随附充电线{'可以' if value else '不能'}传输鼠标操作信号。"
     return _quote(hit, scope)
+
+
+# A quiet main button does not establish how the wheel clicks. Cable and
+# charging specifications are similarly silent on concurrent operation.
+_BUTTONS = {
+    "滚轮中键": re.compile(r"滚轮中键|滚轮按键|中键|滚轮|中间.{0,4}轮子"),
+    "侧键": re.compile(r"侧键|侧面按键|拇指键"),
+}
+_CHARGING = re.compile(r"边充(?:电)?边|充电(?:时|中|期间|过程)|一边充电|插(?:上|着|入)?(?:了)?充电线")
+_OPERATE = re.compile(r"使用|操作|工作|干活|继续用|接着用|边用|能用|能否用|可以用|可用")
+_QUIET_VERB = r"(?:采用|使用|配备|支持|是|为)"
+_SCOPE_LABELS = _TOPICS | {"按键", "充电说明", "充电", "滚轮", "侧键", "按键说明"}
+
+
+def component_request(question: str) -> bool:
+    q = _compact(question)
+    return bool((_CHARGING.search(q) and _OPERATE.search(q)) or
+                ("静音" in q and any(pattern.search(q) for pattern in _BUTTONS.values())))
+
+
+def component_related(text: str, question: str) -> bool:
+    q, body = _compact(question), _compact(text)
+    if _CHARGING.search(q) and _OPERATE.search(q):
+        return bool(_CHARGING.search(body) and _OPERATE.search(body))
+    return any(p.search(q) and p.search(body) and ("静音" in body or "声音" in body or "有声" in body)
+               for p in _BUTTONS.values())
+
+
+def component_reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    """Only quote a same-subject, same-component statement, including explicit negatives."""
+    q = _without_name(question, name)
+    charging = _CHARGING.search(q) and _OPERATE.search(q)
+    buttons = [k for k, p in _BUTTONS.items() if p.search(q)]
+    if charging:
+        unknown = _uncertain("缺少该款产品能否边充电边使用的明确说明。充电接口、指示灯和线缆保修均不能证明这项能力。")
+        ask = r"(?:能否|是否|可以|能|可|是否可以)?(?:支持)?(?:边充电边使用|边充边用|充电时继续使用)"
+        rule = r"(?P<verb>支持|不支持|可以|不能|无法|可|不可)(?:边充电边使用|边充边用|充电时继续使用)"
+    else:
+        if len(buttons) != 1:
+            return _uncertain("请分开核对各个按键的静音说明。")
+        label = buttons[0]
+        unknown = _uncertain(f"缺少该款产品{label}的静音说明。其他按键的静音配置不能代替这项依据。")
+        # Do not treat a description of scrolling noise as a switch specification.
+        part = r"(?:滚轮中键|滚轮按键|中键)" if label == "滚轮中键" else r"(?:侧键|侧面按键|拇指键)"
+        ask = rf"{part}(?:是否|有没有|是不是)?{_QUIET_VERB}?静音(?:微动|开关|设计|按键)?"
+        rule = rf"{part}(?P<verb>不{_QUIET_VERB}|未{_QUIET_VERB}|{_QUIET_VERB})静音(?P<type>微动|开关|设计|按键)?"
+    match = re.fullmatch(r"(?P<subject>[a-z0-9\u4e00-\u9fff_-]{1,18}?)的?" + ask + r"(?:吗|呢)?", q)
+    if not match or _CONDITIONAL.search(q):
+        return unknown
+    subject = match["subject"]
+    if re.search(r"不|未|非|还是|但|且|或|只有|以前|除了|可能|如果|是否|假设|听说", subject):
+        return unknown
+    found = {}
+    for hit in hits:
+        if not component_related(hit.content, q):
+            continue
+        fact = re.fullmatch(re.escape(subject) + r"的?" + rule, _without_name(hit.content, name))
+        if (not fact or hit.kind not in {"products", "faq"} or not _reliable(hit)
+                or not _neutral_context(hit, _SCOPE_LABELS, subject)
+                or hit.content.strip() != (hit.evidence or "").strip()):
+            return unknown
+        if not charging and any(k in q and fact["type"] != k for k in ("微动", "开关")):
+            return unknown
+        negative = fact["verb"].startswith(("不", "未", "无法"))
+        found.setdefault(negative, hit)
+    if len(found) > 1:
+        return "这项功能的资料相互矛盾，请核对具体型号和版本。", [], _CONFLICT
+    if not found:
+        return unknown
+    return _quote(next(iter(found.values())), "该说明仅适用于原文所列产品和功能。")

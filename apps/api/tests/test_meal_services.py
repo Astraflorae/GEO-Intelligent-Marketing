@@ -118,3 +118,14 @@ def test_only_eligible_unchanged_facts_can_be_quoted(changes):
         abstain(q, [fact(text, **changes)])
         abstain(q, [fact(text, "hours")])
         abstain(q, [])
+
+
+def test_booking_channel_and_cutoff_must_share_period_and_source():
+    q = "午餐包厢怎么预约，最迟几点前联系？"
+    text = "午餐包厢只接受微信预约，最迟须在用餐前一天18:30前联系前台。"
+    body, refs, reason = reply(q, NAME, [fact(text)])
+    assert request(q) and refs == ["item"] and not reason and text in body and "空位" in body
+    for rule in [text.replace("午餐", "晚餐"), text.replace("18:30", "29:69"),
+                 text.split("，")[0], text + "节假日除外。"]:
+        assert reply(q, NAME, [fact(rule)])[2]
+    assert reply(q, NAME, [fact(text), fact("包厢周末另行预约。", key="extra")])[2]

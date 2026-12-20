@@ -97,9 +97,26 @@ def _method(match: re.Match) -> str:
     return {"打电话": "电话", "致电": "电话", "现场": "到店"}.get(channel, channel)
 
 
+_PERIOD = r"(早餐|午餐|晚餐|早市|午市|晚市)"
+_DEADLINE_ASK = re.compile(_PERIOD + _ROOM + r"(?:如何|怎么)" + _BOOK +
+                           r"[,;]?(?:最晚|最迟)(?:需在|要在)?(?:几点|何时|什么时候)(?:前)?(?:联系|预订|预约)(?:门店|商家)?")
+_TIME = r"(?:(?:[01]?\d|2[0-3]):[0-5]\d|中午十二点|(?:上午|下午|晚上)(?:十[一]?|[一二两三四五六七八九])点半?)"
+_DEADLINE_FACT = re.compile(_PERIOD + _ROOM + r"(?:只接受|仅接受|仅支持|只支持)" + _METHOD + _BOOK +
+                            r"[,;](?:最晚|最迟)(?:请|须|需)?在(?:用餐)?(?:当天|当日|前一天)" + _TIME +
+                            r"前联系(?:门店|商家|前台)")
+
+
 def _room(q: str, name: str, hits: list[EvidenceHit]) -> Reply:
     unknown = _uncertain("无法核实所问的包间预订方式，请核对商家的预订说明与限制。")
     body = re.sub(r"[吗呢么]$", "", q)
+    if deadline := _DEADLINE_ASK.fullmatch(body):
+        # Keep the day, time and channel in a single quote. A second policy
+        # can change the applicable period or introduce a date exception.
+        if len(hits) == 1 and _eligible(hits[0], name, False):
+            entry = _DEADLINE_FACT.fullmatch(_body(hits[0].content, name))
+            if entry and entry[1] == deadline[1]:
+                return _quote(hits[0], "预订方式和最晚联系时间见同一条说明。是否仍有空位需向门店确认。")
+        return _uncertain("无法同时确认该餐段的包间预订方式和最晚联系时间，请向门店核实。")
     ask = _booking(body, _ASK)
     if not ask and not _WAYS.fullmatch(body):
         return unknown
