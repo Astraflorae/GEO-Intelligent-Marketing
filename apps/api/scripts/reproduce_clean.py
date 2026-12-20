@@ -63,7 +63,7 @@ SOURCES = {
         "history_inspect.py history_links.py history_routes.py limits.py metrics.py questions.py routes.py "
         "paired.py paired_mentions.py paired_stats.py scheduler.py service.py"
     ),
-    "apps/api/app/qa": "__init__.py adapter.py delivery_fee.py device_capabilities.py grounding.py meal_services.py order_schedule.py routes.py scope_support.py scoped_facts.py service.py",
+    "apps/api/app/qa": "__init__.py adapter.py delivery_fee.py device_capabilities.py grounding.py meal_services.py order_schedule.py package_details.py pairing.py part_warranty.py routes.py scope_support.py scoped_facts.py service.py",
     "apps/api/app/research": "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
     "apps/api/app/retrieval": (
         "__init__.py adapt.py diagnostics.py dietary.py embedder.py evidence_builder.py hybrid.py query_processor.py "

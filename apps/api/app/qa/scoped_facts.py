@@ -5,7 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 import re
 
-from app.qa import delivery_fee, device_capabilities, meal_services, order_schedule
+from app.qa import (
+    delivery_fee, device_capabilities, meal_services, order_schedule, package_details, pairing, part_warranty,
+)
 from app.qa.scope_support import (
     Reply, _CONDITIONAL, _CONFLICT, _PRODUCT_TOPICS, _codes, _compact, _neutral_context,
     _normal, _number, _product, _quote, _reliable, _uncertain, _without_name,
@@ -416,8 +418,13 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     return "。".join(lines) + "。\n" + quotes, list(refs), ""
 
 
+def product_rule(question: str):
+    """Route multi-clause questions before the generic single-property checks."""
+    return next((rule for rule in (part_warranty, pairing, package_details) if rule.request(question)), None)
+
+
 def rule_scope(question: str) -> tuple[str, str] | None:
-    """Return the normalized request and its SKU, or an empty SKU for dining."""
+    """Return the normalized request and its SKU, or an empty SKU for rules that resolve their own subject."""
     wrapped = re.fullmatch(r'能否确认(?:“([^”]+)”|"([^"]+)")\??', _normal(question))
     if wrapped:
         question = wrapped[1] or wrapped[2]
@@ -428,6 +435,8 @@ def rule_scope(question: str) -> tuple[str, str] | None:
                and ((_MODE.search(q) and _CONNECT.search(q)) or _MASS.search(q) or _QUIET.search(q)
                     or device_capabilities.request(q)))
     order = _ORDER.search(q) and _CLOCK.search(_DAY.sub("", q))
+    if product_rule(question):
+        return question, ""
     if product:
         return question, codes[0]
     if (order or order_schedule.request(q) or visit_request(q) or delivery_fee.request(q) or delivery_fee.basket_request(q)
@@ -438,7 +447,8 @@ def rule_scope(question: str) -> tuple[str, str] | None:
 
 def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
     """Policies can be filed as contact, product, FAQ or store information."""
-    if device_capabilities.component_request(question) or (code and device_capabilities.request(question)):
+    if (product_rule(question) or device_capabilities.component_request(question)
+            or (code and device_capabilities.request(question))):
         return ("products", "faq", "introduction")
     if not code and (delivery_fee.request(question) or delivery_fee.basket_request(question)
                      or meal_services.request(question) or order_schedule.request(question)):
@@ -449,6 +459,8 @@ def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
 
 
 def related_clause(text: str, code: str, question: str = "", name: str = "") -> bool:
+    if rule := product_rule(question):
+        return rule.related(text, question, name) if rule is pairing else rule.related(text, question)
     if device_capabilities.component_request(question):
         return device_capabilities.component_related(text, question)
     if code and device_capabilities.request(question):
@@ -484,6 +496,8 @@ def scoped_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> Re
     if len(names) != 1:
         return _uncertain("本轮资料无法唯一确定所问商家。")
     name = names.pop()
+    if rule := product_rule(question):
+        return rule.reply(question, name, hits)
     if device_capabilities.component_request(question):
         return device_capabilities.component_reply(question, name, hits)
     if code and device_capabilities.request(question):

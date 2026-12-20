@@ -23,6 +23,7 @@ from app.knowledge.limits import (
 )
 from app.llm import provider_name
 from app.models import ChatMessage, Conversation, KnowledgeItem, KnowledgeLibrary, Merchant, MessageSource
+from app.qa import part_warranty
 from app.qa.adapter import LanguageModel, ModelCallError
 from app.qa.grounding import (
     LOW_CRED_HINT,
@@ -61,7 +62,7 @@ def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confi
     filtered exception can veto an answer without being quoted or exposed.
     """
     request = rule_scope(question)
-    if not merchant_id or not request or warranty.TERM.search(question):
+    if not merchant_id or not request or (warranty.TERM.search(question) and not part_warranty.request(request[0])):
         return [], False
     question, code = request
     kinds = supplementary_kinds(question, code)
@@ -193,7 +194,8 @@ def answer_events(
     # Never drop an inconvenient exception to make a rule applicable.
     # Inspect low-ranked candidates too. A lower score is not permission to
     # disregard a contradictory source. Only displayed items can be cited.
-    if warranty.TERM.search(question):
+    scope_request = rule_scope(question)
+    if warranty.TERM.search(question) and not (scope_request and part_warranty.request(scope_request[0])):
         total = (outcome.diagnostics or {}).get("structured_candidates", 0)
         reply = _warranty_reply(question, outcome.hits if total <= len(outcome.hits) else [], merchant_id)
     else:
