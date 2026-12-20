@@ -31,15 +31,15 @@
 
 每个版本独立新建本机 PostgreSQL 空库并执行迁移。每家虚构商家 5 条结构化资料，共 6 家。固定 ID、来源、可信分 80、新鲜度和模拟已确认状态。程序依赖真实冲突计算建立分组，不预填冲突标记。只加载知识条目，没有网页正文向量。每题使用独立对话，把原陈述去掉末尾句号后套入“能否确认”问句。用应用的 `answer_events` 处理，记录提交问答时生成的回复和来源。请求到达模型入口即报受控错误，空内容表示未生成。对题目顺序、脚本、实际导入的应用模块和两个输入文件进行校验。
 
-在仓库或成果包的 `project` 目录使用安装了 API 依赖的 Python 解释器。将 PostgreSQL 的 bin 目录加入 PATH 或设置 `GEO_TEST_PG_BIN`。默认只执行当前源码。第二条命令需要完整 Git 仓库中已有基线提交，程序使用本地归档解压到临时目录。两次回放不切换工作分支，不连接业务库、模型或外网。
+在仓库或成果包的 `project` 目录使用安装了 API 依赖的 Python 解释器。将 PostgreSQL 的 bin 目录加入 PATH 或设置 `GEO_TEST_PG_BIN`。第一条命令在临时目录恢复三份历史问答源码，并校验其余依赖。第二条命令需要完整 Git 仓库中已有基线提交，程序使用本地归档解压到临时目录。两次回放不切换工作分支，不连接业务库、模型或外网。
 
 ```powershell
-python -I -B -X utf8 apps/api/scripts/check_scoped_qa.py --verify research/fixtures/scoped_qa/after.json
+python -I -B -X utf8 apps/api/scripts/replay_scoped_archive.py
 python -I -B -X utf8 apps/api/scripts/check_scoped_qa.py --baseline --verify research/fixtures/scoped_qa/before.json
 python -I -B -S -X utf8 apps/api/scripts/scoped_qa_view.py --output review.html
 ```
 
-阅读页也可直接在成果包中打开。原始记录含已知答案线索，请勿交给盲评人员。输出页面只能写到尚不存在的文件。当前版重放使用提交 `c4ac39d` 对应的应用代码，未来修改应用需另存新结果。
+阅读页也可直接在成果包中打开。原始记录含已知答案线索，请勿交给盲评人员。输出页面只能写到尚不存在的文件。历史重放对应 `aabd69f` 的应用代码。后续的[本机生成与修复验证](qa_generation.md)单独记录。
 
 ## 另行核验的界面和接口边界
 
