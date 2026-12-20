@@ -235,6 +235,18 @@ def check_review(page, output, width):
     accepted, undone = downloaded["records"]
     assert accepted["before"] == undone["restored"] and accepted["review"]["status"] == "synthetic_accept"
     assert "acceptance_receipt" not in accepted and undone["review"]["status"] == "synthetic_undone"
+    assert "acceptance_receipt" not in undone
+    page.get_by_text("复算已保存的记录", exact=True).click()
+    page.get_by_label("选择复核或诊断记录", exact=True).set_input_files({
+        "name": "roundtrip.json", "mimeType": "application/json",
+        "buffer": json.dumps(downloaded, ensure_ascii=False).encode("utf-8")})
+    button("确认授权并复算").click()
+    expect(page.get_by_role("heading", name="复核记录已复算")).to_be_visible()
+    expect(report).to_contain_text(accepted["before"]["hash"][:12])
+    expect(report).to_contain_text(accepted["after"]["hash"][:12])
+    expect(button("撤销并核对原文")).to_have_count(0)
+    expect(button("通过并复测副本")).to_have_count(0)
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     button("云芽面屋 · 素食套餐").click()
     expect(page.get_by_text("检索未返回该事实。", exact=False)).to_be_visible()
     expect(button("通过并复测副本")).to_have_count(0)
@@ -458,7 +470,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
         assert len(history) == 2 and all(r["mode"] == "adaptive" and r["result_count"] == 1 for r in history)
     print("PASS: synthetic merchant, evidence, review, graph, adaptive search, history, "
           "desktop, mobile drawer, keyboard, page navigation, responsive widths, 5 public summary replays, "
-          "copy review, rollback, export, internal fault, no-op, import, rejection, synthetic metrics, charts, "
+          "copy review, rollback, export, read-only record replay, internal fault, no-op, import, rejection, synthetic metrics, charts, "
           "claim accuracy vs citation support, reload, withdrawal, merchant creation and manual entry via UI, "
           "hours, bluetooth, receiver, paired platform comparison, reference questions and offline replay")
 

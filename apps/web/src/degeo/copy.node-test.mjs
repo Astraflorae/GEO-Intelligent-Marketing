@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ACTION_LABEL, ABC_LABEL, GAP_LABEL, JOB_STATUS_LABEL, VERDICT_LABEL, evidenceLayerCaption, formatScore, gapHeadline, layerName } from "./copy.ts";
 import {
   compareTasks, emptyFilters, isRunning, issueSources, jobStatus, matchesTask, plain, platformList,
-  questionsOf, rate, scenesOf, scopeOf, snapshotTasks, withLiveStatus,
+  questionsOf, rate, scenesOf, scopeOf, snapshotTasks, withLiveStatus, prepareReplay,
 } from "./copy.ts";
 
 assert.equal(GAP_LABEL.crawl_gap, "采集缺口");
@@ -81,4 +81,24 @@ const accepted = { layer: "kb", excerpt: "已核实原文", reject_reasons: [], 
 assert.deepEqual(issueSources({ candidates: [accepted, rejected] }), [accepted, rejected]);
 assert.equal(issueSources({ site_excerpt: "原文", site_reject: ["未核实"] })[0].reject[0], "未核实");
 assert.equal(issueSources({ evidence: { kb: { role: "rejected", excerpt: "旧摘录" } } })[0].excerpt, "旧摘录");
+const record = {
+  operation: "accept", recorded_at: "2026-12-20T01:00:00Z", preview_id: "preview",
+  review: { reviewer_id: "team" }, after: { hash: "version" },
+};
+const recent = { ...record, acceptance_receipt: "in-memory-only" };
+const exported = (row, ...rest) => JSON.stringify({ material: {}, records: [row, ...rest] });
+const replayReceipt = (row, ...rest) => prepareReplay(exported(row, ...rest), recent).records[0].acceptance_receipt;
+assert.equal(replayReceipt(record), recent.acceptance_receipt);
+assert.equal(prepareReplay(exported(record)).records[0].acceptance_receipt, undefined);
+assert.equal(replayReceipt(record, { operation: "undo" }), undefined);
+for (const patch of [
+  { operation: "reject" }, { recorded_at: "changed" }, { preview_id: "other" },
+  { review: { reviewer_id: "other" } }, { after: { hash: "other" } },
+]) assert.equal(replayReceipt({ ...record, ...patch }), undefined);
+assert.deepEqual(prepareReplay('{"material":{},"preview":{}}', recent), { material: {}, preview: {} });
+for (const invalid of [
+  exported(recent), exported({ ...record, api_key: "sensitive" }),
+  exported({ ...record, url: "https://example.test/copy?private" }),
+  '{"material":{},"records":[]}', '{"material":{},"preview":{},"records":[{}]}', "null", "broken",
+]) assert.throws(() => prepareReplay(invalid, recent));
 console.log("degeo copy.node-test ok");

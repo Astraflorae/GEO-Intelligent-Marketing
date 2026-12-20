@@ -131,11 +131,25 @@ def decide(request: Decision) -> dict:
         raise HTTPException(409, "无法核对本次通过记录或副本版本。服务重启后请重新审核原始材料。")
     checked = _inspect(item, undo=undo)
     proposal = checked["proposal"]
-    synthetic = proposal["synthetic"]
     if checked["preview_id"] != request.preview_id:
         raise HTTPException(409, "预览后材料或问题发生变化，请重新核对。")
     if proposal["action"] != "edit" or not request.reviewer.strip():
         raise HTTPException(422, "仅可处理允许修改的提案，请填写复核人代号。")
+    if not undo and any(x is not None for x in (
+            request.candidate_hash, request.candidate_text, request.acceptance_receipt)):
+        raise HTTPException(422, "仅撤销时需要候选副本与通过记录。")
+    record = _record(request, checked, datetime.now(timezone.utc).isoformat())
+    if request.action == "accept":
+        record["acceptance_receipt"] = _receipt(request, record["after"]["text"])
+    return record
+
+
+def _record(request: Decision, checked: dict, timestamp: str) -> dict:
+    """Pure reconstruction. The caller must check the proposal and any prior accepted text."""
+    item = request.material
+    proposal = checked["proposal"]
+    synthetic = proposal["synthetic"]
+    undo = request.action == "undo"
     accept = request.action != "reject"
     status = ("synthetic_accept" if accept else "synthetic_reject") if synthetic else (
         "approved" if accept else "rejected")
@@ -157,18 +171,85 @@ def decide(request: Decision) -> dict:
 
     before, after = check(item.page["text"]), check(text)
     restored = None
-    receipt = None
     if undo:
         restored = check(rollback(text, proposal["patch"]["inverse_patch"]))
         if restored != before:
             raise HTTPException(409, "无法恢复原文。")
         review["status"] = "synthetic_undone" if synthetic else "undone"
-    elif any(x is not None for x in (request.candidate_hash, request.candidate_text, request.acceptance_receipt)):
-        raise HTTPException(422, "仅撤销时需要候选副本与通过记录。")
-    elif accept:
-        receipt = _receipt(request, text)
     return {**checked, "review": review, "operation": request.action,
-            "acceptance_receipt": receipt, "current_hash": (restored or after)["hash"],
-            "recorded_at": datetime.now(timezone.utc).isoformat(), "question": item.question,
+            "acceptance_receipt": None, "current_hash": (restored or after)["hash"],
+            "recorded_at": timestamp, "question": item.question,
             "before": before, "after": after, "restored": restored, "published": False,
             "metric": "local_question_terms_and_exact_quote", "model_calls": 0}
+
+
+
+class Replay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    material: Material
+    preview: dict | None = None
+    records: list[dict] | None = Field(default=None, min_length=1, max_length=2)
+
+
+def _same(actual, expected):
+    # Do not accept bools in place of counts or vice versa.
+    if canonical_hash(actual) != canonical_hash(expected):
+        raise HTTPException(409, "记录与当前复算结果不一致。请核对材料、问题、版本和操作顺序。")
+
+
+def _record_time(value: str, last: datetime | None) -> datetime:
+    moment = datetime.fromisoformat(value)
+    if (moment.tzinfo is None or moment.utcoffset() != timezone.utc.utcoffset(None)
+            or moment > datetime.now(timezone.utc) or (last is not None and moment < last)):
+        raise ValueError("invalid timestamp")
+    return moment
+
+
+@router.post("/replay")
+def replay(bundle: Replay) -> dict:
+    """Recheck exported data without granting access or minting an undo receipt."""
+    try:
+        if len(bundle.model_dump_json().encode("utf-8")) > 8_000_000:
+            raise HTTPException(422, "复核记录过大，请选择小于 8 MB 的文件。")
+        checked = _inspect(bundle.material)
+        result = dict(material=bundle.material, preview=checked, records=[], can_undo=False,
+                      reviewer="", mode="diagnosis", checks=["材料与问题", "诊断及证据"])
+        if bundle.model_fields_set == {"material", "preview"} and bundle.preview is not None:
+            if checked["proposal"]["action"] == "edit":
+                raise ValueError("expected a decision")
+            _same(bundle.preview, checked)
+            return result
+        if (bundle.model_fields_set != {"material", "records"} or not bundle.records
+                or checked["proposal"]["action"] != "edit"):
+            raise ValueError("unexpected record type")
+        operations = [r["operation"] for r in bundle.records]
+        if operations not in (["accept"], ["reject"], ["accept", "undo"]):
+            raise ValueError("unknown sequence")
+        reviewer = bundle.records[0]["review"]["reviewer_id"]
+        if not isinstance(reviewer, str) or not reviewer.strip() or reviewer != reviewer.strip():
+            raise ValueError("missing reviewer")
+        last = None
+        for row in bundle.records:
+            raw = dict(row)
+            supplied = raw.pop("acceptance_receipt", None)
+            if supplied is not None and row["operation"] != "accept":
+                raise ValueError("unexpected receipt")
+            last = _record_time(row["recorded_at"], last)
+            # For the inverse, use only the locally recomputed forward result.
+            prior = result["records"][0]["after"] if result["records"] else {}
+            request = Decision(material=bundle.material, preview_id=checked["preview_id"], reviewer=reviewer,
+                               action=row["operation"], candidate_hash=prior.get("hash"),
+                               candidate_text=prior.get("text"), acceptance_receipt=supplied)
+            expected = _record(request, checked, row["recorded_at"])
+            expected.pop("acceptance_receipt")
+            _same(raw, expected)
+            result["records"].append(expected)
+            if supplied and operations == ["accept"]:
+                result["can_undo"] = hmac.compare_digest(supplied, _receipt(request, expected["after"]["text"]))
+        result.update(mode="decision", reviewer=reviewer)
+        result["checks"].extend(["操作顺序与代号", "副本全文与版本", "同题词项与原句"])
+        if len(operations) == 2:
+            result["checks"].append("撤销后逐字还原")
+        return result
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError) as exc:
+        raise HTTPException(422, "记录格式、操作顺序或时间有误，请选择完整的复核或诊断记录。") from exc

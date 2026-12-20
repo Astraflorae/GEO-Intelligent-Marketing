@@ -27,13 +27,26 @@ type Observation = {
 };
 export type Decision = Preview & {
   operation: "accept" | "reject" | "undo";
-  acceptance_receipt: string | null;
+  recorded_at: string;
+  review: { reviewer_id: string };
+  acceptance_receipt?: string | null;
   before: Observation;
   after: Observation;
   restored: Observation | null;
 };
 
+export type Archive = { material: Material } & (
+  { preview: Preview; records?: never } | { records: Decision[]; preview?: never }
+);
+export type Replay = {
+  material: Material; preview: Preview; records: Decision[];
+  mode: "decision" | "diagnosis"; reviewer: string; can_undo: boolean; checks: string[];
+};
+
 const root = "/api/research/review";
+export const replay = (archive: Archive) => apiRequest<Replay>(root + "/replay", {
+  method: "POST", body: JSON.stringify(archive),
+}, "记录复算失败。");
 export const getSamples = (signal: AbortSignal) =>
   apiRequest<Material[]>(root + "/samples?extended=true", { signal }, "无法读取练习材料。");
 

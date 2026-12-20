@@ -1,4 +1,32 @@
 import type { DegeoJob, DegeoReport, DegeoSource, DegeoTask, MonitorScope, ReportIssue } from "../api/degeo";
+import type { Archive, Decision } from "../api/copyReview";
+
+export function parseCopyFile(text: string): unknown {
+  const parsed: unknown = JSON.parse(text);
+  const serialized = JSON.stringify(parsed);
+  if (/"[^"]*(?:token|api_key|password|cookie|secret|authorization)[^"]*"\s*:/i.test(serialized)
+    || /"https?:\/\/[^"]*[?#@]/i.test(serialized)
+    || /"acceptance_receipt":(?!null)/i.test(serialized)) {
+    throw new Error("材料可能含有凭证或带参数的链接，请移除敏感信息后重试。");
+  }
+  return parsed;
+}
+
+export function prepareReplay(text: string, recent?: Decision) {
+  const archive = parseCopyFile(text) as Archive;
+  if (!archive?.material || (!!archive.preview === !!archive.records)
+    || (archive.records && (!Array.isArray(archive.records) || !archive.records.length || archive.records.length > 2))) {
+    throw new Error("请选择从副本审核导出的复核或诊断记录。");
+  }
+  const record = archive.records?.[0];
+  if (archive.records?.length === 1 && record?.operation === "accept"
+    && recent?.operation === "accept" && recent.acceptance_receipt
+    && recent.preview_id === record.preview_id && recent.after.hash === record.after?.hash
+    && recent.recorded_at === record.recorded_at && recent.review.reviewer_id === record.review?.reviewer_id) {
+    record.acceptance_receipt = recent.acceptance_receipt;
+  }
+  return archive;
+}
 
 export const GAP_LABEL: Record<string, string> = {
   missing_site: "已爬子集未覆盖",
