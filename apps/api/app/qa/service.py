@@ -262,7 +262,7 @@ def answer_events(
     timings["llm_gen_ms"] = int((time.perf_counter() - gen_at) * 1000)
     timings["llm_reasoning_chars"] = int(getattr(model, "last_reasoning_chars", 0) or 0)
     parse_at = time.perf_counter()
-    answer, trust, cited, _note, refuse_reason = finalize(buf.raw, scope)
+    answer, trust, cited, _note, refuse_reason = finalize(buf.raw, scope, question=question)
     timings["parse_ms"] = int((time.perf_counter() - parse_at) * 1000)
     timings["citation_ms"] = timings["parse_ms"]
     if getattr(model, "last_finish_reason", "") == "length" and answer:

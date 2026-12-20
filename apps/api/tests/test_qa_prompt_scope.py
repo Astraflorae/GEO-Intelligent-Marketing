@@ -242,3 +242,18 @@ def test_food_content_alone_does_not_trigger_dietary_guard(monkeypatch):
     done, _, calls = _ask(monkeypatch, [hit], ("stop", f"有植物饮品。\nCITED: {hit.item_id}"))
     assert len(calls) == 1 and done["trust"] == "grounded"
     assert _cited(done) == {hit.item_id}
+
+
+@pytest.mark.parametrize("body", ["这家店的资料怎么说？", "问题：这家店的资料怎么说?", "“这家店 的资料怎么说？”"])
+def test_echo_with_real_id_is_not_an_answer(monkeypatch, body):
+    hit = _hit()
+    done, _, _ = _ask(monkeypatch, [hit], ("stop", body + "\nCITED: " + hit.item_id))
+    assert done["trust"] == "unverified" and done["refuse_reason"] == "bad_citation"
+    assert not _cited(done) and "重复了问题" in done["content"]
+
+
+def test_restatement_with_answer_remains_visible(monkeypatch):
+    hit = _hit()
+    raw = f"这家店的资料怎么说？\n{VISIBLE}。\nCITED: {hit.item_id}"
+    done, _, _ = _ask(monkeypatch, [hit], ("stop", raw))
+    assert _cited(done) == {hit.item_id} and VISIBLE in done["content"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -269,7 +270,18 @@ def _should_backfill(answer: str, hit: EvidenceHit) -> bool:
     return any(compact[i:i + 8] in text for i in range(len(compact) - 7))
 
 
-def finalize(raw: str, hits: list[EvidenceHit] | PromptEvidence) -> tuple[str, str, list[str], str, str]:
+def _echo_only(answer: str, question: str) -> bool:
+    """A valid source ID cannot turn a repeated question into an answer."""
+    def normalize(text):
+        text = unicodedata.normalize("NFKC", text).strip()
+        text = re.sub(r"^(?:[-*>]+\s*)?(?:问题|提问|问|用户问题)\s*:\s*", "", text)
+        return "".join(text.split()).strip("“”「」**").rstrip("?。!")
+
+    prompt = normalize(question)
+    return bool(prompt and prompt == normalize(answer))
+
+
+def finalize(raw: str, hits: list[EvidenceHit] | PromptEvidence, *, question: str = "") -> tuple[str, str, list[str], str, str]:
     """'grounded' records an ID/excerpt association or a refusal, never semantic verification."""
     scope = hits if isinstance(hits, PromptEvidence) else prepare_evidence(hits)
     hits = list(scope.hits)
@@ -277,6 +289,8 @@ def finalize(raw: str, hits: list[EvidenceHit] | PromptEvidence) -> tuple[str, s
     answer = str(parsed.get("answer") or "").strip()
     answer = _looks_clean(answer)
     note = str(parsed.get("conflict_note") or "").strip()
+    if _echo_only(answer, question):
+        return "模型重复了问题，未给出可核实的答案。请查看本轮资料。", "unverified", [], note, "bad_citation"
     allowed = {hit.item_id for hit in hits}
     declared = parsed.get("cited_item_ids")
     invalid = not isinstance(declared, list)
