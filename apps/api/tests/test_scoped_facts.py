@@ -231,3 +231,49 @@ def test_unscoped_or_missing_sources():
     check_abstention(DEVICE, [product()], "")
     check_abstention(ORDER, [])
     check_abstention(ORDER, [hit(CUTOFF), hit(CUTOFF, "other", merchant_id="different")])
+
+
+FAMILY = "需要儿童座椅，周末几点打烊？"
+SAT = hit("周六 11:00–21:30。", "sat")
+SUN = hit("星期日全天歇业。", "sun")
+CHAIR = hit("可提供儿童椅。", "seat", "faq", merchant_name=SAT.merchant_name)
+
+
+def test_weekend_is_two_days_and_no_guarantee_of_an_available_chair():
+    body, refs, reason = scoped_reply(FAMILY, [SAT, SUN, CHAIR], "shop")
+    assert not reason and refs == ["seat", "sat", "sun"]
+    assert "周六营业至 21:30" in body and "周日全天歇业" in body and "空余需另行确认" in body
+    assert "不代表最后接单时间" in body
+    both = hit("周末 11:00–21:30。", "both")
+    body, refs, reason = scoped_reply(FAMILY, [both, CHAIR], "shop")
+    assert not reason and refs == ["seat", "both"] and body.count(both.content) == 1
+    check_abstention(FAMILY, [SAT, CHAIR])
+    check_abstention(FAMILY, [SAT, SUN])
+    check_abstention(FAMILY, [SAT, SUN, CHAIR, both], conflict=True)
+
+
+@pytest.mark.parametrize("text", [
+    "周六11:00至20:00，节假日除外。", "周六营业到次日两点。", "周六23:00至02:30。",
+    "周六11:60至22:00。", "周六11:00至25:30。", "周六11:00至11:00。",
+    "周六最后接单时间为20:00。", "北门店周六营业时间为11:00至21:30。",
+    "周六11:00至21:30，周六延长营业至22:00。", "周六上午暂停营业。",
+])
+def test_do_not_infer_closing_from_incomplete_or_qualified_rule(text):
+    check_abstention(FAMILY, [hit(text), SUN, CHAIR])
+
+
+@pytest.mark.parametrize("changes", [
+    {"review_status": "pending"}, {"freshness_status": "stale"}, {"section_title": "节假日"},
+    {"section_path": "首页/西门店/门店设施"}, {"entity_key": "branch:2"}, {"evidence": "无记录"},
+    {"merchant_id": "other"}, {"credibility_score": 1}, {"source_kind": "passage"},
+])
+def test_child_seat_conditions_must_match(changes):
+    check_abstention(FAMILY, [SAT, SUN, replace(CHAIR, **changes)])
+
+
+@pytest.mark.parametrize("text", [
+    "儿童套餐内含玩具。", "店内有普通座椅。", "有婴儿高脚椅。", "儿童餐椅暂不提供。",
+    "儿童餐椅只在午间提供。", "可提供儿童餐椅，限提前预约。", "周日不提供儿童餐椅。",
+])
+def test_child_meals_and_special_chairs_cannot_prove_regular_child_seating(text):
+    check_abstention(FAMILY, [SAT, SUN, hit(text, "s", "faq", merchant_name=SAT.merchant_name)])

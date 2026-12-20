@@ -368,8 +368,114 @@ def _order(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     return _quote(hit, f"所问时点已晚于上述接单截止时间（{cutoff // 60:02}:{cutoff % 60:02}）。")
 
 
+_SEAT = re.compile(r"(?:儿童|宝宝|婴儿)(?:高脚椅|餐椅|座椅|椅)")
+_VISIT = re.compile(r"打烊|关门|营业到|全天不营业|全天歇业|全天休息")
+_HOURS = re.compile(r"营业|打烊|关门|休息|休店|闭店|歇业|店休|暂停|例外|除外|公休|\d{1,2}:\d{2}\s*[-–—~至到]")
+_WHEN = re.compile(r"每?(?:周末|(?:周|星期|礼拜)[一二三四五六日天])|每天|每日")
+_RANGE = re.compile(r"(?:的?营业时间|营业)?(?:是|为|:)?(\d\d?:\d\d)[-–—~至到](\d\d?:\d\d)")
+_CLOSED = {"全天不营业", "全天歇业", "全天休息", "店休", "休息", "歇业"}
+_VISIT_TOPICS = {"营业时间", "营业安排", "营业时段", "门店设施", "儿童设施", "儿童餐椅"}
+
+
+def visit_request(q: str) -> bool:
+    q = _compact(q)
+    return bool((_WHEN.search(q) and _VISIT.search(q)) or
+                (_SEAT.search(q) and not re.search(r"预约|预订|价格|收费|几把|多少|哪里|怎么|如何", q)))
+
+
+def _days(token: str) -> str:
+    if token in {"每日", "每天"}:
+        return "一二三四五六日"
+    return "六日" if token.endswith("周末") else token[-1].replace("天", "日")
+
+
+def _schedule(text: str) -> dict[str, str] | None:
+    # Parse every clause, including exceptions following a plausible interval.
+    result = {}
+    for part in re.split("[,;]", text):
+        match = _WHEN.match(part.removeprefix("每逢"))
+        if not match:
+            return None
+        rule = part.removeprefix("每逢")[match.end():]
+        if rule in _CLOSED:
+            end = "全天歇业"
+        elif span := _RANGE.fullmatch(rule):
+            times = [_minutes(m) if (m := _CLOCK.fullmatch(t)) else None for t in span.groups()]
+            if None in times or times[0] >= times[1]:
+                return None
+            end = f"{times[1] // 60:02}:{times[1] % 60:02}"
+        else:
+            return None
+        for day in _days(match[0]):
+            if day in result:
+                return None
+            result[day] = end
+    return result
+
+
+def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
+    unclear = _uncertain("请分别核对具体星期、门店营业时间与儿童餐椅。临时安排需另行确认。")
+    wanted = []
+    for part in re.split(r"[,;?]|并且|而且", _without_name(question, name)):
+        if re.fullmatch(r"(?:需要|是否有|有没有|有|是否提供|可提供|提供|能否提供|可以提供|备有)"
+                        r"儿童(?:餐椅|座椅|椅)(?:吗|呢)?", part):
+            wanted.append("椅")
+            continue
+        day = _WHEN.match(part)
+        if not day or day[0] in {"每天", "每日"}:
+            return unclear
+        ask = part[day.end():].rstrip("吗呢")
+        when = _CLOCK.match(ask)
+        if ask not in {"几点打烊", "几点关门", "营业到几点", "全天不营业", "全天歇业", "全天休息"} and not (
+                when and _minutes(when) is not None and ask[when.end():] in {"打烊", "关门"}):
+            return unclear
+        wanted.extend(_days(day[0]))
+    if len(set(wanted)) != len(wanted):
+        return unclear
+    found = {}
+    for hit in hits:
+        text = _without_name(hit.content, name)
+        seat = "椅" in wanted and _SEAT.search(text)
+        hours = any(k != "椅" for k in wanted) and _HOURS.search(text)
+        if not seat and not hours:
+            continue
+        if (not _reliable(hit) or not _neutral_context(hit, _VISIT_TOPICS)
+                or " ".join((hit.evidence or "").split()) != " ".join(hit.content.split())):
+            return unclear
+        if seat:
+            chair = re.fullmatch(r"(不提供|没有|有|备有|提供|可提供)儿童(?:餐椅|椅|座椅)", text)
+            if not chair or hit.kind != "faq":
+                return unclear
+            values = {"椅": "不提供" if chair[1] in {"不提供", "没有"} else "提供"}
+        else:
+            values = _schedule(text)
+            if not values or hit.kind not in {"hours", "faq"}:
+                return unclear
+        for key, value in values.items():
+            if key not in wanted:
+                continue
+            if key in found and found[key][0] != value:
+                return "同一门店的营业安排或儿童餐椅记录相互矛盾，请先核对原文。", [], _CONFLICT
+            found.setdefault(key, (value, hit))
+    missing = ["儿童餐椅" if k == "椅" else f"周{k}营业安排" for k in wanted if k not in found]
+    if missing:
+        return _uncertain("缺少可核对的" + "、".join(missing) + "资料，暂时无法确认全部条件。")
+    refs = {found[k][1].item_id: found[k][1] for k in wanted}
+    lines = []
+    for k in wanted:
+        value = found[k][0]
+        if k == "椅":
+            lines.append(value + "儿童餐椅" + ("，到店时是否有空余需另行确认" if value == "提供" else ""))
+        else:
+            lines.append("周" + k + ("全天歇业" if value == "全天歇业" else "营业至 " + value))
+    if any(k != "椅" for k in wanted):
+        lines.append("营业安排不代表最后接单时间")
+    quotes = "\n".join(f"资料原文：“{h.content.strip()}”" for h in refs.values())
+    return "。".join(lines) + "。\n" + quotes, list(refs), ""
+
+
 def rule_scope(question: str) -> tuple[str, str] | None:
-    """Return the normalized request and its SKU, or an empty SKU for orders."""
+    """Return the normalized request and its SKU, or an empty SKU for dining."""
     wrapped = re.fullmatch(r'能否确认(?:“([^”]+)”|"([^"]+)")\??', _normal(question))
     if wrapped:
         question = wrapped[1] or wrapped[2]
@@ -379,10 +485,13 @@ def rule_scope(question: str) -> tuple[str, str] | None:
     product = (len(set(codes)) == 1 and not _OTHER_INTENT.search(q)
                and ((_MODE.search(q) and _CONNECT.search(q)) or _MASS.search(q) or _QUIET.search(q)))
     order = _ORDER.search(q) and _CLOCK.search(_DAY.sub("", q))
-    return (question, codes[0] if product else "") if product or order else None
+    return (question, codes[0] if product else "") if product or order or visit_request(q) else None
 
 
 def related_clause(text: str, code: str, question: str = "") -> bool:
+    if not code and question and visit_request(question):
+        return bool((_SEAT.search(question) and _SEAT.search(_compact(text))) or
+                    (_VISIT.search(question) and _HOURS.search(_compact(text))))
     if code:
         return code in _codes(text) and any(
             cue.search(_compact(text)) and (not question or cue.search(_compact(question)))
@@ -403,4 +512,6 @@ def scoped_reply(question: str, hits: list[EvidenceHit], merchant_id: str) -> Re
     if len(names) != 1:
         return _uncertain("本轮资料无法唯一确定所问商家。")
     name = names.pop()
+    if not code and visit_request(question):
+        return _visit(question, name, hits)
     return _product_reply(question, code, name, hits) if code else _order(question, name, hits)

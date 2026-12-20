@@ -36,7 +36,7 @@ from app.qa.grounding import (
     prepare_evidence,
     visible_answer,
 )
-from app.qa.scoped_facts import related_clause, rule_scope, scoped_reply
+from app.qa.scoped_facts import related_clause, rule_scope, scoped_reply, visit_request
 from app.retrieval.adapt import classify_intent, llm_hits
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.ranker import Ranked
@@ -61,10 +61,15 @@ def _review_scope(db: Session, question: str, merchant_id: str, kind: str, confi
     filtered exception can veto an answer without being quoted or exposed.
     """
     request = rule_scope(question)
-    if not merchant_id or not hits or not request or warranty.TERM.search(question):
+    if not merchant_id or not request or warranty.TERM.search(question):
         return [], False
     _, code = request
+    visit = not code and visit_request(question)
+    if not hits and not visit:
+        return [], False
     kinds = ("products", "faq") if code else ("hours", "faq")
+    if visit:
+        kinds = ("hours", "faq", "products")
     existing = {hit.item_id for hit in hits if hit.source_kind == "item"}
     query = (select(KnowledgeItem, Merchant.name, Merchant.site)
              .join(KnowledgeLibrary, KnowledgeLibrary.id == KnowledgeItem.library_id)

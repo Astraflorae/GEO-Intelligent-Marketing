@@ -111,6 +111,7 @@ def test_historical_generated_text_and_citations(records, split):
 def test_revised_app_replays_stream_and_saved_sources(records, split):
     """Run all 24 queries, checking changed routes independently of old outputs."""
     revised = {
+        "d01": (["a02"], "20:00"), "d03": (["a04"], "不提供"), "d09": (["c02"], "全天歇业"),
         "m01": (["x02", "x04"], "高于"), "m03": (["x03"], "低于"),
         "m04": (["x03"], "低于"), "m07": (["y04"], "高于"),
         "m10": (["z03", "z05"], "静音"), "m05": ([], "重量"), "m12": ([], "静音"),
