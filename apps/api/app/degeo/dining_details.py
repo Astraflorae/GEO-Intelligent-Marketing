@@ -1,0 +1,197 @@
+"""Single-purpose dining contacts and prices for one named meal and party size."""
+from __future__ import annotations
+
+import re
+import unicodedata
+from decimal import Decimal
+
+_BOOK = re.compile(r"订[座位桌台]|定[座桌台]|预[约订定留][^,]{0,36}?(?:座位|餐位|席位|桌位|餐桌|位子)|堂食预[订定约]")
+_CALL = re.compile(r"电话|热线|专线|号码|拨|打哪|打什么|打几|打多少")
+_OTHER = re.compile(
+    r"外卖|配送|送餐|外送|外带|自取|下单|点餐|订餐|加盟|招商|招聘|应聘|投诉|售后|"
+    r"传真|报修|失物|微信|邮箱|包间|包厢|团餐|团购|客服|采购|销售|订单|客房|咨询|详情|另见"
+)
+_NUMBER = r"(?:[0-9]+|[零〇一二两三四五六七八九十百]+)"
+_PARTY = re.compile(rf"(?<![\d零〇一二两三四五六七八九十百])({_NUMBER}|单|双)(?:个?人|位)(?:份|用)?")
+_MONEY = re.compile(
+    rf"(?<![\d.零〇一二两三四五六七八九十百])(?:¥|人民币|RMB)?({_NUMBER}(?:\.[0-9]{{1,2}})?)"
+    r"(元|块钱?|圆)?(?:整)?(?:每套|每份|/[套份])?$"
+)
+_ASK_PRICE = re.compile(r"价格|售价|价钱|多少钱|多少元|多少块|怎么卖|怎么收费|几块|几元|总价|单价|卖多少|要多少|卖几")
+_LIMIT = re.compile(r"工作日|周末|周[一二三四五六日天]|星期|节假|假期|仅限|仅供|仅在|专供|只限|限定|除外|午市|晚市|早市|"
+                    r"今天|今日|明天|晚上|中午|早餐|晚餐|午餐|小时|几点|提前|最迟|时段|分机|转接")
+_OTHER_ASK = re.compile(r"地址|位置|邮箱|营业|包括|含|送什么|能否|是否|可不可以|有无|有吗|推荐|几人|几点|"
+                        r"哪个店|怎么走|排队|最晚|什么时候|比较|对比|分别|评价|口碑|停车|预付|押金|订金|有效|能用吗")
+_NEGATIVE = re.compile(r"不|并非|取消|停用|停订|停止|暂停|停供|作废|注销|失效|已满|售罄|勿拨|禁止|没有|"
+                       r"无效|未开通|已改|更换|已换|停售|下架|错误|有误|非本人|只接受|只支持|无法|无(?:预订|订位|订座)")
+_DOUBT = re.compile(r"可能|或许|大概|也许|据闻|传闻|暂时|好像|据说|据称|听说|曾经|原来|此前|以前|曾用|旧号|原号|"
+                    r"原先|过期|拟定|暂定|还没|尚未|待定|待核|待确认|未核|未确认|是否|参考|示例|例如|[?]|吗")
+_NOT_TOTAL = re.compile(r"优惠|促销|套餐券|代金|抵扣|折|减免|立减|会员|活动|特价|原价|补差|加收|人均|"
+                        r"每位|每人|一人一|单人价|/人|元起|差价|订金|押金|另付|另计|加购|预付|大约|"
+                        r"以上|以下|左右|起售|起价|区间|至多|至少|最低|最高|[~—]|[二三四五六七八九十两02-9]套|\d{2}套")
+_BRANCH = re.compile(r"[\u4e00-\u9fff0-9a-zA-Z]{1,48}?店")
+_PREFIX = re.compile(r"^(?:请问|麻烦问一下|问下|我?想(?:了解|知道|在|去)?|打算去|在|去|到|给|预[订定约]|打电话|的)+")
+
+
+def _compact(text: str) -> str:
+    return re.sub(r"[^\S\n]", "", unicodedata.normalize("NFKC", text or ""))
+
+
+def kind(question: str) -> str:
+    """Route even ambiguous questions in these families so they cannot fall back to a bare number."""
+    q = _compact(question)
+    if _CALL.search(q) and _BOOK.search(q):
+        return "contact"
+    if "套餐" in q and _PARTY.search(q) and _ASK_PRICE.search(q):
+        return "price"
+    return ""
+
+
+def _branches(text: str) -> set[str]:
+    return {_PREFIX.sub("", m[0]) for m in _BRANCH.finditer(text)} - {"这家店", "本店", "该店", "门店", "店", ""}
+
+
+def _phones(sentence: str) -> set[str]:
+    # Import here to avoid a circular dependency through scenes.
+    from app.degeo.facts import PHONE_RE
+
+    phones = set()
+    previous = ""
+    for clause in sentence.split(","):
+        number = PHONE_RE.search(clause)
+        if number and not _OTHER.search(clause):
+            before, after = clause[:number.start()], clause[number.end():]
+            # A preceding clause can only carry the purpose into a direct call
+            # instruction, never into an adjacent department's contact.
+            direct = re.fullmatch(r"(?:请|可|可以|需)?(?:拨打?|致电|打)?(?:电话|专线|热线|号码)?[:为是]?", before)
+            assigned = (_BOOK.search(before) and re.search(r"(?:电话|专线|热线|号码|拨打?|致电|打|:)(?:号码)?[:为是]?$", before))
+            linked = direct and _BOOK.search(previous) and not _OTHER.search(previous)
+            if not after and (assigned or linked) and not re.search(r"\d$", before):
+                phones.add(number[0].replace("-", ""))
+            elif _BOOK.search(after) and (
+                    (not before and re.match(r"(?:为|是)", after) and _CALL.search(after))
+                    or re.fullmatch(r"(?:请|可|可以|需)?(?:拨打?|致电|打)(?:电话|专线|热线)?", before)):
+                phones.add(number[0].replace("-", ""))
+        previous = clause
+    return phones
+
+
+def _amount(token: str) -> str:
+    """Canonical currency/size, including Chinese integers through 999. Refuse ambiguous 一百八."""
+    if re.fullmatch(r"(?:0|[1-9][0-9]{0,5})(?:\.[0-9]{1,2})?", token):
+        number = Decimal(token)
+        return format(number.normalize(), "f") if number else ""
+    digits = token.translate(str.maketrans("单双一二两三四五六七八九〇零", "12122345678900"))
+    if token.isascii() or not re.fullmatch(r"[0-9十百]+", digits):
+        return ""
+    if re.fullmatch(r"[1-9]百(?:0[1-9]|[1-9]十[1-9]?)?", digits):
+        rest = digits[2:]
+        return digits[0] + (rest or "00").replace("十", "").ljust(2, "0")
+    if re.fullmatch(r"[1-9]?十[1-9]?", digits):
+        high, low = digits.split("十")
+        return (high or "1") + (low or "0")
+    return digits if re.fullmatch("[1-9]", digits) else ""
+
+
+def _title(text: str) -> str:
+    prefix = _PARTY.sub("", text.partition("套餐")[0])
+    title = re.split(r"店|餐厅|饭馆|餐馆|酒楼|小馆|食堂|的|[,:()]", prefix)[-1]
+    title = re.sub(r"^(?:请问|你们|我?想点|一份|一套|点|来|堂食|要|买)+", "", title)
+    return title.strip("「」《》“”")
+
+
+def _meal(text: str) -> tuple[str, str] | None:
+    parties = _PARTY.findall(text)
+    if len(parties) != 1 or text.count("套餐") != 1 or _NOT_TOTAL.search(text):
+        return None
+    party = _amount(parties[0])
+    if not party or len(party) > 2 or re.search(r"[一二三四五六七八九十两\d][-至到/或、]", text):
+        return None
+    if re.search(r"套餐(?:[A-Za-z]|第|[一二三四五六七八九十两\d]+号)", text):
+        return None
+    # Compare the whole remaining title, never a substring of another offer.
+    return party, _title(text)
+
+
+def may_answer(question: str, text: str) -> bool:
+    """Guard against inferring absence from uncertain site copy. Never a positive fact test."""
+    q, target = _compact(question), kind(question)
+    branches, meal = _branches(q), _meal(q)
+    for sentence in re.split(r"[。;!\n]", _compact(text)):
+        local = _branches(sentence)
+        if branches and local and local.isdisjoint(branches):
+            continue
+        if target == "contact":
+            if _BOOK.search(sentence) or (_CALL.search(sentence) and not _OTHER.search(sentence)):
+                return True
+        elif target == "price" and "套餐" in sentence:
+            if not meal:
+                return True
+            sizes = {_amount(n) for n in _PARTY.findall(sentence)}
+            if sizes and "" not in sizes and meal[0] not in sizes and not re.search(r"[-至到/或、~]", sentence):
+                continue
+            title = _title(sentence)
+            if not title or not meal[1] or title == meal[1] or sentence.count("套餐") > 1:
+                return True
+            if meal[1] in title and any(p.search(title) for p in (_NOT_TOTAL, _NEGATIVE, _DOUBT, _LIMIT)):
+                return True
+    return False
+
+
+def _price(sentence: str) -> str:
+    tail = _PARTY.sub("", sentence.partition("套餐")[2])
+    price = _MONEY.search(tail)
+    if not price or not (price[2] or price[0].startswith(("¥", "人民币", "RMB"))):
+        return ""
+    if not re.fullmatch(r"[,的:()]*(?:[每一1][套份])?的?(?:价格|售价|总价|标价|价钱|定价|单价|价|卖|需|要|收|共计|合计|共)?"
+                        r"(?:为|是|:|需|要)?", tail[:price.start()]):
+        return ""
+    return _amount(price[1])
+
+
+def _scan(question: str, entries: list[str]) -> tuple[set[str], bool]:
+    q, target = _compact(question), kind(question)
+    found, denied = set(), False
+    if not target or _OTHER_ASK.search(q) or _LIMIT.search(q) or _OTHER.search(q):
+        return found, denied
+    if target == "contact" and (_ASK_PRICE.search(q) or "套餐" in q or re.search(r"\d{3}|吗|有几|几个", q)):
+        return found, denied
+    meal = _meal(q) if target == "price" else None
+    if target == "price" and (not meal or _CALL.search(q)):
+        return found, denied
+    branches = _branches(q)
+    if len(branches) > 1:
+        return found, denied
+    for entry in entries:
+        if target == "price" and re.search(r"\d[^\S\n]+\d", entry):
+            continue  # Never create a new price by concatenating adjacent digits.
+        for sentence in re.split(r"[。;!\n]", _compact(entry)):
+            local = _branches(sentence)
+            if not sentence or len(local) > 1 or (branches and branches != local):
+                continue
+            if target == "contact":
+                if not _BOOK.search(sentence):
+                    continue
+            elif _meal(sentence) != meal or _OTHER.search(sentence):
+                if _NEGATIVE.search(sentence) and may_answer(q, sentence):
+                    denied = True
+                continue
+            if _NEGATIVE.search(sentence):
+                denied = True
+            elif not (_DOUBT.search(sentence) or _LIMIT.search(sentence)):
+                if target == "contact":
+                    found.update(_phones(sentence))
+                elif price := _price(sentence):
+                    found.add(price)
+    return found, denied
+
+
+def values(question: str, text: str) -> set[str]:
+    """Only complete values. A contradictory denial prevents use even within one passage."""
+    found, denied = _scan(question, [text])
+    return set() if denied else found
+
+
+def conflict(question: str, entries: list[str]) -> bool:
+    found, denied = _scan(question, entries)
+    return len(found) > 1 or bool(found and denied)

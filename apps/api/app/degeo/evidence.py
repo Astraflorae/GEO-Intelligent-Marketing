@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, undefer
 
-from app.degeo import requirements
+from app.degeo import day_hours, dining_details, product_scope, requirements
 from app.degeo.facts import (
     AWARD_ONLY_RE,
     MODEL_RE,
@@ -20,7 +20,7 @@ from app.degeo.facts import (
 )
 from app.degeo.product_scope import catalog_conflict
 from app.degeo.labels import MAX_EVIDENCE, TAU_KB, TAU_SITE
-from app.degeo.scenes import Scene, detect_scene
+from app.degeo.scenes import Scene, detail_kind, detect_scene
 from app.degeo.similarity import sim, skip_embed
 from app.degeo.traces import Tracer
 from app.models import KnowledgeItem, KnowledgeLibrary, PagePassage
@@ -238,6 +238,36 @@ def _conflicting(rows: list[dict], kind: str) -> bool:
     return len(values) > 1 and not set.intersection(*values)
 
 
+def _detail_checks(question, merchant, kind, rows):
+    """Compare only the requested attribute. Include denials and lower ranked sources."""
+    eligible = []
+    conflict, may_answer = {
+        "products": (product_scope.detail_conflict, product_scope.detail_may_answer),
+        "hours": (day_hours.conflict, day_hours.may_answer),
+        "price": (dining_details.conflict, dining_details.may_answer),
+        "contact": (dining_details.conflict, dining_details.may_answer),
+    }[kind]
+    for row in rows:
+        if row.get("review_status") == "rejected" or (
+            row["layer"] == "site" and row["source_class"] not in SITE_CLASSES
+        ):
+            continue
+        if kind != "products" and row.get("section_title"):
+            reason = requirements.detail_branch(question, merchant, row["excerpt"], row.get("section_title") or "")
+            if reason:
+                if row["supports_fact"]:
+                    row["reject_reasons"].append(reason)
+                    row["supports_fact"] = row["fact_supported"] = row["sufficient"] = False
+                if row["layer"] == "site" and may_answer(question, row["excerpt"]):
+                    row["needs_scope_review"] = True
+                continue
+        if row["layer"] == "site" and not row["sufficient"] and may_answer(question, row["excerpt"]):
+            row["needs_scope_review"] = True
+            row["reject_reasons"].append("网页已有相关表述，需核实后再判断是否缺失")
+        eligible.append(row["excerpt"])
+    return conflict(question, eligible)
+
+
 def match_documents(
     question: str, site_docs: list[Doc], kb_docs: list[Doc], *,
     merchant_name: str = "", question_type: str = "", tracer: Tracer | None = None,
@@ -271,6 +301,7 @@ def _match_one(
                 rows.append(row)
         layers.append(rows)
     sites, items = layers
+    detail = detail_kind(question)
     for row in items:
         # A pending official extraction may demonstrate coverage of a fact already
         # present on the site. It cannot independently authorize publication.
@@ -286,7 +317,9 @@ def _match_one(
                 row["corroborated_only"] = True
     branch_conflict = (scene.kind == "address" and not scope_question
                        and requirements.scope_address(question, merchant_name, sites + items))
-    conflict = branch_conflict or _conflicting(sites + items, scene.kind) or any(
+    value_conflict = (_detail_checks(question, merchant_name, detail, sites + items)
+                      if detail and detail == scene.kind else _conflicting(sites + items, scene.kind))
+    conflict = branch_conflict or value_conflict or any(
         row["supports_fact"] and row.get("review_status") != "rejected"
         and (row.get("trust_status") == "conflict" or row.get("conflict_group_id")) for row in items
     )
@@ -308,7 +341,7 @@ def _match_one(
         # Prefer named product lists over adjacent company introductions, even when
         # the brand name itself gives the introduction a higher similarity score.
         products = len(set(fact_hits("products", row["excerpt"]))) if scene.kind == "products" else 0
-        return (not row["sufficient"], not row["supports_fact"], row["kind"] != scene.kind,
+        return (not row["sufficient"], not row.get("needs_scope_review"), not row["supports_fact"], row["kind"] != scene.kind,
                 -products, -row["score"], row["id"])
 
     for rows in layers:
@@ -340,6 +373,7 @@ def _match_one(
         "scene_region": scene.region, "claim_class": claim_class(question, scene.kind), "requires_fact": True,
         "fact_site": site_ok, "fact_kb": kb_ok, "sufficient_site": site_ok, "sufficient_kb": kb_ok,
         "related_site": bool(site.get("related")), "related_kb": bool(kb.get("related")),
+        "unresolved_site": bool(not site_ok and site.get("needs_scope_review")),
         "duplicate_layers": duplicate, "independent_source_n": independent, "conflict": bool(conflict),
         "supporting_kb_ids": [r["id"] for r in items if r["sufficient"]],
         "site_kind": site.get("kind"), "kb_kind": kb.get("kind"), "no_supply": not sites and not items,

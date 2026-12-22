@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.degeo import day_hours, dining_details, product_scope
+
 _REGION_RE = re.compile(r"在([\u4e00-\u9fff]{2,8}?)(?:的)?(?:口碑|评价|风评|名声)|^([\u4e00-\u9fff]{2,5}?)(?:消费者|买家)")
 
 SCENES = (
@@ -76,9 +78,23 @@ def extract_region(text: str) -> str:
     return (match.group(1) or match.group(2)) if match else ""
 
 
+def detail_kind(text: str) -> str:
+    """Route before general location/price cues, e.g. a receiver's storage location."""
+    if product_scope.detail_request(text):
+        return "products"
+    if day_hours.requested(text):
+        return "hours"
+    return dining_details.kind(text)
+
+
 def detect_scene(text: str, question_type: str = "") -> Scene:
     folded = (text or "").casefold()
+    detail = detail_kind(text or "")
     for kind, label, category, cues in _SCENE_RULES:
+        if detail:
+            if kind == detail:
+                return Scene(kind, label, category, True)
+            continue
         # A model or a price can contain 400 without referring to a hotline.
         if any((re.search(r"(?<![\da-z-])400(?![\da-z]|\s*元)", folded)
                 if cue == "400" else cue.casefold() in folded) for cue in cues):

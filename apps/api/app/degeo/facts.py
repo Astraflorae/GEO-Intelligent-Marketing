@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from app.degeo.scenes import Scene
+from app.degeo import day_hours, dining_details, product_scope
+from app.degeo.scenes import Scene, detail_kind
 from app.degeo.product_scope import MODEL_RE, PRODUCT_NAME_RE, catalog_conflict, mouse_request, mouse_scope, product_claims
 from app.degeo.requirements import family_fact
 from app.knowledge.conflicts import _days, _periods
@@ -238,6 +239,24 @@ def evaluate_layers(
         if model.casefold() not in {value.casefold() for value in MODEL_RE.findall(blob)}:
             layers.reject_reasons.append(f"未找到指定型号 {model}")
             return layers
+    detail = detail_kind(question or "")
+    if detail and detail == scene.kind:
+        # A numeric substring, a product name or a hit for a neighbouring
+        # attribute cannot substitute for a complete answer to this question.
+        extract, reason = {
+            "products": (product_scope.detail_values, "未核实指定鼠标型号与所问属性"),
+            "hours": (day_hours.values, "没有覆盖所问日期的明确营业时刻"),
+            "price": (dining_details.values, "未核实所问套餐、用餐人数和整套价格"),
+            "contact": (dining_details.values, "未核实订座用途与电话号码的对应关系"),
+        }[detail]
+        values = extract(question, blob)
+        if klass != scene.kind or re.search("推荐|值得买|适用场景|销量|畅销|认证|在售", question):
+            layers.reject_reasons.append("单项属性不能回答附加条件或比较推荐问题")
+        elif len(values) != 1:
+            layers.reject_reasons.append(reason if not values else "同一条件下存在多个取值，需复核")
+        else:
+            layers.supports_fact = layers.sufficient = True
+        return layers
     mouse = mouse_request(question) or (models and "鼠标" in blob)
     if mouse and scene.kind in {"products", "price", "reputation", "purchase", "compare"}:
         blob = mouse_scope(question, blob, scene.kind, PRICE_RE, CONSUMER_REPUTATION_RE)

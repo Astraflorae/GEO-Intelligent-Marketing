@@ -181,6 +181,27 @@ def _address_names(text, merchant):
     return names - _GENERIC - {"这家店", "这家门店", "该门店", "这家分店", "各店", "此店", "你们门店", "你们的门店"}
 
 
+def detail_branch(question: str, merchant: str, text: str, heading: str = "") -> str:
+    """Check named restaurant branches before combining times, phone numbers or prices."""
+    def names(s):
+        # Split the predicate from a branch even without punctuation, e.g. 西街店周一.
+        s = re.sub(r"(?<=店)(?=每|周|星期|礼拜|堂食|订|预|上午|早|晚上|午|电话|专线|外卖|双人|套餐)", " ", s)
+        s = re.sub(r"^(?:我?想在|我?要在|在|预订|预定|去|到|请问)+", "", s)
+        return _address_names(s, merchant) - {"开店", "关店", "到店用餐"}
+
+    requested = names(question)
+    if not requested:
+        return ""
+    found = names(text) | names(heading)
+    if len(requested) != 1 or len(found) > 1 or _MULTI_STORE.search(text):
+        return "分店范围不唯一"
+    if not found:
+        return "没有明确标出所问分店"
+    if found != requested:
+        return "该条资料属于其他分店"
+    return ""
+
+
 def scope_address(question, merchant, rows):
     """Limit single-address evidence before ranking and retrieval-ID checks."""
     requested = _address_names(question, merchant)

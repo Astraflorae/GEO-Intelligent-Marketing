@@ -41,6 +41,200 @@ def mouse_request(question: str) -> bool:
     return bool(re.search(r"鼠标|DPI|几节电池", question, re.I))
 
 
+# A mode list, a storage location and a warranty period are different facts.
+# Keep the SKU and the complete answer together in *one* sentence.  In
+# particular we must not assemble a dual-mode claim from two partial hits.
+_LOCATION_ASK = re.compile(r"收纳|收在|放在|放哪|藏在|藏哪|存放|放回|收好|收哪|在哪|哪里|哪儿|什么位置|何处")
+_MODE_ASK = re.compile(r"连接(?:方式|模式|方法|类型|途径)|(?:几种|哪些|什么|如何|怎么).{0,6}(?:连接|连电脑)|双模|蓝牙.{0,12}接收器")
+_TERM_ASK = re.compile(r"多久|多长|几年|几个月|多少年|多少个月|期限|时长")
+_OTHER_ASK = re.compile(
+    r"价格|价钱|多少钱|售价|推荐|比较|差别|评价|口碑|兼容|版本|续航|重量|充电|供电|几节|几号|dpi|"
+    r"分辨率|颜色|尺寸|按键|滚轮|保修范围|费用|免费|如何申请|怎么办|步骤|操作|配对|同时|几台|"
+    r"多少台|几[个种]设备|售后地址|电话|收货|下单|签收|开票|激活|购买|起算|何时|保修卡|故障|换新|"
+    r"延保|政策|多远|多长距离|范围|能否退|包换|是否包含|支持哪些系统|为何|为什么|怎么用")
+_LIMITED = re.compile(
+    r"二手|翻新|特供|会员|仅限|限于|限量|地区|境外|海外|国行|港版|升级版|标准版|直营|旗舰店|"
+    r"本店|官网购买|线上|线下|另购|另售|可选|赠品|赠送|附赠|选购|加购|套装|键盘|耳机|"
+    r"配件|附件|充电器|充电线|数据线|鼠标垫|鼠标包|脚贴|适配|兼容|试用|样机|版本|渠道|联名|"
+    r"其他|其它|另一|别的|对比|相比|同款|同系列|新款|旧款|特价|促销|活动|预售|单买|搭配")
+_DOUBTFUL = re.compile(
+    r"不|并非|未|无(?:法|保修|质保|接收器|蓝牙)|没|禁止|暂|预计|据说|听说|"
+    r"疑似|可能|待核|待定|据称|传闻|错误|误写|假如|如有|如果|建议|似乎|尚待|示例|例如|"
+    r"除外|另计|以.+为准|停售|下架|请勿|取消|失效|无效|作废|已停")
+_DENIED = re.compile(r"不(?:再|能|可|支持|提供|含|在|是|享|带|设|保|收纳|存放)|并非|未(?:提供|配备|支持|设)|没有|无(?:法|保修|质保|接收器|蓝牙)")
+
+
+def _detail_kind(question: str) -> str:
+    q = warranty.normal(question)
+    if "鼠标" not in q or len(MODEL_RE.findall(q)) != 1:
+        return ""
+    if "接收器" in q and _LOCATION_ASK.search(q):
+        return "storage"
+    if _ACCESSORY.search(q):
+        return ""
+    if warranty.TERM.search(q) and _TERM_ASK.search(q):
+        return "warranty"
+    if _MODE_ASK.search(q):
+        return "modes"
+    return ""
+
+
+def detail_request(question: str) -> bool:
+    """Route also ambiguous requests to the stricter evidence check."""
+    return bool(_detail_kind(question))
+
+
+_RF = re.compile(r"(?<![\d.])2\.4g(?:hz)?(?:无线)?(?:usb(?:-[ac])?)?(?:微型|nano)?接收器|接收器\(?2\.4g(?:hz)?\)?")
+_BT = re.compile(r"蓝牙(?!鼠标|耳机)|bluetooth")
+_MODE_LINK = re.compile(r"支持|采用|连接方式|连接模式|配对|通过|可用|能用|双模|单模|连接")
+_MODE_START = re.compile(
+    r"[,的:]*(?:既|可|能|是|为|仅|只|有|使用|选用|提供|采用|支持|通过|利用|插入|"
+    r"插上|用|连接|方式|模式|无线|两种|包括|分别|双模|单模|usb|[:(,]){0,12}"
+    r"(?:蓝牙|bluetooth|2\.4g)")
+
+
+def _modes(body: str) -> str:
+    if not _MODE_START.match(body) or not _MODE_LINK.search(body):
+        return ""
+    if re.search(r"收纳|存放|插槽|包装|备用|三模|有线|充电|转接|另配|适用|丢失|购买|赠|需配|接口|切换器", body):
+        return ""
+    bt, rf = bool(_BT.search(body)), bool(_RF.search(body))
+    single = bool(re.search(r"仅(?:能|可|有|支持|限)|只(?:能|有|支持|可)|单模|一种连接", body))
+    if bt and rf and not single and re.search(r"、|和|及|与|或|以及|也能|也可|双模|两种|[/+]", body):
+        return "bluetooth+2.4g-receiver"
+    if single and "双模" not in body:
+        if bt and "接收器" not in body and "2.4g" not in body:
+            return "bluetooth"
+        if rf and not bt:
+            return "2.4g-receiver"
+    return ""
+
+
+_PLACES = {
+    "battery-bay": r"电池[仓舱]",
+    "bottom": r"(?:底部|底面|底侧|底盖)",
+    "tail": r"(?:尾部|尾端|后端)",
+    "under-cover": r"(?:上盖|顶盖)(?:下方|下|内侧)",
+}
+_SLOT = r"(?:的)?(?:专用|小|磁吸|收纳|接收器|隐藏式)*(?:槽位|凹槽|卡槽|槽|仓|格|盒|插槽|抽屉)"
+_INSIDE = rf"(?:内|中|里面|里)?(?:{_SLOT})?(?:内|里|中)?"
+
+
+def _storage(body: str) -> str:
+    if body.count("接收器") != 1 or re.search(r"包装|备用|外侧|附近|旁边|丢失|保护套|转接|充电|或者|也可|或是", body):
+        return ""
+    # Both directions are common in manuals: "接收器放在…" / "打开…取出接收器".
+    for key, place in _PLACES.items():
+        if re.search(rf"接收器(?:{_SLOT}|的收纳位置|的存放位置)?(?:收纳|存放|放置|收|放|藏|位|装)?"
+                     rf"(?:在|于|入|进|回|:)(?:鼠标|机身)?的?(?:底部的?)?{place}{_INSIDE}(?:$|[,。])", body):
+            return key
+        if re.search(rf"{place}{_INSIDE},?(?:就|即)?(?:可以|能|可)?(?:在里面(?:{_SLOT})?中?)?"
+                     rf"(?:找到|看[到见]|取出|收纳|放入|存放|放着|藏着|装有|放有)(?:usb|无线)?接收器$", body):
+            return key
+    return ""
+
+
+_WHOLE = r"(?:整机|本体|主机)"
+_POLICY = rf"{_WHOLE}(?:的)?(?:保修|质保)(?:期限|时长|时间|期|服务)?"
+_DURATION = re.compile(r"([1-9]\d{0,2}|[一二两三四五六七八九十]{1,3})(年半|年|个月)|半年")
+
+
+def _whole_term(body: str) -> str:
+    # Consume the entire statement. Do not read a return window, an extended
+    # warranty, or a component term as the standard whole-device policy.
+    body = re.sub(r"([1-9]\d?)\.5年", r"\1年半", body)
+    lengths = list(_DURATION.finditer(body))
+    if len(lengths) != 1:
+        return ""
+    length = lengths[0]
+    statement = body[:length.start()] + "#" + body[length.end():]
+    if not re.fullmatch(rf"[,的:]*(?:享受|享有|提供|有|可享)?(?:{_POLICY}(?:为|是|:|有)?#|#的?{_POLICY})", statement):
+        return ""
+    if length[0] == "半年":
+        return "6mo"
+    n = warranty._number(length[1])
+    months = n * (1 if length[2] == "个月" else 12) + (6 if length[2] == "年半" else 0)
+    return f"{months}mo" if n and 0 < months <= 240 else ""
+
+
+def _detail_claims(question: str, text: str):
+    kind = _detail_kind(question)
+    q = warranty.normal(question)
+    if not kind or _OTHER_ASK.search(q) or _LIMITED.search(q):
+        return
+    if kind == "warranty" and re.search(r"接收器|电池|蓝牙|连接|零件|部件|包修|外壳", q):
+        return
+    if kind != "warranty" and warranty.TERM.search(q):
+        return
+    if kind == "storage" and _MODE_ASK.search(q):
+        return
+    model = MODEL_RE.search(q)[0]
+    sku = re.escape(model)
+    name = re.search(r"(?:无线|有线|蓝牙)?鼠标" if kind == "storage" else MOUSE, q)
+    if not name or warranty.models(q) != {model}:
+        return
+    mouse = r"(?:无线|有线|蓝牙)?鼠标" if name[0] == "鼠标" else name[0]
+    binding = re.compile(rf"(?:{sku}(?:是|为|型|款|这款|型号的)?{mouse}|{mouse}(?:型号为?)?{sku})")
+    for unit in re.findall(r"[^。；;！!？?\n]+[？?]?", text):
+        sentence = warranty.normal(unit)
+        if (len(sentence) > 240 or "?" in sentence or warranty.models(sentence) != {model}
+                or len(MODEL_RE.findall(sentence)) != 1 or _LIMITED.search(sentence)):
+            continue
+        span = sentence.replace(" ", "")
+        match = binding.search(span)
+        if not match:
+            continue
+        body = span[match.end():]
+        if _DOUBTFUL.search(span):
+            if _DENIED.search(body) and (
+                (kind == "modes" and (_BT.search(body) or "接收器" in body)) or
+                (kind == "warranty" and re.search(_WHOLE, body) and warranty.TERM.search(body)) or
+                (kind == "storage" and "接收器" in body)
+            ):
+                yield None
+            continue
+        value = {"modes": _modes, "storage": _storage, "warranty": _whole_term}[kind](body)
+        if value:
+            yield value
+
+
+def detail_values(question: str, text: str) -> set[str]:
+    """Return comparable complete answers, never a partial or a denial."""
+    return {v for v in _detail_claims(question, text) if v}
+
+
+def detail_conflict(question: str, entries: list[str]) -> bool:
+    values = {v for text in entries for v in _detail_claims(question, text)}
+    return len(values) > 1
+
+
+def detail_may_answer(question: str, text: str) -> bool:
+    """Flag incomplete or ambiguous same-model claims for review, never as proof."""
+    kind = _detail_kind(question)
+    if not kind:
+        return False
+    models = warranty.models(question)
+    if len(models) != 1:
+        return False
+    for unit in _BOUNDARY.split(text):
+        span = warranty.normal(unit)
+        if not models & warranty.models(span):
+            continue
+        if kind == "warranty" and warranty.TERM.search(span):
+            if re.search(_WHOLE, span) or not re.search(r"接收器|电池|滚轮|按键|配件|充电线|鼠标垫", span):
+                return True
+        if kind == "modes":
+            if re.search(r"连接|配对|双模|单模|三模", span):
+                return True
+            if re.search(r"蓝牙|bluetooth|2\.4\s*g", span) and not re.search(r"收纳|存放|质保|保修", span):
+                return True
+        if kind == "storage" and "接收器" in span and re.search(
+                r"收纳|位置|存放|存储|保管|放|装在|收在|藏|取出|找到|仓|舱|槽|底部|尾部|上盖|"
+                r"接收器(?:不?在|位于)|(?:没有|无|不含|不带|不配备)接收器", span):
+            return True
+    return False
+
+
 def catalog_conflict(question: str, entries: list[str]) -> bool:
     """Do not hide a conflict behind a higher-ranked item or a different product name."""
     if warranty.TERM.search(question):

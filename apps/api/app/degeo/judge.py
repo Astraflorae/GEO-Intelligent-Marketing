@@ -72,6 +72,8 @@ def classify_gap(
             return "insufficient"
         return "extract_gap"
     if not site_ok and kb_ok:
+        if dual.get("unresolved_site"):
+            return "insufficient"
         return "missing_site"
     if not site_ok and not kb_ok:
         return "insufficient"
@@ -228,7 +230,10 @@ def judge(
     merchant_headline = MERCHANT_VERDICT.get(verdict) or MERCHANT_VERDICT["unknown"]
     if label == "crawl_gap":
         merchant_headline = MERCHANT_VERDICT["no_evidence"]
-    if scene.kind == "reputation" and verdict in {"theme_only", "insufficient"}:
+    if label == "insufficient" and dual.get("unresolved_site"):
+        merchant_headline = "请先复核网页原文"
+        uncertainty["reason"] = "网页已有相关表述，暂时无法核实适用条件。请先复核原文，再决定是否需要补充。"
+    elif scene.kind == "reputation" and verdict in {"theme_only", "insufficient"}:
         reasons = []
         for key in ("site_doc", "kb_doc"):
             doc = dual.get(key) or {}
