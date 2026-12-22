@@ -43,7 +43,12 @@ def check(browser, root, width, screenshots):
     video.evaluate("v => v.pause()")
     if screenshots:
         page.screenshot(path=screenshots / f"start-{width}.png", full_page=True)
-    page.locator("summary").click()
+    has_retry = bool(page.locator("#retry").count())
+    if has_retry:
+        page.locator("#retry summary").click()
+        expect(page.locator("#retry p")).to_be_visible()
+        expect(page.locator("#retry p")).to_contain_text("系统只采信 F12")
+    page.locator("summary").filter(has_text="更多材料").click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     expect(page.get_by_text("安装步骤与复算命令")).to_be_visible()
 
@@ -104,7 +109,7 @@ def check(browser, root, width, screenshots):
     context.close()
     return dict(files=len(links), video_played=True, ordinals=[98, 114, 66], worksheet=True,
                 two_occurrences_checked=has_links, branch_mismatch_checked=has_twins,
-                held_case_checked=has_transfer, external_requests=0)
+                held_case_checked=has_transfer, contact_retry_checked=has_retry, external_requests=0)
 
 
 def main():

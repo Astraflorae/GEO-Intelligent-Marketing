@@ -1,0 +1,3712 @@
+{
+  "source": "f0b7fdb8c070967a726565f6d898e00d03f209c3e12d9a89ab53ccc1b296195c",
+  "observed": "2026-12-22T05:36:33.034249+00:00",
+  "results": {
+    "seen": {
+      "counts": {
+        "n": 48,
+        "correct": 47,
+        "strict": 47,
+        "retries": 9,
+        "proposals": 8,
+        "wrong_proposals": 0,
+        "changed": 0
+      },
+      "rows": [
+        {
+          "id": "5c1519355c16",
+          "verdict": "covered",
+          "selected": [
+            "002",
+            "012"
+          ],
+          "search": [
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？",
+              "hits": [
+                "012",
+                "013"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d2",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "002",
+            "kb": "012"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "ac008efff1c3",
+          "verdict": "crawl_gap",
+          "selected": [
+            "112"
+          ],
+          "search": [
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？",
+              "hits": [
+                "112",
+                "113"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d2",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "112"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "aba2180a65f1",
+          "verdict": "missing_site",
+          "selected": [
+            "212"
+          ],
+          "search": [
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+              "hits": [
+                "212"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "m4",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "212"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "a8eff02a6e5c",
+          "verdict": "extract_gap",
+          "selected": [
+            "303"
+          ],
+          "search": [
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？",
+              "hits": [
+                "313",
+                "312",
+                "301",
+                "302",
+                "303"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d4",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "303"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "7be926261062",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "401",
+            "411"
+          ],
+          "search": [
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？",
+              "hits": [],
+              "route": "graph"
+            },
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？ hours",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d1",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "401",
+            "kb": "411"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "306436b44067",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？",
+              "hits": [
+                "511",
+                "513"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "d3",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "c1cdaccea111",
+          "verdict": "missing_site",
+          "selected": [
+            "612"
+          ],
+          "search": [
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+              "hits": [
+                "612"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "m2",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "612"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "3edc9ab151fd",
+          "verdict": "crawl_gap",
+          "selected": [
+            "712"
+          ],
+          "search": [
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+              "hits": [
+                "712",
+                "713"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m1",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "712"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "6f94850e59f3",
+          "verdict": "extract_gap",
+          "selected": [
+            "801"
+          ],
+          "search": [
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d1",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "801"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "ef9a082fec95",
+          "verdict": "extract_gap",
+          "selected": [
+            "902"
+          ],
+          "search": [
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？",
+              "hits": [
+                "902"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d3",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "902"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "245f5de6ce74",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d1",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "7f49a4eb46f2",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+              "hits": [
+                "b13",
+                "b11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m2",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "cc92c32c9433",
+          "verdict": "crawl_gap",
+          "selected": [
+            "c11"
+          ],
+          "search": [
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？",
+              "hits": [
+                "c11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d1",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "c11"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "47641e0a7d9d",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？",
+              "hits": [
+                "d13",
+                "d12",
+                "d01",
+                "d02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d4",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "187ce78412b0",
+          "verdict": "covered",
+          "selected": [
+            "e01",
+            "e11"
+          ],
+          "search": [
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？",
+              "hits": [
+                "e11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d1",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "e01",
+            "kb": "e11"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "f21f24529b68",
+          "verdict": "extract_gap",
+          "selected": [
+            "f01"
+          ],
+          "search": [
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+              "hits": [
+                "f13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m1",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "f01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "4aae4dbb0933",
+          "verdict": "crawl_gap",
+          "selected": [
+            "g11"
+          ],
+          "search": [
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？",
+              "hits": [
+                "g11",
+                "g13",
+                "g12"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d4",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "g11"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "76819dcd4bb2",
+          "verdict": "missing_site",
+          "selected": [
+            "h11"
+          ],
+          "search": [
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？",
+              "hits": [
+                "h11",
+                "h13",
+                "h12",
+                "h01",
+                "h02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": true,
+          "case": "d4",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "h11"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "a722a5976497",
+          "verdict": "missing_site",
+          "selected": [
+            "i11"
+          ],
+          "search": [
+            {
+              "query": "秋槐里砂锅米线萤渡店周三从几点营业到几点？",
+              "hits": [
+                "i11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "d1",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "i11"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "2ad73a322290",
+          "verdict": "extract_gap",
+          "selected": [
+            "j01"
+          ],
+          "search": [
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+              "hits": [
+                "j01"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "m2",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "j01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "6ed2c91f73d6",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "k02",
+            "k12"
+          ],
+          "search": [
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？",
+              "hits": [
+                "k02"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？ contact",
+              "hits": [
+                "k02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d3",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "k02",
+            "kb": "k12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "e621019e0bb6",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+              "hits": [
+                "l12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m3",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "6b210376d362",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "m02",
+            "m12"
+          ],
+          "search": [
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？",
+              "hits": [
+                "m13"
+              ],
+              "route": "graph"
+            },
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？ address",
+              "hits": [
+                "m13"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d2",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "m02",
+            "kb": "m12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "b3232293d744",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+              "hits": [
+                "n13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m1",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "5de545957a7c",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "o01",
+            "o12"
+          ],
+          "search": [
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+              "hits": [
+                "o01"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？ products",
+              "hits": [
+                "o01"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "m2",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "o01",
+            "kb": "o12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "5ca61812d360",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "p02",
+            "p11"
+          ],
+          "search": [
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+              "hits": [
+                "p12"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？ products",
+              "hits": [
+                "p12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m3",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "p02",
+            "kb": "p11"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "6358bb3c562b",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "q03",
+            "q12"
+          ],
+          "search": [
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+              "hits": [],
+              "route": "graph"
+            },
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？ products",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "m4",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "q03",
+            "kb": "q12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "3aa089ef6a81",
+          "verdict": "extract_gap",
+          "selected": [
+            "r02"
+          ],
+          "search": [
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？",
+              "hits": [
+                "r13"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d2",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "r02"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "3296ed88b21a",
+          "verdict": "crawl_gap",
+          "selected": [
+            "s12"
+          ],
+          "search": [
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+              "hits": [
+                "s12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "m4",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "s12"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "f00e79400f1f",
+          "verdict": "extract_gap",
+          "selected": [
+            "t02"
+          ],
+          "search": [
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+              "hits": [
+                "t12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m3",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "t02"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "94cd152017cd",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "m4",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "ef8f72fc1a06",
+          "verdict": "missing_site",
+          "selected": [
+            "v12"
+          ],
+          "search": [
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+              "hits": [
+                "v12",
+                "v13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "m1",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "v12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "0cec12f7f490",
+          "verdict": "covered",
+          "selected": [
+            "w02",
+            "w11"
+          ],
+          "search": [
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+              "hits": [
+                "w11",
+                "w12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m3",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "w02",
+            "kb": "w11"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "e9415bd013a2",
+          "verdict": "covered",
+          "selected": [
+            "x03",
+            "x12"
+          ],
+          "search": [
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+              "hits": [
+                "x12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "m4",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "x03",
+            "kb": "x12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "9f081cde0a80",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？",
+              "hits": [
+                "y13"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "d2",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "364a49f91bab",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "z03",
+            "z11"
+          ],
+          "search": [
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？",
+              "hits": [
+                "z13",
+                "z12",
+                "z01",
+                "z02",
+                "z03"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？ price",
+              "hits": [
+                "z13",
+                "z12",
+                "z01",
+                "z02",
+                "z03"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d4",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "z03",
+            "kb": "z11"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "33f5aff7377e",
+          "verdict": "missing_site",
+          "selected": [
+            "A12"
+          ],
+          "search": [
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？",
+              "hits": [
+                "A12",
+                "A13",
+                "A11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "d3",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "A12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "7af4a1d4b350",
+          "verdict": "crawl_gap",
+          "selected": [
+            "B11"
+          ],
+          "search": [
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+              "hits": [
+                "B11",
+                "B12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m3",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "B11"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "c9f651428be6",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "C01",
+            "C12"
+          ],
+          "search": [
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+              "hits": [
+                "C13"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？ products",
+              "hits": [
+                "C13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m1",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "C01",
+            "kb": "C12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "fbff12d8acf2",
+          "verdict": "crawl_gap",
+          "selected": [
+            "D12"
+          ],
+          "search": [
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？",
+              "hits": [
+                "D12",
+                "D11",
+                "D13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "d3",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "D12"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "53266d510555",
+          "verdict": "covered",
+          "selected": [
+            "E01",
+            "E12"
+          ],
+          "search": [
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+              "hits": [
+                "E12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m2",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "E01",
+            "kb": "E12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "2253ddfc53bb",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "F02",
+            "F12"
+          ],
+          "search": [
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？",
+              "hits": [
+                "F02"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "想在杳山青炭火烤鱼枕湾店堂食，订座专线是多少？ contact",
+              "hits": [
+                "F02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d3",
+          "expected": "covered",
+          "correct": false,
+          "support": {
+            "site": "F02",
+            "kb": "F12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "0726b10736c1",
+          "verdict": "covered",
+          "selected": [
+            "G01",
+            "G12"
+          ],
+          "search": [
+            {
+              "query": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+              "hits": [
+                "G12",
+                "G13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m1",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "G01",
+            "kb": "G12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "8dcc7c680320",
+          "verdict": "missing_site",
+          "selected": [
+            "H11"
+          ],
+          "search": [
+            {
+              "query": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+              "hits": [
+                "H11",
+                "H12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "m3",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "H11"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "ed19b501a0b8",
+          "verdict": "missing_site",
+          "selected": [
+            "I12"
+          ],
+          "search": [
+            {
+              "query": "想去铜勺与小满手工饺子专门店的栖帆分店，具体地址是哪儿？",
+              "hits": [
+                "I12",
+                "I13"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "d2",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "I12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "9a5dbaae558b",
+          "verdict": "covered",
+          "selected": [
+            "J03",
+            "J11"
+          ],
+          "search": [
+            {
+              "query": "花笺湾海鲜蒸锅澄屿店的渔家拼鲜套餐，两人份一套多少钱？",
+              "hits": [
+                "J11",
+                "J13",
+                "J12",
+                "J01",
+                "J02",
+                "J03"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "d4",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "J03",
+            "kb": "J11"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "b90fa950bd31",
+          "verdict": "extract_gap",
+          "selected": [
+            "K03"
+          ],
+          "search": [
+            {
+              "query": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "m4",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "K03"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "546649b59856",
+          "verdict": "crawl_gap",
+          "selected": [
+            "L12"
+          ],
+          "search": [
+            {
+              "query": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+              "hits": [
+                "L12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "m2",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "L12"
+          },
+          "single": "crawl_gap"
+        }
+      ]
+    },
+    "a": {
+      "counts": {
+        "n": 48,
+        "correct": 48,
+        "strict": 48,
+        "retries": 8,
+        "proposals": 8,
+        "wrong_proposals": 0,
+        "changed": 0
+      },
+      "rows": [
+        {
+          "id": "5c1519355c16",
+          "verdict": "missing_site",
+          "selected": [
+            "013"
+          ],
+          "search": [
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？",
+              "hits": [
+                "012",
+                "013"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "r4",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "013"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "ac008efff1c3",
+          "verdict": "extract_gap",
+          "selected": [
+            "102"
+          ],
+          "search": [
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？",
+              "hits": [
+                "112"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r3",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "102"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "aba2180a65f1",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "203",
+            "213"
+          ],
+          "search": [
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？",
+              "hits": [
+                "211"
+              ],
+              "route": "graph"
+            },
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？ address",
+              "hits": [
+                "211"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r2",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "203",
+            "kb": "213"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "a8eff02a6e5c",
+          "verdict": "crawl_gap",
+          "selected": [
+            "313"
+          ],
+          "search": [
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？",
+              "hits": [
+                "313",
+                "311"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r2",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "313"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "7be926261062",
+          "verdict": "covered",
+          "selected": [
+            "401",
+            "413"
+          ],
+          "search": [
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。",
+              "hits": [
+                "413",
+                "411"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w1",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "401",
+            "kb": "413"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "306436b44067",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "503",
+            "513"
+          ],
+          "search": [
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？",
+              "hits": [
+                "512"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？ price",
+              "hits": [
+                "512"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r4",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "503",
+            "kb": "513"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "c1cdaccea111",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "602",
+            "613"
+          ],
+          "search": [
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？",
+              "hits": [
+                "612"
+              ],
+              "route": "graph"
+            },
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？ contact",
+              "hits": [
+                "612"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r3",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "602",
+            "kb": "613"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "3edc9ab151fd",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？",
+              "hits": [
+                "711"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r2",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "6f94850e59f3",
+          "verdict": "missing_site",
+          "selected": [
+            "811"
+          ],
+          "search": [
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？",
+              "hits": [
+                "811"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "r1",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "811"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "ef9a082fec95",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r1",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "245f5de6ce74",
+          "verdict": "crawl_gap",
+          "selected": [
+            "a13"
+          ],
+          "search": [
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？",
+              "hits": [
+                "a12",
+                "a13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r4",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "a13"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "7f49a4eb46f2",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "b01",
+            "b13"
+          ],
+          "search": [
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。",
+              "hits": [
+                "b11"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。 products",
+              "hits": [
+                "b11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w1",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "b01",
+            "kb": "b13"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "cc92c32c9433",
+          "verdict": "extract_gap",
+          "selected": [
+            "c03"
+          ],
+          "search": [
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r1",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "c03"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "47641e0a7d9d",
+          "verdict": "covered",
+          "selected": [
+            "d03",
+            "d11"
+          ],
+          "search": [
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？",
+              "hits": [
+                "d11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r1",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "d03",
+            "kb": "d11"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "187ce78412b0",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w4",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "f21f24529b68",
+          "verdict": "crawl_gap",
+          "selected": [
+            "f13"
+          ],
+          "search": [
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。",
+              "hits": [
+                "f13",
+                "f11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w1",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "f13"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "4aae4dbb0933",
+          "verdict": "missing_site",
+          "selected": [
+            "g13"
+          ],
+          "search": [
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？",
+              "hits": [
+                "g13",
+                "g12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "r3",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "g13"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "76819dcd4bb2",
+          "verdict": "extract_gap",
+          "selected": [
+            "h03"
+          ],
+          "search": [
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？",
+              "hits": [
+                "h11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r2",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "h03"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "a722a5976497",
+          "verdict": "covered",
+          "selected": [
+            "i03",
+            "i12"
+          ],
+          "search": [
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？",
+              "hits": [
+                "i12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w4",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "i03",
+            "kb": "i12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "2ad73a322290",
+          "verdict": "extract_gap",
+          "selected": [
+            "j02"
+          ],
+          "search": [
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？",
+              "hits": [
+                "j11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w3",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "j02"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "6ed2c91f73d6",
+          "verdict": "missing_site",
+          "selected": [
+            "k12"
+          ],
+          "search": [
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？",
+              "hits": [
+                "k12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "w2",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "k12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "e621019e0bb6",
+          "verdict": "covered",
+          "selected": [
+            "l02",
+            "l13"
+          ],
+          "search": [
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？",
+              "hits": [
+                "l13",
+                "l12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r3",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "l02",
+            "kb": "l13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "6b210376d362",
+          "verdict": "extract_gap",
+          "selected": [
+            "m01"
+          ],
+          "search": [
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。",
+              "hits": [
+                "m11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w1",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "m01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "b3232293d744",
+          "verdict": "missing_site",
+          "selected": [
+            "n13"
+          ],
+          "search": [
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。",
+              "hits": [
+                "n13",
+                "n11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "w1",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "n13"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "5de545957a7c",
+          "verdict": "extract_gap",
+          "selected": [
+            "o03"
+          ],
+          "search": [
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w4",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "o03"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "5ca61812d360",
+          "verdict": "crawl_gap",
+          "selected": [
+            "p13"
+          ],
+          "search": [
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？",
+              "hits": [
+                "p13",
+                "p11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w3",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "p13"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "6358bb3c562b",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "q03",
+            "q11"
+          ],
+          "search": [
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？",
+              "hits": [],
+              "route": "graph"
+            },
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？ hours",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r1",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "q03",
+            "kb": "q11"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "3aa089ef6a81",
+          "verdict": "extract_gap",
+          "selected": [
+            "r03"
+          ],
+          "search": [
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？",
+              "hits": [
+                "r12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r4",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "r03"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "3296ed88b21a",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？",
+              "hits": [
+                "s12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r4",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "f00e79400f1f",
+          "verdict": "crawl_gap",
+          "selected": [
+            "t12"
+          ],
+          "search": [
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？",
+              "hits": [
+                "t12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w2",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "t12"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "94cd152017cd",
+          "verdict": "covered",
+          "selected": [
+            "u03",
+            "u13"
+          ],
+          "search": [
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？",
+              "hits": [
+                "u13",
+                "u11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r2",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "u03",
+            "kb": "u13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "ef8f72fc1a06",
+          "verdict": "crawl_gap",
+          "selected": [
+            "v13"
+          ],
+          "search": [
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？",
+              "hits": [
+                "v13",
+                "v12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r3",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "v13"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "0cec12f7f490",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "w02",
+            "w13"
+          ],
+          "search": [
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？",
+              "hits": [
+                "w11"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？ products",
+              "hits": [
+                "w11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w3",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "w02",
+            "kb": "w13"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "e9415bd013a2",
+          "verdict": "missing_site",
+          "selected": [
+            "x12"
+          ],
+          "search": [
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？",
+              "hits": [
+                "x12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "w4",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "x12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "9f081cde0a80",
+          "verdict": "covered",
+          "selected": [
+            "y01",
+            "y12"
+          ],
+          "search": [
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？",
+              "hits": [
+                "y12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w2",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "y01",
+            "kb": "y12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "364a49f91bab",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？",
+              "hits": [
+                "z11",
+                "z13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w2",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "33f5aff7377e",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "想在桂屿陶锅菜订个桌，到店吃饭要打哪个电话预留座位？",
+              "hits": [
+                "A12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r3",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "7af4a1d4b350",
+          "verdict": "crawl_gap",
+          "selected": [
+            "B11"
+          ],
+          "search": [
+            {
+              "query": "星期三想约朋友去拾汐砂锅馆吃饭，这家店几点开门、几点打烊？",
+              "hits": [
+                "B11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r1",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "B11"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "c9f651428be6",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？",
+              "hits": [
+                "C11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w3",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "fbff12d8acf2",
+          "verdict": "covered",
+          "selected": [
+            "D02",
+            "D13"
+          ],
+          "search": [
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？",
+              "hits": [
+                "D13",
+                "D11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w3",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "D02",
+            "kb": "D13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "53266d510555",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "E01",
+            "E12"
+          ],
+          "search": [
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？",
+              "hits": [
+                "E01"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？ products",
+              "hits": [
+                "E01"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "w2",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "E01",
+            "kb": "E12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "2253ddfc53bb",
+          "verdict": "covered",
+          "selected": [
+            "F03",
+            "F13"
+          ],
+          "search": [
+            {
+              "query": "雾梨小宴的「春笋尝鲜」双人套餐，点一整套要花多少钱？",
+              "hits": [
+                "F12",
+                "F13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r4",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "F03",
+            "kb": "F13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "0726b10736c1",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "G03",
+            "G12"
+          ],
+          "search": [
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？",
+              "hits": [],
+              "route": "graph"
+            },
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？ products",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w4",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "G03",
+            "kb": "G12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "8dcc7c680320",
+          "verdict": "extract_gap",
+          "selected": [
+            "H01"
+          ],
+          "search": [
+            {
+              "query": "想给青栎外设馆的 NXJ52 无线鼠标买一套备用电池，得买几节、几号的？",
+              "hits": [
+                "H01"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "w2",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "H01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "ed19b501a0b8",
+          "verdict": "missing_site",
+          "selected": [
+            "I13"
+          ],
+          "search": [
+            {
+              "query": "我要打车去青檐麦巷面坊的栖桐店，能给我一个带门牌号的完整地址吗？",
+              "hits": [
+                "I13",
+                "I11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "r2",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "I13"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "9a5dbaae558b",
+          "verdict": "missing_site",
+          "selected": [
+            "J13"
+          ],
+          "search": [
+            {
+              "query": "砚杉电脑店的 BXF63 无线鼠标用完后，USB 接收器应该放回鼠标的哪个位置？",
+              "hits": [
+                "J13",
+                "J11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "w3",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "J13"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "b90fa950bd31",
+          "verdict": "crawl_gap",
+          "selected": [
+            "K12"
+          ],
+          "search": [
+            {
+              "query": "弦麦数码卖的 HTX15 无线鼠标，整机能保修多久？",
+              "hits": [
+                "K12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w4",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "K12"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "546649b59856",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "禾梭数码的 QVL37 无线鼠标一共支持哪些连接方式？请列全。",
+              "hits": [
+                "L11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w1",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        }
+      ]
+    },
+    "b": {
+      "counts": {
+        "n": 48,
+        "correct": 48,
+        "strict": 48,
+        "retries": 8,
+        "proposals": 8,
+        "wrong_proposals": 0,
+        "changed": 0
+      },
+      "rows": [
+        {
+          "id": "5c1519355c16",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "002",
+            "013"
+          ],
+          "search": [
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？",
+              "hits": [
+                "002"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？ products",
+              "hits": [
+                "002"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "w6",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "002",
+            "kb": "013"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "ac008efff1c3",
+          "verdict": "missing_site",
+          "selected": [
+            "113"
+          ],
+          "search": [
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？",
+              "hits": [
+                "113",
+                "112"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "w5",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "113"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "aba2180a65f1",
+          "verdict": "crawl_gap",
+          "selected": [
+            "213"
+          ],
+          "search": [
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？",
+              "hits": [
+                "213",
+                "212"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w5",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "213"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "a8eff02a6e5c",
+          "verdict": "crawl_gap",
+          "selected": [
+            "312"
+          ],
+          "search": [
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。",
+              "hits": [
+                "312",
+                "313"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "r6",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "312"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "7be926261062",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。",
+              "hits": [
+                "411"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r7",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "306436b44067",
+          "verdict": "missing_site",
+          "selected": [
+            "513"
+          ],
+          "search": [
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？",
+              "hits": [
+                "513"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "w6",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "513"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "c1cdaccea111",
+          "verdict": "crawl_gap",
+          "selected": [
+            "613"
+          ],
+          "search": [
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？",
+              "hits": [
+                "613"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r5",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "613"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "3edc9ab151fd",
+          "verdict": "crawl_gap",
+          "selected": [
+            "713"
+          ],
+          "search": [
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？",
+              "hits": [
+                "713"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w6",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "713"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "6f94850e59f3",
+          "verdict": "missing_site",
+          "selected": [
+            "812"
+          ],
+          "search": [
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？",
+              "hits": [
+                "812",
+                "813"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "r8",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "812"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "ef9a082fec95",
+          "verdict": "missing_site",
+          "selected": [
+            "913"
+          ],
+          "search": [
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？",
+              "hits": [
+                "913"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "r5",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "913"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "245f5de6ce74",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "a01",
+            "a12"
+          ],
+          "search": [
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。",
+              "hits": [
+                "a13",
+                "a01",
+                "a02"
+              ],
+              "route": "hybrid"
+            },
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。 address",
+              "hits": [
+                "a13",
+                "a01",
+                "a02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "r6",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "a01",
+            "kb": "a12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "7f49a4eb46f2",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "b01",
+            "b12"
+          ],
+          "search": [
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？",
+              "hits": [],
+              "route": "graph"
+            },
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？ products",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w8",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "b01",
+            "kb": "b12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "cc92c32c9433",
+          "verdict": "covered",
+          "selected": [
+            "c02",
+            "c13"
+          ],
+          "search": [
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？",
+              "hits": [
+                "c13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w6",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "c02",
+            "kb": "c13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "47641e0a7d9d",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "d01",
+            "d12"
+          ],
+          "search": [
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？",
+              "hits": [
+                "d13"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？ price",
+              "hits": [
+                "d01",
+                "d02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "r8",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "d01",
+            "kb": "d12"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "187ce78412b0",
+          "verdict": "covered",
+          "selected": [
+            "e03",
+            "e13"
+          ],
+          "search": [
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？",
+              "hits": [
+                "e13",
+                "e12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w5",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "e03",
+            "kb": "e13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "f21f24529b68",
+          "verdict": "covered",
+          "selected": [
+            "f01",
+            "f12"
+          ],
+          "search": [
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？",
+              "hits": [
+                "f12",
+                "f13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r8",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "f01",
+            "kb": "f12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "4aae4dbb0933",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "g01",
+            "g13"
+          ],
+          "search": [
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？",
+              "hits": [
+                "g12"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？ products",
+              "hits": [
+                "g12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w7",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "g01",
+            "kb": "g13"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "76819dcd4bb2",
+          "verdict": "crawl_gap",
+          "selected": [
+            "h13"
+          ],
+          "search": [
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？",
+              "hits": [
+                "h13",
+                "h12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w7",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "h13"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "a722a5976497",
+          "verdict": "missing_site",
+          "selected": [
+            "i12"
+          ],
+          "search": [
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？",
+              "hits": [
+                "i12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "w8",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "i12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "2ad73a322290",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？",
+              "hits": [
+                "j12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w7",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "6ed2c91f73d6",
+          "verdict": "extract_gap",
+          "selected": [
+            "k01"
+          ],
+          "search": [
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？",
+              "hits": [
+                "k12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w7",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "k01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "e621019e0bb6",
+          "verdict": "crawl_gap",
+          "selected": [
+            "l12"
+          ],
+          "search": [
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？",
+              "hits": [
+                "l12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w8",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "l12"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "6b210376d362",
+          "verdict": "missing_site",
+          "selected": [
+            "m12"
+          ],
+          "search": [
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。",
+              "hits": [
+                "m12",
+                "m13",
+                "m02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": true,
+          "case": "r6",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "m12"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "b3232293d744",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r5",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "5de545957a7c",
+          "verdict": "crawl_gap",
+          "selected": [
+            "o12"
+          ],
+          "search": [
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？",
+              "hits": [
+                "o12",
+                "o13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r8",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "o12"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "5ca61812d360",
+          "verdict": "covered",
+          "selected": [
+            "p01",
+            "p12"
+          ],
+          "search": [
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？",
+              "hits": [
+                "p12"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w8",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "p01",
+            "kb": "p12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "6358bb3c562b",
+          "verdict": "extract_gap",
+          "selected": [
+            "q01"
+          ],
+          "search": [
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。",
+              "hits": [
+                "q11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r7",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "q01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "3aa089ef6a81",
+          "verdict": "extract_gap",
+          "selected": [
+            "r01"
+          ],
+          "search": [
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。",
+              "hits": [
+                "r13",
+                "r01",
+                "r02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "r6",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "r01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "3296ed88b21a",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？",
+              "hits": [
+                "s12",
+                "s11"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w6",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "f00e79400f1f",
+          "verdict": "extract_gap",
+          "selected": [
+            "t01"
+          ],
+          "search": [
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？",
+              "hits": [
+                "t13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r8",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "t01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "94cd152017cd",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。",
+              "hits": [
+                "u13",
+                "u02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "r6",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "ef8f72fc1a06",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "v03",
+            "v13"
+          ],
+          "search": [
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？",
+              "hits": [
+                "v12"
+              ],
+              "route": "keyword"
+            },
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？ products",
+              "hits": [
+                "v12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w5",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "v03",
+            "kb": "v13"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "0cec12f7f490",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "w01",
+            "w13"
+          ],
+          "search": [
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？",
+              "hits": [],
+              "route": "graph"
+            },
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？ hours",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r5",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "w01",
+            "kb": "w13"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "e9415bd013a2",
+          "verdict": "covered",
+          "selected": [
+            "x01",
+            "x13"
+          ],
+          "search": [
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？",
+              "hits": [
+                "x13"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r5",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "x01",
+            "kb": "x13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "9f081cde0a80",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "我们六个人打算在松鹭湖鲜楼吃「满湖秋色」，照菜单上六人套餐的标价，一桌合计多少元？",
+              "hits": [
+                "y13"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "r8",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "364a49f91bab",
+          "verdict": "extract_gap",
+          "selected": [
+            "z01"
+          ],
+          "search": [
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w8",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "z01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "33f5aff7377e",
+          "verdict": "missing_site",
+          "selected": [
+            "A13"
+          ],
+          "search": [
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。",
+              "hits": [
+                "A13",
+                "A11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": true,
+          "case": "r7",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "A13"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "7af4a1d4b350",
+          "verdict": "extract_gap",
+          "selected": [
+            "B01"
+          ],
+          "search": [
+            {
+              "query": "橙舷早茶社周日最早几点能进去喝茶，最晚营业到几点？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r5",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "B01"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "c9f651428be6",
+          "verdict": "missing_site",
+          "selected": [
+            "C13"
+          ],
+          "search": [
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？",
+              "hits": [
+                "C13",
+                "C12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": true,
+          "case": "w7",
+          "expected": "missing_site",
+          "correct": true,
+          "support": {
+            "kb": "C13"
+          },
+          "single": "missing_site"
+        },
+        {
+          "id": "fbff12d8acf2",
+          "verdict": "covered",
+          "selected": [
+            "D01",
+            "D13"
+          ],
+          "search": [
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。",
+              "hits": [
+                "D11",
+                "D13"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r7",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "D01",
+            "kb": "D13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "53266d510555",
+          "verdict": "retrieve_gap",
+          "selected": [
+            "E01",
+            "E13"
+          ],
+          "search": [
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。",
+              "hits": [
+                "E11"
+              ],
+              "route": "graph"
+            },
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。 contact",
+              "hits": [
+                "E11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r7",
+          "expected": "retrieve_gap",
+          "correct": true,
+          "support": {
+            "site": "E01",
+            "kb": "E13"
+          },
+          "single": "retrieve_gap"
+        },
+        {
+          "id": "2253ddfc53bb",
+          "verdict": "extract_gap",
+          "selected": [
+            "F03"
+          ],
+          "search": [
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？",
+              "hits": [
+                "F12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w5",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "F03"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "0726b10736c1",
+          "verdict": "crawl_gap",
+          "selected": [
+            "G13"
+          ],
+          "search": [
+            {
+              "query": "栗舟蒸味馆接听堂食订座的专线号码是多少？我手头只有叫外送的电话。",
+              "hits": [
+                "G13",
+                "G11"
+              ],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "r7",
+          "expected": "crawl_gap",
+          "correct": true,
+          "support": {
+            "kb": "G13"
+          },
+          "single": "crawl_gap"
+        },
+        {
+          "id": "8dcc7c680320",
+          "verdict": "covered",
+          "selected": [
+            "H01",
+            "H13"
+          ],
+          "search": [
+            {
+              "query": "刚拆开松鹭科技铺的 RZB29 无线鼠标，没找到随附的 USB 接收器，它具体藏在鼠标的什么地方？",
+              "hits": [
+                "H13",
+                "H12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w7",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "H01",
+            "kb": "H13"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "ed19b501a0b8",
+          "verdict": "extract_gap",
+          "selected": [
+            "I02"
+          ],
+          "search": [
+            {
+              "query": "家里有好几种干电池，给云芦电子的 XKW76 无线鼠标换电池时，该挑什么尺寸的，一次要装几节？",
+              "hits": [
+                "I02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "w6",
+          "expected": "extract_gap",
+          "correct": true,
+          "support": {
+            "site": "I02"
+          },
+          "single": "extract_gap"
+        },
+        {
+          "id": "9a5dbaae558b",
+          "verdict": "covered",
+          "selected": [
+            "J01",
+            "J12"
+          ],
+          "search": [
+            {
+              "query": "杉鼓炭火食堂有好几家分店，我约的是风车桥店，具体在哪条路几号？麻烦把市和区也写上。",
+              "hits": [
+                "J12",
+                "J13",
+                "J01",
+                "J02"
+              ],
+              "route": "hybrid"
+            }
+          ],
+          "proposed": false,
+          "case": "r6",
+          "expected": "covered",
+          "correct": true,
+          "support": {
+            "site": "J01",
+            "kb": "J12"
+          },
+          "single": "covered"
+        },
+        {
+          "id": "b90fa950bd31",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "采购表里要按月填保修期限，谷帆办公的 DVQ82 无线鼠标整机保修一栏该填多少个月？",
+              "hits": [],
+              "route": "graph"
+            }
+          ],
+          "proposed": false,
+          "case": "w8",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        },
+        {
+          "id": "546649b59856",
+          "verdict": "theme_only",
+          "selected": [],
+          "search": [
+            {
+              "query": "我在木柚外设店看中了 JPF84 无线鼠标，想在笔记本和台式机上轮流用，能把这款鼠标连电脑的办法都说一遍吗？",
+              "hits": [
+                "L12"
+              ],
+              "route": "keyword"
+            }
+          ],
+          "proposed": false,
+          "case": "w5",
+          "expected": "insufficient",
+          "correct": true,
+          "support": {},
+          "single": "theme_only"
+        }
+      ]
+    }
+  }
+}

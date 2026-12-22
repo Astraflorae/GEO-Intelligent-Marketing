@@ -90,6 +90,9 @@ figcaption{gap:4px}
   <p class="focus"><a href="24-逐句查引用.html">逐句查引用 →</a>　点击第 66 次回答里的两个 [S2]。同一条来源能证明连接方式，却与回答中的电池数量矛盾。</p>
   <p class="focus"><a href="25-同题故障对照.html">该改网页，还是修检索？ →</a>　选栖帆分店的地址问题，切换“资料齐全”和“索引滞后”。留意检索找到的是哪家分店。这里保留了修正前的合成实验记录。</p>
   <p class="focus"><a href="26-新题诊断对照.html">换一家店，诊断还准吗？ →</a>　先看栗舟蒸味馆的订座题。用户提到已有外送电话，冻结版却漏掉了订座证据。第三列是看过题目后的修正。</p>
+  <details id="retry"><summary>原开发题 D3 为什么仍显示漏检索？</summary>
+    <p>对照页记录的是单轮检索。第一次只找到了订座网页 F02。后续在应用中补检时，将查询里的内部字段名换成“联系方式”，图谱同时返回订座号码 F12 和外送号码 F11。两条知识中，系统只采信 F12，保留网页原文。这个修正在看过问题后完成，单轮结果未改写。</p>
+  </details>
   <section aria-labelledby="explore">
     <div class="title"><h2 id="explore">亲手核对一次</h2><span class="muted">使用浏览器的返回键回到本页</span></div>
     <div class="steps">
