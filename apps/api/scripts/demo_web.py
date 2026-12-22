@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify startup, seed and deep links, then exit")
     parser.add_argument("--practice", action="store_true", help="Add a clearly fictional monitoring review exercise")
+    parser.add_argument("--open-copy", action="store_true", help="Open local copy review in your browser after startup")
     args = parser.parse_args()
     with local_site(chart_fixture=args.practice) as (url, server):
         with httpx.Client(base_url=url, trust_env=False, timeout=5) as api:
@@ -32,10 +33,11 @@ def main():
                 workspace = api.get("/api/monitoring/claims", params={"merchant_id": CHART_FIXTURE_ID}).raise_for_status().json()
                 if workspace["summary"]["coverage"] != {"n": 0, "d": 6, "rate": 0} or len(workspace["references"]) != 1:
                     raise RuntimeError("Unexpected practice data")
+        copy_url = f"{url}/evaluation?merchant_id={mid}&review=copy"
         print(f"\n见引 · 临时演示库（退出后清除数据）\n"
               f"知识检索  {url}/retrieval?merchant_id={mid}\n"
               f"公开资料复测  {url}/evaluation?merchant_id={mid}\n"
-              f"副本录入与同题检索  {url}/evaluation?merchant_id={mid}&review=copy\n"
+              f"副本录入与同题检索  {copy_url}\n"
               "演示茶社及作息均为虚构。未加载业务配置或模型密钥。按 Ctrl+C 退出。", flush=True)
         if args.practice:
             print(f"虚构核查练习  {url}/evaluation?merchant_id={CHART_FIXTURE_ID}&review=claims\n"
@@ -43,6 +45,10 @@ def main():
                   "指标合成测试的所有问答、引用和图表均为界面练习，未发起真实平台请求。", flush=True)
         if not args.check:
             try:
+                if args.open_copy:
+                    import webbrowser
+                    if not webbrowser.open(copy_url):
+                        print("请在本机浏览器中打开上面的副本录入地址。", flush=True)
                 server.wait()
             except KeyboardInterrupt:
                 return
