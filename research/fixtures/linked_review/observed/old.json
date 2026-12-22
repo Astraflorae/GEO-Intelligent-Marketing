@@ -1,0 +1,5440 @@
+{
+  "obs": {
+    "inputs": "1618581c266395fb03b6212d48b42c99e3160a4dc53f1039f13ec0efcfe4ab44",
+    "sources": {
+      "scripts/benchmark_diagnosis.py": "30d0fe8334d41a3f773d2a709a46dd4b1b330cd24f6bcbd5aac6ee53ffaeb37c",
+      "scripts/isolated_check.py": "0029eca1b73ba6fcb15fdcfd3c4ebfc577cb28d4a3789c0e3e02cb06816ae848",
+      "app/models.py": "8d2c337386a3fd7a401294c04f57f372336ae3b30d9104385e5f79321d1d54e8",
+      "app/monitor/questions.py": "8e22fcf532b07794bf9ba81c158dc20abc66a3021d9a22c08134c2bbdbe7e0f6",
+      "app/retrieval/__init__.py": "2137900dc307be238cf20e41cbaad82290759f3d492368e6a2fe9febab5bc530",
+      "app/retrieval/adapt.py": "a46b83dee785ecdd8bdd88f6883749b7c1c82648ce71877d1fc7ff3a28070886",
+      "app/retrieval/device_scope.py": "760365990fafa01bf015810e212fb327208c0064f1f209eb160afaef7b2a20de",
+      "app/retrieval/diagnostics.py": "fda92fd94c72c581a8cd52fdc321882ab9dda0fcd891f98c285970c234e67495",
+      "app/retrieval/dietary.py": "53de65a00c102f706bc147c2b6d5cf6b89f0878c48ca730390f3e7be68a29a13",
+      "app/retrieval/dining_scope.py": "b2a6ae0f92fbf10a14611565c6249d087f39909917098db90c38bf6b21ac8e64",
+      "app/retrieval/embedder.py": "f0228a0cfa97c9eaeb7623bd90638133de1b64841c07fc3dcab439f0d30629b0",
+      "app/retrieval/evidence_builder.py": "8f890be17146f512737783ac7da6f9790c9d613616657fcd8c95a699c86b1f20",
+      "app/retrieval/hybrid.py": "6b7f4dc5e4ee2aa62e7148cfa91ed7658394a7a97a45b11e9260536234afea60",
+      "app/retrieval/query_processor.py": "5676dc61ffe67e420456b23da40ca855cdf8325576292068eb3629b1319203aa",
+      "app/retrieval/ranker.py": "5f1fc4538f2ac06cc08cc424f48cd4bb37d23202c1acbf344707e38dcb83457d",
+      "app/retrieval/retriever.py": "7cdd743faad7f753f50eaa580d5b8c34d934fc84bd6ce55725ecde4c4540f467",
+      "app/retrieval/routes.py": "ec92ee3a3f9a86389702b6edf4e69d6e031de389313806e74e62636a10f52c7a",
+      "app/retrieval/routing.py": "a67db933eee632211925fb376b8b8657fd00ad09ba52933e3057883870053517",
+      "app/retrieval/service.py": "87c679dd15dd273fafbae1e818d88139b66686b815e37f66c6e9872409a4b52a",
+      "app/knowledge/__init__.py": "6629df34b5c7e501e553487472d123a1832fb37393f7a9ca3bf4293a3fa5bc46",
+      "app/knowledge/concurrency.py": "167942acda727b51416f0ff6e141ae0bac5583a27af84fc4c77823b51d33729d",
+      "app/knowledge/conflicts.py": "331f1f24cd3c62ede8e70ba209693e958bf7b953d02472836aaa24cadbedcea7",
+      "app/knowledge/credibility.py": "6bfb96af0a0b9f0dd27edb0405eec76d121cf9d551880cb69a41b59fcaf6fadd",
+      "app/knowledge/discover.py": "9327e518cf74c5f7a3921aa80b6ce99abab7501f7138d2e4234cda8ed14f009d",
+      "app/knowledge/display.py": "c43666cd7955da0e6c6f3ac873ca3ae481db68b2bd21df2ab4a058199ae7e65a",
+      "app/knowledge/domains.py": "eca6cadc0120f7c5d3f0cf8aa608f3b321d824c0a732b8f8d0001b44bc5a225d",
+      "app/knowledge/extract_info.py": "9c200da8d723f3048b3d6078fc625213ac6d7f6f4b19cc13079849033d09a127",
+      "app/knowledge/freshness.py": "d137917fb61f512ffc9769ec7aea9ba41d0b7ec383a245521b07d3a3fdffef8a",
+      "app/knowledge/graph_org.py": "fd67bcaf0abfa099e34303311e439290a7ce4d2ec557026d512ac7d207e42c2e",
+      "app/knowledge/limits.py": "2e56b06c8eb5f7ff5a60f10c8433ef88e8e8c13aa2249184af1a2cb20e590ea6",
+      "app/knowledge/ocr.py": "4bebe0fb62c2a1f56e74ef325b7107b63c7f96d1e3d4cb742f48a59399b3afd5",
+      "app/knowledge/passages.py": "a43e7f2a4364961ff4887b14e5ffbea97d87e8af2a99abc86d719e6d35f30df6",
+      "app/knowledge/reserved.py": "55dc2a26f3f2b0ecec1c7bf57e5c5ca530661f52b59c4309a3754a9de3dadefa",
+      "app/knowledge/routes.py": "20eb9c2d74687f2ff8015705224a6d384d6e4cc82c96c70b86daa100e57bd8ba",
+      "app/knowledge/service.py": "c115c70b30439e227aaa70ada01db4c6faa3ba2c487ea910bad2e9859f3b5a72",
+      "app/knowledge/source_class.py": "661b4131276c44da000ef54c5d39946776bc9c4cb4642722df5e67f945b1165c",
+      "app/knowledge/warranty.py": "e2089b50b90f552ae35737d5e006134cb5ab132ade92874e8b4b3b7883f1272a",
+      "app/degeo/__init__.py": "d83aa73e591a01feb013ce1eb8de8728fa5dd344e6572b87c906912e669a3452",
+      "app/degeo/actions.py": "2b873890522f5d6f58367be19cc2054ef54219f68a223b1f3ed0c9dbd9bca314",
+      "app/degeo/booking_calendar.py": "38f9dae8c397fbacf30221baece8a9693fbbc52e4ee46b1e0469cba0658d7d7e",
+      "app/degeo/call_window.py": "fe9bde183ac0ccebc38f026c698f2fa88204907527c9f040f40971f8d278bf36",
+      "app/degeo/day_hours.py": "8cbf76d6192d27c4c10a82879a4f7c2b348d7ba29a5ee5b948505dead5c539ff",
+      "app/degeo/diagnose.py": "159c8a54ddb4d38b23b8ee6862d269ab2e1006981085dbb1bc8c4b70f9d70aad",
+      "app/degeo/dining_details.py": "b62e4eab6993ec7c76f419982638f16ad648185d6f631b1295952b8ca698ecdc",
+      "app/degeo/evidence.py": "69a42312c411326d79cd82465ddd9fa6863c8b474002c4bf69dd0696a11e3dac",
+      "app/degeo/facts.py": "4c998e374e91c8c785c00efc2d790f9a69c796a2b48d3dc8d4e2e8fd3ab83e1a",
+      "app/degeo/features.py": "ba33a2ed04074bb14cba927592b44e2fb368c7b1894128b31df388b7df6902ba",
+      "app/degeo/intent.py": "e6c17ce28c5ae983b309bc2dbec09cb978824b868047b0b3899ae5f125430f7c",
+      "app/degeo/jobs.py": "a1fbc7b1ead91342f5e4fcded7ef6fe78b708d0b7276acc1d82447db70db845c",
+      "app/degeo/judge.py": "dcd69c86526eb5e81a1bca2f40c8dc2000b8d86967b7db845261faa62114aa8b",
+      "app/degeo/labels.py": "909aa18a5f48b09be18b78eb5f4c5413f6bac34ce0b1ff455b16a3a31149f44c",
+      "app/degeo/planner.py": "10c897c3313c99bba62ad73fc347dfb5dd4cfdeabd9be75850405d23b625f129",
+      "app/degeo/preview.py": "96585d4d3458f66d4e9cb3e3f70155f3d8f930ed9d041e133b959813c7f4dee9",
+      "app/degeo/product_scope.py": "fe98886e7dd4a9a882f9c3843a4d3803e06a02d62974cf4813c1f6e8e3deecdf",
+      "app/degeo/replay_export.py": "16b87df6fef906b939da47e9270fdcb879aa51f0a37637a8223be672d65728e6",
+      "app/degeo/report.py": "88e285a316b4f91c1afe5b6b8db6566f760be339462ac6a96bdb5db16b079dd4",
+      "app/degeo/requirements.py": "693acc3708ef25ffc88b9a242956f0cc47fb27ff999b50ea93bdddcb19266d05",
+      "app/degeo/retrieve.py": "54516dd80a60f2f4ac6e872f62c5827c3eaecfc35a7970a3b6cb4cfe668e1e82",
+      "app/degeo/routes.py": "535aaa94baf0fff3214d147e3287513bebebd608b9c6dd742fa5a47ef03097e8",
+      "app/degeo/scenes.py": "e56d2940343c77a0fe7f0f158409f421db23def4462dc727f96a774422e99b9c",
+      "app/degeo/similarity.py": "bd7b80c8487d19b9ce8a761eed3d0cdb0c3c459e116cd1a6a9c6000f701e4565",
+      "app/degeo/tasks.py": "a18788c16392f42f7b3e6a285a943d4f6f2e889be2110c5ba32a694095ba97e3",
+      "app/degeo/tools.py": "8e2cd2f3efdc53a227fa8b43eb421d0cc9dd665f6a411e74391143779c34be55",
+      "app/degeo/traces.py": "30fb66fe0583f290b9c1764e70661568a6e9141d1e7e50f7b6445b169663de35"
+    },
+    "rows": [
+      {
+        "id": "p01",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.12,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.2867,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "contact",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "p02",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.0,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.12,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p03",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.2738,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3508,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p04",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1914,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.1914,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p05",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.87,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p06",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4303,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和用途、开始接听时间尚未核实"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.5338,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p07",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.6015,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.4904,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "contact",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "p08",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1825,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.2629,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p09",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.52,
+            "sufficient": false,
+            "rejection": [
+              "来电时刻、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.52,
+            "sufficient": false,
+            "rejection": [
+              "来电时刻、适用条件尚未核实"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p10",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4993,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.4533,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p11",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4662,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p12",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.2311,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.2867,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t01",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5906,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.5906,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "contact",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "t02",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7779,
+            "sufficient": false,
+            "rejection": [
+              "来电与用餐日期尚未核实"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7516,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t03",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7146,
+            "sufficient": false,
+            "rejection": [
+              "来电时刻尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6335,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t04",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5411,
+            "sufficient": false,
+            "rejection": [
+              "接听时段尚未核实"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6463,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t05",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7146,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.745,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "contact",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "t06",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "来电与用餐日期、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.5881,
+            "sufficient": false,
+            "rejection": [
+              "来电与用餐日期、适用条件尚未核实"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t07",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.6566,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.7054,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "contact",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "t08",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5745,
+            "sufficient": false,
+            "rejection": [
+              "来电与用餐日期尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6655,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t09",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.8,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t10",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.6519,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.6732,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "contact",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "t11",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.739,
+            "sufficient": false,
+            "rejection": [
+              "接听时段尚未核实"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7867,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "t12",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7944,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7247,
+            "sufficient": false,
+            "rejection": [
+              "用餐日期尚未核实"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u01",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.495,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.2083,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "products",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "u02",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4533,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3333,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u03",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4533,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.4533,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u04",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.62,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.5,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "products",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "u05",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4414,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.2143,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u06",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4533,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3333,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u07",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4771,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.1786,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "products",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "u08",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5486,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.4286,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u09",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.52,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.52,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u10",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.72,
+            "sufficient": true,
+            "rejection": []
+          },
+          {
+            "id": "k",
+            "score": 0.52,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "covered",
+        "next_action": "diagnose",
+        "scene": "products",
+        "conflict": false,
+        "actions": []
+      },
+      {
+        "id": "u11",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.4771,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.4057,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u12",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.72,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.72,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e01",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.2253,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3305,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e02",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.22,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.22,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e03",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1726,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.245,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e04",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.3422,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3832,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e05",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.245,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3305,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "e06",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5745,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3927,
+            "sufficient": false,
+            "rejection": [
+              "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f01",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.72,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.72,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f02",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f03",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7867,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f04",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6028,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f05",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "f06",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.5,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未找到指定型号 YQ-9"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x01",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.3473,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.2109,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x02",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.3018,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.2109,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x03",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.37,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.2109,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x04",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1969,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3508,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x05",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.3123,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3508,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x06",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1585,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3508,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x07",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.2109,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3259,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x08",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.2109,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3259,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x09",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.3018,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3259,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x10",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1941,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3422,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x11",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.1941,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3422,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x12",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.2681,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.3422,
+            "sufficient": false,
+            "rejection": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "contact",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x13",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6756,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x14",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7126,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6756,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x15",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.8237,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6756,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x16",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.72,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.72,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x17",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.72,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.72,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x18",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.72,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.72,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x19",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.6478,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6478,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x20",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6478,
+            "sufficient": true,
+            "rejection": []
+          }
+        ],
+        "verdict": "missing_site",
+        "next_action": "act",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "publish_on_site",
+            "evidence": [
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x21",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.6756,
+            "sufficient": false,
+            "rejection": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.6478,
+            "sufficient": false,
+            "rejection": [
+              "同类事实存在冲突，先核实版本与适用范围"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": true,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x22",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.62,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x23",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "x24",
+        "channel": "provided",
+        "retrieved": [
+          "k"
+        ],
+        "selected": [
+          {
+            "id": "s",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          {
+            "id": "k",
+            "score": 0.7867,
+            "sufficient": false,
+            "rejection": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          }
+        ],
+        "verdict": "theme_only",
+        "next_action": "abstain",
+        "scene": "products",
+        "conflict": false,
+        "actions": [
+          {
+            "type": "investigate",
+            "evidence": [
+              "s",
+              "k"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "views": [
+    {
+      "id": "p01",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [],
+        "reasons": []
+      }
+    },
+    {
+      "id": "p02",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [],
+        "reasons": []
+      }
+    },
+    {
+      "id": "p03",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "p04",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "p05",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "p06",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录给出的开始接听时间为 15:00 起。网页摘录没有完整说明对应的预约安排。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "未核实同一订座专线",
+            "ok": false
+          },
+          {
+            "label": "开始接听时间",
+            "value": "缺少适用的接听时间",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和用途、开始接听时间尚未核实"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "开始接听时间",
+            "value": "15:00 起",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "p07",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "来电时刻",
+            "value": "10:00 至 21:00",
+            "ok": true
+          },
+          {
+            "label": "可预约日期",
+            "value": "本周、下周",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "来电时刻",
+            "value": "10:00 至 21:00",
+            "ok": true
+          },
+          {
+            "label": "可预约日期",
+            "value": "本周、下周",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "p08",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "p09",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "来电时刻",
+            "value": "缺少适用的接听时间",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "有额外限制、多条记录或待确认信息",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电时刻、适用条件尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "来电时刻",
+            "value": "缺少适用的接听时间",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "有额外限制、多条记录或待确认信息",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电时刻、适用条件尚未核实"
+        ]
+      }
+    },
+    {
+      "id": "p10",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "p11",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "p12",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "t01",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "分段接听时间",
+            "value": "09:00 至 11:00、14:30 至 17:00",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "分段接听时间",
+            "value": "09:00 至 11:00、14:30 至 17:00",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t02",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录给出的来电日期为 2027-04-21，用餐日期为 2027-05-01。网页摘录没有完整说明对应的预约安排。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电与用餐日期尚未核实"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-04-21",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-05-01",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t03",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "来电时刻",
+            "value": "12:00 至 19:00",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电时刻尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "来电时刻",
+            "value": "12:00 至 21:00",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      }
+    },
+    {
+      "id": "t04",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录给出的接听时段为 14:00 至 16:30。网页摘录没有完整说明对应的预约安排。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "接听时段",
+            "value": "缺少适用的接听时间",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "接听时段尚未核实"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和用途",
+            "value": "同号、同用途",
+            "ok": true
+          },
+          {
+            "label": "接听时段",
+            "value": "14:00 至 16:30",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t05",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-03-01",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-03-08 至 2027-03-14",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-03-01",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-03-08 至 2027-03-14",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t06",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电与用餐日期、适用条件尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电与用餐日期、适用条件尚未核实"
+        ]
+      }
+    },
+    {
+      "id": "t07",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-06-12",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-06-20",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-06-12",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-06-20",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t08",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "来电与用餐日期尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-11-01",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-11-15 至 2027-11-21",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t09",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-08-02",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-08-14",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-08-05",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-08-14",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      }
+    },
+    {
+      "id": "t10",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-09-03",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-09-10",
+            "ok": true
+          },
+          {
+            "label": "接听时段",
+            "value": "08:30 至 10:30",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-09-03",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-09-10",
+            "ok": true
+          },
+          {
+            "label": "接听时段",
+            "value": "08:30 至 10:30",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t11",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录给出的来电日期为 2027-04-11，用餐日期为 2027-04-18，接听时段为 15:00 至 17:00。网页摘录没有完整说明对应的预约安排。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-04-11",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-04-18",
+            "ok": true
+          },
+          {
+            "label": "接听时段",
+            "value": "没有对应接听时段",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "接听时段尚未核实"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-04-11",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-04-18",
+            "ok": true
+          },
+          {
+            "label": "接听时段",
+            "value": "15:00 至 17:00",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "t12",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-07-05",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-07-12 至 2027-07-18",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "号码和场次一致",
+            "ok": true
+          },
+          {
+            "label": "来电日期",
+            "value": "2027-07-05",
+            "ok": true
+          },
+          {
+            "label": "用餐日期",
+            "value": "2027-07-19 至 2027-07-25",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "用餐日期尚未核实"
+        ]
+      }
+    },
+    {
+      "id": "u01",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "M17",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "1 节 5 号电池",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "M17",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "1 节 5 号电池",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u02",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "W62",
+            "ok": true
+          },
+          {
+            "label": "连接方式",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "W62",
+            "ok": true
+          },
+          {
+            "label": "连接方式",
+            "value": "蓝牙和 2.4 GHz 接收器",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u03",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "S8",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "底部电源开关旁",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "S8",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "u04",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "R31",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 24 个月",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "R31",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 24 个月",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u05",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "K45",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "K45",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "2 节 7 号电池",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u06",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "F20",
+            "ok": true
+          },
+          {
+            "label": "连接方式",
+            "value": "蓝牙和 2.4 GHz 接收器",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "F20",
+            "ok": true
+          },
+          {
+            "label": "连接方式",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "u07",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "N6",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "电池仓内",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "N6",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "电池仓内",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u08",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "P53",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "P53",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 18 个月（含前 15 天换货期）",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u09",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "T29",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "T29",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "u10",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "covered",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "两份摘录都能支持回答",
+      "explanation": "网页和知识摘录均提供了所问条件的依据。",
+      "next_step": "保留网页原文。资料变更后再核对。",
+      "site": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "G72",
+            "ok": true
+          },
+          {
+            "label": "连接方式",
+            "value": "蓝牙、2.4 GHz 接收器和 USB 有线",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "G72",
+            "ok": true
+          },
+          {
+            "label": "连接方式",
+            "value": "蓝牙、2.4 GHz 接收器和 USB 有线",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u11",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "B14",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "B14",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "鼠标尾部",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "u12",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "L90",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 12 个月",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "L90",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 36 个月",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      }
+    },
+    {
+      "id": "e01",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "e02",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "e03",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "e04",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "未确认对应场次",
+            "ok": false
+          },
+          {
+            "label": "问题中的订座专线",
+            "value": "问题未指定唯一号码，无法核对两份资料的受理范围",
+            "ok": false
+          },
+          {
+            "label": "问题中的日期",
+            "value": "缺少明确年份、日期无效或前后不一致",
+            "ok": false
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "未确认对应场次",
+            "ok": false
+          },
+          {
+            "label": "问题中的订座专线",
+            "value": "问题未指定唯一号码，无法核对两份资料的受理范围",
+            "ok": false
+          },
+          {
+            "label": "问题中的日期",
+            "value": "缺少明确年份、日期无效或前后不一致",
+            "ok": false
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实"
+        ]
+      }
+    },
+    {
+      "id": "e05",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "未确认对应场次",
+            "ok": false
+          },
+          {
+            "label": "问题中的订座专线",
+            "value": "问题未指定唯一号码，无法核对两份资料的受理范围",
+            "ok": false
+          },
+          {
+            "label": "问题中的日期",
+            "value": "缺少明确年份、日期无效或前后不一致",
+            "ok": false
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "未确认对应场次",
+            "ok": false
+          },
+          {
+            "label": "问题中的订座专线",
+            "value": "问题未指定唯一号码，无法核对两份资料的受理范围",
+            "ok": false
+          },
+          {
+            "label": "问题中的日期",
+            "value": "缺少明确年份、日期无效或前后不一致",
+            "ok": false
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实"
+        ]
+      }
+    },
+    {
+      "id": "e06",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "未确认对应场次",
+            "ok": false
+          },
+          {
+            "label": "问题中的订座专线",
+            "value": "问题未指定唯一号码，无法核对两份资料的受理范围",
+            "ok": false
+          },
+          {
+            "label": "问题中的日期",
+            "value": "缺少明确年份、日期无效或前后不一致",
+            "ok": false
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "订座号码和场次",
+            "value": "未确认对应场次",
+            "ok": false
+          },
+          {
+            "label": "问题中的订座专线",
+            "value": "问题未指定唯一号码，无法核对两份资料的受理范围",
+            "ok": false
+          },
+          {
+            "label": "问题中的日期",
+            "value": "缺少明确年份、日期无效或前后不一致",
+            "ok": false
+          },
+          {
+            "label": "来电与用餐日期",
+            "value": "两种日期的关系不明确",
+            "ok": false
+          },
+          {
+            "label": "适用条件",
+            "value": "资料待确认或暂不支持该条件",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "订座号码和场次、问题中的订座专线、问题中的日期、来电与用餐日期、适用条件尚未核实"
+        ]
+      }
+    },
+    {
+      "id": "f01",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "QZ-16",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "QZ-16",
+            "ok": true
+          },
+          {
+            "label": "电池数量和规格",
+            "value": "1 节 5 号电池",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "f02",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "f03",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "SJ-82",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "SJ-82",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 24 个月",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "f04",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "QT-5S",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "QT-5S",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "f05",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "f06",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未找到指定型号 YQ-9"
+        ]
+      }
+    },
+    {
+      "id": "x01",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x02",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x03",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x04",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x05",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x06",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x07",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x08",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x09",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x10",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x11",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x12",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未核实订座用途与电话号码的对应关系"
+        ]
+      }
+    },
+    {
+      "id": "x13",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "x14",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "x15",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "x16",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "TZ-508",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "TZ-508",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 24 个月",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "x17",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "TZ-508",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "TZ-508",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 24 个月",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "x18",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "TZ-508",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "TZ-508",
+            "ok": true
+          },
+          {
+            "label": "整机保修期",
+            "value": "自签收日起 24 个月",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "x19",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "ZL-731",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "ZL-731",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "鼠标底部",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "x20",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "missing_site",
+      "conflict": false,
+      "proposes_change": true,
+      "title": "建议人工核实后补充网页",
+      "explanation": "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。",
+      "next_step": "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "ZL-731",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": true,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "ZL-731",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "鼠标底部",
+            "ok": true
+          }
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "id": "x21",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": true,
+      "proposes_change": false,
+      "title": "两份资料存在冲突",
+      "explanation": "同一条件下的说法不一致，当前无法确定应采用哪一条。",
+      "next_step": "保留网页原文，先核实资料的生效日期和适用范围。",
+      "site": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "ZL-731",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "未找到唯一直接依据",
+            "ok": false
+          }
+        ],
+        "reasons": [
+          "未核实指定鼠标型号与所问属性",
+          "网页已有相关表述，需核实后再判断是否缺失"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [
+          {
+            "label": "所问型号",
+            "value": "ZL-731",
+            "ok": true
+          },
+          {
+            "label": "接收器收纳位置",
+            "value": "鼠标底部",
+            "ok": true
+          }
+        ],
+        "reasons": [
+          "同类事实存在冲突，先核实版本与适用范围"
+        ]
+      }
+    },
+    {
+      "id": "x22",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "x23",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    },
+    {
+      "id": "x24",
+      "merchant_id": "00000000-0000-4000-8000-000000000036",
+      "verdict": "theme_only",
+      "conflict": false,
+      "proposes_change": false,
+      "title": "证据不足，暂缓修改",
+      "explanation": "目前无法确认两份资料是否满足同一条件。",
+      "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+      "site": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      },
+      "knowledge": {
+        "sufficient": false,
+        "checks": [],
+        "reasons": [
+          "未在同一产品说明中核实鼠标品类、型号与所问属性"
+        ]
+      }
+    }
+  ]
+}

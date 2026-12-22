@@ -1,0 +1,4212 @@
+{
+  "inputs": "552f66688deb6531e205e1427b55b3145c419e7f45f0415509e8a9932352e343",
+  "sources": {
+    "scripts/benchmark_diagnosis.py": "30d0fe8334d41a3f773d2a709a46dd4b1b330cd24f6bcbd5aac6ee53ffaeb37c",
+    "scripts/isolated_check.py": "0029eca1b73ba6fcb15fdcfd3c4ebfc577cb28d4a3789c0e3e02cb06816ae848",
+    "app/models.py": "8d2c337386a3fd7a401294c04f57f372336ae3b30d9104385e5f79321d1d54e8",
+    "app/monitor/questions.py": "8e22fcf532b07794bf9ba81c158dc20abc66a3021d9a22c08134c2bbdbe7e0f6",
+    "app/retrieval/__init__.py": "2137900dc307be238cf20e41cbaad82290759f3d492368e6a2fe9febab5bc530",
+    "app/retrieval/adapt.py": "a46b83dee785ecdd8bdd88f6883749b7c1c82648ce71877d1fc7ff3a28070886",
+    "app/retrieval/device_scope.py": "760365990fafa01bf015810e212fb327208c0064f1f209eb160afaef7b2a20de",
+    "app/retrieval/diagnostics.py": "fda92fd94c72c581a8cd52fdc321882ab9dda0fcd891f98c285970c234e67495",
+    "app/retrieval/dietary.py": "53de65a00c102f706bc147c2b6d5cf6b89f0878c48ca730390f3e7be68a29a13",
+    "app/retrieval/dining_scope.py": "b2a6ae0f92fbf10a14611565c6249d087f39909917098db90c38bf6b21ac8e64",
+    "app/retrieval/embedder.py": "f0228a0cfa97c9eaeb7623bd90638133de1b64841c07fc3dcab439f0d30629b0",
+    "app/retrieval/evidence_builder.py": "8f890be17146f512737783ac7da6f9790c9d613616657fcd8c95a699c86b1f20",
+    "app/retrieval/hybrid.py": "6b7f4dc5e4ee2aa62e7148cfa91ed7658394a7a97a45b11e9260536234afea60",
+    "app/retrieval/query_processor.py": "5676dc61ffe67e420456b23da40ca855cdf8325576292068eb3629b1319203aa",
+    "app/retrieval/ranker.py": "5f1fc4538f2ac06cc08cc424f48cd4bb37d23202c1acbf344707e38dcb83457d",
+    "app/retrieval/retriever.py": "7cdd743faad7f753f50eaa580d5b8c34d934fc84bd6ce55725ecde4c4540f467",
+    "app/retrieval/routes.py": "ec92ee3a3f9a86389702b6edf4e69d6e031de389313806e74e62636a10f52c7a",
+    "app/retrieval/routing.py": "a67db933eee632211925fb376b8b8657fd00ad09ba52933e3057883870053517",
+    "app/retrieval/service.py": "87c679dd15dd273fafbae1e818d88139b66686b815e37f66c6e9872409a4b52a",
+    "app/knowledge/__init__.py": "6629df34b5c7e501e553487472d123a1832fb37393f7a9ca3bf4293a3fa5bc46",
+    "app/knowledge/concurrency.py": "167942acda727b51416f0ff6e141ae0bac5583a27af84fc4c77823b51d33729d",
+    "app/knowledge/conflicts.py": "331f1f24cd3c62ede8e70ba209693e958bf7b953d02472836aaa24cadbedcea7",
+    "app/knowledge/credibility.py": "6bfb96af0a0b9f0dd27edb0405eec76d121cf9d551880cb69a41b59fcaf6fadd",
+    "app/knowledge/discover.py": "9327e518cf74c5f7a3921aa80b6ce99abab7501f7138d2e4234cda8ed14f009d",
+    "app/knowledge/display.py": "c43666cd7955da0e6c6f3ac873ca3ae481db68b2bd21df2ab4a058199ae7e65a",
+    "app/knowledge/domains.py": "eca6cadc0120f7c5d3f0cf8aa608f3b321d824c0a732b8f8d0001b44bc5a225d",
+    "app/knowledge/extract_info.py": "9c200da8d723f3048b3d6078fc625213ac6d7f6f4b19cc13079849033d09a127",
+    "app/knowledge/freshness.py": "d137917fb61f512ffc9769ec7aea9ba41d0b7ec383a245521b07d3a3fdffef8a",
+    "app/knowledge/graph_org.py": "fd67bcaf0abfa099e34303311e439290a7ce4d2ec557026d512ac7d207e42c2e",
+    "app/knowledge/limits.py": "2e56b06c8eb5f7ff5a60f10c8433ef88e8e8c13aa2249184af1a2cb20e590ea6",
+    "app/knowledge/ocr.py": "4bebe0fb62c2a1f56e74ef325b7107b63c7f96d1e3d4cb742f48a59399b3afd5",
+    "app/knowledge/passages.py": "a43e7f2a4364961ff4887b14e5ffbea97d87e8af2a99abc86d719e6d35f30df6",
+    "app/knowledge/reserved.py": "55dc2a26f3f2b0ecec1c7bf57e5c5ca530661f52b59c4309a3754a9de3dadefa",
+    "app/knowledge/routes.py": "20eb9c2d74687f2ff8015705224a6d384d6e4cc82c96c70b86daa100e57bd8ba",
+    "app/knowledge/service.py": "c115c70b30439e227aaa70ada01db4c6faa3ba2c487ea910bad2e9859f3b5a72",
+    "app/knowledge/source_class.py": "661b4131276c44da000ef54c5d39946776bc9c4cb4642722df5e67f945b1165c",
+    "app/knowledge/warranty.py": "e2089b50b90f552ae35737d5e006134cb5ab132ade92874e8b4b3b7883f1272a",
+    "app/degeo/__init__.py": "d83aa73e591a01feb013ce1eb8de8728fa5dd344e6572b87c906912e669a3452",
+    "app/degeo/actions.py": "2b873890522f5d6f58367be19cc2054ef54219f68a223b1f3ed0c9dbd9bca314",
+    "app/degeo/booking_calendar.py": "38f9dae8c397fbacf30221baece8a9693fbbc52e4ee46b1e0469cba0658d7d7e",
+    "app/degeo/call_window.py": "2e32d3f389afb8bc5d78ed04ca1e9a6ccfba97070b99843c8be54a64a05faf45",
+    "app/degeo/day_hours.py": "8cbf76d6192d27c4c10a82879a4f7c2b348d7ba29a5ee5b948505dead5c539ff",
+    "app/degeo/diagnose.py": "159c8a54ddb4d38b23b8ee6862d269ab2e1006981085dbb1bc8c4b70f9d70aad",
+    "app/degeo/dining_details.py": "b62e4eab6993ec7c76f419982638f16ad648185d6f631b1295952b8ca698ecdc",
+    "app/degeo/evidence.py": "7bb4e8457ba1b27f0a91dd07fb8d2b109e90692e924dbff27eb628d42535b612",
+    "app/degeo/facts.py": "4c998e374e91c8c785c00efc2d790f9a69c796a2b48d3dc8d4e2e8fd3ab83e1a",
+    "app/degeo/features.py": "ba33a2ed04074bb14cba927592b44e2fb368c7b1894128b31df388b7df6902ba",
+    "app/degeo/intent.py": "e6c17ce28c5ae983b309bc2dbec09cb978824b868047b0b3899ae5f125430f7c",
+    "app/degeo/jobs.py": "a1fbc7b1ead91342f5e4fcded7ef6fe78b708d0b7276acc1d82447db70db845c",
+    "app/degeo/judge.py": "dcd69c86526eb5e81a1bca2f40c8dc2000b8d86967b7db845261faa62114aa8b",
+    "app/degeo/labels.py": "909aa18a5f48b09be18b78eb5f4c5413f6bac34ce0b1ff455b16a3a31149f44c",
+    "app/degeo/planner.py": "10c897c3313c99bba62ad73fc347dfb5dd4cfdeabd9be75850405d23b625f129",
+    "app/degeo/preview.py": "57bd85e862752a8c20a36682673ee7ab5bb7c2dc54111c497bd0621e4bdb5926",
+    "app/degeo/preview_sources.py": "d8d06ab704e8decff5f1ee01c0b1e0b4553d9e7265541959d2a588bfedad363d",
+    "app/degeo/product_scope.py": "e08214cbc5ba6a8f2f68c7baf492bedd117c3720592f56c0e08960945d0fdf70",
+    "app/degeo/replay_export.py": "16b87df6fef906b939da47e9270fdcb879aa51f0a37637a8223be672d65728e6",
+    "app/degeo/report.py": "88e285a316b4f91c1afe5b6b8db6566f760be339462ac6a96bdb5db16b079dd4",
+    "app/degeo/requirements.py": "693acc3708ef25ffc88b9a242956f0cc47fb27ff999b50ea93bdddcb19266d05",
+    "app/degeo/retrieve.py": "54516dd80a60f2f4ac6e872f62c5827c3eaecfc35a7970a3b6cb4cfe668e1e82",
+    "app/degeo/routes.py": "90cd5b7dbfb9848a277c375a480b5475c76c8fb30ffe845fd9ab91ce59d07605",
+    "app/degeo/scenes.py": "e56d2940343c77a0fe7f0f158409f421db23def4462dc727f96a774422e99b9c",
+    "app/degeo/similarity.py": "bd7b80c8487d19b9ce8a761eed3d0cdb0c3c459e116cd1a6a9c6000f701e4565",
+    "app/degeo/tasks.py": "a18788c16392f42f7b3e6a285a943d4f6f2e889be2110c5ba32a694095ba97e3",
+    "app/degeo/tools.py": "8e2cd2f3efdc53a227fa8b43eb421d0cc9dd665f6a411e74391143779c34be55",
+    "app/degeo/traces.py": "30fb66fe0583f290b9c1764e70661568a6e9141d1e7e50f7b6445b169663de35"
+  },
+  "rows": [
+    {
+      "id": "x01",
+      "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+      "knowledge": {
+        "id": "3c462497-60b5-44f0-b2ae-a43511c8cbee",
+        "revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c"
+      },
+      "passage": {
+        "id": "0c77f9e0-9723-4734-9094-1be96b2337ea",
+        "revision": "bee1c27b48294d886b20331503d1b96766cc21d9b7eff04ba690f31db30c9a67"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "接听时段",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、接听时段、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "captured",
+          "passage_revision": "bee1c27b48294d886b20331503d1b96766cc21d9b7eff04ba690f31db30c9a67",
+          "checked_at": "2026-12-22T10:36:23.993044Z"
+        },
+        "payload_hash": "28941ae04aaa901117193c4401c30442db83aaecebedd82253fc382cd3e4bfc5"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "draft",
+          "passage_revision": "bee1c27b48294d886b20331503d1b96766cc21d9b7eff04ba690f31db30c9a67",
+          "checked_at": "2026-12-22T10:36:24.029730Z"
+        },
+        "payload_hash": "e4ba5d7019aa3ed2549b507920eedf31a09b6d2fef48d190ac53101b77e4abb6"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "接听时段",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、接听时段、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "captured",
+          "passage_revision": "bee1c27b48294d886b20331503d1b96766cc21d9b7eff04ba690f31db30c9a67",
+          "checked_at": "2026-12-22T10:36:24.044067Z"
+        },
+        "payload_hash": "28941ae04aaa901117193c4401c30442db83aaecebedd82253fc382cd3e4bfc5"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "28941ae04aaa901117193c4401c30442db83aaecebedd82253fc382cd3e4bfc5"
+      }
+    },
+    {
+      "id": "x02",
+      "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+      "knowledge": {
+        "id": "3c462497-60b5-44f0-b2ae-a43511c8cbee",
+        "revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c"
+      },
+      "passage": {
+        "id": "c2adb0a5-9362-4449-86ce-43b0690e5196",
+        "revision": "c9a47c2f911cece796b1ad31b00a9ad91cbde0b1c6bac407d4c8334581cbad6c"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "接听时段",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、接听时段、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "captured",
+          "passage_revision": "c9a47c2f911cece796b1ad31b00a9ad91cbde0b1c6bac407d4c8334581cbad6c",
+          "checked_at": "2026-12-22T10:36:24.069418Z"
+        },
+        "payload_hash": "e49ed751fcfb934fbde6507cb89c3f68ca7d5c99a10a2888e88e58e467b765b3"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "draft",
+          "passage_revision": "c9a47c2f911cece796b1ad31b00a9ad91cbde0b1c6bac407d4c8334581cbad6c",
+          "checked_at": "2026-12-22T10:36:24.083960Z"
+        },
+        "payload_hash": "9fe0a619cf4d17861928bcf349935bf11bd15089686c30a0e6c37c546227ba4f"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "接听时段",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、接听时段、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "captured",
+          "passage_revision": "c9a47c2f911cece796b1ad31b00a9ad91cbde0b1c6bac407d4c8334581cbad6c",
+          "checked_at": "2026-12-22T10:36:24.097840Z"
+        },
+        "payload_hash": "e49ed751fcfb934fbde6507cb89c3f68ca7d5c99a10a2888e88e58e467b765b3"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "e49ed751fcfb934fbde6507cb89c3f68ca7d5c99a10a2888e88e58e467b765b3"
+      }
+    },
+    {
+      "id": "x03",
+      "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+      "knowledge": {
+        "id": "3c462497-60b5-44f0-b2ae-a43511c8cbee",
+        "revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c"
+      },
+      "passage": {
+        "id": "aea80e42-5089-43a9-aa06-b88c1f1911b6",
+        "revision": "88b9461e96f68e55c3e1016524c3aa7bc14092004f60367601a827962cc3c8e1"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "接听时段",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、接听时段、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "captured",
+          "passage_revision": "88b9461e96f68e55c3e1016524c3aa7bc14092004f60367601a827962cc3c8e1",
+          "checked_at": "2026-12-22T10:36:24.119574Z"
+        },
+        "payload_hash": "2aad156e488e9303f8526389ab7daae2ae2f33af1d4885a50ea31ddd795e3e6b"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "draft",
+          "passage_revision": "88b9461e96f68e55c3e1016524c3aa7bc14092004f60367601a827962cc3c8e1",
+          "checked_at": "2026-12-22T10:36:24.134379Z"
+        },
+        "payload_hash": "25db1f109228e583a9fd6baaee5530a4e6f3b383c1800134d2d5c64a20fb4779"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "1a8ba19c-41e8-44f1-acfd-5da933b97962",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "接听时段",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、接听时段、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": true,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "订座专线 00003816245",
+                "ok": true
+              },
+              {
+                "label": "接听时段",
+                "value": "10:00 至 21:00",
+                "ok": true
+              }
+            ],
+            "reasons": []
+          },
+          "knowledge_revision": "be13a9a11f915896425deff55917d3181aac37be43248b0b5a851eba3679325c",
+          "page_origin": "captured",
+          "passage_revision": "88b9461e96f68e55c3e1016524c3aa7bc14092004f60367601a827962cc3c8e1",
+          "checked_at": "2026-12-22T10:36:24.147302Z"
+        },
+        "payload_hash": "2aad156e488e9303f8526389ab7daae2ae2f33af1d4885a50ea31ddd795e3e6b"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "2aad156e488e9303f8526389ab7daae2ae2f33af1d4885a50ea31ddd795e3e6b"
+      }
+    },
+    {
+      "id": "x04",
+      "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+      "knowledge": {
+        "id": "c289f6fa-d2f1-4442-b894-f65e826d1fa9",
+        "revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1"
+      },
+      "passage": {
+        "id": "97666367-6952-42b5-b306-5d3831fc6c89",
+        "revision": "0f17d888ba60414f65ee49045614242050ea805d2ee8b2c89d58d4b4ab10eb4c"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "captured",
+          "passage_revision": "0f17d888ba60414f65ee49045614242050ea805d2ee8b2c89d58d4b4ab10eb4c",
+          "checked_at": "2026-12-22T10:36:24.223901Z"
+        },
+        "payload_hash": "d42de04bf61b9733e12594573ef00ee78580e39e3c6510954113c001fd959e48"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "draft",
+          "passage_revision": "0f17d888ba60414f65ee49045614242050ea805d2ee8b2c89d58d4b4ab10eb4c",
+          "checked_at": "2026-12-22T10:36:24.237030Z"
+        },
+        "payload_hash": "e227ee9443b7e49212037fc9b715d76aca1823e49940c5d1366a01bb7d5c61c3"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "captured",
+          "passage_revision": "0f17d888ba60414f65ee49045614242050ea805d2ee8b2c89d58d4b4ab10eb4c",
+          "checked_at": "2026-12-22T10:36:24.252833Z"
+        },
+        "payload_hash": "d42de04bf61b9733e12594573ef00ee78580e39e3c6510954113c001fd959e48"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "d42de04bf61b9733e12594573ef00ee78580e39e3c6510954113c001fd959e48"
+      }
+    },
+    {
+      "id": "x05",
+      "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+      "knowledge": {
+        "id": "c289f6fa-d2f1-4442-b894-f65e826d1fa9",
+        "revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1"
+      },
+      "passage": {
+        "id": "f88d57af-89b3-42d5-a368-a9ced1f977cf",
+        "revision": "d9dd3cb2c231c0b197e0ef480c0757b8830b425802a018139c578c8b883aea2f"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "captured",
+          "passage_revision": "d9dd3cb2c231c0b197e0ef480c0757b8830b425802a018139c578c8b883aea2f",
+          "checked_at": "2026-12-22T10:36:24.276408Z"
+        },
+        "payload_hash": "031cc7c62c5712643e504553be890d62358baa3c2bf5e874c0b8f1b0676d3403"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "draft",
+          "passage_revision": "d9dd3cb2c231c0b197e0ef480c0757b8830b425802a018139c578c8b883aea2f",
+          "checked_at": "2026-12-22T10:36:24.291074Z"
+        },
+        "payload_hash": "68dedd850995a2ce06b8666a45ddae14191c70ab87cce7f9a99dbe165ce808b5"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "captured",
+          "passage_revision": "d9dd3cb2c231c0b197e0ef480c0757b8830b425802a018139c578c8b883aea2f",
+          "checked_at": "2026-12-22T10:36:24.303014Z"
+        },
+        "payload_hash": "031cc7c62c5712643e504553be890d62358baa3c2bf5e874c0b8f1b0676d3403"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "031cc7c62c5712643e504553be890d62358baa3c2bf5e874c0b8f1b0676d3403"
+      }
+    },
+    {
+      "id": "x06",
+      "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+      "knowledge": {
+        "id": "c289f6fa-d2f1-4442-b894-f65e826d1fa9",
+        "revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1"
+      },
+      "passage": {
+        "id": "b7316976-f6a8-468a-b2bf-9ae9d67233f1",
+        "revision": "ab76defd1671a5660b2f16a5cb000cfa158ddf65d24f945666312449112b9c89"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "captured",
+          "passage_revision": "ab76defd1671a5660b2f16a5cb000cfa158ddf65d24f945666312449112b9c89",
+          "checked_at": "2026-12-22T10:36:24.324087Z"
+        },
+        "payload_hash": "2bf77ae8e089d44eff695ed890e42a76e70a01ef02c8a1e4a495c13a1e111a62"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "draft",
+          "passage_revision": "ab76defd1671a5660b2f16a5cb000cfa158ddf65d24f945666312449112b9c89",
+          "checked_at": "2026-12-22T10:36:24.337234Z"
+        },
+        "payload_hash": "3a2a82f8a8dd0d4e56ca443943fa29bd14d93244c241077a64e23f5b64d6c4f3"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "678d5cba-557e-4587-960b-f4400652d63e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未核实订座用途与电话号码的对应关系"
+            ]
+          },
+          "knowledge_revision": "d86455664a95999e46cbb9116ebfe2cdcbece8da39b24103e7b3b2cf0de951a1",
+          "page_origin": "captured",
+          "passage_revision": "ab76defd1671a5660b2f16a5cb000cfa158ddf65d24f945666312449112b9c89",
+          "checked_at": "2026-12-22T10:36:24.350862Z"
+        },
+        "payload_hash": "2bf77ae8e089d44eff695ed890e42a76e70a01ef02c8a1e4a495c13a1e111a62"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "2bf77ae8e089d44eff695ed890e42a76e70a01ef02c8a1e4a495c13a1e111a62"
+      }
+    },
+    {
+      "id": "x07",
+      "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+      "knowledge": {
+        "id": "33b44406-b664-4d20-8ea9-f7a89cc2c647",
+        "revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8"
+      },
+      "passage": {
+        "id": "881a4f3e-9dc4-4d91-848e-0d7a3dd7b7f5",
+        "revision": "4efa58646ad08e34694daa81381d322725a8d43accb5c1c2696076a76d57fb81"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "captured",
+          "passage_revision": "4efa58646ad08e34694daa81381d322725a8d43accb5c1c2696076a76d57fb81",
+          "checked_at": "2026-12-22T10:36:24.475808Z"
+        },
+        "payload_hash": "348d6ce83595107b4b253ab891557a89cea5be2d2c7b3cd99275c4d8a48de1a8"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "draft",
+          "passage_revision": "4efa58646ad08e34694daa81381d322725a8d43accb5c1c2696076a76d57fb81",
+          "checked_at": "2026-12-22T10:36:24.489142Z"
+        },
+        "payload_hash": "3a4ad1f9f22a33bd917973c6312ebdc43b68d28a2123b4582c78e5d7c375f23c"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "captured",
+          "passage_revision": "4efa58646ad08e34694daa81381d322725a8d43accb5c1c2696076a76d57fb81",
+          "checked_at": "2026-12-22T10:36:24.505728Z"
+        },
+        "payload_hash": "348d6ce83595107b4b253ab891557a89cea5be2d2c7b3cd99275c4d8a48de1a8"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "348d6ce83595107b4b253ab891557a89cea5be2d2c7b3cd99275c4d8a48de1a8"
+      }
+    },
+    {
+      "id": "x08",
+      "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+      "knowledge": {
+        "id": "33b44406-b664-4d20-8ea9-f7a89cc2c647",
+        "revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8"
+      },
+      "passage": {
+        "id": "7b8058e1-2d7b-4f00-b441-e199cb625273",
+        "revision": "e742ca83cfa93ee258ecc2f4bfe0245bb4cb884a3fa6c685b5aa8b741444be26"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "captured",
+          "passage_revision": "e742ca83cfa93ee258ecc2f4bfe0245bb4cb884a3fa6c685b5aa8b741444be26",
+          "checked_at": "2026-12-22T10:36:24.529948Z"
+        },
+        "payload_hash": "062be63691ee87d8c076c2d0e342bbe6fb43312babe4cb15390424cb4e044d19"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "draft",
+          "passage_revision": "e742ca83cfa93ee258ecc2f4bfe0245bb4cb884a3fa6c685b5aa8b741444be26",
+          "checked_at": "2026-12-22T10:36:24.540613Z"
+        },
+        "payload_hash": "34e3a47907cc1f824a3f2e710b79cd01e00678f56a93411963f023a3c7b09de1"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "captured",
+          "passage_revision": "e742ca83cfa93ee258ecc2f4bfe0245bb4cb884a3fa6c685b5aa8b741444be26",
+          "checked_at": "2026-12-22T10:36:24.553028Z"
+        },
+        "payload_hash": "062be63691ee87d8c076c2d0e342bbe6fb43312babe4cb15390424cb4e044d19"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "062be63691ee87d8c076c2d0e342bbe6fb43312babe4cb15390424cb4e044d19"
+      }
+    },
+    {
+      "id": "x09",
+      "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+      "knowledge": {
+        "id": "33b44406-b664-4d20-8ea9-f7a89cc2c647",
+        "revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8"
+      },
+      "passage": {
+        "id": "529539de-245e-4467-9c1f-60c4890306d7",
+        "revision": "e04c2d8e837c925719042196214622fbe5d5f3769348b4d04f264568fd6195e4"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "captured",
+          "passage_revision": "e04c2d8e837c925719042196214622fbe5d5f3769348b4d04f264568fd6195e4",
+          "checked_at": "2026-12-22T10:36:24.576661Z"
+        },
+        "payload_hash": "20a9108ab9f85702a8cfb1fbd5f167de21fdb72646ef95c8fcbc11025d8716fe"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "draft",
+          "passage_revision": "e04c2d8e837c925719042196214622fbe5d5f3769348b4d04f264568fd6195e4",
+          "checked_at": "2026-12-22T10:36:24.590442Z"
+        },
+        "payload_hash": "c2b3141b7f395c6e445e874680bf30428074fb240ea11f2ce4b84e82f82702a6"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "7c0fc067-fdac-4e65-ba72-19f4a225c54e",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "分段接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、分段接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "8130bd472b3e70d13c558891cf35e23403187236716110333d725e876748c2b8",
+          "page_origin": "captured",
+          "passage_revision": "e04c2d8e837c925719042196214622fbe5d5f3769348b4d04f264568fd6195e4",
+          "checked_at": "2026-12-22T10:36:24.606186Z"
+        },
+        "payload_hash": "20a9108ab9f85702a8cfb1fbd5f167de21fdb72646ef95c8fcbc11025d8716fe"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "20a9108ab9f85702a8cfb1fbd5f167de21fdb72646ef95c8fcbc11025d8716fe"
+      }
+    },
+    {
+      "id": "x10",
+      "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+      "knowledge": {
+        "id": "b5d78fe6-61ce-4d4a-a5b8-e2981ecb1795",
+        "revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe"
+      },
+      "passage": {
+        "id": "9fbee5f1-7ffe-4769-a5ce-3836f91b0e41",
+        "revision": "5e120fbfd868720749a5e25ab4e93055ca8ae3a7b11c32008feae882bfae9578"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "captured",
+          "passage_revision": "5e120fbfd868720749a5e25ab4e93055ca8ae3a7b11c32008feae882bfae9578",
+          "checked_at": "2026-12-22T10:36:24.684390Z"
+        },
+        "payload_hash": "90e05d3084ac7f5482fd76ddd9c15f1f10a881ec471c85dc1bca502df9ca7d99"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "draft",
+          "passage_revision": "5e120fbfd868720749a5e25ab4e93055ca8ae3a7b11c32008feae882bfae9578",
+          "checked_at": "2026-12-22T10:36:24.699695Z"
+        },
+        "payload_hash": "fdc9fe4e3e6806de8bb1ef48ce24d5d022bc36a576e07a79778bef593990b9ce"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "captured",
+          "passage_revision": "5e120fbfd868720749a5e25ab4e93055ca8ae3a7b11c32008feae882bfae9578",
+          "checked_at": "2026-12-22T10:36:24.712119Z"
+        },
+        "payload_hash": "90e05d3084ac7f5482fd76ddd9c15f1f10a881ec471c85dc1bca502df9ca7d99"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "90e05d3084ac7f5482fd76ddd9c15f1f10a881ec471c85dc1bca502df9ca7d99"
+      }
+    },
+    {
+      "id": "x11",
+      "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+      "knowledge": {
+        "id": "b5d78fe6-61ce-4d4a-a5b8-e2981ecb1795",
+        "revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe"
+      },
+      "passage": {
+        "id": "fd15ab0b-1eb8-4a24-bf3a-8b3419a15cde",
+        "revision": "e582799b45f0a47ca9fc2f63bb453f0eea9906ff136f76c53300106c09dc95c2"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "captured",
+          "passage_revision": "e582799b45f0a47ca9fc2f63bb453f0eea9906ff136f76c53300106c09dc95c2",
+          "checked_at": "2026-12-22T10:36:24.735745Z"
+        },
+        "payload_hash": "0c8310b3709f3b2464f71a71db918f6399c3b6d9ad1503823e4d59413949e1bf"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "draft",
+          "passage_revision": "e582799b45f0a47ca9fc2f63bb453f0eea9906ff136f76c53300106c09dc95c2",
+          "checked_at": "2026-12-22T10:36:24.749282Z"
+        },
+        "payload_hash": "d7bead51619cc3b710a726d12e06a394062e7268aa8e31d1f43cf2fe7a691ae2"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "captured",
+          "passage_revision": "e582799b45f0a47ca9fc2f63bb453f0eea9906ff136f76c53300106c09dc95c2",
+          "checked_at": "2026-12-22T10:36:24.761683Z"
+        },
+        "payload_hash": "0c8310b3709f3b2464f71a71db918f6399c3b6d9ad1503823e4d59413949e1bf"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "0c8310b3709f3b2464f71a71db918f6399c3b6d9ad1503823e4d59413949e1bf"
+      }
+    },
+    {
+      "id": "x12",
+      "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+      "knowledge": {
+        "id": "b5d78fe6-61ce-4d4a-a5b8-e2981ecb1795",
+        "revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe"
+      },
+      "passage": {
+        "id": "bf0aa18b-81a7-469a-93a0-42b639aafe57",
+        "revision": "8fcba03b9f35c32a66288aaca6d9340c55b57b55bccfac49d8d8f3efbb92aa51"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "captured",
+          "passage_revision": "8fcba03b9f35c32a66288aaca6d9340c55b57b55bccfac49d8d8f3efbb92aa51",
+          "checked_at": "2026-12-22T10:36:24.784888Z"
+        },
+        "payload_hash": "fc67600a26ba4406dd00064c228ee278a8e4b7bf0c50f7fa23cdd666419e76ad"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "draft",
+          "passage_revision": "8fcba03b9f35c32a66288aaca6d9340c55b57b55bccfac49d8d8f3efbb92aa51",
+          "checked_at": "2026-12-22T10:36:24.796640Z"
+        },
+        "payload_hash": "25128f68652f32077ac96d180c6a4d9b06eed2934113ef0d40be384b34fd9fd6"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "81194397-f986-4619-a0d3-013c171b1c3a",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "订座号码和用途",
+                "value": "未核实同一订座专线",
+                "ok": false
+              },
+              {
+                "label": "停止接听时间",
+                "value": "缺少适用的接听时间",
+                "ok": false
+              },
+              {
+                "label": "适用条件",
+                "value": "有额外限制、多条记录或待确认信息",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "订座号码和用途、停止接听时间、适用条件尚未核实"
+            ]
+          },
+          "knowledge_revision": "c1036cff7f03a3d1d88044011a3bb1a79b36435da735cce4c737f72823bb8bfe",
+          "page_origin": "captured",
+          "passage_revision": "8fcba03b9f35c32a66288aaca6d9340c55b57b55bccfac49d8d8f3efbb92aa51",
+          "checked_at": "2026-12-22T10:36:24.809785Z"
+        },
+        "payload_hash": "fc67600a26ba4406dd00064c228ee278a8e4b7bf0c50f7fa23cdd666419e76ad"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "fc67600a26ba4406dd00064c228ee278a8e4b7bf0c50f7fa23cdd666419e76ad"
+      }
+    },
+    {
+      "id": "x13",
+      "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+      "knowledge": {
+        "id": "8af4e7d5-a7f0-435b-86c5-a81a1394e2a6",
+        "revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040"
+      },
+      "passage": {
+        "id": "33f58633-51bd-4fd4-86b5-acefd9d491dc",
+        "revision": "ca3ac3e83e644e5f0c2e38343129a790ceb418729169a14d02b7092b9bdc16b0"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "captured",
+          "passage_revision": "ca3ac3e83e644e5f0c2e38343129a790ceb418729169a14d02b7092b9bdc16b0",
+          "checked_at": "2026-12-22T10:36:24.885658Z"
+        },
+        "payload_hash": "c7aedd49581cb44de8f5e08c2a24ab36dfa85631dba756e229521f328162cb79"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "draft",
+          "passage_revision": "ca3ac3e83e644e5f0c2e38343129a790ceb418729169a14d02b7092b9bdc16b0",
+          "checked_at": "2026-12-22T10:36:24.904409Z"
+        },
+        "payload_hash": "90793a5ce5a4c7a2bbbbc45b2202bd09f6728a2149494ca7468529b59aace462"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "captured",
+          "passage_revision": "ca3ac3e83e644e5f0c2e38343129a790ceb418729169a14d02b7092b9bdc16b0",
+          "checked_at": "2026-12-22T10:36:24.917682Z"
+        },
+        "payload_hash": "c7aedd49581cb44de8f5e08c2a24ab36dfa85631dba756e229521f328162cb79"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "c7aedd49581cb44de8f5e08c2a24ab36dfa85631dba756e229521f328162cb79"
+      }
+    },
+    {
+      "id": "x14",
+      "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+      "knowledge": {
+        "id": "8af4e7d5-a7f0-435b-86c5-a81a1394e2a6",
+        "revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040"
+      },
+      "passage": {
+        "id": "794da99c-ef5b-46c4-a7b3-9c6d977810a6",
+        "revision": "5548cbb74a1d12022d7f0961082445a35f0cd46adb1611304466f6ae8715be2a"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "captured",
+          "passage_revision": "5548cbb74a1d12022d7f0961082445a35f0cd46adb1611304466f6ae8715be2a",
+          "checked_at": "2026-12-22T10:36:24.939163Z"
+        },
+        "payload_hash": "a07ec5424d3765125d6a98c24e4cee73a1407fb612ec8341ef1de0aaca72c2c4"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "draft",
+          "passage_revision": "5548cbb74a1d12022d7f0961082445a35f0cd46adb1611304466f6ae8715be2a",
+          "checked_at": "2026-12-22T10:36:24.956571Z"
+        },
+        "payload_hash": "f51ccdc37daa9821713d4f6fa7f8332781accd800932699e7a42fe2f094140ea"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "captured",
+          "passage_revision": "5548cbb74a1d12022d7f0961082445a35f0cd46adb1611304466f6ae8715be2a",
+          "checked_at": "2026-12-22T10:36:24.975218Z"
+        },
+        "payload_hash": "a07ec5424d3765125d6a98c24e4cee73a1407fb612ec8341ef1de0aaca72c2c4"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "a07ec5424d3765125d6a98c24e4cee73a1407fb612ec8341ef1de0aaca72c2c4"
+      }
+    },
+    {
+      "id": "x15",
+      "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+      "knowledge": {
+        "id": "8af4e7d5-a7f0-435b-86c5-a81a1394e2a6",
+        "revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040"
+      },
+      "passage": {
+        "id": "b3ab9be9-d822-427c-a992-4e30dba1f84e",
+        "revision": "bfe24a6371d44c634dda874062ece80bf716f1f7ff0b9ca0ab1e25f5f1e12e02"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "captured",
+          "passage_revision": "bfe24a6371d44c634dda874062ece80bf716f1f7ff0b9ca0ab1e25f5f1e12e02",
+          "checked_at": "2026-12-22T10:36:25.009741Z"
+        },
+        "payload_hash": "70fbadc20d054f7461d409a187d625c758da7cc9aaf1c20befbaa74280141f87"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "draft",
+          "passage_revision": "bfe24a6371d44c634dda874062ece80bf716f1f7ff0b9ca0ab1e25f5f1e12e02",
+          "checked_at": "2026-12-22T10:36:25.024574Z"
+        },
+        "payload_hash": "c59db5cb5c294818af154cbf06282f4b6678a08a6026c7c6a8e41211cf1bb5cd"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "bfeeb4a3-2eb4-4e6e-98b0-f7349b08b2ff",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [],
+            "reasons": [
+              "未在同一产品说明中核实鼠标品类、型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "c871094f178f753e7eea391c868ace8593a3db992fd48d421607606da75c6040",
+          "page_origin": "captured",
+          "passage_revision": "bfe24a6371d44c634dda874062ece80bf716f1f7ff0b9ca0ab1e25f5f1e12e02",
+          "checked_at": "2026-12-22T10:36:25.052793Z"
+        },
+        "payload_hash": "70fbadc20d054f7461d409a187d625c758da7cc9aaf1c20befbaa74280141f87"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "70fbadc20d054f7461d409a187d625c758da7cc9aaf1c20befbaa74280141f87"
+      }
+    },
+    {
+      "id": "x16",
+      "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+      "knowledge": {
+        "id": "c9a37dd2-9b90-4efa-a364-afab61ae22ff",
+        "revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06"
+      },
+      "passage": {
+        "id": "56f339e4-0632-40c8-a7ee-0fcdf6fa4a46",
+        "revision": "3067649546124865d32305a6bb8aeac9900996045d2339a6557a11aae71f3479"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "captured",
+          "passage_revision": "3067649546124865d32305a6bb8aeac9900996045d2339a6557a11aae71f3479",
+          "checked_at": "2026-12-22T10:36:25.133589Z"
+        },
+        "payload_hash": "bd4ffcffbce0ff3e4d08124f95110fa255480cecb544aafc029ba857523c2df5"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "draft",
+          "passage_revision": "3067649546124865d32305a6bb8aeac9900996045d2339a6557a11aae71f3479",
+          "checked_at": "2026-12-22T10:36:25.156261Z"
+        },
+        "payload_hash": "72bccab0f70049ecd4a62797e9a3f70847d2a012eab9458f4e71055e8813b347"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "captured",
+          "passage_revision": "3067649546124865d32305a6bb8aeac9900996045d2339a6557a11aae71f3479",
+          "checked_at": "2026-12-22T10:36:25.169724Z"
+        },
+        "payload_hash": "bd4ffcffbce0ff3e4d08124f95110fa255480cecb544aafc029ba857523c2df5"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "bd4ffcffbce0ff3e4d08124f95110fa255480cecb544aafc029ba857523c2df5"
+      }
+    },
+    {
+      "id": "x17",
+      "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+      "knowledge": {
+        "id": "c9a37dd2-9b90-4efa-a364-afab61ae22ff",
+        "revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06"
+      },
+      "passage": {
+        "id": "0518a79a-38b2-446d-8308-9c3abd0079f1",
+        "revision": "dadfa9695628e2dafe1f8af8b196c4381a9498bcb220d7a2c116876464d2c030"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "captured",
+          "passage_revision": "dadfa9695628e2dafe1f8af8b196c4381a9498bcb220d7a2c116876464d2c030",
+          "checked_at": "2026-12-22T10:36:25.190260Z"
+        },
+        "payload_hash": "6ed5da25b85bbaad5ea845a527412c0019069ed1a7c650af9428255b8d1a4f28"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "draft",
+          "passage_revision": "dadfa9695628e2dafe1f8af8b196c4381a9498bcb220d7a2c116876464d2c030",
+          "checked_at": "2026-12-22T10:36:25.203237Z"
+        },
+        "payload_hash": "ec723527779cfc6fe6a53b96e22189da9aa18b59bb16105b589d083224810ecd"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "captured",
+          "passage_revision": "dadfa9695628e2dafe1f8af8b196c4381a9498bcb220d7a2c116876464d2c030",
+          "checked_at": "2026-12-22T10:36:25.218757Z"
+        },
+        "payload_hash": "6ed5da25b85bbaad5ea845a527412c0019069ed1a7c650af9428255b8d1a4f28"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "6ed5da25b85bbaad5ea845a527412c0019069ed1a7c650af9428255b8d1a4f28"
+      }
+    },
+    {
+      "id": "x18",
+      "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+      "knowledge": {
+        "id": "c9a37dd2-9b90-4efa-a364-afab61ae22ff",
+        "revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06"
+      },
+      "passage": {
+        "id": "e213def8-da84-472f-a900-3c6a4e978b83",
+        "revision": "0b88bb1de63e70199bea8feced78b03f91903d946b6108803e83bd727fd13e36"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "captured",
+          "passage_revision": "0b88bb1de63e70199bea8feced78b03f91903d946b6108803e83bd727fd13e36",
+          "checked_at": "2026-12-22T10:36:25.241749Z"
+        },
+        "payload_hash": "4377366d7244d4f79f1fdb3cc2ad87b2998ecc1be86e16471942eb1229ef1e95"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "draft",
+          "passage_revision": "0b88bb1de63e70199bea8feced78b03f91903d946b6108803e83bd727fd13e36",
+          "checked_at": "2026-12-22T10:36:25.255865Z"
+        },
+        "payload_hash": "74555e0b615068bf31ab9d290c28b4899160adfd4c5ff2cb1398dde6d8ba18f6"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "8991b7f8-2bd1-4f86-ae46-8a71dd508219",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "整机保修期",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "fbe3705b80f6641093363b8ea6676a9c08755865a369344b86814292ab4c4e06",
+          "page_origin": "captured",
+          "passage_revision": "0b88bb1de63e70199bea8feced78b03f91903d946b6108803e83bd727fd13e36",
+          "checked_at": "2026-12-22T10:36:25.269642Z"
+        },
+        "payload_hash": "4377366d7244d4f79f1fdb3cc2ad87b2998ecc1be86e16471942eb1229ef1e95"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "4377366d7244d4f79f1fdb3cc2ad87b2998ecc1be86e16471942eb1229ef1e95"
+      }
+    },
+    {
+      "id": "x19",
+      "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+      "knowledge": {
+        "id": "1ca4e15f-c11d-4da2-ab59-da7ab5d30226",
+        "revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a"
+      },
+      "passage": {
+        "id": "557bc43e-f806-42b2-9366-0deda584d0a3",
+        "revision": "061d183d6b368bf92b1024b1721e6d1097b464c739db7573842ee0a2bf2e4662"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "captured",
+          "passage_revision": "061d183d6b368bf92b1024b1721e6d1097b464c739db7573842ee0a2bf2e4662",
+          "checked_at": "2026-12-22T10:36:25.345149Z"
+        },
+        "payload_hash": "190ada830e41bd67a243833a682bcd009a3b8b2374c64c8269a87c5caffab60e"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "draft",
+          "passage_revision": "061d183d6b368bf92b1024b1721e6d1097b464c739db7573842ee0a2bf2e4662",
+          "checked_at": "2026-12-22T10:36:25.364858Z"
+        },
+        "payload_hash": "95468f71bcdcf2b2fe862e283921f19a6321ae6c4b28a4a4c21ea5e2961f94c2"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "captured",
+          "passage_revision": "061d183d6b368bf92b1024b1721e6d1097b464c739db7573842ee0a2bf2e4662",
+          "checked_at": "2026-12-22T10:36:25.378465Z"
+        },
+        "payload_hash": "190ada830e41bd67a243833a682bcd009a3b8b2374c64c8269a87c5caffab60e"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "190ada830e41bd67a243833a682bcd009a3b8b2374c64c8269a87c5caffab60e"
+      }
+    },
+    {
+      "id": "x20",
+      "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+      "knowledge": {
+        "id": "1ca4e15f-c11d-4da2-ab59-da7ab5d30226",
+        "revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a"
+      },
+      "passage": {
+        "id": "74b99a5d-3eab-4d13-bf57-48606f74c6a9",
+        "revision": "fb6443de75e19b120e0d6c24fec826ae20bfc3af139cc35a9e3da03d1b5d86b9"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "captured",
+          "passage_revision": "fb6443de75e19b120e0d6c24fec826ae20bfc3af139cc35a9e3da03d1b5d86b9",
+          "checked_at": "2026-12-22T10:36:25.401975Z"
+        },
+        "payload_hash": "0e853362aa1a97f052a1e9e7c9eda6ea62113fd027745af78f7f2b4a299b9c50"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "draft",
+          "passage_revision": "fb6443de75e19b120e0d6c24fec826ae20bfc3af139cc35a9e3da03d1b5d86b9",
+          "checked_at": "2026-12-22T10:36:25.415303Z"
+        },
+        "payload_hash": "1e475d424a19f744cc782515c240bbb0c120404fb93d40d22bd6539de7364d5b"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "captured",
+          "passage_revision": "fb6443de75e19b120e0d6c24fec826ae20bfc3af139cc35a9e3da03d1b5d86b9",
+          "checked_at": "2026-12-22T10:36:25.428914Z"
+        },
+        "payload_hash": "0e853362aa1a97f052a1e9e7c9eda6ea62113fd027745af78f7f2b4a299b9c50"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "0e853362aa1a97f052a1e9e7c9eda6ea62113fd027745af78f7f2b4a299b9c50"
+      }
+    },
+    {
+      "id": "x21",
+      "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+      "knowledge": {
+        "id": "1ca4e15f-c11d-4da2-ab59-da7ab5d30226",
+        "revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a"
+      },
+      "passage": {
+        "id": "d618df03-e1bc-48ee-a4e3-ac14e6cf34b2",
+        "revision": "0e9c6d910f8013a5f3fef68ca2899de3d0785a97adfb3bb872db48a9a588fcf9"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "captured",
+          "passage_revision": "0e9c6d910f8013a5f3fef68ca2899de3d0785a97adfb3bb872db48a9a588fcf9",
+          "checked_at": "2026-12-22T10:36:25.451998Z"
+        },
+        "payload_hash": "39c155d0fb19ffc5abc70540d708a86ddb16e308ccc7623b0a95625760591bc3"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "draft",
+          "passage_revision": "0e9c6d910f8013a5f3fef68ca2899de3d0785a97adfb3bb872db48a9a588fcf9",
+          "checked_at": "2026-12-22T10:36:25.465459Z"
+        },
+        "payload_hash": "bbcb4759dddea4aea043cc38761deccd8c1b8741fd6134a57b6a24f05555a867"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "58ffffca-1187-4f00-b91d-145526314582",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "接收器收纳位置",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "5269d7018687d087a3a1b71d964fa5e5408a09c437e75bb18f150de6cf08376a",
+          "page_origin": "captured",
+          "passage_revision": "0e9c6d910f8013a5f3fef68ca2899de3d0785a97adfb3bb872db48a9a588fcf9",
+          "checked_at": "2026-12-22T10:36:25.476866Z"
+        },
+        "payload_hash": "39c155d0fb19ffc5abc70540d708a86ddb16e308ccc7623b0a95625760591bc3"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "39c155d0fb19ffc5abc70540d708a86ddb16e308ccc7623b0a95625760591bc3"
+      }
+    },
+    {
+      "id": "x22",
+      "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+      "knowledge": {
+        "id": "7deae31f-7c2a-4d8c-aca4-08373911f8dd",
+        "revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7"
+      },
+      "passage": {
+        "id": "2dde9ca4-50d8-4ed7-a161-0e12674b2a8b",
+        "revision": "23bb7a5c1c63df89647b74430ec0a7ee8c3bd407e4d4d5bb771606b83cc2b09c"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "captured",
+          "passage_revision": "23bb7a5c1c63df89647b74430ec0a7ee8c3bd407e4d4d5bb771606b83cc2b09c",
+          "checked_at": "2026-12-22T10:36:25.547266Z"
+        },
+        "payload_hash": "61f98c74d0e3d9e0ed9438296988c80f9a0e6b613c26856af7c0baa513c00ed1"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "draft",
+          "passage_revision": "23bb7a5c1c63df89647b74430ec0a7ee8c3bd407e4d4d5bb771606b83cc2b09c",
+          "checked_at": "2026-12-22T10:36:25.568256Z"
+        },
+        "payload_hash": "3781c6be9e736b2ef2e856b988c58d1b2473a23416035e67c614a6420810c204"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "未匹配同一型号",
+                "ok": false
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "captured",
+          "passage_revision": "23bb7a5c1c63df89647b74430ec0a7ee8c3bd407e4d4d5bb771606b83cc2b09c",
+          "checked_at": "2026-12-22T10:36:25.583349Z"
+        },
+        "payload_hash": "61f98c74d0e3d9e0ed9438296988c80f9a0e6b613c26856af7c0baa513c00ed1"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "61f98c74d0e3d9e0ed9438296988c80f9a0e6b613c26856af7c0baa513c00ed1"
+      }
+    },
+    {
+      "id": "x23",
+      "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+      "knowledge": {
+        "id": "7deae31f-7c2a-4d8c-aca4-08373911f8dd",
+        "revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7"
+      },
+      "passage": {
+        "id": "c61390b0-6eaf-4c56-9a60-c372356fb586",
+        "revision": "f72c1415cbc9c3cdc2ba41bab1f68f42f6e624136f4ed01b0e1c33a35979d9d6"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "captured",
+          "passage_revision": "f72c1415cbc9c3cdc2ba41bab1f68f42f6e624136f4ed01b0e1c33a35979d9d6",
+          "checked_at": "2026-12-22T10:36:25.605445Z"
+        },
+        "payload_hash": "cf48842c37850fbc698b75b74c1d5dd9d72c59a91cc2770bcd857aa4f0bd72d1"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "draft",
+          "passage_revision": "f72c1415cbc9c3cdc2ba41bab1f68f42f6e624136f4ed01b0e1c33a35979d9d6",
+          "checked_at": "2026-12-22T10:36:25.620512Z"
+        },
+        "payload_hash": "d33bdf77527bcb390c763a644cf9af523e166ec43ba905ec2a512f425233c0f6"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "captured",
+          "passage_revision": "f72c1415cbc9c3cdc2ba41bab1f68f42f6e624136f4ed01b0e1c33a35979d9d6",
+          "checked_at": "2026-12-22T10:36:25.635408Z"
+        },
+        "payload_hash": "cf48842c37850fbc698b75b74c1d5dd9d72c59a91cc2770bcd857aa4f0bd72d1"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "cf48842c37850fbc698b75b74c1d5dd9d72c59a91cc2770bcd857aa4f0bd72d1"
+      }
+    },
+    {
+      "id": "x24",
+      "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+      "knowledge": {
+        "id": "7deae31f-7c2a-4d8c-aca4-08373911f8dd",
+        "revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7"
+      },
+      "passage": {
+        "id": "035b345f-2717-4824-896e-2cbe3412cf32",
+        "revision": "0badb32bf3431f2ac328bdcbb6a773e833ea8d05640619c18108ace198548db4"
+      },
+      "original": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "captured",
+          "passage_revision": "0badb32bf3431f2ac328bdcbb6a773e833ea8d05640619c18108ace198548db4",
+          "checked_at": "2026-12-22T10:36:25.661908Z"
+        },
+        "payload_hash": "aae6fba0868ee070e521417815f0fbc1b747806a82d5b13542b939e9f5334d3f"
+      },
+      "draft": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。 两份材料可能同源或原文重合，不能作为两处独立佐证。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "draft",
+          "passage_revision": "0badb32bf3431f2ac328bdcbb6a773e833ea8d05640619c18108ace198548db4",
+          "checked_at": "2026-12-22T10:36:25.673913Z"
+        },
+        "payload_hash": "53a7e16fd4f7e08533bbba3b141149e37f0cfda05a741d461ed44d5b536c9201"
+      },
+      "restored": {
+        "status": 200,
+        "body": {
+          "merchant_id": "e344fa42-dc97-4210-b236-1b720df88eda",
+          "verdict": "theme_only",
+          "conflict": false,
+          "proposes_change": false,
+          "title": "证据不足，暂缓修改",
+          "explanation": "目前无法确认两份资料是否满足同一条件。",
+          "next_step": "保留网页原文，补充缺少的上下文或核对限制条件后重试。",
+          "site": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性",
+              "网页已有相关表述，需核实后再判断是否缺失"
+            ]
+          },
+          "knowledge": {
+            "sufficient": false,
+            "checks": [
+              {
+                "label": "所问型号",
+                "value": "QY-402",
+                "ok": true
+              },
+              {
+                "label": "蓝牙直连",
+                "value": "未找到唯一直接依据",
+                "ok": false
+              }
+            ],
+            "reasons": [
+              "未核实指定鼠标型号与所问属性"
+            ]
+          },
+          "knowledge_revision": "4abb094f4583afda6aaafe2c469cf3abb2121ff5af8515dc19136053ce8a2ea7",
+          "page_origin": "captured",
+          "passage_revision": "0badb32bf3431f2ac328bdcbb6a773e833ea8d05640619c18108ace198548db4",
+          "checked_at": "2026-12-22T10:36:25.688878Z"
+        },
+        "payload_hash": "aae6fba0868ee070e521417815f0fbc1b747806a82d5b13542b939e9f5334d3f"
+      },
+      "revoked": {
+        "status": 409,
+        "body": {
+          "detail": "所选资料已变化或不再可用。请重新选择当前商家已确认、有效且无冲突的资料。"
+        },
+        "payload_hash": "aae6fba0868ee070e521417815f0fbc1b747806a82d5b13542b939e9f5334d3f"
+      }
+    }
+  ]
+}
