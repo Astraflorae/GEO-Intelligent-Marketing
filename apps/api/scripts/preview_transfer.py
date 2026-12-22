@@ -83,6 +83,9 @@ def judge(cases, observations):
     for item, evidence in zip(scored, observations["rows"], strict=True):
         hold = (item["expected"] == "defer" and not item["edit"] and item["action"] == "abstain"
                 and item["verdict"] in ("theme_only", "insufficient"))
+        # booking_review used this field only for deferred cases. Include
+        # missed gaps as well, consistently with the preview protocol.
+        item["false_covered"] = item["expected"] != "covered" and item["verdict"] == "covered"
         item["correct"] = bool(hold or item["covered_both"] or item["grounded_proposal"])
         found = {m["id"] for m in evidence["selected"] if m["sufficient"]}
         edits = [a for a in evidence["actions"] if a["type"] == "publish_on_site"]
@@ -98,7 +101,7 @@ def provided_group(group, scores):
                 deferred=sum(r["correct"] and r["expected"] == "defer" for r in selected),
                 abstained=sum(r["action"] == "abstain" for r in selected),
                 wrong_edit=sum(r["edit"] and r["expected"] != "missing_site" for r in selected),
-                false_covered=sum(r["expected"] != "covered" and r["verdict"] == "covered" for r in selected),
+                false_covered=sum(r["false_covered"] for r in selected),
                 ungrounded=sum(r["ungrounded"] for r in selected), cases=selected)
 
 
@@ -124,13 +127,17 @@ def regression(trial):
         require(all(after["meta"]["sources"].get(k) == v for k, v in trial["sources"].items()), "source mismatch")
         with patch.dict(study.SOURCES, booking=bookings.CODE, preview=CODE):
             all_rows.extend(study.pair(g, dict(booking=before, preview=after), METHODS))
+    return summarize_regression(all_rows, METHODS)
+
+
+def summarize_regression(all_rows, methods):
     summary = {}
     for pair in ("ab", "cd"):
         rows = [r for r in all_rows if r["group"] in pair]
         require(len(rows) == 96, "scene count")
-        summary[pair] = study.summarize(rows, METHODS)
+        summary[pair] = study.summarize(rows, methods)
         correct = [{r["case"] + "/" + r["scene"]: r["diagnoses"][v]["full"]["strict"] for r in rows}
-                   for v in METHODS]
+                   for v in methods]
         summary[pair].update(transitions(list(correct[0]), *correct))
     return summary
 

@@ -14,6 +14,9 @@ BASE = Path(__file__).resolve().parents[3]
 APP = Path("apps/api")
 FIXTURES = Path("research/fixtures")
 STUDY = FIXTURES / "scope_search"
+PREVIEW = FIXTURES / "preview_transfer"
+REPLAYS = ("preview_transfer", "preview_followup", "preview_local")
+CASEBOOK = "见引-单题核对复查.html"
 FILES = (
     *(APP / "scripts" / (x + ".py") for x in (
         "scope_search", "observe_transfer", "twin_run", "twin_score", "benchmark_diagnosis", "benchmark_local_llm")),
@@ -30,13 +33,26 @@ FILES = (
     APP / "research/tests/test_booking_review.py",
     *(FIXTURES / "booking_review" / name for name in (
         "protocol.md", "fresh.json", "provided.json", "guard.json", "a.json", "b.json", "c.json", "d.json")),
+    *(APP / "scripts" / f"{name}.py" for name in REPLAYS),
+    APP / "app/research/preview_view.py",
+    *(APP / "research/tests" / f"test_preview_{part}.py" for part in ("transfer", "local", "view")),
+    Path("research/reports/preview_transfer.md"),
+    PREVIEW / "protocol.md", PREVIEW / "followup.md",
+    *(PREVIEW / f"{name}.json" for name in (
+        "dining", "mouse", "reserve_new", "device_new", "before", "trial", "display", "local",
+        "final", "final_display", "guard", "guard_display")),
+    *(PREVIEW / f"{g}{suffix}.json" for g in "abcd" for suffix in ("", "-latest", "-guard")),
 )
 FROZEN = ("summary.json", "scenes.json", "见引-检索证据对照.html")
 POST = ("post-hoc-regression.json",)
-PRODUCTS = FROZEN + POST + ("booking-review.json",)
-README = """见引 · 核查自适应检索
+PRODUCTS = FROZEN + POST + ("booking-review.json", CASEBOOK) + tuple(
+    name.replace("_", "-") + ".json" for name in REPLAYS)
+README = """见引 · 核查单题诊断与自适应检索
 
-解压后双击「见引-检索证据对照.html」，无需联网。先看 C、D 组的原始结果。
+解压后双击「见引-单题核对复查.html」，无需联网。建议从 E06 的错误建议开始看。
+E、F 为第二次冻结后新题，T、U 同题修正数据已用于开发。追加保护的结果单列。
+首轮本地小模型将 24 题都判为已覆盖。完整说明见 research/reports/preview_transfer.md。
+另可双击「见引-检索证据对照.html」，先看 C、D 组的原始结果。
 切换检索方法可核对同题排序、网页、知识、索引可见性与相近干扰项。
 研究结论和计算口径见 research/reports/scope_search.md。所有数据均为虚构。
 订座诊断的独立题组、误判及回归见 research/reports/booking_review.md。
@@ -48,12 +64,16 @@ README = """见引 · 核查自适应检索
 python -I -B -S -X utf8 apps/api/scripts/scope_search.py --out repeat
 python -I -B -S -X utf8 apps/api/scripts/scope_search.py --post-check --out repeat-post
 python -I -B -S -X utf8 apps/api/scripts/booking_review.py --out repeat-booking.json
+python -I -B -S -X utf8 apps/api/scripts/preview_transfer.py --out repeat-transfer.json
+python -I -B -S -X utf8 apps/api/scripts/preview_followup.py --out repeat-followup.json --html repeat.html
+python -I -B -S -X utf8 apps/api/scripts/preview_local.py --out repeat-local.json
 python -I -B -S -X utf8 -m unittest discover -s apps/api/research/tests
 
 第一条复算原始对照，可与根目录的 summary.json、scenes.json 和 HTML 逐字节比较。
 第二条结果对应 post-hoc-regression.json，post 是看过新题后的版本。fresh 仅标明题组来源。
 第三条复算订座诊断，结果对应 booking-review.json。提供知识的题组和同题回归单独列出。
-第四条运行评分和展示测试。独立包默认跳过依赖浏览器驱动的可选检查。
+第四至六条分别复算首轮、第二轮及追加保护、事后小模型探索，与 preview-*.json 对应。
+第五条还会重新生成单题核对复查页。最后一条运行评分和展示测试，默认跳过可选的浏览器检查。
 SHA256SUMS.txt 记录包内其余文件的 SHA-256。
 本包复算封存记录，不含模型权重、应用服务、数据库或在线采集环境。重新采集须另用完整仓库。
 """
@@ -66,6 +86,10 @@ def run(where: Path, *args: str):
 def render(where: Path, target: Path):
     target.mkdir()
     run(where, "apps/api/scripts/booking_review.py", "--out", str(target / "booking-review.json"))
+    for name in REPLAYS:
+        output = target / (name.replace("_", "-") + ".json")
+        flags = ("--html", str(target / CASEBOOK)) if name == "preview_followup" else ()
+        run(where, f"apps/api/scripts/{name}.py", "--out", str(output), *flags)
     for name, flags, files in (("frozen", (), FROZEN), ("post", ("--post-check",), POST)):
         out = target / name
         run(where, "apps/api/scripts/scope_search.py", *flags, "--out", str(out))
