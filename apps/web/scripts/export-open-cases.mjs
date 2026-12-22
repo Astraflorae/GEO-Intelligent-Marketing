@@ -126,9 +126,9 @@ function offlineComponents() {
     transform(text, id) {
       const file = normalizePath(id);
       if (file === stylesheet) {
-        return replaceLabel(text, '@import "tailwindcss";', `@import "tailwindcss" source(none);
-          @source "./components/CaseReplay.tsx";
-          @source "./components/CaseAnswers.tsx";`);
+        // Keep the single-file stylesheet limited to the two embedded components.
+        const replay = replaceLabel(text, '@source "./**/*.{tsx,ts}";', '@source "./components/CaseReplay.tsx";');
+        return replaceLabel(replay, '@source "../index.html";', '@source "./components/CaseAnswers.tsx";');
       }
       if (file !== component && file !== answers) return;
       const changes = file === component ? labels : { "新问法会重新排序。": "下方展示新问法当时的排序。" };
