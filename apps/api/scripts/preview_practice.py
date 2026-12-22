@@ -14,6 +14,10 @@ EXAMPLES = [
      "汀狐 K46S 无线鼠标使用一节五号电池。",
      "汀狐 K46 无线鼠标由两节七号（AAA）电池供电。"),
 ]
+MISREADINGS = {
+    DINING_ID: "晚餐订位电话下午五点半起才有人接听",
+    MOUSE_ID: "汀狐 K46 无线鼠标使用一节五号电池",
+}
 
 
 def seed():
@@ -22,7 +26,7 @@ def seed():
     from app.db import SessionLocal
     from app.degeo.jobs import start_job
     from app.models import (CrawlJob, CrawledPage, KnowledgeItem, KnowledgeLibrary,
-                            Merchant, MonitorQuestion, PagePassage)
+                            Merchant, MonitorBatch, MonitorQuestion, MonitorRun, PagePassage)
 
     with SessionLocal() as db:
         for mid, name, industry, site, kind, question, text, fact in EXAMPLES:
@@ -52,3 +56,19 @@ def seed():
             result = start_job(db, mid, wait=True)
             if result.get("status") != "completed" or result.get("failed"):
                 raise RuntimeError(f"Failed to diagnose the isolated example {mid}")
+        # Deliberately fabricated after the exercise report is complete. Only
+        # the test cluster simulates the successful web runs needed by claims.
+        for mid, _, _, site, _, question, _, fact in EXAMPLES:
+            batch = MonitorBatch(merchant_id=mid, status="completed", current_step="虚构练习", total=2, done=2)
+            db.add(batch)
+            db.flush()
+            for name, line in (("甲", MISREADINGS[mid]), ("乙", fact.rstrip("。"))):
+                db.add(MonitorRun(
+                    batch_id=batch.id, merchant_id=mid, prompt_text=question,
+                    platform=f"fixture-{name}", model="虚构练习", kind="web_search_api",
+                    web_search=True, search_requested=True, search_executed=True, status="succeeded",
+                    answer=f"虚构回答 · 仅供练习。{line}[ref_1]。",
+                    evidence={"scoring_version": "synthetic-browser-test", "eval_kind": "brand_fact",
+                              "family": "brand_direct", "cited": True, "official_cite": True},
+                    search_sources=[{"index": 1, "url": site, "title": "虚构网页"}], cited_urls=[site]))
+        db.commit()

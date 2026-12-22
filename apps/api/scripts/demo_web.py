@@ -37,6 +37,10 @@ def main():
                 workspace = api.get("/api/monitoring/claims", params={"merchant_id": CHART_FIXTURE_ID}).raise_for_status().json()
                 if workspace["summary"]["coverage"] != {"n": 0, "d": 6, "rate": 0} or len(workspace["references"]) != 1:
                     raise RuntimeError("Unexpected practice data")
+                for merchant in (DINING_ID, MOUSE_ID):
+                    review = api.get("/api/monitoring/claims", params={"merchant_id": merchant}).raise_for_status().json()
+                    if sorted(row["platform"] for row in review["queue"]) != ["fixture-乙", "fixture-甲"]:
+                        raise RuntimeError("Missing fictional review comparison")
         copy_url = f"{url}/evaluation?merchant_id={mid}&review=copy"
         preview_url = f"{url}/optimize?merchant_id={DINING_ID if args.practice else mid}&review=preview"
         print(f"\n见引 · 临时演示库（退出后清除数据）\n"
@@ -46,6 +50,9 @@ def main():
               f"单题核对与修改前后对照  {preview_url}\n"
               "演示茶社及作息均为虚构。未加载业务配置或模型密钥。按 Ctrl+C 退出。", flush=True)
         if args.practice:
+            print(f"从虚构回答核对餐饮网页  {url}/monitors/history?merchant_id={DINING_ID}\n"
+                  f"从虚构回答核对鼠标网页  {url}/monitors/history?merchant_id={MOUSE_ID}\n"
+                  "选中练习批次，展开 fixture-甲，点「核查这条回答的事实与引用」。", flush=True)
             print(f"餐饮问题与知识库核对  {url}/optimize?merchant_id={DINING_ID}\n"
                   f"鼠标问题与知识库核对  {url}/optimize?merchant_id={MOUSE_ID}\n"
                   "在练习商家报告中选择「带着问题核对」。两份报告均用本地虚构资料生成。", flush=True)

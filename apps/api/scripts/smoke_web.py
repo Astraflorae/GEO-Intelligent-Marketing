@@ -688,6 +688,99 @@ def check_evidence_preview(page, url, mid, width, output):
     assert changes == [url + "/api/degeo/preview"] * 7, changes
 
 
+def check_run_website(page, url, api, width, output):
+    """Start from a stored answer. An excerpt comparison must never change a claim."""
+    from playwright.sync_api import expect
+    from preview_practice import EXAMPLES, MISREADINGS
+
+    mid, _, _, _, _, question, original, fact = EXAMPLES[0 if width == 1440 else 1]
+    line = MISREADINGS[mid]
+    path = f"/api/monitoring/claims?merchant_id={mid}"
+    records = api.get(path).raise_for_status().json()
+    runs = {row["platform"]: row["id"] for row in records["queue"]}
+    path += "&run_id=" + runs["fixture-甲"]
+    before = api.get(path).raise_for_status().json()
+    page.goto(f"{url}/monitors/history?merchant_id={mid}")
+    page.locator("main button[aria-pressed]").filter(has_text="%").click()
+    page.locator(".monitor-run-in").filter(has_text="fixture-甲").get_by_role("button").first.click()
+    page.get_by_role("link", name="核查这条回答的事实与引用").click()
+    select = page.get_by_label("选择监测回答", exact=True)
+    expect(select).to_have_value(runs["fixture-甲"])
+    expect(page.get_by_text("所有回答、引用和指标均为界面测试数据", exact=False)).to_be_visible()
+    quote = page.get_by_role("textbox", name="回答原句", exact=True)
+    quote.fill(line)
+    page.get_by_label("已确认的商家资料", exact=True).select_option(index=1)
+    page.get_by_role("checkbox", name="已核对资料适用于回答当日").check()
+    decision = page.get_by_label("事实判断", exact=True)
+    decision.select_option("incorrect")
+    reason = page.get_by_label("判断或撤回理由", exact=True)
+    reason.fill("保留本地未保存判断")
+    posts = []
+
+    def track(request):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            posts.append(request)
+
+    page.on("request", track)
+    check = page.get_by_role("region", name="从回答核对网页")
+    check.get_by_role("button", name="用原问题核对网页").click()
+    question_field = check.get_by_label("顾客问题", exact=True)
+    expect(question_field).to_have_value(question)
+    expect(question_field).not_to_be_editable()
+    site = check.get_by_label("网页摘录", exact=True)
+    kb = check.get_by_label("已核实的知识摘录", exact=True)
+    run = check.get_by_role("button", name="核对这道题")
+    expect(site).to_have_value("")
+    expect(site).not_to_be_editable()
+    expect(kb).to_have_value("")
+    expect(run).to_be_disabled()
+    for title, excerpt in [("选择已采集网页", original), ("选择已确认知识", fact)]:
+        check.get_by_role("button", name=title, exact=True).click()
+        page.get_by_role("dialog", name=title).get_by_text(excerpt, exact=True).click()
+    result = check.get_by_role("region", name="核对结果")
+    run.click()
+    expect(result).to_contain_text("建议人工核实后补充网页")
+    result.get_by_role("button", name="设为对照").click()
+    site.fill(original + fact)
+    run.click()
+    expect(result).to_contain_text("两份摘录都能支持回答")
+    expect(check).to_contain_text("核对结论已变化")
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.screenshot(path=output / f"answer-check-{width}.png", animations="disabled")
+    check.get_by_role("button", name="还原对照原文").click()
+    run.click()
+    expect(check).to_contain_text("核对结论未变化")
+    expect(site).to_have_value(original)
+    check.get_by_role("button", name="返回原句核查").click()
+    expect(quote).to_be_focused()
+    expect(quote).to_have_value(line)
+    expect(reason).to_have_value("保留本地未保存判断")
+    expect(decision).to_have_value("incorrect")
+    assert question not in page.url and line not in page.url
+    assert api.get(path).raise_for_status().json() == before
+    assert len(posts) == 5 and all(r.url in (url + "/api/degeo/preview/sources",
+                                             url + "/api/degeo/preview/linked") for r in posts)
+    calls = [r.post_data_json for r in posts if r.url.endswith("/linked")]
+    assert [call["page"] for call in calls] == [original, original + fact, original]
+    for call in calls:
+        assert set(call) == {"merchant_id", "question", "passage", "knowledge", "page"}
+        assert call["merchant_id"] == mid and call["question"] == question
+        assert all(set(call[key]) == {"id", "revision"} for key in ("passage", "knowledge"))
+    page.remove_listener("request", track)
+    page.once("dialog", lambda d: d.dismiss())
+    select.select_option(runs["fixture-乙"])
+    expect(select).to_have_value(runs["fixture-甲"])
+    expect(reason).to_have_value("保留本地未保存判断")
+    page.once("dialog", lambda d: d.accept())
+    select.select_option(runs["fixture-乙"])
+    expect(select).to_have_value(runs["fixture-乙"])
+    expect(check.get_by_role("button", name="用原问题核对网页")).to_be_visible()
+    expect(quote).to_have_value("")
+    expect(result).to_have_count(0)
+    expect(site).to_have_count(0)
+    expect(decision).to_have_value("")
+
+
 def check_linked_preview(page, url, api, width, output):
     from playwright.sync_api import expect
     from preview_practice import EXAMPLES
@@ -818,6 +911,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
                 check_onboarding(page, url, width)
                 check_paired(page, url, output, width)
                 check_evidence_preview(page, url, mid, width, output)
+                check_run_website(page, url, api, width, output)
                 check_linked_preview(page, url, api, width, output)
                 page.close()
             browser.close()

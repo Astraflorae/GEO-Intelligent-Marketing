@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { useMerchant } from "../store";
+import { EvidencePreview } from "../degeo/EvidencePreview";
+import "../degeo/optimize.css";
 import { facts, verdicts, loadClaims, saveDecision, type Workspace, type Answer, type Citation, type Decision, type AuditEvent } from "../api/claims";
 
 const input = "mt-1 block w-full min-w-0 max-w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink";
@@ -83,7 +86,12 @@ export function ClaimReview({ merchant }: { merchant: string }) {
     if (!merchant) return;
     let alive = true;
     loadClaims(merchant, runId).then((result) => {
-      if (alive) setData(result);
+      if (!alive) return;
+      if (result.merchant_id !== merchant || (runId && result.current?.id !== runId) ||
+          (result.current && result.queue.filter(row => row.id === result.current?.id).length !== 1)) {
+        throw new Error("返回的回答与当前商家或选择不符，请重新载入。");
+      }
+      setData(result);
     }).catch((err) => { if (alive) setFailure(message(err)); });
     return () => { alive = false; };
   }, [merchant, runId, refresh]);
@@ -135,7 +143,7 @@ export function ClaimReview({ merchant }: { merchant: string }) {
           </div>
           <h2 className="text-lg font-medium">{row.prompt}</h2>
           <p className="text-xs text-muted">{row.platform} · {current.model_version || row.model} · {date(row.created_at)} · 批次 {current.batch_id}</p>
-          <Editor run={current} data={data} busy={busy} setBusy={setBusy} allowChange={allowChange} markDirty={() => setDirty(true)} onSaved={(withdrawn) => {
+          <Editor key={current.id + current.run_hash} run={current} data={data} busy={busy} setBusy={setBusy} allowChange={allowChange} markDirty={() => setDirty(true)} onSaved={(withdrawn) => {
             setDirty(false);
             setNotice(withdrawn ? "已撤回判断，历史记录保留。" : "已保存核查，原回答保持不变。");
             if (!runId) choose(current.id);
@@ -144,6 +152,42 @@ export function ClaimReview({ merchant }: { merchant: string }) {
         </section>
       </>}
     </div>
+  );
+}
+
+function CheckWebsite({ run, data, onReturn }: { run: Answer; data: Workspace; onReturn: () => void }) {
+  const { merchant } = useMerchant();
+  const [show, setShow] = useState(false);
+  const row = data.queue.find(item => item.id === run.id);
+  if (!row || !merchant || merchant.id !== data.merchant_id) return null;
+  const question = row.prompt.trim();
+  const length = Array.from(question).length;
+  if (length < 2 || length > 300) return (
+    <p className="text-xs text-muted">单题核对仅支持 2 至 300 字的完整问题。这条记录仍可逐句人工核查。</p>
+  );
+  return (
+    <section aria-label="从回答核对网页" className="min-w-0 space-y-3 rounded-2xl border border-line bg-white/50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-56">
+          <h3 className="font-semibold text-pine">官网能回答这个问题吗？</h3>
+          <p className="mt-1 text-xs leading-5 text-muted">
+            只带入原问题。平台回答和引用不作商家证据，核对结果不改变人工判断。
+          </p>
+        </div>
+        <button type="button" className={button} aria-expanded={show} onClick={() => setShow(!show)}>
+          {show ? "结束并清空临时核对" : "用原问题核对网页"}
+        </button>
+      </div>
+      {show && <>
+        <div className="dg">
+          <EvidencePreview merchant={merchant} answerQuestion={question} />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted">切换、刷新或保存回答核查后，临时对照会清空。</p>
+          <button type="button" className={button} onClick={onReturn}>返回原句核查</button>
+        </div>
+      </>}
+    </section>
   );
 }
 
@@ -244,6 +288,10 @@ function Editor({ run, data, busy, setBusy, onSaved, allowChange, markDirty }: {
       onMouseUp={(e) => collectSelection(e.currentTarget)} onTouchEnd={(e) => collectSelection(e.currentTarget)}>
       {run.answer}
     </blockquote>
+    <CheckWebsite run={run} data={data} onReturn={() => {
+      field.current?.focus({ preventScroll: true });
+      field.current?.scrollIntoView({ block: "center" });
+    }} />
     <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <fieldset className="min-w-0 space-y-4" disabled={busy}>
         {occurrences.length > 0 && <section aria-label="按引用位置核查" className="space-y-2">

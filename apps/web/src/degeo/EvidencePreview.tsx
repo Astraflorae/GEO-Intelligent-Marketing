@@ -147,12 +147,14 @@ function Review({ result, text, scope, onCompare }: {
 
 type PreviewProps = {
   merchant: Merchant;
+  answerQuestion?: string;
   handoff?: { question: string; merchantId: string; seq: number };
 };
 
-export function EvidencePreview({ merchant, handoff }: PreviewProps) {
+export function EvidencePreview({ merchant, handoff, answerQuestion }: PreviewProps) {
   const [params] = useSearchParams();
-  const carried = handoff?.merchantId === merchant.id ? handoff.question : "";
+  const fixed = answerQuestion !== undefined;
+  const carried = answerQuestion ?? (handoff?.merchantId === merchant.id ? handoff.question : "");
   const startOpen = !!carried || params.get("review") === "preview";
   const panel = useRef<HTMLDetailsElement>(null);
   const [mode, setMode] = useState<Mode>(carried ? "知识库核对" : "接听时间");
@@ -174,7 +176,8 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
   const edited = text !== initial[mode];
   const scope = linked ? merchant.name + " · 已确认知识第 " + item?.version + " 版"
     : custom ? merchant.name + " · 临时摘录" : (edited ? "改编练习 · " : "虚构练习 · ") + mode;
-  const ready = (!linked || (item && text.knowledge === item.content)) && fields.every(({ key, limit }) =>
+  const ready = (!fixed || (linked && passage && text.question === answerQuestion))
+    && (!linked || (item && text.knowledge === item.content)) && fields.every(({ key, limit }) =>
     [...text[key]].length <= limit && [...text[key].trim()].length >= (key === "question" ? 2 : 1));
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -228,7 +231,7 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
       setItem(undefined);
       setPassage(undefined);
     }
-    update(initial[mode]);
+    update(fixed ? { ...initial[mode], question: answerQuestion } : initial[mode]);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -277,15 +280,16 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
         <span className="text-xs leading-5 text-pine">对照网页和已核实的资料，判断能否回答顾客的问题</span>
       </summary>
       <form autoComplete="off" onSubmit={submit} className="mt-4 space-y-3 border-t border-line pt-4">
-        <div className="dg-preview-choices" role="group" aria-label="选择核对材料">
+        {!fixed && <div className="dg-preview-choices" role="group" aria-label="选择核对材料">
           <button type="button" aria-pressed={linked} onClick={() => select("知识库核对")}>知识库核对</button>
           <button type="button" aria-pressed={custom} onClick={() => select("自行填写")}>自行填写</button>
           <span className="text-xs text-pine">虚构练习</span>
           {exercises.map(name => (
             <button key={name} type="button" aria-pressed={mode === name} onClick={() => select(name)}>{name}</button>
           ))}
-        </div>
+        </div>}
         <p className="text-xs leading-5 text-pine">
+          {fixed && "问题取自这条监测记录。先选网页和知识，再试改网页摘录。"}
           {linked || custom ? "当前商家为" + merchant.name + "。" : "练习内容与当前商家无关。"}
           {linked ? "只核对所选资料，每次提交重新检查版本和时效。更换来源会清除对照。" : ""}
           请仅填写同一商家已获使用许可的摘录，勿输入私人信息。来源、归属和时效需自行核实。
@@ -309,7 +313,7 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
                       onClick={() => setPicker(key === "knowledge" ? "knowledge" : "site")}>
                       {key === "knowledge" ? "选择已确认知识" : "选择已采集网页"}
                     </button>
-                    {key === "page" && passage && (
+                    {key === "page" && passage && !fixed && (
                       <button type="button" disabled={busy} className="dg-link"
                         onClick={() => { setPassage(undefined); update({ ...text, page: "" }); }}>
                         改为手填
@@ -318,9 +322,11 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
                   </div>
                 )}
                 <textarea id={"preview-" + key} aria-label={label} aria-invalid={invalid} required spellCheck={false}
-                  readOnly={linked && key === "knowledge"} className="read-only:bg-jade/35"
+                  readOnly={(linked && key === "knowledge") || (fixed && (key === "question" || !passage))}
+                  className="read-only:bg-jade/35"
                   rows={key === "question" ? 2 : 3} value={text[key]}
-                  placeholder={linked && key === "knowledge" ? "请从本商家的已确认资料中选择一条" : hint}
+                  placeholder={linked && key === "knowledge" ? "请从本商家的已确认资料中选择一条"
+                    : fixed && key === "page" && !passage ? "请从本商家已采集网页中选择一段" : hint}
                   onChange={event => update({ ...text, [key]: event.target.value }, key === "page")} />
                 {linked && key === "knowledge" && item && <SourceStamp source={item} />}
                 {linked && key === "page" && (passage ? (
@@ -328,7 +334,7 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
                     <p>{text.page.trim() === passage.content.trim() ? "已采集原文" : "本页临时改稿，未改变采集记录"}</p>
                     <SourceStamp source={passage} />
                   </div>
-                ) : <p className="text-xs text-pine">手填网页仅作模拟，系统无法验证其出处。</p>)}
+                ) : !fixed && <p className="text-xs text-pine">手填网页仅作模拟，系统无法验证其出处。</p>)}
               </div>
             );
           })}
@@ -338,7 +344,7 @@ export function EvidencePreview({ merchant, handoff }: PreviewProps) {
             {busy ? "正在核对…" : "核对这道题"}
           </button>
           {edited && <button type="button" className="dg-link" onClick={reset}>
-            {custom || linked ? "清空填写" : "恢复原题"}
+            {fixed ? "清空资料" : custom || linked ? "清空填写" : "恢复原题"}
           </button>}
           <p className="text-xs leading-5 text-pine">仅提交到本服务临时核对，不写入业务库，不自动发布。</p>
         </div>
