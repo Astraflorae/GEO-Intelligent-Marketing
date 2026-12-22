@@ -11,12 +11,24 @@ PRODUCT_NAME_RE = re.compile(r"插座|开关|转换器|排插|断路器|数据�
 _UNCERTAIN = re.compile(r"不是|不属于|并非|不提供|不销售|不含|非无线|暂无|没有|未确认|可能|疑似|待核|已停售|仅适用|适配|兼容|不支持|已下架|不再|停售|不卖|无货")
 _BOUNDARY = re.compile(r"[；;。！？!?\n]|了解更多|查看详情")
 _DPI = re.compile(r"(?:DPI|分辨率)\s*(?:是|为|[:：])?\s*(\d{2,6})(?![\d.])|(?<![\d.])(\d{2,6})\s*DPI", re.I)
-_SIZE = r"(?:[57五七]\s*号|AAA?)"
+_SIZE = r"(?:[57五七]\s*号|(?<![a-z])AAA?(?![a-z]))"
+_COUNT = r"[一二两三四五六七八九1-9]"
 _CELLS = re.compile(
-    rf"(?:用|需|配备|配有|装入|使用|需要|安装|由|[:：]|(?:换|更换)电池时[，,]?\s*请?准备)"
-    rf"\s*([一二两三四五六七八九1-9])\s*节\s*({_SIZE})?\s*(?:碱性|干)?电池", re.I)
+    rf"(?:用|需|配备|配有|装入?|使用|需要|安装|由|[:：]|(?:换|更换)电池时[，,]?\s*请?准备)"
+    rf"\s*({_COUNT})\s*节\s*({_SIZE})?\s*(?:碱性|干)?电池", re.I)
+_SIZE_FIRST = re.compile(
+    rf"(?:(?:采用|使用|由|需要|需用)(?={_SIZE}(?:碱性|干)?电池)|电池(?:大小|规格|尺寸|型号)(?:为|是|:))"
+    rf"({_SIZE})(?:(?:碱性|干)?电池(?:供电)?)?,"
+    rf"(?:每只|每台|每个|每次|单只|每一只)(?:鼠标)?(?:须|需|要)?(?:装入?|安装|使用|用|需|需要)"
+    rf"({_COUNT})节(?:电池)?$",
+    re.I,
+)
 _NOT_POWER = re.compile(r"附送|随赠|包装|备用|附带|赠品|内含|礼品|套装|键盘|遥控|适用|建议|无需|并非|不应|切勿|请勿|不要|禁止|不得|不可|不能|不需|不用|不装|不适|非标|收纳|充电器|电池盒|接收器")
 _SIZE_CUE = re.compile(rf"几号|多少号|{_SIZE}\s*(?:碱性|干)?电池", re.I)
+_ASK_CELL_FORMAT = re.compile(
+    r"电池(?:时|应该)?[,，]?(?:该|应|需|要|得|挑|选|买|用|选择|挑选){0,4}"
+    r"(?:什么|哪种|多大|哪个)?(?:规格|尺寸|大小|型号)")
+_ALIAS = re.compile(rf"({_SIZE})\(({_SIZE})\)", re.I)
 _SIZE_LOOKUP = {"五号": "5", "5号": "5", "AA": "5", "七号": "7", "7号": "7", "AAA": "7"}
 _ACCESSORY = re.compile(r"鼠标(?:垫|包|脚贴|接收器|充电器|配件)|(?:的|配套)(?:电池|接收器|充电器)(?:售价|价格|卖|为)")
 
@@ -44,8 +56,10 @@ def mouse_request(question: str) -> bool:
 # A mode list, a storage location and a warranty period are different facts.
 # Keep the SKU and the complete answer together in *one* sentence.  In
 # particular we must not assemble a dual-mode claim from two partial hits.
-_LOCATION_ASK = re.compile(r"收纳|收在|放在|放哪|藏在|藏哪|存放|放回|收好|收哪|在哪|哪里|哪儿|什么位置|何处")
-_MODE_ASK = re.compile(r"连接(?:方式|模式|方法|类型|途径)|(?:几种|哪些|什么|如何|怎么).{0,6}(?:连接|连电脑)|双模|蓝牙.{0,12}接收器")
+_LOCATION_ASK = re.compile(r"收纳|收在|放在|放哪|藏在|藏哪|存放|放回|收好|收哪|在哪|哪里|哪儿|什么位置|什么地方|何处")
+_MODE_ASK = re.compile(
+    r"连法|连(?:接)?(?:上)?(?:电脑|笔记本|台式机)?的?(?:方式|模式|方法|类型|途径|办法)|"
+    r"(?:几种|哪些|什么|如何|怎么).{0,6}(?:连接|连电脑|连上)|双模|蓝牙.{0,12}接收器")
 _TERM_ASK = re.compile(r"多久|多长|几年|几个月|多少年|多少个月|期限|时长")
 _OTHER_ASK = re.compile(
     r"价格|价钱|多少钱|售价|推荐|比较|差别|评价|口碑|兼容|版本|续航|重量|充电|供电|几节|几号|dpi|"
@@ -76,6 +90,8 @@ def _detail_kind(question: str) -> str:
         return "warranty"
     if _MODE_ASK.search(q):
         return "modes"
+    if "电池" in q and _sized(q):
+        return "cells"
     return ""
 
 
@@ -86,23 +102,32 @@ def detail_request(question: str) -> bool:
 
 _RF = re.compile(r"(?<![\d.])2\.4g(?:hz)?(?:无线)?(?:usb(?:-[ac])?)?(?:微型|nano)?接收器|接收器\(?2\.4g(?:hz)?\)?")
 _BT = re.compile(r"蓝牙(?!鼠标|耳机)|bluetooth")
-_MODE_LINK = re.compile(r"支持|采用|连接方式|连接模式|配对|通过|可用|能用|双模|单模|连接")
+_MODE_LINK = re.compile(r"支持|采用|连法|配对|通过|可用|能用|双模|单模|连接")
 _MODE_START = re.compile(
-    r"[,的:]*(?:既|可|能|是|为|仅|只|有|使用|选用|提供|采用|支持|通过|利用|插入|"
-    r"插上|用|连接|方式|模式|无线|两种|包括|分别|双模|单模|usb|[:(,]){0,12}"
+    r"[,的:]*(?:既|可以?|能|是|为|仅|只|有|使用|选用|提供|采用|支持的?|通过|利用|插入|"
+    r"插上|用|连接|连法|办法|方法|方式|模式|无线|电脑|两种|一种|包括|分别|双模|单模|"
+    r"配套的?|随附的?|usb|[:(,]){0,14}"
     r"(?:蓝牙|bluetooth|2\.4g)")
+_JOIN_MODES = re.compile(
+    r"(?:\d(?:\.\d)?)?(?:连接|配对)?(?:电脑)?"
+    r"(?:,?(?:还|也|亦|又)|、|和|及|与|或(?:者)?|以及|[+/])"
+    r"(?:可以?|能|支持|通过|使用|插入|插上|用|配套的?|随附的?|usb){0,6}")
 
 
 def _modes(body: str) -> str:
     if not _MODE_START.match(body) or not _MODE_LINK.search(body):
         return ""
-    if re.search(r"收纳|存放|插槽|包装|备用|三模|有线|充电|转接|另配|适用|丢失|购买|赠|需配|接口|切换器", body):
+    if re.search(r"收纳|存放|插槽|包装|备用|三模|[三3]种|wi-?fi|有线|充电|转接|另配|适用|丢失|购买|赠|需配|接口|切换器", body):
         return ""
-    bt, rf = bool(_BT.search(body)), bool(_RF.search(body))
-    single = bool(re.search(r"仅(?:能|可|有|支持|限)|只(?:能|有|支持|可)|单模|一种连接", body))
-    if bt and rf and not single and re.search(r"、|和|及|与|或|以及|也能|也可|双模|两种|[/+]", body):
-        return "bluetooth+2.4g-receiver"
-    if single and "双模" not in body:
+    bt, rf = _BT.search(body), _RF.search(body)
+    single = bool(re.search(r"单模|一种|唯一", body))
+    if bt and rf and not single:
+        # 仅支持 A 和 B limits the complete list, not the first mode.
+        first, second = sorted((bt, rf), key=lambda m: m.start())
+        if _JOIN_MODES.fullmatch(body[first.end():second.start()]):
+            return "bluetooth+2.4g-receiver"
+    exclusive = re.search(r"仅(?:能|可|有|支持|限)|只(?:能|有|支持|可)", body)
+    if (single or exclusive) and not re.search(r"双模|两种", body):
         if bt and "接收器" not in body and "2.4g" not in body:
             return "bluetooth"
         if rf and not bt:
@@ -110,9 +135,13 @@ def _modes(body: str) -> str:
     return ""
 
 
+_BASE = r"(?:底部|底面|底侧|底盖)"
+_BACK_COVER = r"(?:鼠背|背部|背面)(?:上)?的?磁吸(?:式)?(?:上盖|顶盖|盖板|盖)"
 _PLACES = {
+    "bottom-power-switch": rf"{_BASE}的?(?:(?:紧挨|靠近|紧靠|挨着)电源开关|电源开关(?:旁边?|边上?))",
+    "under-magnetic-back-cover": rf"{_BACK_COVER}(?:下方|下|内侧)",
     "battery-bay": r"电池[仓舱]",
-    "bottom": r"(?:底部|底面|底侧|底盖)",
+    "bottom": _BASE,
     "tail": r"(?:尾部|尾端|后端)",
     "under-cover": r"(?:上盖|顶盖)(?:下方|下|内侧)",
 }
@@ -121,12 +150,18 @@ _INSIDE = rf"(?:内|中|里面|里)?(?:{_SLOT})?(?:内|里|中)?"
 
 
 def _storage(body: str) -> str:
-    if body.count("接收器") != 1 or re.search(r"包装|备用|外侧|附近|旁边|丢失|保护套|转接|充电|或者|也可|或是", body):
+    if body.count("接收器") != 1 or re.search(r"包装|备用|外侧|附近|丢失|保护套|转接|充电|或|也可", body):
         return ""
+    # Resolve "盖下" only when the same sentence explicitly identifies that lid.
+    if re.search(rf"(?:揭开|掀开|打开|取下)(?:鼠标|机身)?{_BACK_COVER},(?:随附的?|配套的?)?"
+                 rf"(?:usb)?接收器就?(?:在|位于|收在|放在)(?:该|此)?盖(?:下方|下|内侧){_SLOT}(?:内|中|里)?$", body):
+        return "under-magnetic-back-cover"
     # Both directions are common in manuals: "接收器放在…" / "打开…取出接收器".
     for key, place in _PLACES.items():
-        if re.search(rf"接收器(?:{_SLOT}|的收纳位置|的存放位置)?(?:收纳|存放|放置|收|放|藏|位|装)?"
+        if re.search(rf"接收器(?:{_SLOT}|的收纳位置|的存放位置)?就?(?:收纳|存放|放置|收|放|藏|位|装)?"
                      rf"(?:在|于|入|进|回|:)(?:鼠标|机身)?的?(?:底部的?)?{place}{_INSIDE}(?:$|[,。])", body):
+            return key
+        if re.search(rf"{place}(?:内|中)?(?:设有|配有|有)(?:usb|无线)?接收器{_SLOT}$", body):
             return key
         if re.search(rf"{place}{_INSIDE},?(?:就|即)?(?:可以|能|可)?(?:在里面(?:{_SLOT})?中?)?"
                      rf"(?:找到|看[到见]|取出|收纳|放入|存放|放着|藏着|装有|放有)(?:usb|无线)?接收器$", body):
@@ -135,7 +170,9 @@ def _storage(body: str) -> str:
 
 
 _WHOLE = r"(?:整机|本体|主机)"
-_POLICY = rf"{_WHOLE}(?:的)?(?:保修|质保)(?:期限|时长|时间|期|服务)?"
+_SERVICE = r"(?:保修|质保)(?:期限|时长|时间|期|服务)?"
+_POLICY = rf"{_WHOLE}的?{_SERVICE}"
+_OFFERS = r"(?:享受|享有|提供|有|可享|可享受)"
 _DURATION = re.compile(r"([1-9]\d{0,2}|[一二两三四五六七八九十]{1,3})(年半|年|个月)|半年")
 
 
@@ -148,7 +185,8 @@ def _whole_term(body: str) -> str:
         return ""
     length = lengths[0]
     statement = body[:length.start()] + "#" + body[length.end():]
-    if not re.fullmatch(rf"[,的:]*(?:享受|享有|提供|有|可享)?(?:{_POLICY}(?:为|是|:|有)?#|#的?{_POLICY})", statement):
+    if not re.fullmatch(rf"[,的:]*(?:{_OFFERS}?(?:{_POLICY}(?:为|是|:|有)?#|#的?{_POLICY})"
+                        rf"|{_WHOLE}{_OFFERS}#的?{_SERVICE})", statement):
         return ""
     if length[0] == "半年":
         return "6mo"
@@ -160,11 +198,16 @@ def _whole_term(body: str) -> str:
 def _detail_claims(question: str, text: str):
     kind = _detail_kind(question)
     q = warranty.normal(question)
-    if not kind or _OTHER_ASK.search(q) or _LIMITED.search(q):
+    if not kind or _LIMITED.search(q):
+        return
+    if kind == "cells":
+        yield from _cell_claims(q, text)
+        return
+    if _OTHER_ASK.search(q):
+        return
+    if kind in {"modes", "storage"} and re.search(r"电池(?!仓|舱)|哪里买|在哪买|保修|质保", q):
         return
     if kind == "warranty" and re.search(r"接收器|电池|蓝牙|连接|零件|部件|包修|外壳", q):
-        return
-    if kind != "warranty" and warranty.TERM.search(q):
         return
     if kind == "storage" and _MODE_ASK.search(q):
         return
@@ -220,6 +263,8 @@ def detail_may_answer(question: str, text: str) -> bool:
         span = warranty.normal(unit)
         if not models & warranty.models(span):
             continue
+        if kind == "cells" and re.search(r"电池(?!仓|舱)|几节|\d节|[五七57]号", span):
+            return True
         if kind == "warranty" and warranty.TERM.search(span):
             if re.search(_WHOLE, span) or not re.search(r"接收器|电池|滚轮|按键|配件|充电线|鼠标垫", span):
                 return True
@@ -276,11 +321,42 @@ def _bound(span, question, models):
         name.endswith(requested[0]) for name in product_claims(span, models[0])))
 
 
+def _compact_cells(span: str) -> str:
+    """Accept an alias such as AA（五号） only when both notations agree."""
+    compact = warranty.normal(span).replace(" ", "")
+    for match in _ALIAS.finditer(compact):
+        if _SIZE_LOOKUP[match[1].upper()] != _SIZE_LOOKUP[match[2].upper()]:
+            return ""
+    return _ALIAS.sub(r"\1", compact)
+
+
+def _sized(question: str) -> bool:
+    return bool(_SIZE_CUE.search(question) or _ASK_CELL_FORMAT.search(question) or _ALIAS.search(
+        warranty.normal(question).replace(" ", "")))
+
+
+def _cell_claims(question: str, text: str):
+    q = _compact_cells(question)
+    remainder = re.sub("几节|几号", "", _ASK_CELL_FORMAT.sub("", q))
+    if (not q or _OTHER_ASK.search(remainder) or re.search(
+            r"整机|保修|质保|连接|接收器|蓝牙|锂电|容量|电压|电池仓|电池舱|碱性|可充|电池寿命", q)):
+        return
+    requested = {_SIZE_LOOKUP[size.upper()] for size in re.findall(rf"({_SIZE})(?:碱性|干)?电池", q, re.I)}
+    for span in _BOUNDARY.split(text):
+        if (warranty.models(span) != warranty.models(question) or _LIMITED.search(span)
+                or len(re.findall(rf"{_COUNT}\s*节", span)) != 1):
+            continue
+        fields = measurement(question, span)
+        count, sizes = fields["cells"], fields["cell_size"]
+        if len(count) == len(sizes) == 1 and (not requested or sizes == requested):
+            yield f"{next(iter(count))}x{next(iter(sizes))}"
+
+
 def measurement(question: str, text: str) -> dict[str, set[str]]:
     """Only use explicit values for the requested SKU. Multiple values need review."""
     models = MODEL_RE.findall(question)
     fields = {}
-    sized = bool(_SIZE_CUE.search(question))
+    sized = _sized(question)
     if sized:
         fields["cell_size"] = set()
     for key, cue, pattern in (("dpi", "DPI|分辨率", _DPI), ("cells", "几节|电池数量|多少节", _CELLS)):
@@ -292,8 +368,17 @@ def measurement(question: str, text: str) -> dict[str, set[str]]:
                 continue
             if re.search(r"不需要|无需|不使用|不能|并不|不含|不配|不等于|不超过|最多|最高|可选|另购|备用|赠送|可调|[~～]|\d\s*[-至到/]\s*\d", span):
                 continue
-            if key == "cells" and _NOT_POWER.search(span):
-                continue
+            if key == "cells":
+                if _NOT_POWER.search(span) or _DOUBTFUL.search(span) or re.search("或|另售|至少|最多|可选", span):
+                    continue
+                span = _compact_cells(span)
+                # A size declaration and a per-mouse count may form a single
+                # expression in that order. Never join independent sentences.
+                if reverse := _SIZE_FIRST.search(span):
+                    if sized:
+                        fields["cell_size"].add(_SIZE_LOOKUP[reverse[1].upper()])
+                    values.add(reverse[2].translate(str.maketrans("一二两三四五六七八九", "1223456789")))
+                    continue
             for match in pattern.finditer(span):
                 if key == "cells" and sized:
                     # Count and format must be bound in one expression, never
@@ -319,6 +404,8 @@ def mouse_scope(question: str, text: str, kind: str, price, feedback) -> str:
                         if _bound(s, question, models) and pattern.search(s))
     spans = [s for s in _BOUNDARY.split(text) if _bound(s, question, models)]
     if kind == "products":
+        if _MODE_ASK.search(question) or re.search(r"连(?:上)?(?:电脑|笔记本|台式机)", question):
+            return ""
         if re.search(r"蓝牙|接收器|连接|重量|多重|续航|保修|质保|兼容|配对|颜色|充电|几克|尺寸|按键|回报率|值得|适合|握感|舒适|静音|试用", question):
             return ""
         fields = measurement(question, text)

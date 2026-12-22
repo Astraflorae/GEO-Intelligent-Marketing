@@ -158,9 +158,12 @@ def _url_stores(url):
 
 _ADDRESS_STORE = re.compile(
     r"(?<![a-z0-9·\u4e00-\u9fff])([a-z0-9·\u4e00-\u9fff]{1,48}?店)"
-    r"(?=$|[\W_]|地址|的|在|位于|位置|具体|详细|怎么|搬|暂|已|原|旧|不|是|门牌|营业|未|将|现)"
+    r"(?=$|[\W_]|地址|的|在|位于|位置|具体|详细|怎么|搬|暂|已|原|旧|不|是|门牌|营业|未|将|现|开在|坐落)"
 )
-_ADDRESS_PREFIX = re.compile(r"^(?:请问|请告诉我|我?想知道|我?想去|我?想了解|麻烦查一下|去|的)+")
+_ADDRESS_PREFIX = re.compile(
+    r"^(?:请问|请告诉我|我?想知道|我?想去|我?想了解|麻烦查一下|前往|去|的|"
+    r"(?:我们|我)?(?:预订|预定|订|约|选|预约)的(?:是|为))+"
+)
 _ADDRESS_DOUBT = re.compile(
     r"不在|不位于|不是|并非|不再|未知|未核|未确认|待定|待核|不确定|可能|听说|据说|传闻|"
     r"暂时|临时|原址|旧址|已迁|搬至|搬离|搬家|搬迁|停业|闭店|注销|是否|[?？]|"
@@ -176,6 +179,8 @@ def _address_names(text, merchant):
     text = text.casefold()
     if brand and not brand.endswith("分店"):
         text = text.replace(brand, " ")
+    # Counts like “有三家分店” are background, not the branch name.
+    text = re.sub(r"(?:一共|总共)?有(?:好?几|多|[一二两三四五六七八九十\d]+)家(?:分店|门店)(?=$|[\W_])", " ", text)
     text = re.sub(r"(?<=店)[和与及]|(?<=号)[是为]", " ", text)
     names = {_ADDRESS_PREFIX.sub("", match[1]) for match in _ADDRESS_STORE.finditer(text)}
     return names - _GENERIC - {"这家店", "这家门店", "该门店", "这家分店", "各店", "此店", "你们门店", "你们的门店"}
@@ -185,6 +190,7 @@ def detail_branch(question: str, merchant: str, text: str, heading: str = "") ->
     """Check named restaurant branches before combining times, phone numbers or prices."""
     def names(s):
         # Split the predicate from a branch even without punctuation, e.g. 西街店周一.
+        s = re.sub(r"几点(?:钟)?(?:能|可以|可)?(?:进|到|开|关|闭)店", " ", s)
         s = re.sub(r"(?<=店)(?=每|周|星期|礼拜|堂食|订|预|上午|早|晚上|午|电话|专线|外卖|双人|套餐)", " ", s)
         s = re.sub(r"^(?:我?想在|我?要在|在|预订|预定|去|到|请问)+", "", s)
         return _address_names(s, merchant) - {"开店", "关店", "到店用餐"}
@@ -227,10 +233,13 @@ def scope_address(question, merchant, rows):
                     or _ADDRESS_DOUBT.search(text) or _MULTI_STORE.search(text)):
                 reason = "无法确认所问分店与当前地址的对应关系"
             else:
-                clause = re.sub(r"地址(?:是|为)?|位于|坐落在|店在", " ", numbered[0].casefold())
+                clause = re.sub(r"地址(?:是|为)?|位于|坐落在|店在|店开在|(?:请)?导航(?:到|至)", " ", numbered[0].casefold())
                 values = _STREET_NUMBER.findall(clause)
                 if len(values) != 1 or len(re.findall(r"\d+\s*号", clause)) != 1:
                     reason = "需核实所问分店的唯一门牌"
+                elif re.search(r"市[和与、及]?区(?:名|也|都|一[起并]|信息|写|列|$)", question) and not re.search(
+                        r"[\u4e00-\u9fff]+市[\u4e00-\u9fff]+区", values[0]):
+                    reason = "地址未明确所问城市与行政区"
                 elif row["sufficient"]:
                     locations.add(values[0])
                     try:

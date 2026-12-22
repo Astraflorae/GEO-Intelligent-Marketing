@@ -44,6 +44,20 @@ def test_correct_branch_beats_similarly_named_store(question):
     assert set(dual["evidence_ids"]) == {"p", "k"}
 
 
+@pytest.mark.parametrize("intro", ["我预约的是", "我们选的是", "预订的为"])
+def test_booking_context_and_navigation_address(intro):
+    q = f"{BRAND}有三家门店，{intro}南岸分店，在哪条街几号？请把市和区一起列出。"
+    page = "前往南岸分店，请导航到沙蒲市兰林区松荫路62号。"
+    item = "南岸分店的地址是沙蒲市兰林区松荫路62号。"
+    nearby = "新南岸分店开在沙蒲市兰林区松荫路81号。"
+    dual, result, edits = assess([doc("p2", nearby), doc("p", page)],
+                                 [doc("k2", nearby), doc("k", item)], ["k"], q)
+    assert result["verdict"] == "covered" and not edits and dual["supporting_kb_ids"] == ["k"]
+    for doubtful in [HERE, page.replace("兰林区", "望津区"), "南岸分店的旧址请导航至沙蒲市兰林区松荫路62号。"]:
+        _, result, edits = assess([doc("p", doubtful)], [doc("k", item)], ["k"], q)
+        assert result["next_action"] == "abstain" and not edits
+
+
 @pytest.mark.parametrize("page", [OTHER, HERE])
 def test_unrelated_hit_does_not_mask_index_lag(page):
     dual, result, edits = assess([doc("p", page)], [doc("k", SAME), doc("k2", OTHER)], ["k2"])

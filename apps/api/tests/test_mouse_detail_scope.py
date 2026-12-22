@@ -1,7 +1,7 @@
 """Scoped product facts on invented SKUs, without the database or a model."""
 import pytest
 
-from app.degeo.product_scope import detail_conflict, detail_may_answer, detail_request, detail_values
+from app.degeo.product_scope import detail_conflict, detail_may_answer, detail_request, detail_values, measurement
 
 
 MODES = "北桥 P-17 无线鼠标有哪几种连接方式？"
@@ -122,3 +122,91 @@ def test_review_hint_is_scoped_and_never_promotes_a_partial_fact(q, partial, unr
     assert not detail_may_answer(q, ambiguous.replace("P-17", "P-71"))
     assert not detail_may_answer(q, ambiguous.replace("P-17", "P-17 Pro"))
     assert not detail_may_answer(q, PRODUCT + "。\n" + ambiguous.replace("P-17", "P-71"))
+
+
+@pytest.mark.parametrize("ask", ["连上笔记本的办法有哪些？", "有几种连法？", "连接台式机的方法都是什么？"])
+def test_colloquial_connect_question_does_not_accept_identity(ask):
+    q = PRODUCT + ask
+    assert detail_request(q)
+    assert not detail_values(q, PRODUCT + "是人体工学产品。")
+    assert not detail_values(q, PERIOD)
+    assert not detail_values(q, SLOT)
+    assert detail_values(q, PRODUCT + "仅支持蓝牙与2.4G无线接收器两种方式。") == detail_values(q, DUAL)
+    assert detail_values(q, PRODUCT + "可以插上配套的2.4G接收器，也能用蓝牙连接。") == detail_values(q, DUAL)
+    assert detail_conflict(q, [DUAL, PRODUCT + "只能使用蓝牙连接。"])
+    assert detail_conflict(q, [DUAL, PRODUCT + "只有2.4GHz接收器连接一种方式。"])
+
+
+@pytest.mark.parametrize("suffix", [
+    "仅支持蓝牙，随箱附有2.4GHz接收器。",
+    "支持蓝牙和2.4GHz接收器，属于单模鼠标。",
+    "支持蓝牙和2.4GHz接收器，也可使用Wi-Fi连接。",
+    "有两种连接方法，只能用蓝牙。",
+    "可以采用蓝牙连接，另有扩展坞和2.4GHz接收器。",
+    "支持蓝牙与配套的2.4GHz接收器，可能另有有线连接。",
+])
+def test_only_complete_consistent_mode_lists(suffix):
+    assert not detail_values(MODES, PRODUCT + suffix)
+
+
+@pytest.mark.parametrize("a,b", [
+    ("在底侧电源开关旁边有USB接收器专用卡槽。", "的接收器放在机身底面紧靠电源开关的收纳槽里。"),
+    ("的接收器在鼠标背面的磁吸式盖板下方的收纳槽里。", "取下鼠背的磁吸盖，接收器就在盖下的卡槽里。"),
+])
+def test_storage_landmark_and_slot_must_describe_same_location(a, b):
+    assert detail_values(STORE, PRODUCT + a)
+    assert detail_values(STORE, PRODUCT + a) == detail_values(STORE, PRODUCT + b)
+    assert detail_conflict(STORE, [SLOT, PRODUCT + a])
+
+
+@pytest.mark.parametrize("claim", [
+    "底面设有电源开关，包装盒里有USB接收器。",
+    "打开磁吸盖，接收器在盖下的卡槽里。",
+    "的电源开关旁也可能有接收器专用收纳槽。",
+    "揭开背部磁吸盖，随附的接收器在充电器的盖下的收纳槽中。",
+])
+def test_do_not_guess_unresolved_locations(claim):
+    assert not detail_values(STORE, PRODUCT + claim)
+
+
+CELL_Q = PRODUCT + "换电池要选什么规格，每次使用几节？"
+
+
+@pytest.mark.parametrize("claim", [
+    "需装二节七号（AAA）电池。",
+    "的电池型号是 AAA（七号），每次使用2节。",
+    "使用7号(aaa)干电池，每台需安装两节。",
+])
+def test_equivalent_formats_in_both_orders(claim):
+    text = PRODUCT + claim
+    assert detail_request(CELL_Q)
+    assert measurement(CELL_Q, text) == {"cells": {"2"}, "cell_size": {"7"}}
+    assert detail_values(CELL_Q, text) == {"2x7"}
+    assert detail_may_answer(CELL_Q, text)
+    assert detail_conflict(CELL_Q, [text, PRODUCT + "用两节5号电池。"])
+    assert not detail_values(CELL_Q + "还支持哪些连接方式？", text)
+    assert not detail_values(CELL_Q + "鼠标尺寸多大？", text)
+
+
+@pytest.mark.parametrize("claim", [
+    "使用2节五号(AAA)电池。",
+    "采用AA（七号）电池供电，每台装两节。",
+    "电池规格为AAA，键盘每台装两节。",
+    "的电池尺寸是7号。每次使用两节。",
+    "的电池尺寸是7号，每只鼠标装一节或两节。",
+    "可选用AAA或AA电池，每台需安装两节。",
+    "赠送AAA电池，每次装两节。",
+    "需要电池，电池盒使用2节7号电池。",
+    "使用2节七号电池，每台需装3节。",
+    "海外版使用2节七号电池。",
+    "包装有一节七号电池，随附的遥控器每次使用一节。",
+])
+def test_unbound_or_inconsistent_cell_format_cannot_answer(claim):
+    assert not detail_values(CELL_Q, PRODUCT + claim)
+    assert detail_may_answer(CELL_Q, PRODUCT + claim)
+
+
+def test_reverse_whole_term_scope():
+    assert detail_values(TERM, PRODUCT + "本体享受两年半的质保服务。") == {"30mo"}
+    assert not detail_values(TERM, PRODUCT + "本体的按键享受两年半的质保服务。")
+    assert not detail_values(TERM, PRODUCT + "整机提供最多十个月的保修。")

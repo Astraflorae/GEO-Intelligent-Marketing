@@ -132,3 +132,80 @@ def test_not_generic_price_or_telephone():
     assert not kind("加盟电话是多少？")
     assert not kind("鲜虾套餐价格多少？")
     assert not kind("无线鼠标多少钱？")
+
+
+@pytest.mark.parametrize("question", [
+    "我只知道外卖热线，预订餐桌该打哪个电话？",
+    "座位预订的热线是多少？我手里存了送餐的电话。",
+])
+def test_a_known_delivery_contact_is_not_an_additional_request(question):
+    booking = "来常青面馆吃饭可以拨打0000-0000003提前订位。"
+    line = "常青面馆的餐桌预订专线是0000-0000003。"
+    other = "常青面馆送餐电话为0000-0000004。"
+    assert values(question, booking) == values(question, line) == {"00000000003"}
+    assert not may_answer(question, other)
+    assert not values(question, other)
+    assert not conflict(question, [booking, line, other])
+    assert conflict(question, [line, "常青面馆座位预订已暂停。"])
+
+
+@pytest.mark.parametrize("question", [
+    "座位预订和外卖的热线是多少？",
+    "订位电话多少？送餐的专线也告诉我一下。",
+    "我知道订座专线，外卖要拨哪个号码？",
+    "我手里只有外卖电话，订位能打同一个号码吗？",
+    "我只有外卖电话？预约座位打哪个电话？",
+    "给我外送电话，不是问订位电话。",
+])
+def test_delivery_request_or_comparison_cannot_be_dropped(question):
+    assert kind(question) == "contact"
+    assert not values(question, PHONE)
+    assert not values(question, "叫外卖请拨0000-0000002。")
+
+
+@pytest.mark.parametrize("text", [
+    "顾客可致电0000-0000001提前一天订座。",
+    "来用餐的顾客可致电0000-0000001取消订位。",
+    "顾客可致电0000-0000001外送点餐，订位另询。",
+    "顾客可致电0000-0000001咨询订座流程。",
+    "致电0000-0000001了解如何订座。",
+])
+def test_call_instruction_stays_bound_to_an_unconditional_booking(text):
+    assert not values("订位热线是多少？", text)
+
+
+MENU = "我们4个人准备点“山野”，按餐牌上四人套餐的价格，一桌多少钱？"
+OFFER = "“山野”四人套餐定价是每份299元。"
+
+
+def test_party_size_can_be_repeated_without_changing_the_order_quantity():
+    reformulation = "点一整套四人份的“山野”套餐，整套售价二百九十九元。"
+    assert kind(MENU) == "price"
+    assert values(MENU, OFFER) == values(MENU, reformulation) == {"299"}
+    assert not conflict(MENU, [OFFER, reformulation, "“山野”三人套餐定价180元。"])
+    assert conflict(MENU, [OFFER, "“山野”四人套餐每份298元。"])
+
+
+@pytest.mark.parametrize("other", [
+    "“山野”双人套餐每套120元。",
+    "“山野珍味”四人套餐售价每套360元。",
+    "“花间”四人套餐售价每套360元。",
+])
+def test_menu_reference_still_needs_exact_title_and_size(other):
+    assert not may_answer(MENU, other)
+    assert not values(MENU, other)
+
+
+@pytest.mark.parametrize("question", [
+    "我们五个人准备点“山野”，按餐牌上四人套餐的价格，一桌多少钱？",
+    "我们四个人准备点“山野”，按餐牌上四人套餐的价格，两整套多少钱？",
+    "我们4人点“山野”，按菜单上四人套餐的价格，一共要2份合计多少元？",
+    "我们4人点“山野”，按菜单上四人套餐的价格，两桌合计多少钱？",
+    "我们四个人准备点“山野”，按餐牌上四人套餐的价格，平摊下来多少钱？",
+    "我们四个人准备点“山野”，按餐牌上四人套餐的价格，每个人各点一份多少钱？",
+    "“山野”四人套餐来一套再加一套多少钱？",
+    "“山野”四人套餐点几套，一共多少钱？",
+    "“山野”四人套餐十套合计多少钱？",
+])
+def test_unit_price_does_not_answer_order_or_head_count_mismatch(question):
+    assert not values(question, OFFER)

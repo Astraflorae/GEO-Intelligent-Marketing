@@ -97,3 +97,40 @@ def test_plausible_evidence_only_vetoes_a_site_change(statement):
 ])
 def test_other_scope_does_not_veto_a_site_change(statement):
     assert not may_answer("松柏路店周四营业时间？", statement)
+
+
+@pytest.mark.parametrize("question", [
+    "知鹭食堂周五最早几点能进去用餐，开到几点？",
+    "礼拜五想去知鹭食堂，最早能几点进店、晚上几点打烊？",
+    "知鹭食堂每周五最早什么时候可以进门，营业到几点？",
+])
+def test_earliest_entry_and_closing_require_both_clocks(question):
+    oral = "星期五，知鹭食堂早晨七点三刻开门，下午五点一刻闭店。"
+    numeric = "知鹭食堂周五营业时间07:45-17:15。"
+    assert requested(question)
+    assert values(question, oral) == values(question, numeric) == {"07:45-17:15"}
+    assert not conflict(question, [oral, numeric])
+    assert conflict(question, [oral, "周五08:00开门。"])
+    assert conflict(question, [oral, "周五下午六点关门。"])
+    for partial in ("周五上午七点四十五分开门。", "周五17:15打烊。"):
+        assert may_answer(question, partial)
+        assert not values(question, partial)
+    assert not values(question, oral.replace("知鹭", "雁桥"))
+    assert not values(question, oral.replace("开门", "开始送餐"))
+    assert not values(question, oral.replace("星期五", "星期六"))
+
+
+def test_last_admission_is_not_closing():
+    statement = "周二营业时间为09:00至21:00。"
+    assert values("周二最早几点可以进去？", statement) == {"09:00"}
+    assert not values("周二最晚几点可以进店，几点关门？", statement)
+
+
+@pytest.mark.parametrize("history", [
+    "本店于1998年开张。", "云桥餐厅从2009年开始营业。", "岭北面坊2018年1月6日正式开业。",
+])
+def test_founding_year_alone_is_not_a_weekly_schedule(history):
+    assert not values(FULL, history)
+    assert not may_answer(FULL, history)
+    assert may_answer(FULL, history + "周四营业时段暂时调整。")
+    assert may_answer(FULL, "本店周四上午九点开始营业。")

@@ -9,10 +9,13 @@ from app.knowledge.conflicts import _DAY, _days, _periods
 
 _OPEN = r"(?:开门|开店|开业|开始营业|开张)"
 _CLOSE = r"(?:打烊|关门|闭店|关店|结束营业|停止营业|营业结束)"
+_EARLY_ENTRY = re.compile(r"最早(?:能|可以)?(?:几点钟?|何时|什么时候)(?:就|开始|才)?(?:可以|能|可)?(?:进去|进店|入店|进门)")
+_FOUNDING = re.compile(r"(?:19|20)\d{2}年(?:\d{1,2}月(?:\d{1,2}日)?)?(?:起|正式)?(?:开业|开张|开始营业)了?$")
 _OTHER = re.compile(
     r"配送|派送|外卖|外送|送餐|自取|取餐|外带|取号|排队|预约|预订|订座|点单|点餐|接单|"
     r"优惠|活动|折扣|供应|供餐|促销|午市|晚市|早市|早餐|午餐|晚餐|客服|热线|停车|"
-    r"上班|下班|儿童|亲子|价格|多少钱|地址|电话|推荐|在哪|最后入场|受理|取货|抢购|领券"
+    r"上班|下班|儿童|亲子|价格|多少钱|地址|电话|推荐|在哪|最后入场|受理|取货|抢购|领券|"
+    r"(?:最晚|最迟|最后)[^,。]{0,8}(?:进去|进店|入店|进门)"
 )
 _UNCERTAIN = re.compile(
     r"不|非|未|暂停|停业|并非|例外|除|休|临时|节日|假日|次日|跨日|隔天|凌晨|"
@@ -34,12 +37,13 @@ def _compact(text: str) -> str:
 
 
 def _intent(q: str) -> str:
+    entry = _EARLY_ENTRY.search(q)
     if (not re.search(r"(?:周|星期|礼拜)[一二三四五六日天]", q) or len(_days(q)) != 1
-            or _OTHER.search(q) or not re.search(rf"营业|{_OPEN}|{_CLOSE}|开到", q)):
+            or _OTHER.search(q) or not (entry or re.search(rf"营业|{_OPEN}|{_CLOSE}|开到", q))):
         return ""
     if not re.search(r"几点|何时|什么时候|啥时候|时间|时段|起止|营业安排", q):
         return ""
-    start = bool(re.search(rf"{_OPEN}|从几点|几点(?:开始|营业)|开始时间", q))
+    start = bool(entry or re.search(rf"{_OPEN}|从几点|几点(?:开始|营业)|开始时间", q))
     end = bool(re.search(rf"{_CLOSE}|(?:到|至)几点|(?:营业|开)到|结束时间|几点结束", q))
     return "both" if start == end else "open" if start else "close"
 
@@ -79,12 +83,12 @@ def _time(match: re.Match) -> str | None:
 
 
 def _branches(text: str) -> set[str]:
-    clean = _DAY.sub(",", re.sub(r"闭店|关店|开店", ",", text))
+    clean = _DAY.sub(",", re.sub(r"闭店|关店|开店|进店|入店", ",", text))
     clean = re.sub(r"请问|我?想知道|我?想了解|麻烦问一下|每(?=,)", "", clean)
     return set(_BRANCH.findall(clean)) - {"本店", "该店", "门店", "这家店", "分店", "闭店", "关店", "开店"}
 
 
-def _interval(text: str) -> tuple[str, str] | None:
+def _interval(text: str, question: str) -> tuple[str, str] | None:
     """An empty pair denotes a closed day. A lone endpoint cannot answer a full range."""
     if _OTHER.search(text) or "?" in text:
         return None
@@ -105,6 +109,11 @@ def _interval(text: str) -> tuple[str, str] | None:
     if len(times) == 2 and times[0] < times[1]:
         schedule = r"(?:营业(?:时间|时段|安排)?|开门时间|时段|店|馆|厅|铺|^)[为是:从自]{0,2}$"
         link = rf"[-~–—至到]|(?:起|开始)?(?:{_OPEN}|营业|开始)[,、]?(?:一直)?(?:营业)?(?:直?到|至)?"
+        # When the subject follows the weekday, bind an unfamiliar business
+        # name to the question itself and insist on both explicit verbs.
+        if (re.fullmatch(r"[\w·]{2,32}", prefix) and prefix in question
+                and re.fullmatch(rf"@{_OPEN}[,、]?@{_CLOSE}", tail)):
+            return times[0], times[1]
         if re.search(schedule, prefix) and re.fullmatch(rf"@(?:{link})@(?:{_CLOSE}|结束|为营业时间)?", tail):
             return times[0], times[1]
     if len(times) == 1:
@@ -150,7 +159,7 @@ def _records(q: str, text: str):
     for prefix, body in _scoped(q, text):
         if _OTHER.search(prefix) or _UNCERTAIN.search(prefix) or _CLOCK.search(prefix):
             continue
-        if interval := _interval(body):
+        if interval := _interval(body, q):
             yield interval
 
 
@@ -162,6 +171,8 @@ def may_answer(question: str, text: str) -> bool:
     for prefix, body in _scoped(q, text, allow_unknown=True):
         for clause in re.split(",", prefix + body):
             if _OTHER.search(clause):
+                continue
+            if _FOUNDING.search(clause) and not _CLOCK.search(clause) and "营业时间" not in clause:
                 continue
             if (_CLOSED.search(clause) or re.search(rf"营业|{_OPEN}|{_CLOSE}|休息|歇业", clause)
                     or len(_CLOCK.findall(clause)) >= 2):
