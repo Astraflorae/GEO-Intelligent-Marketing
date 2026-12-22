@@ -587,6 +587,69 @@ def seed_demo(api) -> str:
     return mid
 
 
+def check_evidence_preview(page, url, mid, width, output):
+    from playwright.sync_api import expect
+
+    page.goto(f"{url}/optimize?merchant_id={mid}")
+    panel = page.locator("details.dg-preview")
+    panel.locator("summary").click()
+    result = panel.get_by_role("region", name="核对结果")
+    run = panel.get_by_role("button", name="核对这道题")
+    changes = []
+
+    def track(request):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            changes.append(request.url)
+
+    page.on("request", track)
+    for sample, verdict, text in [
+        ("接听时间", "missing_site", "15:00 起"),
+        ("跨周预约", "covered", "10:00 至 21:00"),
+        ("资料冲突", "theme_only", "存在冲突"),
+        ("鼠标电池", "missing_site", "未匹配同一型号"),
+    ]:
+        panel.get_by_role("button", name=sample, exact=True).click()
+        expect(result).to_have_count(0)
+        with page.expect_response(url + "/api/degeo/preview") as response:
+            run.click()
+        body = response.value.json()
+        assert body["merchant_id"] == mid
+        if sample == "资料冲突":
+            assert body["conflict"] and not body["proposes_change"]
+        else:
+            assert body["verdict"] == verdict and body["proposes_change"] == (verdict == "missing_site")
+        expect(result).to_contain_text(text)
+        expect(result.locator("blockquote")).to_have_count(2)
+        assert page.evaluate("""() => {
+            const main = document.querySelector('main');
+            return main.scrollWidth <= main.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth;
+        }""")
+        if sample in ("跨周预约", "鼠标电池"):
+            part = "reservation" if sample == "跨周预约" else "device"
+            # The responsive layout was checked above. Increase only height
+            # while capturing the entire panel in the nested scroll area.
+            previous = page.viewport_size
+            if width == 390:
+                page.set_viewport_size({"width": width, "height": 1500})
+            result.screenshot(path=output / f"preview-{part}-{width}.png", animations="disabled")
+            if width == 390:
+                page.set_viewport_size(previous)
+    panel.get_by_role("button", name="自行填写").click()
+    expect(run).to_be_disabled()
+    for name, value in [("顾客问题", "林帆 Z-84 无线鼠标需要几节几号电池？"),
+                        ("网页摘录", "林帆 Z-84 无线鼠标由两节七号电池供电。"),
+                        ("已核实的知识摘录", "林帆 Z-84 无线鼠标使用2节AAA电池。")]:
+        panel.get_by_label(name, exact=True).fill(value)
+    run.click()
+    expect(result).to_contain_text("两份摘录都能支持回答")
+    panel.get_by_label("网页摘录", exact=True).fill("网页已经修改。")
+    expect(result).to_have_count(0)
+    panel.get_by_role("button", name="清空填写").click()
+    expect(run).to_be_disabled()
+    page.remove_listener("request", track)
+    assert changes == [url + "/api/degeo/preview"] * 5, changes
+
+
 def smoke(url: str, output: Path, channel: str | None) -> None:
     import httpx
     from playwright.sync_api import expect, sync_playwright
@@ -627,6 +690,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
                 check_claims(page, output, width)
                 check_onboarding(page, url, width)
                 check_paired(page, url, output, width)
+                check_evidence_preview(page, url, mid, width, output)
                 page.close()
             browser.close()
         assert not errors, errors
@@ -637,7 +701,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
           "copy deep link, form, local sensitive text check, reimport, BM25 retest before and after undo, "
           "copy review, rollback, export, read-only record replay, internal fault, no-op, import, rejection, synthetic metrics, charts, "
           "claim accuracy vs citation support, repeated spans, partial support, reload, independent withdrawal, "
-          "merchant creation and manual entry via UI, "
+          "merchant creation and manual entry via UI, two-layer preview with four exercises and manual input, "
           "hours, bluetooth, receiver, paired platform comparison, reference questions and offline replay")
 
 

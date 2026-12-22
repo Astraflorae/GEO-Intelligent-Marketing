@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,6 +34,7 @@ from app.degeo.labels import (
 )
 from app.degeo.experiments.runner import cleanup_fixture_merchants, run_suite
 from app.degeo.planner import run_merchant
+from app.degeo.preview import PreviewIn, preview
 from app.degeo.report import PIPELINE
 from app.degeo.scenes import SCENES
 from app.degeo.tasks import list_tasks, set_status
@@ -142,6 +143,15 @@ def meta() -> dict:
         "reproduction": False,
         "default_mode": "merchant",
     }
+
+
+@router.post("/preview")
+def preview_excerpts(body: PreviewIn, response: Response, db: Session = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    merchant = db.get(Merchant, str(body.merchant_id))
+    if merchant is None:
+        raise HTTPException(status_code=404, detail="商家不存在。")
+    return preview(body, merchant.name)
 
 
 @router.post("/run")

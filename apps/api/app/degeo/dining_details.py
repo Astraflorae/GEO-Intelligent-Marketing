@@ -5,6 +5,8 @@ import re
 import unicodedata
 from decimal import Decimal
 
+from app.degeo import call_window
+
 _SEAT = r"(?:座位|餐位|席位|桌位|餐桌|位子)"
 _TABLE = re.compile(r"(?:留|[订定])一?[张个](?:大|[两二三四五六七八九十\d]+人)?桌(?!布|椅|面)|留个座(?:位)?")
 _BOOK = re.compile(rf"订[座位桌台]|定[座桌台]|{_TABLE.pattern}|预[约订定留][^,]{{0,36}}?{_SEAT}|{_SEAT}预[订定约]|堂食预[订定约]")
@@ -56,6 +58,8 @@ def _compact(text: str) -> str:
 
 def kind(question: str) -> str:
     """Route even ambiguous questions in these families so they cannot fall back to a bare number."""
+    if call_window.request(question):
+        return "contact"
     q = _compact(question)
     if (_CALL.search(q) or _PHONE_CONTEXT.search(q)) and (
             _BOOK.search(q) or _BOOKING_CONTEXT.search(q) or _PHONE_CONTEXT.search(q) and _TIMING.search(q)):
@@ -167,6 +171,8 @@ def _meal(text: str) -> tuple[str, str] | None:
 
 def may_answer(question: str, text: str) -> bool:
     """Guard against inferring absence from uncertain site copy. Never a positive fact test."""
+    if query := call_window.request(question):
+        return call_window.assess(query, text).review
     q, target = _compact(question), kind(question)
     branches, meal = _branches(q), _meal(q)
     for sentence in re.split(r"[。;!\n]", _compact(text)):
@@ -263,10 +269,15 @@ def _scan(question: str, entries: list[str]) -> tuple[set[str], bool]:
 
 def values(question: str, text: str) -> set[str]:
     """Only complete values. A contradictory denial prevents use even within one passage."""
+    if query := call_window.request(question):
+        value = call_window.assess(query, text).value
+        return {value} if value else set()
     found, denied = _scan(question, [text])
     return set() if denied else found
 
 
 def conflict(question: str, entries: list[str]) -> bool:
+    if query := call_window.request(question):
+        return call_window.conflict(query, entries)
     found, denied = _scan(question, entries)
     return len(found) > 1 or bool(found and denied)

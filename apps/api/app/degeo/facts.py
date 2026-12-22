@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from app.degeo import day_hours, dining_details, product_scope
+from app.degeo import call_window, day_hours, dining_details, product_scope
 from app.degeo.scenes import Scene, detail_kind
 from app.degeo.product_scope import MODEL_RE, PRODUCT_NAME_RE, catalog_conflict, mouse_request, mouse_scope, product_claims
 from app.degeo.requirements import family_fact
@@ -249,7 +249,12 @@ def evaluate_layers(
             "price": (dining_details.values, "未核实所问套餐、用餐人数和整套价格"),
             "contact": (dining_details.values, "未核实订座用途与电话号码的对应关系"),
         }[detail]
-        values = extract(question, blob)
+        if detail == "contact" and (query := call_window.request(question)):
+            inspected = call_window.assess(query, blob)
+            values = {inspected.value} if inspected.value else set()
+            reason = inspected.reason
+        else:
+            values = extract(question, blob)
         if klass != scene.kind or re.search("推荐|值得买|适用场景|销量|畅销|认证|在售", question):
             layers.reject_reasons.append("单项属性不能回答附加条件或比较推荐问题")
         elif len(values) != 1:

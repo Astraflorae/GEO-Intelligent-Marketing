@@ -3,6 +3,7 @@ import { cancelDegeoJob, getDegeoJob, listDegeoJobs, startDegeoJob, type DegeoJo
 import type { Merchant } from "../api/merchants";
 import { listBatches } from "../api/monitoring";
 import { isRunning, jobRange, jobStatus, jobTime, plain, platformList, scopeOf } from "./copy";
+import { EvidencePreview } from "./EvidencePreview";
 import { Pipeline, Report } from "./Report";
 import { Alert } from "./ui";
 import { errorText, useResource } from "./useResource";
@@ -79,6 +80,7 @@ export function MerchantAnalysis({ merchant }: { merchant: Merchant }) {
           <button type="button" className="dg-link" onClick={() => setSelected(finished.id)}>查看结果</button>
         </p>
       )}
+      <EvidencePreview key={merchant.id} merchant={merchant} />
       {!job && !history.loading && !history.error && (
         <div className="dg-panel space-y-2">
           <h2>还没有分析报告</h2>

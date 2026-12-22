@@ -373,6 +373,36 @@ function request<T>(path: string, init?: RequestInit) {
   return apiRequest<T>(path, init, "优化引擎请求没有完成。");
 }
 
+export type PreviewText = {
+  question: string;
+  page: string;
+  knowledge: string;
+};
+
+export type PreviewLayer = {
+  sufficient: boolean;
+  reasons: string[];
+  checks: { label: string; value: string; ok: boolean }[];
+};
+
+export type EvidenceResult = {
+  merchant_id: string;
+  verdict: string;
+  title: string;
+  explanation: string;
+  next_step: string;
+  proposes_change: boolean;
+  conflict: boolean;
+  site: PreviewLayer;
+  knowledge: PreviewLayer;
+};
+
+export function previewEvidence(body: PreviewText & { merchant_id: string }, signal: AbortSignal) {
+  return request<EvidenceResult>("/api/degeo/preview", {
+    method: "POST", body: JSON.stringify(body), signal, cache: "no-store",
+  });
+}
+
 export function degeoMeta() {
   return request<{
     engine_version: string;
