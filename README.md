@@ -30,7 +30,7 @@
 
 此前的[双行业陈述核查](research/reports/constraint_check.md)记录了一次失败的判断实验。六种方法在 24 道合成开发题上均只答对 8 道。新版团队包内打开「11-双行业逐题核查.html」，搜索 d02 和 m02，核对停止接单时间与型号错位。另有 [72 次事后探查](research/fixtures/constraint_probe/protocol.md)。这些结果没有计入正式推荐率实验。
 
-收到同题对照版压缩包后，可先看「23-同题对照.mp4」的[69 秒演示](research/reports/public_case_video.md)。解压后双击「08-五例实测.html」可直接查看五组回答及来源，见[离线演示](research/reports/public_case_view.md)。在源码目录中可按下文启动完整系统。
+将同题对照版成果包完整解压，双击「00-从这里开始.html」。首页可直接播放[69 秒演示](research/reports/public_case_video.md)，也可打开[五例同题对照](research/reports/public_case_view.md)、完整实验和许可清单。在源码目录中可按下文启动完整系统。
 
 已装好项目依赖和 PostgreSQL 工具时，在仓库根目录用 PowerShell 执行以下两条命令。第二条命令只启动本机临时服务，不加载业务配置或模型密钥。使用终端打印的地址，按 Ctrl+C 退出并清理演示库。
 

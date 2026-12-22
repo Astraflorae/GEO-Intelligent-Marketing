@@ -1,0 +1,88 @@
+"""Exercise the extracted team package in an offline local browser."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def check(browser, root, width, screenshots):
+    context = browser.new_context(
+        viewport={"width": width, "height": 844 if width == 390 else 960},
+        offline=True, locale="zh-CN", service_workers="block",
+    )
+    page = context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    context.on("request", lambda r: None if r.url.startswith("file:") else errors.append(r.url))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    start = root / "00-从这里开始.html"
+    page.goto(start.as_uri())
+    expect(page.get_by_role("heading", level=1)).to_contain_text("这家店还接单吗")
+    links = set(page.locator("a").evaluate_all("a => a.map(x => x.getAttribute('href'))"))
+    files = {p.name for p in root.iterdir() if p.is_file() and p != start}
+    assert links == files, sorted(links ^ files)
+    assert len(links) == 25
+    assert page.locator("video").get_attribute("src") == "23-同题对照.mp4"
+    video = page.locator("video")
+    expect(video).to_have_js_property("videoWidth", 1920)
+    assert abs(video.evaluate("v => v.duration") - 68.88) < .05
+    video.evaluate("v => v.play()")
+    for _ in range(60):
+        if video.evaluate("v => v.currentTime") > 1.8:
+            break
+        page.wait_for_timeout(100)
+    else:
+        raise AssertionError("video playback stalled")
+    video.evaluate("v => v.pause()")
+    if screenshots:
+        page.screenshot(path=screenshots / f"start-{width}.png", full_page=True)
+    page.locator("summary").click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    expect(page.get_by_text("安装步骤与复算命令")).to_be_visible()
+
+    page.locator("a.cta").click()
+    page.get_by_role("button", name="餐饮", exact=True).click()
+    page.get_by_label("选择案例").select_option("seafood-branches")
+    page.get_by_role("button", name="查看排名与回答").click()
+    page.get_by_role("button", name="只改一项").click()
+    for ordinal, title in [(98, "天天渔港"), (114, "大清花饺子")]:
+        card = page.get_by_role("region", name=f"第 {ordinal} 次回答")
+        card.get_by_role("button", name="查看来源 S1").first.click()
+        expect(card.get_by_role("region", name="引用来源").locator("blockquote")).to_contain_text(title)
+    page.go_back()
+    page.locator('a[href^="21-"]').click()
+    page.locator("#case").select_option("magic-mouse-gen1")
+    page.locator("#version").select_option("candidate")
+    page.get_by_role("button", name="第 3 位，编号 S2").click()
+    expect(page.locator("#ordinal")).to_contain_text("第 66 次")
+    page.go_back()
+    page.locator('a[href^="22-"]').click()
+    expect(page.locator("#brand option")).to_have_count(3)
+    page.go_back()
+    expect(page.locator("a.cta")).to_be_visible()
+    assert not errors, errors
+    context.close()
+    return dict(files=len(links), video_played=True, ordinals=[98, 114, 66], worksheet=True, external_requests=0)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="trusted, freshly extracted team package")
+    parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--channel", default="msedge")
+    args = parser.parse_args()
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(channel=args.channel, headless=True)
+        try:
+            results = {w: check(browser, args.folder.resolve(), w, args.screenshots) for w in (390, 1440)}
+            print(json.dumps({"browser": browser.version, "checked": results}))
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()

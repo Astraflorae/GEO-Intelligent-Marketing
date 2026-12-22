@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>见引 · 同题对照与阶段成果</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#18382f;--green:#205343;--secondary:#50675e;--paper:#f8f7f0;--line:#ccdad1;--ochre:#8f5525}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
+main,header,footer{width:min(1180px,90%);margin:auto}
+header,.title,.foot,.brand{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:25px 0 20px;border-bottom:1px solid var(--line)}
+.brand{font-size:22px;font-weight:bold;letter-spacing:2px}
+.brand svg{width:38px;flex:none}
+.muted,footer{font-size:14px;color:var(--secondary)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:"Songti SC",SimSun,serif;line-height:1.24}
+h1{font-size:clamp(32px,3.6vw,48px);letter-spacing:.015em;margin:12px 0 20px}
+h2{font-size:26px}
+h3{font-size:20px;margin-bottom:8px}
+a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--ochre)}
+a:focus-visible,summary:focus-visible,video:focus-visible{outline:3px solid #b86917;outline-offset:4px}
+.lead{display:grid;grid-template-columns: .93fr 1.35fr;align-items:center;gap:6%;padding:40px 0 32px}
+.kicker{color:var(--ochre);font-size:14px;letter-spacing:.1em;font-weight:bold}
+.lead p{max-width:26em;color:var(--secondary)}
+figure{margin:0;min-width:0}
+video{display:block;width:100%;aspect-ratio:16/9;background:#173a30;border-radius:15px;box-shadow:0 10px 18px #1c463114}
+figcaption{margin-top:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:22px;background:var(--green);color:white;border-radius:50px;padding:12px 24px;margin-top:24px;font-weight:600;text-decoration:none}
+.cta:hover{color:white;background:#113a2d}
+.callout{display:flex;align-items:baseline;gap:20px;background:#e8efe6;border-left:4px solid #6b8e72;border-radius:0 10px 10px 0;padding:15px 19px;font-size:15px}
+.callout b{white-space:nowrap}
+.title{margin:36px 0 16px}
+.steps,.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+article{border:1px solid var(--line);border-radius:14px;background:#fffefa;display:flex;flex-direction:column;align-items:flex-start;padding:22px}
+article p{font-size:15px;color:var(--secondary);margin-bottom:20px}
+article a{margin-top:auto;font-weight:bold}
+.number{display:block;font:italic 24px Georgia,serif;color:var(--ochre);margin-bottom:12px}
+details{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:28px}
+summary{padding:19px 0;cursor:pointer;font-weight:bold}
+.columns{margin:10px 0 24px}
+.columns h3{font-size:16px}
+.columns a{font-size:14px;display:block;margin:6px 0;line-height:1.7}
+footer{padding:22px 0 32px}
+@media(max-width:900px){
+.lead{gap:26px;grid-template-columns:1fr}
+.lead p{max-width:none}
+h1 br{display:none}
+.steps,.columns{grid-template-columns:1fr}
+article{padding:18px}
+.number{margin-bottom:6px}
+.callout,.foot,.title{display:block}
+.title h2{margin-bottom:6px}
+}
+@media(max-width:580px){
+header{padding:16px 0}
+header .muted{font-size:12px;text-align:right}
+.brand{font-size:18px;gap:8px;letter-spacing:0}
+.brand svg{width:32px}
+h1 br{display:block}
+.lead{padding:22px 0}
+figcaption{gap:4px}
+.cta{margin-top:18px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#245341"/><circle cx="20" cy="13" r="3.5" fill="#edcd88"/><path d="M6 26 Q20 5 34 26 M9 28 Q20 18 31 28" fill="none" stroke="#fcf5de" stroke-width="1.7"/></svg>见引 GEO</div>
+  <span class="muted">大连理工大学 · 大学生创新训练项目<br>团队内部复核　/　2026.12.22</span>
+</header>
+<main>
+  <section class="lead" aria-labelledby="headline">
+    <div>
+      <div class="kicker">餐饮与无线鼠标　/　同题对照</div>
+      <h1 id="headline">晚上九点，<br>这家店还接单吗？</h1>
+      <p>两条回答都引用了 [S1]。一条说可以，另一条说无法确认。点开角标，看看它们各自引用了哪家店、哪句话。</p>
+      <a class="cta" href="08-五例实测.html">打开五例演示 <span aria-hidden="true">→</span></a>
+    </div>
+    <figure>
+      <video aria-label="同题对照操作演示，内嵌中文字幕，无声" controls playsinline preload="metadata" src="23-同题对照.mp4"></video>
+      <figcaption><a href="23-同题对照.mp4">单独播放视频</a><span class="muted">约 69 秒　·　中文字幕　·　无声</span></figcaption>
+    </figure>
+  </section>
+  <div class="callout"><b>如何读这些结果</b><p>五个公开案例共用十种问法。两轮各 114 次本机生成，正文由 AI 初查。正式实验计划收集 90 条回答，目前为 0 条。真实平台推荐率仍待验证。</p></div>
+  <section aria-labelledby="explore">
+    <div class="title"><h2 id="explore">亲手核对一次</h2><span class="muted">使用浏览器的返回键回到本页</span></div>
+    <div class="steps">
+      <article><span class="number">01</span><h3>核对两家店的来源</h3><p>在餐饮中选「分店营业时间核验」，点「查看排名与回答」。展开「只改一项，回答会变吗？」，固定第一位，点击两边的 [S1]。</p><a href="08-五例实测.html">在五例演示中核对两条回答 →</a></article>
+      <article><span class="number">02</span><h3>检查鼠标电池数量</h3><p>选择第一代 Magic Mouse、原问题和第二轮。查看候选版第 3 位的 S2。核对回答写了几节，再看原句。</p><a href="21-位置与角标复测.html">逐条查看 228 次生成 →</a></article>
+      <article><span class="number">03</span><h3>准备正式实验资料</h3><p>先选一个品牌，认领一页资料，核实研究、留存和改编许可。11 个候选页都还需要确认，填写清单不会授予许可。</p><a href="22-资料准入清单.html">打开分工与许可清单 →</a></article>
+    </div>
+  </section>
+  <details>
+    <summary>更多材料　·　答辩、实验与安装</summary>
+    <div class="columns">
+      <div><h3>答辩与演示</h3>
+        <a href="01-答辩稿.pptx">01　阶段答辩稿与讲稿</a>
+        <a href="02-阶段演示.mp4">02　早期检索流程</a>
+        <a href="04-副本审核与事实核查.mp4">04　副本审核与事实核查</a>
+        <a href="06-两期对照与复算.mp4">06　两期对照与复算</a>
+        <a href="09-答案与来源.mp4">09　答案与来源</a>
+        <a href="10-投屏备用.pdf">10　投屏备用 PDF</a>
+      </div>
+      <div><h3>问答与证据</h3>
+        <a href="13-问答分流回放.html">13　问答分流回放</a>
+        <a href="14-本机问答逐题复核.html">14　本机问答逐题复核</a>
+        <a href="15-问答修复复测.html">15　问答修复复测</a>
+        <a href="16-六题原文核对.html">16　六题原文核对</a>
+        <a href="17-换个问法.html">17　换个问法</a>
+        <a href="18-餐饮联合核算.html">18　餐饮联合核算</a>
+        <a href="19-跨商家复核.html">19　跨商家复核</a>
+        <a href="20-提示对照.html">20　提示对照</a>
+      </div>
+      <div><h3>复算与交付</h3>
+        <a href="请先读我.txt">安装步骤与复算命令</a>
+        <a href="03-实验复算.zip">03　实验复算包</a>
+        <a href="05-逐题核查.html">05　逐题核查</a>
+        <a href="07-申请与校选准备材料.zip">07　软著与校选准备稿</a>
+        <a href="11-双行业逐题核查.html">11　双行业逐题核查</a>
+        <a href="12-双行业陈述核查.zip">12　双行业陈述核查包</a>
+        <a href="SHA256.json">查看文件摘要清单</a>
+      </div>
+    </div>
+  </details>
+</main>
+<footer><div class="foot"><span>请先完整解压，并保留文件名和目录结构。视频无法播放时，可用本机播放器打开 23 号文件。</span><span>申报与参赛材料待团队确认</span></div></footer>
+</body>
+</html>
