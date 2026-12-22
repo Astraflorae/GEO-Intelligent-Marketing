@@ -85,10 +85,28 @@ def _guard_window(folder, start, end):
                "claim_outside_approval")
 
 
+def _review_roles(sealed, release, permit, bundle, custody):
+    """Private, verified roster. Never attach identifiers to a public run summary."""
+    development = read_json(intake._member(bundle, "review.json"))
+    receipt = read_json(intake._member(custody, "release/intake.json"))
+    _check(receipt["review_hash"] == digest(development) and
+           receipt["review_scope"] == sealed.review_scope == development["scope_hash"],
+           "development_review_changed")
+    key = intake._reviewer_key
+    return dict(development_team={key(x) for x in development["development_team_ids"]},
+                development_review={key(development["reviewer_id"])},
+                facts_or_dev_questions=intake._development_reviewers(sealed.tables),
+                edit_review={key(x) for x in release.reviewer_ids},
+                holdout_custodian={key(sealed.reviewer_id)},
+                inference_approval={key(permit["reviewer_id"])})
+
+
 def conduct(*, bundle: Path, custody: Path, config: Path, seal: Path, edits: Path, model_dir: Path,
-            action="scope", limit=None):
+            action="scope", limit=None, on_verified_roles=None):
     """The sole real-data entry point. The fixed run directory is owned by the custodian."""
     _check(action in ("scope", "run", "resume", "verify"), "unknown_action")
+    _check(on_verified_roles is None or (action == "verify" and callable(on_verified_roles)),
+           "roles_only_after_verification")
     _check(limit is None or (action in {"run", "resume"} and type(limit) is int and 0 < limit <= N),
            "invalid_limit")
     bundle, custody, edits = map(intake._private, (bundle, custody, edits))
@@ -152,4 +170,6 @@ def conduct(*, bundle: Path, custody: Path, config: Path, seal: Path, edits: Pat
     result = answer_ledger._run(batch, folder, action=action, limit=limit, verify_access=access, check_time=check_time,
                                 engine_factory=lambda: local_answer.OfflineModel(model_dir, **OPTIONS))
     _guard_window(folder, start, end)
+    if on_verified_roles is not None:
+        on_verified_roles(_review_roles(sealed, release, permit, bundle, custody))
     return result

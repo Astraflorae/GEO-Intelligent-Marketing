@@ -14,6 +14,34 @@
 
 正式模式不接收任意任务路径，不生成批准，不启动推理。正式资料进入人工环节前，主持人还须核实授权允许交给相应审核人。若核验不通过，保留原始输入并核对权限或版本，不能把资料改标为合成样本绕过核验。
 
+## 主持人如何核查审核人员是否接触过分组
+
+受控批次有可复核的回答时，主持人可在发放问卷前先核对拟用代号。将 `proposed.json` 放在保管目录内，内容形如 `{"initial":["reader-1","reader-2"],"adjudicator":null}`。若已有裁决人，将 `null` 换成第三人的代号。示意名称请替换为团队实际登记的代号。不要将姓名、身份映射或代号写入命令行。
+
+在[受控回答](controlled_run.md)的同一台设备上，沿用已核准的路径变量。自定义配置须沿用原 `--config`。以下操作只核验候选名单，不发卷、不改档案、不代替授权。
+
+```powershell
+$review = @('-I','-B','-S','-X','utf8','apps/api/scripts/claim_blind.py','--mode','controlled',
+            '--batch','review-01','--bundle',$bundle,'--custody',$custody,'--seal',$seal,
+            '--edits',$edits,'--model-dir',$model)
+& $py @review check-roles (Join-Path $custody 'proposed.json')
+```
+
+系统从同一次只读验证中提取开发团队、开发批次审核、事实或开发题审核、编辑流程、留出题保管和运行批准六类记录。代号采用与准入时相同的 Unicode NFKC 归一化和大小写折叠。只要同一代号在多类记录中出现，`roles` 就会列出各个类别，初审与裁决分别按人数去重。核验输出不列代号。角色类别本身也可能在小团队里间接指向个人，请仅在主持人的受控环境查看。
+
+| `review_roles.status` | 主持人如何解读 |
+| --- | --- |
+| `role_overlap` | 发现同代号角色重叠，`count_as_independent_blind_review` 为 `false`。核实是否同一人、是否见过组别、原文或其他人的答卷。拟发卷时可调整人员，已收卷时保留原始记录，不能将该批直接计作独立盲审。 |
+| `manual_verification_required` | 未查到相同代号，独立性仍为未知值 `null`。同一人使用不同代号、私下共享材料等情况只能由主持人核实。 |
+| `no_ballots_checked` | 本次仅准备或核对空表，未检查答卷。 |
+| `no_reviewable_answers` | 没有成功回答，未进行人工审核。 |
+
+审核人可能因职责不同而接触不同材料。例如知悉预算不一定见过分组。程序只提示风险，保留全部预登记样本和指标，不能仅据角色名称认定实际泄盲。两名初审及裁决代号必须互异的原规则照常执行。
+
+`check` 检查交来的单张初审卷，检查裁决卷时会同时重核两张初审卷。`compare` 核对两张实际初审卷。`finalize`、`replay`、`score`、`verify-score`、`support`、`verify-support` 均从该批实际原始卷重建判定，不沿用拟用名单。受控批次的 `private/final`、`private/score-v1` 和 `private/support-v1` 各附一份经凭据核验的 `review-roles.json`，两份 Markdown 报告开头同时显示警示。正式回答计数仍只表示成功回答数。练习批次不导入人员名单，原有复算格式不变。
+
+上述角色核对仅用[合成答卷测试](../../apps/api/research/tests/test_claim_roles.py)验证，包含同人多角色、全角与大小写、裁决人重叠、未发现重叠、全失败、篡改和重算。没有真实审核人参与，不能作为受控批次正向验收证据。
+
 ## 从发放到复算
 
 在仓库根目录用 Windows PowerShell 运行。以下以默认练习为例。每次新发放使用新批次名，后续命令保留相同的批次名、输入路径和模式选项。所有选项放在子命令前。

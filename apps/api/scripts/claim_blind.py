@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "apps/api"))
 from app.research import attribution, blind, evaluation, intake
-from app.research.claim_blind import Study, digest, require
+from app.research.claim_blind import ReviewRoles, Study, digest, require
 from app.research.evaluation_io import read_json, read_jsonl
 from scripts import audit_rehearsal, evaluate_geo
 
@@ -44,7 +44,7 @@ def load(path):
     return record["content"]
 
 
-def read_source(folder, mode, provenance, extra):
+def read_source(folder, mode, provenance, extra, *, role_check=None):
     plan = ballot(folder / "plan.json")
     require(plan.get("mode") == ("controlled" if mode == "controlled" else "synthetic"), "wrong_plan")
     rows = [read_jsonl(member(folder / f"{name}.jsonl"))
@@ -64,7 +64,8 @@ def read_source(folder, mode, provenance, extra):
         tail = events[-1]
         require(tail.pop("digest") == digest(tail) == provenance["journal_tail"], "changed_answer_log")
         completed_at = intake._instant(tail["recorded_at"])
-    return Study(mode, (plan, *rows[:3]), rows[-1], provenance, extra, repairs=repairs, completed_at=completed_at)
+    return Study(mode, (plan, *rows[:3]), rows[-1], provenance, extra, repairs=repairs,
+                 completed_at=completed_at, role_check=role_check)
 
 
 def resolve(args):
@@ -73,15 +74,20 @@ def resolve(args):
     source = args.source
     base = ROOT / ".local/goal"
     provenance = None
+    role_check = None
     if args.mode == "controlled":
         require(not source and all(getattr(args, k) for k in options[:4]), "controlled_inputs_required")
         from app.research import controlled_run
         # Enter only through the existing sealed-run checks. Never start,
         # resume, write an approval or accept an asserted approval flag.
         try:
+            rosters = []
             provenance = controlled_run.conduct(
                 bundle=args.bundle, custody=args.custody, edits=args.edits, seal=args.seal,
-                model_dir=args.model_dir or base / "llm", config=args.config or intake.CONFIG, action="verify")
+                model_dir=args.model_dir or base / "llm", config=args.config or intake.CONFIG, action="verify",
+                on_verified_roles=rosters.append)
+            roster, = rosters
+            role_check = ReviewRoles(roster)
         except Exception:
             raise ValueError("controlled_verification_failed") from None
         base = intake._private(args.custody)
@@ -97,7 +103,7 @@ def resolve(args):
     require(type(extra) is list, "merchant_list_required")
     folder = base / ("claim-blind-" + args.batch)
     require(folder.resolve() == folder and not source.resolve().is_relative_to(folder), "invalid_folder")
-    return folder, read_source(source, args.mode, provenance, extra)
+    return folder, read_source(source, args.mode, provenance, extra, role_check=role_check)
 
 
 def render(packet):
@@ -203,6 +209,22 @@ def encode(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
 
 
+def _role_products(products, study):
+    # Never change legacy practice artefacts or the underlying metric definitions.
+    if study.role_check is None:
+        return
+    info = study.role_check.summary(reviewable=bool(study.tasks))
+    products["review-roles.json"] = encode(info)
+    warning = {
+        "role_overlap": "审核代号与已登记角色重叠。保留全部结果，不得据此宣称独立盲审。",
+        "manual_verification_required": "未发现同代号重叠。独立性待人工核实。",
+        "no_reviewable_answers": "没有成功回答，未进行盲审。",
+    }[info["status"]]
+    for name, value in products.items():
+        if name.endswith(".md"):
+            products[name] = "> " + warning + " 详见同目录 review-roles.json。\n\n" + value
+
+
 def _final_records(folder, study, plans, *, file=None, replay=False):
     pair, plan, previous = initial(folder, study, plans)
     final = folder / "private/final"
@@ -218,6 +240,9 @@ def _final_records(folder, study, plans, *, file=None, replay=False):
     products = {f"{key}.jsonl": "".join(encode(row) for row in rows) for key, rows in records.items()}
     products["summary.json"] = encode(summary)
     receipt = dict(previous=previous, adjudication=third, summary=digest(summary), records=digest(records))
+    _role_products(products, study)
+    if study.role_check is not None:
+        receipt["review_roles_hash"] = digest(products["review-roles.json"])
     if replay:
         require(digest(saved) == digest(receipt), "final_receipt_mismatch")
         for name, content in products.items():
@@ -235,12 +260,13 @@ def conclude(folder, study, plans, *, file=None, replay=False):
     return {k: summary[k] for k in ("planned_n", "failed_n", "reviewed_n", "disagreements")}
 
 
-def _support_report(private, primary_receipt, report, results, repairs, *, verify):
+def _support_report(private, primary_receipt, report, results, repairs, *, verify, study):
     """Generate the supplementary analysis only after verifying the original score."""
     from app.research import target_support
 
     result = target_support.describe(report, results, repairs=repairs)
     products = {"support.json": encode(result), "support.md": target_support.markdown(result)}
+    _role_products(products, study)
     audit = dict(version="claim-support-1", primary_receipt_hash=digest(primary_receipt),
                  files={k: sha256(v.encode("utf8")).hexdigest() for k, v in products.items()})
     dest = private / "support-v1"
@@ -281,6 +307,7 @@ def score(folder, study, *, verify, supplement=None):
     require(report["planned_n"] == summary["planned_n"] and report["valid_n"] == summary["reviewed_n"]
             == len(study.tasks) and report["scope_hash"] == summary["scope_hash"], "score_coverage_mismatch")
     products = evaluate_geo.artifacts(report)
+    _role_products(products, study)
     audit = dict(version="claim-score-1", mode=report["mode"], binding=study.binding, run_hash=study.run_hash,
                  review_receipt_hash=receipt, repairs_hash=digest(study.repairs), results_hash=digest(records["results"]),
                  scope_hash=report["scope_hash"], data_hash=report["data_hash"],
@@ -301,7 +328,7 @@ def score(folder, study, *, verify, supplement=None):
     if supplement is not None:
         require(verify and supplement in ("support", "verify-support"), "verify_primary_before_support")
         _support_report(private, audit, report, records["results"], study.repairs,
-                        verify=supplement == "verify-support")
+                        verify=supplement == "verify-support", study=study)
     return dict(planned_n=report["planned_n"], valid_n=report["valid_n"], failed_n=summary["failed_n"],
                 review_state=audit["review_state"], scoring_verified=True,
                 **({"support_verified": True} if supplement else {}),
@@ -311,12 +338,20 @@ def score(folder, study, *, verify, supplement=None):
 def execute(args):
     folder, study = resolve(args)
     cmd = args.command
-    if cmd in {"score", "verify-score"}:
+    if cmd == "check-roles":
+        require(study.role_check is not None and study.tasks, "controlled_review_required")
+        roster_file = intake._private(args.file)
+        require(roster_file.is_relative_to(intake._private(args.custody)), "private_roster_required")
+        study.role_check.prospective(ballot(roster_file))
+        result = dict(prospective_only=True)
+    elif cmd in {"score", "verify-score"}:
         result = score(folder, study, verify=cmd == "verify-score")
     elif cmd in {"support", "verify-support"}:
         result = score(folder, study, verify=True, supplement=cmd)
     else:
         result = review_command(args, folder, study)
+    if study.role_check is not None:
+        result["review_roles"] = study.role_check.summary(reviewable=bool(study.tasks))
     return dict(mode=args.mode, command=cmd, tasks_per_review=len(study.tasks), synthetic=study.synthetic,
                 participant_identity_verified_by_program=False, **result)
 
@@ -346,6 +381,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("prepare", "verify", "replay", "score", "verify-score", "support", "verify-support"):
         commands.add_parser(name)
+    commands.add_parser("check-roles").add_argument("file", type=Path, help="proposed aliases in private custody")
     commands.add_parser("check").add_argument("file", type=Path)
     commands.add_parser("compare").add_argument("files", type=Path, nargs=2)
     commands.add_parser("finalize").add_argument("file", type=Path, nargs="?")

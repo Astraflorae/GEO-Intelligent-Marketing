@@ -31,6 +31,47 @@ def identity(sheet):
     return who.lower()
 
 
+class ReviewRoles:
+    """Per command. Compare only the verified roster and the ballots just validated."""
+
+    def __init__(self, roster):
+        fields(roster, "development_team development_review facts_or_dev_questions edit_review "
+               "holdout_custodian inference_approval")
+        self._roster = roster
+        self._initial = set()
+        self._third = set()
+
+    def register(self, sheet, *, third=False):
+        # Ballot aliases are ASCII only. The operator-side roster has already
+        # been normalized with intake._reviewer_key (NFKC and case folding).
+        (self._third if third else self._initial).add(identity(sheet))
+
+    def prospective(self, record):
+        fields(record, "initial adjudicator")
+        require(type(record["initial"]) is list and len(record["initial"]) == 2, "invalid_initial_list")
+        for alias in record["initial"]:
+            self.register(dict(reviewer=alias))
+        require(len(self._initial) == 2, "distinct_reviewers_required")
+        if record["adjudicator"] is not None:
+            self.register(dict(reviewer=record["adjudicator"]), third=True)
+            require(not self._third & self._initial, "independent_adjudicator_required")
+
+    def summary(self, *, reviewable):
+        matched = set()
+        roles = []
+        for role, members in self._roster.items():
+            shared = (self._initial | self._third) & members
+            if shared:
+                roles.append(role)
+                matched.update(shared)
+        status = ("role_overlap" if matched else "manual_verification_required" if self._initial or self._third
+                  else "no_ballots_checked" if reviewable else "no_reviewable_answers")
+        return dict(status=status, roles=sorted(roles), initial_checked=len(self._initial),
+                    initial_overlap=len(matched & self._initial), adjudicator_checked=len(self._third),
+                    adjudicator_overlap=len(matched & self._third),
+                    count_as_independent_blind_review=False if matched else None)
+
+
 def check_span(row):
     fields(row, "start end quote")
     return row["start"], row["end"]
@@ -94,7 +135,8 @@ def opinion(record):
 class Study:
     """Validated in-memory T07 inputs. Only packet() may be passed to render()."""
 
-    def __init__(self, mode, inputs, tasks, provenance=None, extra_merchants=(), *, repairs=None, completed_at=None):
+    def __init__(self, mode, inputs, tasks, provenance=None, extra_merchants=(), *, repairs=None,
+                 completed_at=None, role_check=None):
         plan, audit, contexts, answers = inputs
         require(mode in ("rehearsal", "synthetic", "controlled"), "unsupported_mode")
         self.synthetic = mode != "controlled"
@@ -105,6 +147,8 @@ class Study:
                     and provenance["answer_ledger_hash"] == digest(answers)
                     and provenance["review_tasks_hash"] == digest(tasks)
                     and provenance["formal_answer_count"] == (0 if self.synthetic else len(tasks)), "unverified_ledger")
+        require(self.synthetic or isinstance(role_check, ReviewRoles), "verified_roster_required")
+        self.role_check = role_check
         generated, ledger = attribution._prepare(plan, audit, contexts, answers)
         require(digest(list(generated.values())) == digest(tasks), "stale_or_empty_tasks")
         self.repairs = repairs
@@ -190,6 +234,8 @@ class Study:
                 records[n] = record
             except (ValueError, TypeError, KeyError) as exc:
                 raise ValueError(f"invalid_row_{i}") from exc
+        if self.role_check is not None:
+            self.role_check.register(sheet, third=pair is not None)
         return records
 
     def compare(self, plans, sheets):
