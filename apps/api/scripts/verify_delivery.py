@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from io import BytesIO
 import json
 from pathlib import Path
@@ -310,7 +310,32 @@ def check_scoped_qa(archive, members):
     return len(data["rows"])
 
 
-def verify(path, expected=None):
+def check_web_build(folder, members):
+    """Compare an independently built dist with validated archive bytes, without executing either."""
+    prefix = "project/apps/web/dist/"
+    expected = {k[len(prefix):]: v for k, v in members.items() if k.startswith(prefix)}
+    require("index.html" in expected and any(k.endswith(".js") for k in expected)
+            and any(k.endswith(".css") for k in expected), "no complete packaged web build")
+    # Walk only the operator-specified local directory. Never use a ZIP member
+    # name to construct a local path or follow links out of this directory.
+    pending = [folder]
+    observed = set()
+    while pending:
+        current = pending.pop()
+        require(not current.is_symlink() and not current.is_junction(), "linked web build entry")
+        if current.is_dir():
+            pending.extend(current.iterdir())
+            continue
+        name = current.relative_to(folder).as_posix()
+        require(current.is_file() and name in expected, "unexpected web build file")
+        with current.open("rb") as stream:
+            require(file_digest(stream, "sha256").hexdigest() == expected[name], "web build bytes differ")
+        observed.add(name)
+    require(observed == expected.keys(), "missing web build files")
+    return len(observed)
+
+
+def verify(path, expected=None, *, dist=None):
     require(path.is_file() and path.stat().st_size <= 256_000_000, "missing or oversized file")
     data = path.read_bytes()
     checksum = digest(data)
@@ -334,18 +359,22 @@ def verify(path, expected=None):
                 require(any(members.get(prefix + name) == value for prefix in (
                     "project/apps/api/app/research/", "project/apps/api/scripts/", "checks/first-run-code/")),
                     "missing original trial code")
-    return dict(integrity_verified=True, external_hash_checked=expected is not None, sha256=checksum,
+    result = dict(integrity_verified=True, external_hash_checked=expected is not None, sha256=checksum,
                 manifest_entries=len(members), study_entries=study_files, application_sources=files,
                 claim_study_entries=claim_files, scoped_qa_pairs=scoped_pairs)
+    if dist is not None:
+        result["matching_web_files"] = check_web_build(dist, members)
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--sha256", help="Reference digest obtained separately from the ZIP")
+    parser.add_argument("--dist", type=Path, help="compare every file in a separate local web build")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.archive, args.sha256), indent=2))
+        print(json.dumps(verify(args.archive, args.sha256, dist=args.dist), indent=2))
     except (KeyError, OSError, ValueError, TypeError, AttributeError, RuntimeError,
             zipfile.BadZipFile, EOFError) as exc:
         parser.exit(1, f"Verification failed: {exc}\n")

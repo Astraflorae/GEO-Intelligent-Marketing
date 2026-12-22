@@ -23,6 +23,27 @@ def archive(entries, manifest=None):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_web_build_matches_exact_file_set_and_bytes(self):
+        data = {"index.html": b"entry", "assets/index.js": b"script", "assets/style.css": b"style"}
+        expected = {"project/apps/web/dist/" + k: vd.digest(v) for k, v in data.items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "assets").mkdir()
+            for key, value in data.items():
+                (folder / key).write_bytes(value)
+            self.assertEqual(vd.check_web_build(folder, {**expected, "project/README.md": "other"}), 3)
+            with self.assertRaisesRegex(ValueError, "no complete"):
+                vd.check_web_build(folder, {})
+            with self.assertRaisesRegex(ValueError, "missing web"):
+                vd.check_web_build(folder, {**expected, "project/apps/web/dist/other.js": vd.digest(b"")})
+            (folder / "assets/style.css").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "bytes differ"):
+                vd.check_web_build(folder, expected)
+            (folder / "assets/style.css").write_bytes(data["assets/style.css"])
+            (folder / "leftover.js").write_bytes(b"old")
+            with self.assertRaisesRegex(ValueError, "unexpected web"):
+                vd.check_web_build(folder, expected)
+
     def test_scoped_qa_is_required_only_for_newer_application(self):
         self.assertEqual(vd.check_scoped_qa(None, {"11-双行业逐题核查.html": "old"}), 0)
         for marker in (vd.SCOPE_PAGE, "project/apps/api/app/qa/scoped_facts.py",
