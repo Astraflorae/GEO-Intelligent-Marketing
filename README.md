@@ -8,6 +8,10 @@
 
 ## 先看演示
 
+**同一道题，补一句再核对**　在装好依赖的 Windows 工作副本双击 [demo-preview.cmd](demo-preview.cmd)。进入「智能分析 → 单题核对」，首次使用先跳过引导。选择「接听时间」并核对，将结果设为对照。把右侧专线说明原句追加到左侧网页摘录，重新核对，再还原原文并复测。选择「资料冲突」可看应当保留原文的反例。练习用临时数据库，修改仅留在当前页面。
+
+**检查失败的题**　[单题核对报告](research/reports/preview_transfer.md)区分首次测试和同题修正。在仓库根目录运行 `python -I -B -S -X utf8 apps/api/scripts/preview_followup.py --html review.html`，用浏览器打开新生成的 `review.html`，先看 E06 的误提和 E04 的退步。全部为合成开发题。
+
 **检查网页是否需要修改**　[订座诊断的 12 个场景](research/reports/booking_review.md)对照了店里几点开餐、专线几点接听、能否跨周预约。运行 `python -I -B -S -X utf8 apps/api/scripts/booking_review.py` 可复算首次结果与同题修复记录。
 
 **逐条核对检索结果**　[餐饮和鼠标的同题对照](research/reports/scope_search.md)可在仓库根目录用 `python -I -B -S -X utf8 apps/api/scripts/scope_search.py --out repeat` 生成本地页面。打开 `repeat/见引-检索证据对照.html`，切换检索方式检查分店、人数、型号及网页出处。页面只展示冻结对照，后续同题修复和正式实验分开记录。

@@ -1,5 +1,9 @@
 # Windows 上从空环境复现应用
 
+2026-12-22　[单题核对版](../research/reports/preview_transfer.md)应用 `9829a0e` 在同机完成离线重建 `clean-8f270aa1a397`。Python 3.14.3、Node 24.20.0，10 项检查全部通过。318 份文件清单摘要为 `c12a75105bf410f9af8226c5161bcff6683bbe89dd9cc9549f20a6ea27771ffb`，构建结束没有源文件变化。35 张截图包含 390 和 1440 像素宽度的接听时间、同题对照与鼠标型号检查。此版本尚未另换电脑或重新执行空缓存下载。
+
+装好依赖后可从项目根目录用 `.\demo-preview.cmd --check` 构建并核查临时演示库，或双击 [demo-preview.cmd](../demo-preview.cmd) 打开单题核对。两个启动文件在应用清单外验证。退出时在命令窗口按 Ctrl+C。截取字幕演示时，先完成构建，再用后端虚拟环境运行 `python -I -B -X utf8 apps/api/scripts/record_preview.py --out new-demo.mp4`。需有 Playwright、Edge、带 libass 和 libx264 的 FFmpeg 及 ffprobe。只录制内置虚构练习。视频由本机真实页面截图按步骤剪辑，另加指针、停留时间和字幕，无音轨。
+
 2026-12-22　[订座诊断版](../research/reports/booking_review.md)应用 `05ca695` 在同一台电脑用离线缓存重建 `clean-56095f67a20b`，10 项检查全部通过，浏览器保存 29 张截图。314 份应用文件清单摘要为 `cc6701cc35dd2a5ce259a272760999be801791028a8e8056522b995d3c54afd9`，构建结束时复核无源码变化。新版本尚未在另一台电脑上重建。
 
 2026-12-22　[限定条件检索](../research/reports/scope_search.md)应用 `5eb9735` 在本机重建 `clean-0be50b546ef1`，10 项检查全部通过。使用离线缓存、全新虚拟环境、Python 3.14.3 和 Node 24.20.0。应用清单新增型号及餐饮条件判断两个模块，共 314 份文件，清单摘要 `c46340c80c7da13e42a4bd6c3321c160cef1d3c76bc24d55ca7126f084b208dd`。构建完成后复核无源文件变化，浏览器保留 29 张截图。本次未另换电脑，原副本录入版压缩包仍保留其对应版本。
