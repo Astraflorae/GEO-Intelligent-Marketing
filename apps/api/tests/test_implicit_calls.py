@@ -171,3 +171,79 @@ def test_preposed_call_interval_must_govern_the_booking_line():
     assert not values(q, instruction.replace("订位", "外送"))
     assert not values(q, instruction.replace("之间", "开餐后"))
     assert not values(q, instruction.replace("。", "，这段时间暂停接听。"))
+
+
+INVITE = "到店就餐可拨打0000-1859307预订餐位。"
+STAFFED = "每日上午九点半至下午六点有前台接电话，双休日也相同。"
+
+
+@pytest.mark.parametrize("notice", [
+    INVITE + STAFFED,
+    "请打0000-1859307预订桌子，每天上午九点半到下午六点接听。",
+    "请致电0000-1859307留座。每天09:30-18:00都有专人接听。",
+    LINE + "该号码每日09:30至18:00接听。",
+    LINE + "这条订座专线每天上午九点半到下午六点接电话。",
+])
+def test_close_booking_context_or_direct_reference_carries_only_its_own_hours(notice):
+    assert values(Q, notice) == {"09:30-18:00"}
+    dual, verdict, edits = decide(Q, [notice], REVERSED)
+    assert dual["fact_site"] and verdict["verdict"] == "covered" and not edits
+    other = REVERSED.replace("六点", "五点")
+    for page in (notice, notice + other):
+        dual, verdict, edits = decide(Q, [page], other)
+        assert dual["conflict"] and verdict["next_action"] == "abstain" and not edits
+
+
+@pytest.mark.parametrize("page", [
+    "周二请打0000-1859307预订座位。如需靠窗的座位，订桌时一并说明即可。",
+    "大堂与包厢均可拨打订位电话0000-1859307预订。需要儿童餐椅，来电时告知即可。",
+    "周二到店就餐，可先拨订座电话0000-1859307留桌。已预订餐位的客人也可以拨打该电话调整用餐人数。",
+    "打0000-1859307预约餐桌。",
+])
+def test_only_a_complete_ordinary_table_assignment_can_establish_an_omission(page):
+    dual, verdict, edits = decide(SHIFTS, [page], POLICY)
+    assert not dual["fact_site"] and verdict["verdict"] == "missing_site" and len(edits) == 1
+    assert "k" in edits[0]["evidence_ids"]
+    _, verdict, edits = decide(SHIFTS, [page + POLICY], POLICY)
+    assert verdict["verdict"] == "covered" and not edits
+    dual, verdict, edits = decide(SHIFTS, [page], POLICY.replace("1859307", "1859308"))
+    assert dual["conflict"] and verdict["next_action"] == "abstain" and not edits
+
+
+@pytest.mark.parametrize("source", [
+    INVITE + "另一条专线每天09:30至18:00接听。",
+    INVITE + "该电话每天转接到分机后接听。",
+    INVITE + "每日09:30至18:00接电话。", LINE + STAFFED,
+    INVITE + "每天供餐时间09:30至18:00。" + STAFFED,
+    INVITE + "每日09:30至18:00有专人接听，周末除外。",
+    INVITE + STAFFED.replace("每日", "周二"), INVITE + STAFFED.replace("每日", "12月31日"),
+    INVITE + STAFFED.replace("六点", "六点左右"), INVITE + "节假日仅接听会员电话。",
+    INVITE + "只需预约包厢，致电时一并说明。",
+    INVITE + "如需儿童餐椅，须在中午之前来电告知。",
+    INVITE + "已预订餐位的客人也可以拨打该电话调整用餐人数，仅限午市。",
+    INVITE + "请改拨0000-1859308。" + STAFFED, "石桥店" + INVITE + STAFFED,
+    "拨打晚餐订位电话0000-1859307留桌。", "来店可拨打0000-1859307咨询餐位。",
+    "仅包间可通过订位电话0000-1859307预约。", "团购请拨0000-1859307预订堂食座位。",
+    "散座和包间都能通过晚餐订座专线0000-1859307预约。",
+    "致电0000-1859307预约周二餐桌。", "周二请拨0000-1859307预订餐位。",
+    "请拨0000-1859307预订餐位？", "转接0000-1859307预订餐位。",
+    "拨打0000-1859307预约餐位。北楼店每日09:30至18:00有专人接听。",
+    LINE + "该电话每日09:30至18:00由外卖部接听。",
+])
+def test_ambiguous_or_conditional_invitations_do_not_license_suggestions(source):
+    assert not values(Q, source)
+    dual, verdict, edits = decide(Q, [source], REVERSED)
+    assert not dual["fact_site"] and verdict["verdict"] != "covered" and not edits
+
+
+@pytest.mark.parametrize("notice", [
+    "周二来店用餐可拨0000-1859307订座，09:30至18:00接听。",
+    "周二到店就餐，可拨打0000-1859307预订餐位。该号码09:30至18:00接听。",
+    "请打0000-1859307预订餐桌，周二09:30至18:00供餐。",
+    "请打0000-1859307预订餐桌，周二09:30至18:00接听，限四人以上。",
+])
+def test_never_transfer_the_visit_day_to_the_call_or_drop_a_condition(notice):
+    q = "周二想打电话订桌，什么时候能打？"
+    assert not values(q, notice)
+    _, verdict, edits = decide(q, [notice], HOURS)
+    assert verdict["verdict"] != "covered" and not edits

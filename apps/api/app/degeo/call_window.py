@@ -349,21 +349,93 @@ def _instructions(text):
                              r"(?:您的?)?(?:(?:用餐日期|姓名|称呼|怎么称呼您|用餐人数|人数)[和、]?){1,4}", text))
 
 
+# A dining-room reservation can be the object of the dialling instruction.
+# Keep this grammar separate from the wider query vocabulary. Neither an
+# unqualified phone number nor "call for information" establishes its role.
+_TABLE = r"(?:预订|预约|订|留)(?:堂食|店内)?(?:餐桌|桌位|餐位|座位|桌子|位子|桌|座|位)"
+_INVITATION = re.compile(
+    rf"(?:(?:来店|到店|店内)(?:用餐|就餐),?)?(?:也|均|都)?(?:可以?|请|能)?(?:先)?"
+    rf"{_DIAL}(?:{_RESERVE}{_LINE})?#(?:来)?{_TABLE}(?P<tail>,.+)?"
+)
+_SHARED = re.compile(
+    rf"(?:堂食)?(?:散座|大厅|大堂)(?:和|与|、)(?:包间|包厢)(?:均|都)(?:可(?:以)?|能)"
+    rf"(?:通过|拨打?){_RESERVE}{_LINE}#(?:预约|预订|留桌)"
+)
+# An optional seating preference or a change for existing bookings does
+# not constrain when the line accepts a new reservation. Match the whole
+# instruction, so a restriction or deadline cannot be discarded with it.
+_SEAT_NOTE = re.compile(
+    r"(?:如需|需要|想要|要)(?:给(?:小朋友|孩子)留)?(?:靠窗的?(?:桌子|座位)|儿童餐椅|餐椅|宝宝椅)(?:的话)?,"
+    rf"(?:请)?(?:在)?(?:{_RESERVE}|打电话|来电|致电)时(?:向前台|一起|一并)?(?:说|说明|告知)(?:就行|即可)?"
+)
+_PARTY_NOTE = re.compile(
+    r"(?:已经|已)(?:订好|预订)(?:座位|餐位|餐桌)的客人也可以(?:打|拨打?)"
+    r"(?:这个|该)(?:号码|电话)(?:更改|调整)(?:用餐)?人数"
+)
+
+
+def _continuation(following, invited):
+    """Link a single adjacent call schedule. Return the unabridged clocks for validation."""
+    if _phones(following) or _meal(following):
+        return ""
+    line = following.removeprefix("我们")
+    reference = re.search(rf"(?<=接听)(?:这部|该){_RESERVE}{_LINE}", line)
+    if reference:
+        return line[:reference.start()] + line[reference.end():]
+    named = re.fullmatch(rf"(?:这部|这条|这个|该)(?:{_RESERVE})?{_LINE}(.+)", line)
+    if named and _SCHEDULE.search(named[1]):
+        return named[1]
+    # A bare catalogue entry followed by floating clocks is insufficient.
+    # A direct invitation followed immediately by a staffed call window
+    # supplies both the assignment and a distinct answering predicate.
+    if invited:
+        match = re.fullmatch(rf"(每?(?:{_DAY.pattern}))(.+?)(?:都)?有(?:专人|前台)(?:接电话|接听)"
+                             r"(?:,(周末|双休日|工作日)也(?:一样|相同))?", line)
+        if (match and (not match[3] or _days(match[1]) == _ALL)
+                and re.fullmatch(_SPAN, day_hours._CLOCK.sub("@", match[2]))):
+            return match[1] + match[2] + "接听"
+    return ""
+
+
+def _assignment(line, phone):
+    """Canonicalize an unambiguous table assignment for parsing, never for display."""
+    masked = line[:phone.start()] + "#" + line[phone.end():]
+    if _meal(masked):
+        return line, False
+    day = re.match(rf"每?(?:{_DAY.pattern}),?", masked)
+    head = masked[day.end():] if day else masked
+    invitation = _INVITATION.fullmatch(head)
+    if not invitation and not _SHARED.fullmatch(head):
+        return line, False
+    tail = invitation["tail"] if invitation else ""
+    if day and tail:
+        # In "周三来店用餐…", Wednesday may be the visit day. Never
+        # assign it to an unqualified schedule later in the sentence.
+        return line, False
+    prefix = day[0] if day else ""
+    return prefix + "堂食订座专线" + phone[0] + (tail or ""), bool(invitation and not tail)
+
+
 def _notices(text):
-    """Only a direct reference to the same booking phone can continue the preceding contact."""
+    """A single adjacent sentence may clarify the role of a numbered notice."""
     parts = [line for line in re.split(r"[。;!?]", text) if line]
     for i, line in enumerate(parts):
         if not line:
             continue
         if len(day_hours._CLOCK.findall(line)) >= 2 and _SCHEDULE.search(line):
             line = re.sub(r",(?:其余|其他)时间(?:无人接听|请勿拨打)$", "", line)
-        if i + 1 < len(parts) and len(_phones(line)) == 1 and not _DAY.search(line):
-            following = parts[i + 1].removeprefix("我们")
-            reference = re.search(rf"(?<=接听)(?:这部|该){_RESERVE}{_LINE}", following)
-            if reference and not _phones(following) and not _meal(reference[0]) and not _meal(line):
-                # Revalidate the entire joined sentence using the normal grammar.
-                line = line.removeprefix("电话") + "," + following[:reference.start()] + following[reference.end():]
-                parts[i + 1] = ""
+        phones = _phones(line)
+        if len(phones) == 1:
+            line, invited = _assignment(line, phones[0])
+            if i + 1 < len(parts):
+                following = parts[i + 1]
+                if _SEAT_NOTE.fullmatch(following) or _PARTY_NOTE.fullmatch(following):
+                    parts[i + 1] = ""
+                elif (not _DAY.search(line) and not _meal(line)
+                      and (extra := _continuation(following, invited))):
+                    # Revalidate the whole joined notice with the usual grammar.
+                    line = line.removeprefix("电话") + "," + extra
+                    parts[i + 1] = ""
         yield line
 
 
