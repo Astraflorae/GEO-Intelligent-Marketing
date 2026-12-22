@@ -1,5 +1,15 @@
 # Windows 上从空环境复现应用
 
+2026-12-22　应用 `3ebe7c8` 在同机完成离线重建 `clean-6f46f5e83dcb`。使用 Python 3.14.3 和 Node 24.20.0，10 项检查通过，保存 39 张截图。323 份源文件清单 SHA-256 为 `90cec3165b311fc00acc0b7a0c2d52cc203a802c04e24e8b9c202e62808ac03e`，源文件无变化。工作树和独立安装生成的 45 份前端文件相同。静态检查无警告。构建仍提示三维图和图表模块分别为 541 kB 和 560 kB。尚未换电脑复验。
+
+安装前后端依赖和 Edge 后，在仓库根目录执行下列命令可验证切换商家、改选报告和监测确认。第一项浏览器测试直接读取刚构建的页面并模拟延迟返回，第二项单独渲染监测控件。两项均不需要启动应用后端，使用断网浏览器和虚构数据。无付费请求和真实删除。
+
+```powershell
+npm.cmd --prefix apps/web run build
+.\apps\api\.venv\Scripts\python.exe -I -B -X utf8 apps/web/scripts/check-merchant-switch.py
+.\apps\api\.venv\Scripts\python.exe -I -B -X utf8 apps/web/scripts/check-monitor-execution.py
+```
+
 2026-12-22　[知识库核对版](../research/reports/linked_review.md)应用 `d0b6ca1` 在同机完成离线重建 `clean-87130d4947a5`。Python 3.14.3、Node 24.20.0，10 项检查通过，39 张截图。321 份源文件清单 SHA-256 为 `251652db09aaeb681345ca925f0c2bac0864a8211941662043e90c40e3067258`，构建前后源文件没有变化。桌面端测试餐饮，手机宽度测试无线鼠标，均经过报告带入问题、资料选取、临时修改、还原和版本过期拦截。尚未异机验证。
 
 构建完成后，在仓库根目录执行 `.\apps\api\.venv\Scripts\python.exe -I -B -X utf8 apps/api/scripts/record_preview.py --sources --out new-sources.mp4` 可录制带字幕的资料选择演示。脚本仅在临时库把一条虚构知识改为需复审，检查前一次选择失效，未修改真实商家记录。依赖和手填录制方法见下文。
