@@ -43,6 +43,8 @@ npm.cmd --prefix apps/web run build
 
 进入“知识检索”，在青杏茶社演示档案询问“周末几点打烊？”，查看命中路径和证据。进入“效果评估 → 公开资料复测”，对比餐饮和无线鼠标的原版、候选副本和撤销结果。选「第一代 Magic Mouse 供电」，点开原版回答中的 [S1]，检查它引用的是哪款鼠标。再点「拆开看文字和顺序」。[五个案例的 24 次本机问答](research/reports/public_case_qa.md)可逐条查看输入与回答。排名只衡量本地 BM25 检索，不能说明 AI 平台推荐率发生变化。
 
+[同题故障对照](research/reports/diagnosis_twins.md)固定 8 个商家问题，逐一改变网页采集、知识抽取与索引状态。可在交付包的「25-同题故障对照」检查原始误判和修正后的结果。48 个场景均使用虚构资料。
+
 在“效果评估 → 副本审核”可以演练补写、驳回和撤销。在“事实核查”可以点选角标，区分多次出现的同一句话，逐句比对商家资料与实际引用。[虚构门店练习](docs/delivery/user_acceptance.md)演示了同一个来源为什么对一楼充分、对二楼只部分支持。[两期对照](research/reports/paired_monitoring.md)提供按回答分组的统计和离线复算。临时演示库没有真实平台记录。早期流程见[核查视频讲稿](research/reports/review_demo.md)。[三组餐饮重复试验](research/reports/pilot_qa.md)和[无线鼠标逐条核对](research/reports/mouse_source_audit.md)分开报告。
 
 在 `demo_web.py` 后加 `--practice` 可打开终端中的「虚构核查练习」和「两期对照练习」。练习使用虚构商家和临时数据库，无需模型密钥。可检查同题前后回答、失败分母、参照题与[离线复算](research/reports/paired_monitoring.md)。[副本审核](research/reports/scoped_copy_engineering.md)另含餐饮时段和无线鼠标连接条件的补句与拒绝示例。

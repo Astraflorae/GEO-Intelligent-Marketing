@@ -26,7 +26,8 @@ def check(browser, root, width, screenshots):
     files = {p.name for p in root.iterdir() if p.is_file() and p != start}
     assert links == files, sorted(links ^ files)
     has_links = "24-逐句查引用.html" in links
-    assert len(links) == (26 if has_links else 25)
+    has_twins = "25-同题故障对照.html" in links
+    assert len(links) == 25 + int(has_links) + int(has_twins)
     assert page.locator("video").get_attribute("src") == "23-同题对照.mp4"
     video = page.locator("video")
     expect(video).to_have_js_property("videoWidth", 1920)
@@ -75,11 +76,21 @@ def check(browser, root, width, screenshots):
         expect(page.locator("#evidence")).to_have_text(evidence)
         expect(page.locator("#sentence")).to_contain_text("蓝牙")
         page.go_back()
+    if has_twins:
+        page.locator('a[href^="25-"]').click()
+        page.locator("#merchant").select_option("d2")
+        page.locator("#method").select_option("full")
+        page.locator('button[data-scene="retrieve_gap"]').click()
+        expect(page.locator("#question")).to_contain_text("栖帆")
+        expect(page.locator("#index")).to_have_text("未入索引")
+        expect(page.locator("#prediction")).to_contain_text("诊断未命中")
+        expect(page.locator("#documents [data-retrieved=true]")).to_contain_text("杏池")
+        page.go_back()
     expect(page.locator("a.cta")).to_be_visible()
     assert not errors, errors
     context.close()
     return dict(files=len(links), video_played=True, ordinals=[98, 114, 66], worksheet=True,
-                two_occurrences_checked=has_links, external_requests=0)
+                two_occurrences_checked=has_links, branch_mismatch_checked=has_twins, external_requests=0)
 
 
 def main():

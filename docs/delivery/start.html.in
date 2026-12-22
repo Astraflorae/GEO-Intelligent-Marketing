@@ -88,6 +88,7 @@ figcaption{gap:4px}
   </section>
   <div class="callout"><b>如何读这些结果</b><p>五个公开案例共用十种问法。两轮各 114 次本机生成，正文由 AI 初查。正式实验计划收集 90 条回答，目前为 0 条。真实平台推荐率仍待验证。</p></div>
   <p class="focus"><a href="24-逐句查引用.html">逐句查引用 →</a>　点击第 66 次回答里的两个 [S2]。同一条来源能证明连接方式，却与回答中的电池数量矛盾。</p>
+  <p class="focus"><a href="25-同题故障对照.html">该改网页，还是修检索？ →</a>　选栖帆分店的地址问题，切换“资料齐全”和“索引滞后”。留意检索找到的是哪家分店。这里保留了修正前的合成实验记录。</p>
   <section aria-labelledby="explore">
     <div class="title"><h2 id="explore">亲手核对一次</h2><span class="muted">使用浏览器的返回键回到本页</span></div>
     <div class="steps">
