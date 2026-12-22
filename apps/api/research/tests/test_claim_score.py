@@ -114,6 +114,47 @@ class ScoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "repairs_changed"):
             self.execute("verify-score")
 
+    def test_unlinked_marker_review_and_verified_supplement(self):
+        probe = demo_probe()
+        answers = read_jsonl(DATA / "answers.jsonl")
+        key = next(r["probe_id"] for r in probe.audit if r["arm"] == "D")
+        answer = next(r for r in answers if r["probe_id"] == key)
+        answer["answer"] += "参考资料 [S2]"
+        orphan = dict(start=answer["answer"].rindex("[S2]"), reason="单独的来源列表", kind="unlinked")
+        self.inputs(read_json(DATA / "plan.json"), probe.audit, probe.contexts, answers,
+                    read_jsonl(DATA / "repairs.jsonl"))
+        labels = {r["probe_id"]: r for r in read_jsonl(DATA / "reviews.jsonl")}
+        for record in labels[key]["reviews"]:
+            record["labels"]["unattached_markers"] = [orphan]
+        self.ballots(labels)
+        dest = self.score.parent / "support-v1"
+        with self.assertRaises(FileNotFoundError):
+            self.execute("support")
+        self.assertFalse(dest.exists())
+        self.execute("score")
+        before = {p.name: p.read_bytes() for p in self.score.iterdir()}
+        issued = self.execute("support")
+        self.assertEqual(issued["formal_answer_count"], 0)
+        self.assertTrue(issued["support_verified"])
+        self.assertEqual(self.execute("verify-support"), dict(issued, command="verify-support"))
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.score.iterdir()})
+        group = read_json(dest / "support.json")["groups"][0]
+        arm = group["arms"]["D"]
+        self.assertEqual((arm["primary_n"], arm["all_supported_n"], arm["target_unattached_markers"]), (1, 0, 1))
+        self.assertEqual(group["comparisons"]["D-B"]["change_pp"], -100)
+        self.assertEqual(cli.load(dest / "receipt.json")["primary_receipt_hash"],
+                         cli.digest(cli.load(self.score / "receipt.json")))
+        with self.assertRaises(FileExistsError):
+            self.execute("support")
+        for path in [*dest.iterdir(), *self.score.iterdir(), self.folder / "private/initial.json",
+                     self.folder / "private/final/results.jsonl"]:
+            original = path.read_bytes()
+            with self.subTest(file=path.name), self.assertRaises(ValueError):
+                path.write_bytes(original + b"!")
+                self.execute("verify-support")
+            path.write_bytes(original)
+        self.assertTrue(self.execute("verify-support")["support_verified"])
+
     def test_no_scores_for_empty_tasks_if_successes_exist(self):
         self.small()
         with self.assertRaises(FileNotFoundError):
@@ -174,6 +215,11 @@ class ScoreTests(unittest.TestCase):
             self.assertEqual(arm["failures"], {"timeout": 1})
             self.assertIsNone(arm["metrics"][evaluation.PRIMARY]["estimate"])
         self.assertTrue(self.execute("verify-score")["scoring_verified"])
+        self.execute("support")
+        self.assertTrue(self.execute("verify-support")["support_verified"])
+        comparison = read_json(self.score.parent / "support-v1/support.json")["groups"][0]["comparisons"]["D-B"]
+        self.assertEqual(comparison["paired_n"], 0)
+        self.assertIsNone(comparison["all_supported"]["difference_pp"])
 
     def test_ninety_cell_stress_repeats_six_synthetic_questions(self):
         # Repeating fixture rows is deliberately NOT a thirty-question holdout.
@@ -209,6 +255,10 @@ class ScoreTests(unittest.TestCase):
         groups = read_json(self.score / "evaluation.json")["groups"]
         self.assertEqual(len(groups), 4)
         self.assertTrue(all(a["planned_n"] == 10 for g in groups[1:] for a in g["arms"].values()))
+        self.assertEqual(self.execute("support")["formal_answer_count"], 0)
+        self.assertTrue(self.execute("verify-support")["support_verified"])
+        strict = read_json(self.score.parent / "support-v1/support.json")
+        self.assertEqual((strict["valid_n"], len(strict["groups"])), (85, 4))
 
     def test_approval_references_must_be_visible(self):
         now = datetime.now(UTC)

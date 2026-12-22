@@ -29,7 +29,7 @@ SCRIPT = r"""
 "use strict";
 const $ = id => document.getElementById(id);
 const spec = JSON.parse($("packet").textContent), tasks = spec.tasks;
-const blank = () => ({mode:"",claims:[],mentions:[],orphans:[],noClaim:"",reason:""});
+const blank = () => ({mode:"",claims:[],mentions:[],orphans:[],answerOrphans:[],emptyOrphans:[],noClaim:"",reason:""});
 let drafts = tasks.map(blank), index = 0, dirty = false, picked = null;
 const current = () => drafts[index], task = () => tasks[index];
 const chars = s => Array.from(s);
@@ -67,8 +67,25 @@ const needsEvidence=s=>["supported","partial","contradicted"].includes(s);
 const codes=s=>s.trim().split(/[\s,，]+/u).filter(Boolean);
 const trimmed=s=>typeof s==="string" && /[\p{L}\p{N}\p{S}\p{P}]/u.test(s) && !/\p{C}/u.test(s.replace(/[\n\t]/g,""));
 const source=(t,id)=>t.sources.find(s=>s.citation_id===id);
+// Mirror Python's ATTACHED, including its whitespace definition.
 const adjacent=(t,end)=>t.markers.filter(m=>m.start>=end &&
-    /^(?:[\s。、，,.;；！!?？]|\[S[1-9][0-9]*\])*$/u.test(excerpt(t.answer,end,m.start)));
+    /^(?:[\p{White_Space}\u001c-\u001f。、，,.;；！!?？]|\[S[1-9][0-9]*\])*$/u.test(excerpt(t.answer,end,m.start)));
+const overlapsMarker=(t,span)=>t.markers.some(m=>span.start<m.end && m.start<span.end);
+const orphanKeys={refusal:"orphans",answer:"answerOrphans",empty:"emptyOrphans"};
+const markerNotes=t=>t.markers.map(m=>({start:m.start,reason:""}));
+function unlinked(d) {
+  // Keep drafts for each mode and position. Linked markers can never be
+  // submitted as unattached, even if the user wrote a note before adding a claim.
+  if(!d.mode) return [];
+  const notes=d[orphanKeys[d.mode]];
+  if(d.mode!=="answer") return notes;
+  const linked=new Set(d.claims.flatMap(c=>c.links.map(l=>l.start)));
+  return notes.filter(m=>!linked.has(m.start));
+}
+function markerText(start) {
+  const m=task().markers.find(mark=>mark.start===start);
+  return "["+m.citation_id+"] 第 "+(start+1)+" 字处";
+}
 function validSpan(text,span) {
   return Number.isInteger(span.start) && Number.isInteger(span.end) && span.start>=0 &&
     span.end<=chars(text).length && span.start<span.end && typeof span.quote==="string" && span.quote.trim() &&
@@ -125,7 +142,7 @@ function redraw() { changed(); renderAnnotations(); }
 $("addClaim").onclick=()=>{
   const s=take("answer");
   if(!s) return;
-  if(/\[S[1-9][0-9]*\]/u.test(s.quote)) return notice("请只选一条主张，排除方括号角标。");
+  if(overlapsMarker(task(),s)) return notice("请只选一条主张，排除方括号角标。");
   const links=adjacent(task(),s.end).map(m=>({start:m.start,support:"",evidence:[],reason:""}));
   addTo(current().claims,{...s,relevant:"",correct:"",facts:"",links});
 };
@@ -189,20 +206,21 @@ function renderAnnotations() {
   $("claimWrap").hidden=d.mode!=="answer";
   $("mentionWrap").hidden=d.mode!=="answer" && d.mode!=="empty";
   for(const id of ["orphans","claims","mentions"]) $(id).replaceChildren();
-  if(d.mode==="refusal") {
-    for(const m of d.orphans) {
-      const id=task().markers.find(mark=>mark.start===m.start).citation_id;
-      field($("orphans"),"["+id+"] 第 "+(m.start+1)+" 字处为何无主张可挂接","orphan",m,"reason");
-    }
-  } else if(d.mode) {
+  if(d.mode && d.mode!=="refusal") {
     showMentions(d);
     if(d.mode==="answer") showClaims(d);
+  }
+  const stray=unlinked(d);
+  if(stray.length && (d.mode!=="answer" || d.claims.length)) {
+    $("orphans").append(node("h2","未挂接的角标"),
+      node("p","先检查有无漏标的主张。仍无法挂接的角标请逐处说明，不能计为支持。","hint"));
+    for(const m of stray) field($("orphans"),markerText(m.start)+"为何无法挂接","orphan",m,"reason");
   }
   $("warning").textContent=problem(index);
 }
 $("mode").onchange=()=>{
   const d=current(); d.mode=$("mode").value;
-  if(d.mode==="refusal" && !d.orphans.length) d.orphans=task().markers.map(m=>({start:m.start,reason:""}));
+  if(d.mode && !d[orphanKeys[d.mode]].length) d[orphanKeys[d.mode]]=markerNotes(task());
   changed(); renderAnnotations();
 };
 $("noClaim").oninput=()=>{current().noClaim=$("noClaim").value;changed();};
@@ -221,11 +239,15 @@ function checkDraft(d,t) {
     if(m.recommendation) check(validSpan(t.answer,m.recommendation) &&
       m.recommendation.start<=m.start && m.recommendation.end>=m.end);
   }
-  check(Array.isArray(d.orphans) && (!d.orphans.length || d.orphans.length===t.markers.length));
-  d.orphans.forEach((m,i)=>check(m.start===t.markers[i].start && str(m.reason)));
-  if(d.mode==="refusal") check(d.orphans.length===t.markers.length);
+  for(const [mode,key] of Object.entries(orphanKeys)) {
+    // Old drafts stored only refusal notes. Never reuse those reasons for other modes.
+    if(mode!=="refusal" && !Object.hasOwn(d,key)) d[key]=d.mode===mode?markerNotes(t):[];
+    const notes=d[key];
+    check(Array.isArray(notes) && (notes.length===t.markers.length || (!notes.length && d.mode!==mode)));
+    notes.forEach((m,i)=>check(m.start===t.markers[i].start && str(m.reason) && Object.keys(m).length===2));
+  }
   for(const c of d.claims) {
-    check(!/\[S[1-9][0-9]*\]/u.test(c.quote) && str(c.facts) && ["","true","false"].includes(c.relevant) &&
+    check(!overlapsMarker(t,c) && str(c.facts) && ["","true","false"].includes(c.relevant) &&
       ["","true","false","unknown"].includes(c.correct));
     const markers=adjacent(t,c.end);
     check(Array.isArray(c.links)&&c.links.length===markers.length);
@@ -245,7 +267,6 @@ function problem(i) {
     if(d.orphans.some(m=>!trimmed(m.reason))) return "每个拒答角标都需要单独说明。";
   } else {
     if(d.mentions.some(m=>!trimmed(m.merchant))) return "请填写提及的商家代号。";
-    const used=new Set();
     if(d.mode==="answer") {
       if(!d.claims.length) return "请先在回答中划选一条主张。";
       for(const c of d.claims) {
@@ -255,7 +276,6 @@ function problem(i) {
         if(new Set(ids).size!==ids.length) return "同一主张的事实代号不能重复。";
         const seen=new Map();
         for(const link of c.links) {
-          used.add(link.start);
           const id=t.markers.find(m=>m.start===link.start).citation_id;
           if(!link.support) return "还有角标未核对。";
           if(seen.has(id) && seen.get(id)!==link.support)
@@ -266,8 +286,8 @@ function problem(i) {
         }
       }
     }
-    const lost=t.markers.find(m=>!used.has(m.start));
-    if(lost) return "还有未挂接的角标 ["+lost.citation_id+"]，从第 "+(lost.start+1)+" 字开始。";
+    const missingNote=unlinked(d).find(m=>!trimmed(m.reason));
+    if(missingNote) return "请说明第 "+(missingNote.start+1)+" 字处的角标为何无法挂接。";
   }
   if(spec.adjudicate && !trimmed(d.reason)) return "请填写独立裁决理由。";
   return "";
@@ -296,10 +316,10 @@ function showOpinions() {
         node("p", (c.correct===true?"正确":c.correct===false?"有误":"正确性未知")+
          (c.relevant?" · 相关":" · 无关")+" · 事实 "+(c.adopted_fact_ids.join("、")||"无")));
       for(const l of c.citations) {
-        const m=task().markers.find(m=>m.start===l.start);
-        box.append(node("p","["+m.citation_id+"] "+verdicts[l.support]+" "+l.evidence.map(e=>e.quote).join(" / ")));
+        box.append(node("p",markerText(l.start)+" "+verdicts[l.support]+" "+l.evidence.map(e=>e.quote).join(" / ")));
       }
     }
+    for(const m of r.unattached_markers) box.append(node("p",markerText(m.start)+"未挂接，不计支持。"));
     root.append(box);
   });
 }
@@ -346,7 +366,9 @@ function output(d,i) {
       reason:needsEvidence(l.support)?"":l.reason.trim()
     }))
   }));
-  const unattached_markers=refused?d.orphans.map(m=>({start:m.start,reason:m.reason.trim()})):[];
+  const unattached_markers=unlinked(d).map(m=>({
+    start:m.start,reason:m.reason.trim(),...(refused?{}:{kind:"unlinked"})
+  }));
   const label={refused,mentions,claims,no_claim_reason:claims.length?"":d.noClaim.trim(),unattached_markers};
   return {code:tasks[i].code,label,reason:spec.adjudicate?d.reason.trim():""};
 }
@@ -403,7 +425,8 @@ style-src 'sha256-{_sha(CSS)}'; connect-src 'none'; form-action 'none'; base-uri
 <p>有可核验的事实时选择「有具体主张」。在回答中划选实体名称，再逐一添加提及。仅明确建议选择该商家时，划选包含同一实体的完整推荐语句。描述优点、比较或否定不自动构成推荐。</p>
 <p>逐项划选回答中的原子主张，排除角标。正确性由独立事实核查决定。事实代号仅在确有采纳时填写，无法裁定时请选择尚无法判断。另行判断是否与本题相关。</p>
 <p>每条主张紧邻的角标会自动列出。核对引用时只看对应片段。充分支持、部分支持或矛盾均须划选原文证据。无依据或无法判断请说明原因。禁止用相似型号、其他分店或未提供的网页补证。</p>
-<p>仅明确表示无法回答、没有提及或主张时选「明确拒答」。只复述问题等选「无可核验主张」。无主张须说明原因。纯拒答附带角标也要逐一解释。若角标错位或资料有误，请交主持人核查，勿改写原文或编造关联。</p>
+<p>仅明确表示无法回答、没有提及或主张时选「明确拒答」。只复述问题等选「无可核验主张」。无主张须说明原因。</p>
+<p>先划出全部主张，再检查未挂接的角标。例如回答开头的角标、单独列出的来源或纯拒答所带的角标，均需逐处说明无法挂接的原因。此类角标不计支持。勿改写原文或编造关联。</p>
 <p>更换回答方式会保留草稿，完整答卷只包含当前方式对应的内容。导出前请逐项核对原文，确认没有漏标无角标主张或实体。</p></details>
 <nav class="bar" aria-label="切换回答"><div class="line"><button id="prev">上一项</button>
 <select id="page" aria-label="任务序号"></select><button id="next">下一项</button></div>

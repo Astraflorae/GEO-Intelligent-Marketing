@@ -180,6 +180,8 @@ def _label(labels, task, row, question, urls):
         _require((start, end) not in seen_spans, "duplicate claim span")
         seen_spans.add((start, end))
         _require(not MARKER.search(claim["quote"]), "exclude markers from the claim span")
+        _require(all(end <= m["start"] or start >= m["end"] for m in task["markers"]),
+                 "marker overlaps a claim")
         facts = ev._ids(claim.get("adopted_fact_ids"), "adopted_fact_ids")
         _require(not facts or claim.get("correct") is True, "adoption requires a correct claim")
         adopted.update(facts)
@@ -200,19 +202,27 @@ def _label(labels, task, row, question, urls):
                         "citations": by_id})
         details.append({"claim_id": cid, "claim_text": claim["quote"], "start": start, "end": end,
                         "links": links, "adopted_fact_ids": sorted(facts)})
-    # A model can append [S1] even to an explicit refusal with no claim.
-    # Such a marker still needs two reviewers, but has nothing to support.
+    # A prefix or a bibliography can have a real marker but no eligible
+    # preceding claim. Never discard it or attach it across intervening text.
+    # A refusal keeps the original schema so flipping 'refused' cannot
+    # reinterpret a recorded refusal as a substantive answer.
     unattached = labels.get("unattached_markers", [])
-    _require(isinstance(unattached, list) and (not unattached or (labels["refused"] and not claims)),
-             "unattached markers require a pure refusal")
+    _require(isinstance(unattached, list), "invalid unattached marker list")
     by_start = {m["start"]: m for m in task["markers"]}
     orphans = []
+    kind = {} if labels["refused"] else {"kind": "unlinked"}
     for entry in unattached:
-        _require(isinstance(entry, dict) and set(entry) == {"start", "reason"}
+        _require(isinstance(entry, dict) and set(entry) == {"start", "reason"} | set(kind)
+                 and (labels["refused"] or entry["kind"] == "unlinked")
                  and type(entry["start"]) is int and entry["start"] in by_start
-                 and entry["start"] not in used and _reason(entry["reason"]), "invalid refusal marker")
-        used.add(entry["start"])
-        orphans.append({**by_start[entry["start"]], "reason": entry["reason"]})
+                 and entry["start"] not in used and _reason(entry["reason"]),
+                 "invalid refusal marker" if labels["refused"] else "invalid unattached marker")
+        at = entry["start"]
+        marker = by_start[at]
+        for _, end in seen_spans:
+            _require(end > at or not ATTACHED.fullmatch(answer[end:at]), "marker can follow a claim")
+        used.add(at)
+        orphans.append({**marker, **kind, "reason": entry["reason"]})
     _require(used == set(by_start), "unassigned or invented citation")
     result = {"refused": labels["refused"], "mentioned": mentioned, "recommended": recommended,
               "adopted_fact_ids": sorted(adopted), "claims": results}

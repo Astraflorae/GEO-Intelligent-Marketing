@@ -21,7 +21,7 @@ REFUSAL = "🗒️ 暂时无法确定。[S1][S99]"
 EMPTY = "请补充问题。"
 
 
-def study(first_answer=ANSWER):
+def study(first_answer=ANSWER, *, third_answer=EMPTY):
     """Three possible responses to one question, bound to a test-only T07 ledger."""
     question = "周末喝茶去哪里？" + INERT
     target = dict(target_document_id="page", target_merchant_id="tea")
@@ -32,7 +32,7 @@ def study(first_answer=ANSWER):
                 questions=[dict(**target, question_id="q", natural_recommendation=True, fact_ids=["f1"])])
     sources = [dict(citation_id="S1", text=SOURCE)]
     audit, contexts, answers = [], [], []
-    for arm, answer in zip(ARMS, (first_answer, REFUSAL, EMPTY), strict=True):
+    for arm, answer in zip(ARMS, (first_answer, REFUSAL, third_answer), strict=True):
         page = dict(rank=1, document_id="page", version_hash=versions[arm], start=0, end=len(SOURCE))
         audit.append(dict(**target, probe_id=arm, arm=arm, question_id="q", synthetic=True,
                           target_version_hash=versions[arm], background_hash=digest([]), target_rank=1,
@@ -304,6 +304,10 @@ class ClaimFormBrowserTests(unittest.TestCase):
                          lambda x: x["drafts"][0]["claims"][0].update(start=0),
                          lambda x: x["drafts"][0]["claims"][0]["links"][0]["evidence"][0].update(quote="不符"),
                          lambda x: x["drafts"][0]["claims"][0]["links"][1].update(support="supported"),
+                         lambda x: x["drafts"][0]["claims"][0]["links"].pop(),
+                         lambda x: x["drafts"][0]["answerOrphans"].clear(),
+                         lambda x: x["drafts"][0]["answerOrphans"][1].update(start=ANSWER.index("[S1]")),
+                         lambda x: x["drafts"][0]["answerOrphans"][0].update(support="supported"),
                          lambda x: x["drafts"][1]["orphans"][0].update(start=1)):
             loc("#missing").click()
             wrong = deepcopy(raw)
@@ -316,10 +320,142 @@ class ClaimFormBrowserTests(unittest.TestCase):
         with self.page.expect_event("dialog"):
             upload(raw)
         expect(loc("#noClaim")).to_have_value("未保存的内容")
+        # Older drafts predate non-refusal notes. Keep the original claim links and refusal fields.
+        for d in raw["drafts"]:
+            del d["answerOrphans"], d["emptyOrphans"]
         self.page.once("dialog", lambda dialog: dialog.accept())
         upload(raw)
         expect(loc("#noClaim")).to_have_value(INERT)
         expect(loc("#fixture-tag")).to_have_count(0)
+        loc("#prev").click()
+        expect(loc(".citation")).to_have_count(2)
+        expect(loc(".orphan")).to_have_count(0)
+        self.assertFalse(self.errors)
+
+    def test_unlinked_positions_survive_mode_changes_claim_edits_and_draft_reload(self):
+        from playwright.sync_api import expect
+
+        answer = f"🌿[S1] 供应热饮。{CLAIM}[S1]。参考资料 [S99]"
+        empty = "请补充问题。[S99]"
+        example = study(answer, third_answer=empty)
+        plan = assignment(range(3))
+        self.render(example.packet(plan))
+        loc = self.loc
+        loc("#reviewer").fill("fixture_1")
+        loc("#mode").select_option("answer")
+        highlight(loc("#answer"), "S1] 供应热饮")
+        loc("#addClaim").click()
+        expect(loc("#claims .claim")).to_have_count(0)
+        expect(loc("#info")).to_contain_text("排除方括号角标")
+        highlight(loc("#answer"), "供应热饮")
+        loc("#addClaim").click()
+        loc(".relevant").select_option("true")
+        loc(".correct").select_option("unknown")
+        reasons = loc(".orphan")
+        expect(reasons).to_have_count(3)
+        reasons.first.fill("角标位于主张之前")
+        reasons.nth(1).fill("稍后补标相邻主张")
+        reasons.last.fill("\u200b")
+        self.blocked()
+        expect(loc("#warning")).to_contain_text("为何无法挂接")
+        reasons.last.fill("另列来源，前面没有紧邻主张")
+        highlight(loc("#answer"), CLAIM)
+        loc("#addClaim").click()
+        expect(reasons).to_have_count(2)
+        expect(reasons.last).to_have_value("另列来源，前面没有紧邻主张")
+        loc("#claims .claim").last.locator(".compact").click()
+        expect(reasons.nth(1)).to_have_value("稍后补标相邻主张")
+        highlight(loc("#answer"), CLAIM)
+        loc("#addClaim").click()
+        loc(".relevant").last.select_option("true")
+        loc(".correct").last.select_option("true")
+        loc(".support").select_option("supported")
+        highlight(loc("#source-S1"), CLAIM)
+        loc(".addEvidence").click()
+        for mode, note in (("refusal", "拒答方式暂记"), ("empty", "无主张方式暂记")):
+            loc("#mode").select_option(mode)
+            expect(reasons).to_have_count(3)
+            expect(reasons.first).to_have_value("")
+            reasons.first.fill(note)
+        loc("#mode").select_option("answer")
+        expect(reasons).to_have_count(2)
+        draft = self.download("#draft", "orphan-draft.json")
+        self.page.reload()
+        loc("#loadFile").set_input_files(draft)
+        expect(loc("#reviewer")).to_have_value("fixture_1")
+        expect(loc(".support")).to_have_value("supported")
+        expect(reasons.first).to_have_value("角标位于主张之前")
+        expect(reasons.last).to_have_value("另列来源，前面没有紧邻主张")
+        loc("#mode").select_option("refusal")
+        expect(reasons.first).to_have_value("拒答方式暂记")
+        loc("#mode").select_option("answer")
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        loc("#next").click()
+        loc("#mode").select_option("refusal")
+        loc("#noClaim").fill("明确表示无法确定")
+        for reason in reasons.all():
+            reason.fill("拒答没有主张")
+        loc("#next").click()
+        loc("#mode").select_option("empty")
+        loc("#noClaim").fill("仅请求澄清")
+        expect(reasons).to_have_count(1)
+        self.blocked()
+        expect(loc("#warning")).to_contain_text("为何无法挂接")
+        reasons.first.fill("只有提问")
+        sheet = json.loads(self.download("#save", "orphan-answer.json").read_bytes())
+        self.assertEqual(len(self.downloads), 2)
+        self.assertNotIn("暂记", json.dumps(sheet, ensure_ascii=False))
+        self.assertNotIn("稍后补标", json.dumps(sheet, ensure_ascii=False))
+        labels = example.validate(plan, sheet)
+        answer_label = labels[0]["labels"]
+        self.assertEqual(answer_label["unattached_markers"], [
+            dict(kind="unlinked", start=answer.index("[S1]"), reason="角标位于主张之前"),
+            dict(kind="unlinked", start=answer.index("[S99]"), reason="另列来源，前面没有紧邻主张"),
+        ])
+        self.assertEqual(answer_label["claims"][1]["citations"][0]["start"], answer.rindex("[S1]"))
+        self.assertEqual(labels[1]["labels"]["unattached_markers"], [
+            dict(start=REFUSAL.index(marker), reason="拒答没有主张") for marker in ("[S1]", "[S99]")])
+        self.assertEqual(labels[2]["labels"]["unattached_markers"], [
+            dict(kind="unlinked", start=empty.index("[S99]"), reason="只有提问")])
+        self.assertFalse(self.errors)
+
+    def test_adjudication_shows_unlinked_positions_without_private_notes(self):
+        from playwright.sync_api import expect
+
+        answer = f"🌿[S1] {CLAIM}。"
+        example = study(answer)
+        start = answer.index(CLAIM)
+        claim = dict(claim_id="c1", start=start, end=start+len(CLAIM), quote=CLAIM,
+                     relevant=True, correct=True, adopted_fact_ids=[], citations=[])
+        label = dict(refused=False, mentions=[], claims=[claim], no_claim_reason="",
+                     unattached_markers=[dict(kind="unlinked", start=answer.index("[S1]"), reason="private_note_a")])
+        other = deepcopy(label)
+        other["claims"][0]["correct"] = None
+        other["unattached_markers"][0]["reason"] = "private_note_b"
+        pair = [{0: dict(labels=opinion)} for opinion in (label, other)]
+        plan = assignment([0], adjudicate=True)
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        self.render(example.packet(plan, pair))
+        self.assertNotIn("private_note_", self.page.content())
+        loc = self.loc
+        for item in loc("#opinions details").all():
+            item.locator("summary").click()
+            expect(item).to_contain_text("[S1] 第 2 字处未挂接，不计支持")
+        loc("#reviewer").fill("fixture_3")
+        loc("#mode").select_option("answer")
+        highlight(loc("#answer"), CLAIM)
+        loc("#addClaim").click()
+        loc(".relevant").select_option("true")
+        loc(".correct").select_option("true")
+        loc("#decision").fill("依据独立核验资料判定")
+        self.blocked()
+        expect(loc("#warning")).to_contain_text("为何无法挂接")
+        loc(".orphan").fill("角标在前")
+        sheet = json.loads(self.download("#save", "unlinked-adjudication.json").read_bytes())
+        self.assertEqual(len(self.downloads), 1)
+        result = example.validate(plan, sheet, pair)
+        self.assertEqual(result[0]["labels"]["unattached_markers"], [
+            dict(kind="unlinked", start=answer.index("[S1]"), reason="角标在前")])
         self.assertFalse(self.errors)
 
     def test_adjudication_requires_own_reason(self):

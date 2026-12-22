@@ -55,7 +55,8 @@ def normalize(label, merchants):
             check_span(mention["recommendation"])
     require(len({(m["start"], m["end"]) for m in mentions}) == len(mentions), "duplicate_mention")
     for marker in stray:
-        fields(marker, "start reason")
+        fields(marker, "start reason" if label["refused"] else "start reason kind")
+        require(label["refused"] or marker["kind"] == "unlinked", "invalid_unlinked_kind")
         text(marker["reason"])
     for claim in claims:
         fields(claim, "start end quote relevant correct adopted_fact_ids citations")

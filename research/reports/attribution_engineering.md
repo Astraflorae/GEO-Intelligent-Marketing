@@ -23,11 +23,11 @@ $run = 'research/local/attribution-' + [Guid]::NewGuid().ToString('N')
 & $py -I apps/api/scripts/evaluate_geo.py --plan "$example/plan.json" --repairs "$example/repairs.jsonl" --results "$run/attribution/results.jsonl" --out-dir "$run/evaluation"
 ```
 
-## 评测侧的两阶段操作
+## 评测和复算
 
-1. 由评测管理员准备 [plan.json 示例](../fixtures/attribution/plan.json)、T03 的 audit.jsonl 和 contexts.jsonl 以及 T09 的 answers.jsonl。每条记录以随机的 probe_id 关联，必须覆盖计划内全部问题和 A/B/D 三组。正式研究不能使用合成示例的可预测编号。当前 T03 仅支持开发验证，正式运行还需独立封存及获准的留出题运行器。
-2. 使用 `attribute_geo.py --plan … --audit … --contexts … --answers … --out-dir …` 生成 review_tasks.jsonl，仅向两名独立标注员提供该文件和各自所需的获准事实资料。不得向模型或改写者提供跨组映射、目标页、审核结果或适用事实清单。任务文件没有候选排名、组别和目标标签。答案或原文所含的实体名称仍可见。完整原始记录留在受限位置。
-3. 两人分开完成审核，管理员原样保留两份标签并按下述结构合并成 reviews.jsonl。意见不同则由第三人裁决，记录依据。再以相同输入新增 `--reviews …`，指定新的私有输出目录。复核版本变更、题文变化、标记冲突、证据位置、重复或遗漏等报错并保留原记录。禁止替换不利回答。
+1. 正式研究先完成[受控运行核验](controlled_run.md)，再按[双人复核说明](claim_blind.md)以 controlled 模式发放和回收。运行包含计划、T03 的 audit.jsonl 和 contexts.jsonl 以及 T09 的 answers.jsonl。每条记录以随机的 probe_id 关联，覆盖全部计划问题和 A/B/D 三组。[合成计划](../fixtures/attribution/plan.json)只用于程序测试。
+2. 管理员将两份 HTML 分别交给两名审核人，另附中立说明和获准核查资料。保留私有映射和原始文件。不得向模型或改写者提供跨组映射、目标页、审核结果或适用事实清单。审核页面没有候选排名、组别和目标标签。答案或原文所含的实体名称仍可见。
+3. 两人分开完成审核，管理员原样保留两份答卷。意见不同则由第三人裁决并记录依据。使用复核工具从原始票据重建 reviews.jsonl。单独使用 `attribute_geo.py` 可以在受限目录重建任务或重算给定标签，无法证明身份或完成正式收卷。复核版本变更、题文变化、标记冲突、证据位置、重复或遗漏等报错并保留原记录。禁止替换不利回答。
 4. 输出 results.jsonl 供 T08 使用，evidence.jsonl 保留原始两份标签、仲裁、页版本和双重位置，summary.json 记录运行与一致性。仅在程序正常退出并出现 summary.json 后消费输出。输入与证据文件可能含原文、审核人标识或未公开答案，保存在忽略目录或其他受限位置，不能直接发布。
 
 ## 记录和审核规则
@@ -37,8 +37,9 @@ $run = 'research/local/attribution-' + [Guid]::NewGuid().ToString('N')
 - 一切位置均按 Python 字符下标计，0 起算，左闭右开，直接定位留存文本，不再做全半角、空白或大小写变换。每个 span 使用 `start, end, quote`，摘录必须等于原文切片。正式计划的 `source_urls` 提供文档 ID 到规范网址的映射。证据链接保留本次版本哈希、片段内位置与规范化页面绝对位置。
 - `labels.mentions` 逐实体列出 `merchant_id` 和提及 span。正向推荐另给包含该实体的 `recommendation` span。提及、转述、否定推荐、赞美或复述问题不自动算正向推荐。明确纯拒答用 `refused=true`、空主张、空提及和 `no_claim_reason`。没有可核验主张时也要解释原因。
 - `labels.claims` 每条含 `claim_id`、原子主张 span、`correct`（真、假、未知 null）、`relevant`（与问题相关）、`adopted_fact_ids` 和 `citations`。只有正确主张才能采纳预登记事实。主张摘录不含引用号。审核员应单独核实实体、数值、单位、条件和时间，不能把“与原文相似”直接当作正确或充分支持。
-- 显式编号使用 [S1]、[S2] 等格式，多个引用可连写。同一主张重复出现同一编号时须逐处核对，保留各处证据且支持判断一致。不能重复提交同一位置。普通网址、来源列表或同文不构成显式引用。每条 citation 用角标左方括号的 `start` 关联前面的主张，必须紧跟主张，仅允许空白、标点及相邻引用号。非纯拒答的角标必须对应主张，无法还原时记录无效原因。未实际入模的编号只能标为 unknown 且证据为空。
-- “无法确定。[S1]”一类纯拒答没有可以核对的主张。两位审核员仍须在 `labels.unattached_markers` 逐个记录左方括号的字符位置与理由，如 `[{"start":5,"reason":"仅说明无法回答"}]`。不得给出支持标签。只有明确拒答、无提及、无主张且已说明原因时才允许此项。原有不含该字段的无角标拒答仍有效。
+- 显式编号使用 [S1]、[S2] 等格式，多个引用可连写。同一主张重复出现同一编号时须逐处核对，保留各处证据且支持判断一致。不能重复提交同一位置。普通网址或同文不构成显式引用。每条 citation 用角标左方括号的 `start` 关联前面的主张，必须紧跟主张，仅允许空白、标点及相邻引用号。未实际入模的编号只能标为 unknown 且证据为空。
+- “无法确定。[S1]”一类纯拒答没有可以核对的主张。两位审核员仍须在 `labels.unattached_markers` 逐个记录位置与理由，如 `[{"start":5,"reason":"仅说明无法回答"}]`。无角标可省略此项。
+- 非纯拒答也可能有孤立角标。例如“[S1] 周末营业。”的首个角标记录为 `{"start":0,"kind":"unlinked","reason":"位于回答开头，前面没有主张"}`。仍须圈出后面的主张。两类孤立角标都不计为主张引用或支持。不得把紧随主张的角标改标为孤立，也不能把部分括号或编号划入主张。
 - `support` 取 supported、partial、unsupported、contradicted、unknown。充分支持、部分支持或矛盾均需要实际上下文中的 `evidence` span 数组。无支持或不可判须说明 `reason`。只有与问题相关且获目标页充分支持的主张才计入主终点。部分支持仍须保留供复核。
 
 ## 一致性和局限

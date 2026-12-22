@@ -235,7 +235,28 @@ def conclude(folder, study, plans, *, file=None, replay=False):
     return {k: summary[k] for k in ("planned_n", "failed_n", "reviewed_n", "disagreements")}
 
 
-def score(folder, study, *, verify):
+def _support_report(private, primary_receipt, report, results, repairs, *, verify):
+    """Generate the supplementary analysis only after verifying the original score."""
+    from app.research import target_support
+
+    result = target_support.describe(report, results, repairs=repairs)
+    products = {"support.json": encode(result), "support.md": target_support.markdown(result)}
+    audit = dict(version="claim-support-1", primary_receipt_hash=digest(primary_receipt),
+                 files={k: sha256(v.encode("utf8")).hexdigest() for k, v in products.items()})
+    dest = private / "support-v1"
+    require(dest.resolve() == dest, "invalid_destination")
+    if not verify:
+        dest.mkdir(mode=0o700, exist_ok=False)
+        for name, content in products.items():
+            write(dest / name, content)
+        store(dest / "receipt.json", audit)
+    require({p.name for p in dest.iterdir()} == set(products) | {"receipt.json"}
+            and digest(load(dest / "receipt.json")) == digest(audit), "support_receipt_mismatch")
+    for name, content in products.items():
+        check_file(dest / name, content)
+
+
+def score(folder, study, *, verify, supplement=None):
     """Rebuild T07 from ballots and use only those checked rows for T08."""
     require(study.repairs, "missing_edit_ledger")
     private = folder / "private"
@@ -277,8 +298,13 @@ def score(folder, study, *, verify):
             and digest(load(dest / "receipt.json")) == digest(audit), "score_receipt_mismatch")
     for name, content in products.items():
         check_file(dest / name, content)
+    if supplement is not None:
+        require(verify and supplement in ("support", "verify-support"), "verify_primary_before_support")
+        _support_report(private, audit, report, records["results"], study.repairs,
+                        verify=supplement == "verify-support")
     return dict(planned_n=report["planned_n"], valid_n=report["valid_n"], failed_n=summary["failed_n"],
                 review_state=audit["review_state"], scoring_verified=True,
+                **({"support_verified": True} if supplement else {}),
                 formal_answer_count=0 if study.synthetic else report["valid_n"])
 
 
@@ -287,6 +313,8 @@ def execute(args):
     cmd = args.command
     if cmd in {"score", "verify-score"}:
         result = score(folder, study, verify=cmd == "verify-score")
+    elif cmd in {"support", "verify-support"}:
+        result = score(folder, study, verify=True, supplement=cmd)
     else:
         result = review_command(args, folder, study)
     return dict(mode=args.mode, command=cmd, tasks_per_review=len(study.tasks), synthetic=study.synthetic,
@@ -316,7 +344,7 @@ def main():
     for key in ("source", "bundle", "custody", "seal", "edits", "model-dir", "config", "extra-merchants"):
         parser.add_argument("--" + key, type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("prepare", "verify", "replay", "score", "verify-score"):
+    for name in ("prepare", "verify", "replay", "score", "verify-score", "support", "verify-support"):
         commands.add_parser(name)
     commands.add_parser("check").add_argument("file", type=Path)
     commands.add_parser("compare").add_argument("files", type=Path, nargs=2)

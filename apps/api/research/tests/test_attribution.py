@@ -69,6 +69,69 @@ class AttributionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlapping"):
             ev.evaluate(self.plan, result["results"], self.repairs)
 
+    def unlinked(self, answer, claim=None):
+        self.item(self.answers, "D")["answer"] = answer
+        task = self.item(self.tasks(), "D")
+        review = self.item(self.reviews, "D")
+        review["task_hash"] = task["task_hash"]
+        review.pop("decision", None)
+        for rater in review["reviews"]:
+            label = dict(refused=False, claims=[], mentions=[], no_claim_reason="仅问候",
+                         unattached_markers=[dict(start=m["start"], reason="前面没有相邻主张", kind="unlinked")
+                                             for m in task["markers"]])
+            if claim:
+                start = answer.index(claim)
+                label["no_claim_reason"] = ""
+                label["claims"].append(dict(start=start, end=start+len(claim), quote=claim, claim_id="c",
+                                            correct=True, relevant=True, adopted_fact_ids=[], citations=[]))
+            rater["labels"] = label
+        return self.labels("D")
+
+    def test_prefix_bibliography_and_greeting_never_substitute_for_support(self):
+        for answer, claim in (("[S2] 周末20:00打烊。参考资料 [S999]", "周末20:00打烊"),
+                              ("👋[S2] 你好！资料 [S999]", None)):
+            with self.subTest(answer=answer):
+                self.unlinked(answer, claim)
+                result = self.evaluate()
+                details = self.item(result["evidence"], "D")
+                markers = details["unattached_markers"]
+                self.assertEqual([m["start"] for m in markers], [answer.index("[S2]"), answer.index("[S999]")])
+                arm = ev.evaluate(self.plan, result["results"], self.repairs)["groups"][0]["arms"]["D"]
+                self.assertEqual((arm["unattached_markers"], arm["unmapped_citations"]), (2, 1))
+                for k in ("refusal", "target_citation", ev.PRIMARY):
+                    self.assertEqual(arm["metrics"][k]["numerator"], 0)
+                self.item(result["results"], "D")["unattached_markers"][0].pop("kind")
+                with self.assertRaisesRegex(ValueError, "bad unattached marker"):
+                    ev.evaluate(self.plan, result["results"], self.repairs)
+
+    def test_a_following_marker_cannot_be_marked_unlinked(self):
+        for sep in ("", "。 ", "，\n", " [S999] "):
+            with self.subTest(sep=sep), self.assertRaisesRegex(ValueError, "can follow"):
+                self.unlinked("周末20:00打烊" + sep + "[S2]", "周末20:00打烊")
+                self.evaluate()
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            self.unlinked("[S2] 周末20:00打烊", "2] 周末20:00打烊")
+            self.evaluate()
+
+    def test_linked_marker_cannot_be_part_of_another_claim(self):
+        task = self.item(self.tasks(), "D")
+        at = task["markers"][0]["start"]
+        for rater in self.item(self.reviews, "D")["reviews"]:
+            rater["labels"]["claims"].append(dict(
+                claim_id="fragment", start=at, end=at+2, quote=task["answer"][at:at+2],
+                correct=False, relevant=False, adopted_fact_ids=[], citations=[]))
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            self.evaluate()
+
+    def test_unlinked_markers_remain_exhaustive_and_reasoned(self):
+        for change in (lambda l: l.clear(), lambda l: l.append(l[0]), lambda l: l[0].pop("kind"),
+                       lambda l: l[0].update(reason="\u200b"), lambda l: l[0].update(kind="supported"),
+                       lambda l: l[0].update(start=1), lambda l: l[0].update(support="supported")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                label = self.unlinked("[S2] 周末20:00打烊", "周末20:00打烊")
+                change(label["unattached_markers"])
+                self.evaluate()
+
     def test_refusal_requires_exact_reasoned_marker_decisions(self):
         for mutate in (lambda x: x.pop("no_claim_reason"), lambda x: x.update(refused=False),
                        lambda x: x["unattached_markers"].pop(),
