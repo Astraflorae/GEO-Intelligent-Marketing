@@ -20,9 +20,11 @@ from scripts.twin_run import digest, require
 ROOT = API.parents[1] / "research/fixtures/scope_search"
 FIXED = ("keyword", "vector", "hybrid")
 VERSIONS = ("prev", "trial")
+REGRESSION = ("trial", "post")
 METHODS = FIXED + VERSIONS
 GROUPS = ("a", "b", "c", "d")
 SOURCES = {
+    "post": "fd6887cd5ea06e74ec0d554de507a85d5d113c0eace7e7c969e8d5d50adf558b",
     "prev": "d30c25b5530b9d99ffab986e32c5d1dd5415404107a37c130ea6d310c667d208",
     "trial": "6e20fa1766aa11278bb97cc08a399bfcc0e740da22fb98ee15433710d06575ab",
 }
@@ -33,6 +35,10 @@ CASES = {
     "d": "92a64a47a901280e94d3203220fc5dec4c80f870fd047996de4048be4d298b54",
 }
 OBSERVED = {
+    "a-post": "770435971f7c30555b7a1baaf77ec5613db5e38834fcd8d5cb163c59c48d365c",
+    "b-post": "820974b7b5b1a2dd0dcd8d30ff6a6edb9255d84dd470ae4b5ae610904a864beb",
+    "c-post": "ecac4c4ab96fd6af292491655fae9b6201db019e5f356f109c852fad6c0aa8d8",
+    "d-post": "c1f03bc2acf152e81d15d6926884e6c7c3d1c5e1b370d4ff55f71922fe4fdca0",
     "a-prev": "17be4ad6196f6817e778f7b2d2ac719e88ad161d00ffd043d349ba893c534e83",
     "a-trial": "893c40859fcd8525d79b508465b5283db695f482bc06c1ebaed0d34e75fc78b2",
     "b-prev": "5285f7d731ee9e8e4b6b26968957fcf9f7470b7e9908533bdce9e9461ae1862d",
@@ -103,12 +109,12 @@ def validate(data, gold, trace, version):
                 require(row["route"] == method and row["attempts"] == [method], "fixed method changed")
 
 
-def pair(group, pair_data):
+def pair(group, pair_data, versions=VERSIONS):
     cases, data, gold = build(group)
     by_case = {item["id"]: item for item in cases}
-    for version in VERSIONS:
+    for version in versions:
         validate(data, gold, pair_data[version], version)
-    old, new = [pair_data[k] for k in VERSIONS]
+    old, new = [pair_data[k] for k in versions]
     def comparable(meta):
         return {k: v for k, v in meta.items() if k not in ("sources", "created_at")}
     require(comparable(old["meta"]) == comparable(new["meta"]), "unmatched environment or vectors")
@@ -136,7 +142,7 @@ def pair(group, pair_data):
             require(dict(baseline, elapsed_ms=0) == dict(control, elapsed_ms=0), "changed fixed rankings")
             methods[method] = control
         diagnoses = {}
-        for version in VERSIONS:
+        for version in versions:
             packet = pair_data[version]
             methods[version] = packet["search"]["adaptive"][i]
             diagnoses[version] = {}
@@ -150,6 +156,7 @@ def pair(group, pair_data):
                          question=question["text"], check=case["check"], scene=key["expected"],
                          documents=docs, methods=methods, diagnoses=diagnoses))
     return rows
+
 
 def profile(rows, method):
     counts = Counter({k: 0 for k in ("first", "visible", "foil_first", "recovered", "available",
@@ -172,13 +179,13 @@ def profile(rows, method):
                 p95_ms=sorted(times)[ceil(.95 * len(times))-1])
 
 
-def summarize(rows):
+def summarize(rows, versions=VERSIONS):
     require(len(set((r["case"], r["scene"]) for r in rows)) == len(rows)
             and all(n == 6 for n in Counter(r["case"] for r in rows).values()), "incomplete scene block")
-    metrics = {method: profile(rows, method) for method in METHODS}
+    metrics = {method: profile(rows, method) for method in FIXED + versions}
     comparisons = {}
-    for base in ("prev", "hybrid"):
-        diff = {k: n - metrics[base]["per_case"][k] for k, n in metrics["trial"]["per_case"].items()}
+    for base in (versions[0], "hybrid"):
+        diff = {k: n - metrics[base]["per_case"][k] for k, n in metrics[versions[1]]["per_case"].items()}
         delta = sum(diff.values())
         leave = [delta - n for n in diff.values()]
         comparisons[base] = dict(delta=delta, wins=sum(n > 0 for n in diff.values()),
@@ -186,34 +193,38 @@ def summarize(rows):
                                  by_case=diff, omitted_one=[min(leave), max(leave)], denominator=len(rows)-6)
     fields = ("correct", "strict", "wrong_edit", "proposes", "accepted", "extra")
     diagnoses = {v: {m: {k: sum(r["diagnoses"][v][m][k] for r in rows) for k in fields}
-                     for m in twin.RULES} for v in VERSIONS}
+                     for m in twin.RULES} for v in versions}
     return dict(n=len(rows), search=metrics, comparison=comparisons, diagnosis=diagnoses)
 
 
-def replay():
+def replay(*, post_check=False):
+    versions = REGRESSION if post_check else VERSIONS
     rows = []
     for group in GROUPS:
         traces = {}
-        for v in VERSIONS:
+        for v in versions:
             key = group + "-" + v
             trace = read_json(ROOT / "observed" / (key + ".json"))
             require(digest(trace) == OBSERVED[key], "saved record changed: " + key)
             traces[v] = trace
-        rows.extend(pair(group, traces))
+        rows.extend(pair(group, traces, versions))
     require(all(len({row[k] for row in rows}) == 32 for k in ("merchant", "case", "question")), "overlapping cases")
     report = dict(origin="synthetic", split="development", formal_answers=0, generated_answers=0,
-                  rows=rows, summary={})
+                  rows=rows, summary={}, post_check=post_check)
     for split in ("fresh", "seen"):
         subset = [r for r in rows if r["split"] == split]
-        summary = summarize(subset)
-        summary["sectors"] = {s: summarize([r for r in subset if r["sector"] == s]) for s in ("dining", "mouse")}
+        summary = summarize(subset, versions)
+        summary["sectors"] = {s: summarize([r for r in subset if r["sector"] == s], versions)
+                              for s in ("dining", "mouse")}
         report["summary"][split] = summary
     return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--observe", choices=GROUPS, help="Optional new measurement on synthetic data")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--observe", choices=GROUPS, help="Optional new measurement on synthetic data")
+    mode.add_argument("--post-check", action="store_true", help="Separate regression on already studied questions")
     parser.add_argument("--api", type=Path, help="Trusted local apps/api source directory with offline BGE cache")
     parser.add_argument("--out", type=Path, help="New measurement file or new replay folder")
     args = parser.parse_args()
@@ -223,14 +234,19 @@ def main():
         return observe(args.observe, args.api or API, args.out)
     if args.api:
         parser.error("--api requires --observe")
-    report = replay()
+    report = replay(post_check=args.post_check)
+    if args.post_check:
+        print("POST-HOC REGRESSION ONLY. Both groups used for development. No held-out questions.")
     if args.out:
-        from app.research.scope_view import render
-        page = render(report)
         args.out.mkdir(exist_ok=False, parents=True)
-        twin.save(args.out / "summary.json", report["summary"])
-        twin.save(args.out / "scenes.json", report["rows"])
-        (args.out / "见引-检索证据对照.html").write_text(page, encoding="utf-8", newline="\n")
+        if args.post_check:
+            twin.save(args.out / "post-hoc-regression.json", report)
+        else:
+            from app.research.scope_view import render
+            page = render(report)
+            twin.save(args.out / "summary.json", report["summary"])
+            twin.save(args.out / "scenes.json", report["rows"])
+            (args.out / "见引-检索证据对照.html").write_text(page, encoding="utf-8", newline="\n")
     for split, summary in report["summary"].items():
         print(split, summary["n"])
         for name, m in summary["search"].items():

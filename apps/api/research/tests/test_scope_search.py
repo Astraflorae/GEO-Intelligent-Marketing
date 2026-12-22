@@ -81,3 +81,20 @@ class TestScopeSearch(unittest.TestCase):
             study.replay()
         with self.assertRaisesRegex(ValueError, "incomplete scene"):
             study.summarize(self.report["rows"][:-1])
+
+    def test_post_hoc_does_not_change_or_relabel_the_frozen_result(self):
+        new = study.replay(post_check=True)
+        self.assertTrue(new["post_check"])
+        self.assertFalse(self.report["post_check"])
+        for split in ("seen", "fresh"):
+            report = new["summary"][split]
+            metrics = report["search"]
+            self.assertNotIn("prev", metrics)
+            self.assertEqual(self.report["summary"][split]["search"]["trial"], metrics["trial"])
+            self.assertEqual((metrics["post"]["first"], metrics["post"]["visible"]), (80, 80))
+        s = new["summary"]["fresh"]
+        self.assertEqual((s["search"]["post"]["recovered"], s["diagnosis"]["post"]["full"]["strict"]), (83, 36))
+        self.assertEqual({r["case"] for r in new["rows"] if r["split"] == "fresh"
+                          and r["scene"] == "insufficient" and r["methods"]["post"]["hits"]}, {"c4", "d4"})
+        with patch.dict(study.OBSERVED, {"d-post": "changed"}), self.assertRaisesRegex(ValueError, "saved record"):
+            study.replay(post_check=True)
