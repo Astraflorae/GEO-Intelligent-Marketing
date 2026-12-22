@@ -33,6 +33,7 @@ figcaption{margin-top:12px;display:flex;justify-content:space-between;gap:10px;f
 .cta:hover{color:white;background:#113a2d}
 .callout{display:flex;align-items:baseline;gap:20px;background:#e8efe6;border-left:4px solid #6b8e72;border-radius:0 10px 10px 0;padding:15px 19px;font-size:15px}
 .callout b{white-space:nowrap}
+.focus{margin:14px 0 0;font-size:15px}.focus a{font-weight:bold}
 .title{margin:36px 0 16px}
 .steps,.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 article{border:1px solid var(--line);border-radius:14px;background:#fffefa;display:flex;flex-direction:column;align-items:flex-start;padding:22px}
@@ -86,6 +87,7 @@ figcaption{gap:4px}
     </figure>
   </section>
   <div class="callout"><b>如何读这些结果</b><p>五个公开案例共用十种问法。两轮各 114 次本机生成，正文由 AI 初查。正式实验计划收集 90 条回答，目前为 0 条。真实平台推荐率仍待验证。</p></div>
+  <p class="focus"><a href="24-逐句查引用.html">逐句查引用 →</a>　点击第 66 次回答里的两个 [S2]。同一条来源能证明连接方式，却与回答中的电池数量矛盾。</p>
   <section aria-labelledby="explore">
     <div class="title"><h2 id="explore">亲手核对一次</h2><span class="muted">使用浏览器的返回键回到本页</span></div>
     <div class="steps">

@@ -25,7 +25,8 @@ def check(browser, root, width, screenshots):
     links = set(page.locator("a").evaluate_all("a => a.map(x => x.getAttribute('href'))"))
     files = {p.name for p in root.iterdir() if p.is_file() and p != start}
     assert links == files, sorted(links ^ files)
-    assert len(links) == 25
+    has_links = "24-逐句查引用.html" in links
+    assert len(links) == (26 if has_links else 25)
     assert page.locator("video").get_attribute("src") == "23-同题对照.mp4"
     video = page.locator("video")
     expect(video).to_have_js_property("videoWidth", 1920)
@@ -63,10 +64,22 @@ def check(browser, root, width, screenshots):
     page.locator('a[href^="22-"]').click()
     expect(page.locator("#brand option")).to_have_count(3)
     page.go_back()
+    if has_links:
+        page.locator('a[href^="24-"]').click()
+        expect(page.locator("#record")).to_have_value("66")
+        expect(page.locator("#badge")).to_have_text("与来源矛盾")
+        evidence = page.locator("#evidence").text_content()
+        expect(page.locator("#sentence")).to_contain_text("一节 AA")
+        page.get_by_role("button", name="第 2 处引用 S2").click()
+        expect(page.locator("#badge")).to_have_text("充分支持")
+        expect(page.locator("#evidence")).to_have_text(evidence)
+        expect(page.locator("#sentence")).to_contain_text("蓝牙")
+        page.go_back()
     expect(page.locator("a.cta")).to_be_visible()
     assert not errors, errors
     context.close()
-    return dict(files=len(links), video_played=True, ordinals=[98, 114, 66], worksheet=True, external_requests=0)
+    return dict(files=len(links), video_played=True, ordinals=[98, 114, 66], worksheet=True,
+                two_occurrences_checked=has_links, external_requests=0)
 
 
 def main():
