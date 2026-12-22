@@ -52,3 +52,17 @@ def test_branch_meeting_location():
     q = "约在晴海面馆风车店见面，详细地址是哪里，几号？"
     assert dining_match(q, "星月街八十六号就是晴海面馆的风车店。", "晴海面馆") == 1
     assert dining_match(q, "星月街九十六号是晴海面馆新风车店。", "晴海面馆") == -1
+
+
+@pytest.mark.parametrize("body, grade", [
+    ("一套六人份“花间宴”的总价是398元。", -1),
+    ("花间宴若选六人份，整份餐费为 368 元。", -1),
+    ("花间宴若选四人份，整份餐费为 368 元。", 0),
+    ("花间宴四至六人份，每套398元。", 0),
+    ("花间宴含六人份甜点，售价398元。", 0),
+    ("花间宴四人份和六人份均售398元。", 0),
+    ("花间宴原价为六人份398元。", 0),
+    ("花间宴六人份价格待定。其他菜品398元。", 0),
+])
+def test_menus_with_no_explicit_package_marker(body, grade):
+    assert dining_match("“花间宴”四人套餐整套多少钱？", body) == grade

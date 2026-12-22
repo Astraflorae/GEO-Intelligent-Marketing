@@ -90,6 +90,20 @@ def _meal(text: str, merchant: str) -> tuple[str, str] | None:
 
 def _price(text: str, merchant: str, requested: tuple[str, str]) -> int:
     # Avoid borrowing a price from the next dish or a different party size.
+    if "套餐" not in text:
+        # A menu may omit the generic word 套餐. An explicit serving size
+        # can rule out a lead, but cannot by itself identify the offer.
+        line = meals._compact(text).rstrip("。!")
+        portions = list(meals._PARTY.finditer(line))
+        if (len(portions) == 1 and portions[0][0].endswith("份")
+                and not any(p.search(line) for p in (_SEGMENTS, meals._NEGATIVE, meals._DOUBT, meals._NOT_TOTAL))
+                and not re.search(r"[-至到/或、~—]|赠|另|加送|最多|最少|起订|可选|含", line)
+                and re.search(r"(?:元|块钱?|圆)(?:整)?$", line)
+                and (not requested[1] or requested[1] in line)):
+            size = meals._amount(portions[0][1])
+            if size and len(size) <= 2 and size != requested[0]:
+                return -1
+        return 0
     if text.count("套餐") != 1:
         return 0
     line = next(line for line in _SEGMENTS.split(text) if "套餐" in line)

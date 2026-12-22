@@ -100,6 +100,22 @@ def test_bound_seller_before_model_does_not_hide_conditions(shop):
     assert not warranty.eligible(claim, q.replace(" TC", " 星光系列 TC"), merchant=shop_name)
 
 
+@pytest.mark.parametrize("label,query,wrong", [
+    ("笋灯私房菜", "笋灯私房菜的“溪畔宴”四人套餐一整套多少钱？", "笋灯私房菜一套六人份“溪畔宴”的总价是398元。"),
+    ("梨湾炭坊", "我们四个准备在梨湾炭坊点一份「秋汀烤鱼宴」四人套餐，这一整套卖多少钱？",
+     "梨湾炭坊的秋汀烤鱼宴若选六人份，整份餐费为 368 元。"),
+])
+def test_other_portion_only_is_not_a_menu_price(shop, label, query, wrong):
+    db, make, record = shop
+    owner = make(label, "餐饮")
+    record(owner, "products", wrong)
+    record(owner, "passage", wrong)
+    result = hybrid.retrieve_adaptive(db, query, owner[0])
+    assert not result.hits
+    assert result.diagnostics["scope_check"]["excluded"] >= 1
+    assert "未找到" in result.message
+
+
 @pytest.mark.parametrize("conflict", [False, True])
 def test_exact_or_disputed_graph_result_is_not_replaced(shop, conflict):
     db, make, record = shop
