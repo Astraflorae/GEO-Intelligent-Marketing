@@ -1,5 +1,9 @@
 # Windows 上从空环境复现应用
 
+2026-12-22　[知识库核对版](../research/reports/linked_review.md)应用 `d0b6ca1` 在同机完成离线重建 `clean-87130d4947a5`。Python 3.14.3、Node 24.20.0，10 项检查通过，39 张截图。321 份源文件清单 SHA-256 为 `251652db09aaeb681345ca925f0c2bac0864a8211941662043e90c40e3067258`，构建前后源文件没有变化。桌面端测试餐饮，手机宽度测试无线鼠标，均经过报告带入问题、资料选取、临时修改、还原和版本过期拦截。尚未异机验证。
+
+构建完成后，在仓库根目录执行 `.\apps\api\.venv\Scripts\python.exe -I -B -X utf8 apps/api/scripts/record_preview.py --sources --out new-sources.mp4` 可录制带字幕的资料选择演示。脚本仅在临时库把一条虚构知识改为需复审，检查前一次选择失效，未修改真实商家记录。依赖和手填录制方法见下文。
+
 2026-12-22　[单题核对版](../research/reports/preview_transfer.md)应用 `9829a0e` 在同机完成离线重建 `clean-8f270aa1a397`。Python 3.14.3、Node 24.20.0，10 项检查全部通过。318 份文件清单摘要为 `c12a75105bf410f9af8226c5161bcff6683bbe89dd9cc9549f20a6ea27771ffb`，构建结束没有源文件变化。35 张截图包含 390 和 1440 像素宽度的接听时间、同题对照与鼠标型号检查。此版本尚未另换电脑或重新执行空缓存下载。
 
 装好依赖后可从项目根目录用 `.\demo-preview.cmd --check` 构建并核查临时演示库，或双击 [demo-preview.cmd](../demo-preview.cmd) 打开单题核对。两个启动文件在应用清单外验证。退出时在命令窗口按 Ctrl+C。截取字幕演示时，先完成构建，再用后端虚拟环境运行 `python -I -B -X utf8 apps/api/scripts/record_preview.py --out new-demo.mp4`。需有 Playwright、Edge、带 libass 和 libx264 的 FFmpeg 及 ffprobe。只录制内置虚构练习。视频由本机真实页面截图按步骤剪辑，另加指针、停留时间和字幕，无音轨。
