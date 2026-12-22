@@ -31,6 +31,67 @@ def _same(a, b):
     return a == b if _number(a) and _number(b) else canonical_hash(a) == canonical_hash(b)
 
 
+def _positive_int(value):
+    return type(value) is int and value > 0
+
+
+def _listed_steps(need, fact):
+    """A listed preset is positive evidence only. A list need not be exhaustive."""
+    steps = fact.get("normalized_value")
+    requested, recorded = need.get("condition", {}), fact.get("condition", {})
+    if (need.get("unit") != "dpi" or fact.get("unit") != "dpi"
+            or requested.get("scope") != "listed_steps" or recorded.get("scope") != "listed_steps"
+            or recorded.get("approximate", False) is not False or "bound" in recorded
+            or not isinstance(steps, list) or not steps or not all(map(_positive_int, steps))
+            or len(steps) != len(set(steps))):
+        return None
+    # The formal intake also requires raw_value to be bound to the source span.
+    # Accept explicit numeric lists only, never infer steps from a DPI range.
+    if "raw_value" in fact:
+        raw = fact["raw_value"]
+        if not isinstance(raw, str):
+            return None
+        raw = dataset.normalized_text(raw).casefold()
+        # A comma may be a thousands separator (1,200), not a preset separator.
+        values = r"[1-9][0-9]*(?:\s*[/、]\s*[1-9][0-9]*)*"
+        if (not re.fullmatch(rf"(?:预设\s*)?(?:dpi\s*:?\s*{values}|{values}\s*dpi)", raw)
+                or re.findall(r"[0-9]+", raw) != list(map(str, steps))):
+            return None
+    op, wanted = need.get("operator"), need.get("value")
+    if op == "known":
+        return True
+    if op == "eq" and _same(wanted, steps):
+        return True
+    if op == "contains" and _positive_int(wanted) and wanted in steps:
+        return True
+    return None
+
+
+_CELL_LABELS = {
+    "锂电池": "锂电", "锂电": "锂电",
+    "aa": "aa", "aa电池": "aa", "aa电池(5号电池)": "aa", "5号电池": "aa", "五号电池": "aa",
+}
+_PLUG_LABELS = {"type-c": "C", "usb-c": "C", "usb type-c": "C",
+                "type-a": "A", "usb-a": "A", "usb type-a": "A"}
+
+
+def _label_match(attr, value, expected):
+    if not all(isinstance(x, str) and x.strip() for x in (value, expected)):
+        return None
+    left, right = (dataset.normalized_text(x).casefold() for x in (value, expected))
+    if "unknown" in (left, right):
+        return None
+    if left == right:
+        return True
+    if attr == "receiver_type" and left in _PLUG_LABELS and right in _PLUG_LABELS:
+        return _PLUG_LABELS[left] == _PLUG_LABELS[right]
+    if attr == "battery_type" and left in _CELL_LABELS and _CELL_LABELS[left] == _CELL_LABELS.get(right):
+        return True
+    # A radio name does not identify its connector. AA size and lithium
+    # chemistry may describe the same cell. Neither mismatch is a hard negative.
+    return None
+
+
 def compare(need, fact):
     """True/False require the same attribute, unit and conditions. None means indeterminate."""
     if not fact or fact["attribute"] != need.get("attribute"):
@@ -38,12 +99,39 @@ def compare(need, fact):
     if need.get("unit") is not None and need["unit"] != fact.get("unit"):
         return None
     cond = fact.get("condition", {})
-    for key, value in need.get("condition", {}).items():
+    requested = need.get("condition", {})
+    if not isinstance(cond, dict) or not isinstance(requested, dict):
+        return None
+    for key, value in requested.items():
         if value in (None, "unknown") or not _same(value, cond.get(key)):
             return None
     x, op, y = fact.get("normalized_value"), need.get("operator"), need.get("value")
     if x in (None, "unknown"):
         return None
+    attr = fact["attribute"]
+    if attr == "dpi_steps":
+        return _listed_steps(need, fact)
+    if attr in {"receiver_type", "battery_type"} and op == "eq":
+        if need.get("unit") is not None or fact.get("unit") is not None:
+            return None
+        return _label_match(attr, x, y)
+    if attr == "connected_device_count":
+        if (not _positive_int(x) or need.get("unit") is not None or fact.get("unit") is not None
+                or requested.get("count_semantics") not in ("switchable_devices", "simultaneous_control")
+                or cond.get("approximate", False) is not False):
+            return None
+        if op != "known" and not (_positive_int(y) or
+                (op == "between" and isinstance(y, list) and len(y) == 2 and all(map(_positive_int, y)))):
+            return None
+        if "bound" in cond:
+            if cond["bound"] != "at_most":
+                return None
+            if "bound" not in requested:
+                # A stated maximum can rule out a larger requirement, but
+                # cannot establish that the device count was actually achieved.
+                if (op in ("eq", "gte") and y > x) or (op == "gt" and y >= x):
+                    return False
+                return None
     if op == "known":
         return True
     if _number(x) and (need.get("unit") != fact.get("unit") or
@@ -79,11 +167,34 @@ def coverage(needs, ids, facts, product_id):
 _MEASURE = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|mg|g|cm|mm|克|千克|毫米|厘米)(?![a-z])")
 
 
-def _check_raw(f):
+def _preset_boundary(span, doc):
+    """Check the surrounding source as well as the extracted quote."""
+    field = "excerpt" if doc.get("content_scope") == "short_excerpt" else "text"
+    text = doc.get(field)
+    start, end = span.get("start"), span.get("end")
+    if not (isinstance(text, str) and type(start) is int and type(end) is int
+            and 0 <= start < end <= len(text) and text[start:end] == span["quote"]):
+        return False
+    # Accept a stand-alone field, including a separately captured field name.
+    # Ambiguous qualifiers, other list members and ranges need further review.
+    delimiters = r"[\r\n\t|｜。;；]"
+    left = dataset.normalized_text(re.split(delimiters, text[:start])[-1]).casefold()
+    right = re.split(delimiters, text[end:], maxsplit=1)[0].strip()
+    return not right and (not left or bool(re.fullmatch(r"(?:分辨率|灵敏度|预设档位|dpi)\s*:", left)))
+
+
+def _check_raw(f, doc=None):
     span, raw = f.get("evidence_span"), f.get("raw_value")
     if not (isinstance(span, dict) and span.get("offset_unit") == "unicode_codepoint"
             and isinstance(raw, str) and raw.strip() and raw in span.get("quote", "")):
         return False
+    if f["attribute"] == "dpi_steps":
+        # Reject e.g. an extracted "200 DPI" inside "1200 DPI" or the
+        # endpoint of a range. The cited span must be the whole preset field.
+        label = dict(operator="known", unit="dpi", condition={"scope": "listed_steps"})
+        return (span["quote"].strip() == raw.strip() and isinstance(f.get("condition"), dict)
+                and (doc is None or _preset_boundary(span, doc))
+                and _listed_steps(label, f) is True)
     if f["attribute"] not in {"weight_g", "length_mm", "width_mm", "height_mm"}:
         return True
     if re.search(r"≈|约|左右", span["quote"]) and f["condition"].get("approximate") is not True:
@@ -254,7 +365,7 @@ def evidence_issues(tables, private, config, day: date):
         yield "duplicate_index_content"
     for f in facts.values():
         d, p = docs[f["document_id"]], products[f["product_id"]]
-        if not _check_raw(f):
+        if not _check_raw(f, d):
             yield "raw_value_or_unit_unbound"
         if any(f.get(k) != d.get(k) for k in ("observed_at", "observed_at_precision")):
             yield "fact_capture_mismatch"
