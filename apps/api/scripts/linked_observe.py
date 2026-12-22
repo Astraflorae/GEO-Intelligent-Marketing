@@ -128,7 +128,8 @@ print("RESULT="+json.dumps(dict(obs=obs,views=views),allow_nan=False))
 """
     fields = ("id", "merchant", "question", "page", "knowledge")
     trial = [{k: row[k] for k in fields} for row in fresh]
-    for label, code in (("old", previous_api), ("trial", API)):
+    versions = [("old", previous_api)] if previous_api else []
+    for label, code in [*versions, ("trial", API)]:
         snapshot = _worker(worker, [str(code.resolve(strict=True))], old + trial)
         save(dest / (label + ".json"), snapshot)
         print(label, digest(snapshot), flush=True)
