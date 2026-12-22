@@ -1,0 +1,3148 @@
+{
+  "mode": "synthetic_development",
+  "formal_answer_count": 0,
+  "known": {
+    "terminal": {
+      "before": "5b2ef27527dc306a240266816db7990faef1f0be872b2dfd0e108d0c838d3519",
+      "after": "5fd0dd24d51eff373c5cbfe3518963832c225356222037b8a89e17e12610a19a"
+    },
+    "weekday_check": {
+      "before": {
+        "model_questions": 12,
+        "failed": 0,
+        "rule_questions": 47,
+        "unlinked_raw_ids_or_tokens": 27,
+        "model_declared_links": 5,
+        "auto_links": 0,
+        "rule_links": 54,
+        "extra": 0,
+        "required": 66,
+        "required_cited": 59,
+        "answerable": 48,
+        "initial_complete": 36,
+        "display_complete": 46,
+        "visible_complete": 46,
+        "model_answerable": 7,
+        "model_visible_complete": 6,
+        "complete_unverified": 0,
+        "unknown": 16,
+        "unknown_cited": 0,
+        "calls": 12,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 64,
+        "complete": 44,
+        "both": 22,
+        "intents": 24,
+        "input_tokens": 5660,
+        "output_tokens": 931,
+        "elapsed_ms": 38310.64,
+        "reasons": {
+          "model_incomplete": 2,
+          "display_missing": 2
+        },
+        "incomplete": {
+          "e3-short": "model_incomplete",
+          "e3-casual": "display_missing",
+          "c3-short": "display_missing",
+          "c3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "d3",
+          "e1",
+          "e2",
+          "f1",
+          "f2",
+          "f3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "after": {
+        "model_questions": 9,
+        "failed": 0,
+        "rule_questions": 50,
+        "unlinked_raw_ids_or_tokens": 14,
+        "model_declared_links": 4,
+        "auto_links": 0,
+        "rule_links": 62,
+        "extra": 0,
+        "required": 66,
+        "required_cited": 66,
+        "answerable": 48,
+        "initial_complete": 36,
+        "display_complete": 48,
+        "visible_complete": 48,
+        "model_answerable": 4,
+        "model_visible_complete": 4,
+        "complete_unverified": 0,
+        "unknown": 16,
+        "unknown_cited": 0,
+        "calls": 9,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 64,
+        "complete": 48,
+        "both": 24,
+        "intents": 24,
+        "input_tokens": 4235,
+        "output_tokens": 656,
+        "elapsed_ms": 25006.25,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "c3-casual",
+          "c3-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "e3-casual",
+          "e3-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "c1",
+          "c2",
+          "c3",
+          "d1",
+          "d2",
+          "d3",
+          "e1",
+          "e2",
+          "e3",
+          "f1",
+          "f2",
+          "f3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [
+          "c3-casual",
+          "c3-short",
+          "e3-casual",
+          "e3-short"
+        ],
+        "losses": [],
+        "retained": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [
+          "c3",
+          "e3"
+        ],
+        "losses": [],
+        "retained": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "d3",
+          "e1",
+          "e2",
+          "f1",
+          "f2",
+          "f3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "changed_text": [
+        "e3-short",
+        "e3-casual",
+        "c3-short",
+        "c3-casual"
+      ]
+    },
+    "all": {
+      "before": {
+        "model_questions": 12,
+        "failed": 0,
+        "rule_questions": 47,
+        "unlinked_raw_ids_or_tokens": 27,
+        "model_declared_links": 5,
+        "auto_links": 0,
+        "rule_links": 54,
+        "extra": 2,
+        "required": 64,
+        "required_cited": 57,
+        "answerable": 48,
+        "initial_complete": 36,
+        "display_complete": 46,
+        "visible_complete": 46,
+        "model_answerable": 7,
+        "model_visible_complete": 6,
+        "complete_unverified": 0,
+        "unknown": 16,
+        "unknown_cited": 0,
+        "calls": 12,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 64,
+        "complete": 44,
+        "both": 22,
+        "intents": 24,
+        "input_tokens": 5660,
+        "output_tokens": 931,
+        "elapsed_ms": 38310.64,
+        "reasons": {
+          "model_incomplete": 2,
+          "display_missing": 2
+        },
+        "incomplete": {
+          "e3-short": "model_incomplete",
+          "e3-casual": "display_missing",
+          "c3-short": "display_missing",
+          "c3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "d3",
+          "e1",
+          "e2",
+          "f1",
+          "f2",
+          "f3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "after": {
+        "model_questions": 9,
+        "failed": 0,
+        "rule_questions": 50,
+        "unlinked_raw_ids_or_tokens": 14,
+        "model_declared_links": 4,
+        "auto_links": 0,
+        "rule_links": 62,
+        "extra": 2,
+        "required": 64,
+        "required_cited": 64,
+        "answerable": 48,
+        "initial_complete": 36,
+        "display_complete": 48,
+        "visible_complete": 48,
+        "model_answerable": 4,
+        "model_visible_complete": 4,
+        "complete_unverified": 0,
+        "unknown": 16,
+        "unknown_cited": 0,
+        "calls": 9,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 64,
+        "complete": 48,
+        "both": 24,
+        "intents": 24,
+        "input_tokens": 4235,
+        "output_tokens": 656,
+        "elapsed_ms": 25006.25,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "c3-casual",
+          "c3-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "e3-casual",
+          "e3-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "c1",
+          "c2",
+          "c3",
+          "d1",
+          "d2",
+          "d3",
+          "e1",
+          "e2",
+          "e3",
+          "f1",
+          "f2",
+          "f3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [
+          "c3-casual",
+          "c3-short",
+          "e3-casual",
+          "e3-short"
+        ],
+        "losses": [],
+        "retained": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [
+          "c3",
+          "e3"
+        ],
+        "losses": [],
+        "retained": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "d3",
+          "e1",
+          "e2",
+          "f1",
+          "f2",
+          "f3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "changed_text": [
+        "e3-short",
+        "e3-casual",
+        "c3-short",
+        "c3-casual"
+      ]
+    },
+    "dining": {
+      "before": {
+        "model_questions": 7,
+        "failed": 0,
+        "rule_questions": 23,
+        "unlinked_raw_ids_or_tokens": 9,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 28,
+        "extra": 2,
+        "required": 32,
+        "required_cited": 28,
+        "answerable": 24,
+        "initial_complete": 15,
+        "display_complete": 23,
+        "visible_complete": 23,
+        "model_answerable": 3,
+        "model_visible_complete": 3,
+        "complete_unverified": 0,
+        "unknown": 8,
+        "unknown_cited": 0,
+        "calls": 7,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 32,
+        "complete": 22,
+        "both": 11,
+        "intents": 12,
+        "input_tokens": 3105,
+        "output_tokens": 506,
+        "elapsed_ms": 18288.11,
+        "reasons": {
+          "model_incomplete": 1,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "e3-short": "model_incomplete",
+          "e3-casual": "display_missing"
+        },
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "e1",
+          "e2",
+          "f1",
+          "f2",
+          "f3"
+        ]
+      },
+      "after": {
+        "model_questions": 6,
+        "failed": 0,
+        "rule_questions": 24,
+        "unlinked_raw_ids_or_tokens": 8,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 32,
+        "extra": 2,
+        "required": 32,
+        "required_cited": 32,
+        "answerable": 24,
+        "initial_complete": 15,
+        "display_complete": 24,
+        "visible_complete": 24,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 8,
+        "unknown_cited": 0,
+        "calls": 6,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 32,
+        "complete": 24,
+        "both": 12,
+        "intents": 12,
+        "input_tokens": 2614,
+        "output_tokens": 442,
+        "elapsed_ms": 15944.94,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "e3-casual",
+          "e3-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "e1",
+          "e2",
+          "e3",
+          "f1",
+          "f2",
+          "f3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [
+          "e3-casual",
+          "e3-short"
+        ],
+        "losses": [],
+        "retained": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short",
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short",
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [
+          "e3"
+        ],
+        "losses": [],
+        "retained": [
+          "a1",
+          "a2",
+          "a3",
+          "b1",
+          "b2",
+          "b3",
+          "e1",
+          "e2",
+          "f1",
+          "f2",
+          "f3"
+        ]
+      },
+      "changed_text": [
+        "e3-short",
+        "e3-casual"
+      ]
+    },
+    "devices": {
+      "before": {
+        "model_questions": 5,
+        "failed": 0,
+        "rule_questions": 24,
+        "unlinked_raw_ids_or_tokens": 18,
+        "model_declared_links": 3,
+        "auto_links": 0,
+        "rule_links": 26,
+        "extra": 0,
+        "required": 32,
+        "required_cited": 29,
+        "answerable": 24,
+        "initial_complete": 21,
+        "display_complete": 23,
+        "visible_complete": 23,
+        "model_answerable": 4,
+        "model_visible_complete": 3,
+        "complete_unverified": 0,
+        "unknown": 8,
+        "unknown_cited": 0,
+        "calls": 5,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 32,
+        "complete": 22,
+        "both": 11,
+        "intents": 12,
+        "input_tokens": 2555,
+        "output_tokens": 425,
+        "elapsed_ms": 20022.53,
+        "reasons": {
+          "display_missing": 1,
+          "model_incomplete": 1
+        },
+        "incomplete": {
+          "c3-short": "display_missing",
+          "c3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "d3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "after": {
+        "model_questions": 3,
+        "failed": 0,
+        "rule_questions": 26,
+        "unlinked_raw_ids_or_tokens": 6,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 30,
+        "extra": 0,
+        "required": 32,
+        "required_cited": 32,
+        "answerable": 24,
+        "initial_complete": 21,
+        "display_complete": 24,
+        "visible_complete": 24,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 8,
+        "unknown_cited": 0,
+        "calls": 3,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 32,
+        "complete": 24,
+        "both": 12,
+        "intents": 12,
+        "input_tokens": 1621,
+        "output_tokens": 214,
+        "elapsed_ms": 9061.31,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "c3-casual",
+          "c3-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "c1",
+          "c2",
+          "c3",
+          "d1",
+          "d2",
+          "d3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [
+          "c3-casual",
+          "c3-short"
+        ],
+        "losses": [],
+        "retained": [
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short",
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short",
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [
+          "c3"
+        ],
+        "losses": [],
+        "retained": [
+          "c1",
+          "c2",
+          "d1",
+          "d2",
+          "d3",
+          "x1",
+          "x2",
+          "x3",
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "changed_text": [
+        "c3-short",
+        "c3-casual"
+      ]
+    },
+    "a": {
+      "before": {
+        "model_questions": 3,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 1,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 6,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 3,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 1308,
+        "output_tokens": 224,
+        "elapsed_ms": 7863.09,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3"
+        ]
+      },
+      "after": {
+        "model_questions": 3,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 1,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 6,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 3,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 1308,
+        "output_tokens": 224,
+        "elapsed_ms": 7852.4,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short"
+        ],
+        "both_ids": [
+          "a1",
+          "a2",
+          "a3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "a1-casual",
+          "a1-short",
+          "a2-casual",
+          "a2-short",
+          "a3-casual",
+          "a3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "a1",
+          "a2",
+          "a3"
+        ]
+      },
+      "changed_text": []
+    },
+    "b": {
+      "before": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 5,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 3,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 868,
+        "output_tokens": 194,
+        "elapsed_ms": 6045.94,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short"
+        ],
+        "both_ids": [
+          "b1",
+          "b2",
+          "b3"
+        ]
+      },
+      "after": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 5,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 3,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 868,
+        "output_tokens": 194,
+        "elapsed_ms": 6200.37,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short"
+        ],
+        "both_ids": [
+          "b1",
+          "b2",
+          "b3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "b1-casual",
+          "b1-short",
+          "b2-casual",
+          "b2-short",
+          "b3-casual",
+          "b3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "b1",
+          "b2",
+          "b3"
+        ]
+      },
+      "changed_text": []
+    },
+    "e": {
+      "before": {
+        "model_questions": 1,
+        "failed": 0,
+        "rule_questions": 7,
+        "unlinked_raw_ids_or_tokens": 1,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 4,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 4,
+        "answerable": 6,
+        "initial_complete": 4,
+        "display_complete": 5,
+        "visible_complete": 5,
+        "model_answerable": 1,
+        "model_visible_complete": 1,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 1,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 4,
+        "both": 2,
+        "intents": 3,
+        "input_tokens": 491,
+        "output_tokens": 64,
+        "elapsed_ms": 2606.67,
+        "reasons": {
+          "model_incomplete": 1,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "e3-short": "model_incomplete",
+          "e3-casual": "display_missing"
+        },
+        "complete_ids": [
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short"
+        ],
+        "both_ids": [
+          "e1",
+          "e2"
+        ]
+      },
+      "after": {
+        "model_questions": 0,
+        "failed": 0,
+        "rule_questions": 8,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 4,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 0,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed_ms": 108.68,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short",
+          "e3-casual",
+          "e3-short"
+        ],
+        "both_ids": [
+          "e1",
+          "e2",
+          "e3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [
+          "e3-casual",
+          "e3-short"
+        ],
+        "losses": [],
+        "retained": [
+          "e1-casual",
+          "e1-short",
+          "e2-casual",
+          "e2-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [
+          "e3"
+        ],
+        "losses": [],
+        "retained": [
+          "e1",
+          "e2"
+        ]
+      },
+      "changed_text": [
+        "e3-short",
+        "e3-casual"
+      ]
+    },
+    "f": {
+      "before": {
+        "model_questions": 1,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 2,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 10,
+        "extra": 2,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 3,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 1,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 438,
+        "output_tokens": 24,
+        "elapsed_ms": 1772.41,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short"
+        ],
+        "both_ids": [
+          "f1",
+          "f2",
+          "f3"
+        ]
+      },
+      "after": {
+        "model_questions": 1,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 2,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 10,
+        "extra": 2,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 3,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 1,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 438,
+        "output_tokens": 24,
+        "elapsed_ms": 1783.49,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short"
+        ],
+        "both_ids": [
+          "f1",
+          "f2",
+          "f3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "f1-casual",
+          "f1-short",
+          "f2-casual",
+          "f2-short",
+          "f3-casual",
+          "f3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "f1",
+          "f2",
+          "f3"
+        ]
+      },
+      "changed_text": []
+    },
+    "x": {
+      "before": {
+        "model_questions": 0,
+        "failed": 0,
+        "rule_questions": 8,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 0,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed_ms": 191.66,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short"
+        ],
+        "both_ids": [
+          "x1",
+          "x2",
+          "x3"
+        ]
+      },
+      "after": {
+        "model_questions": 0,
+        "failed": 0,
+        "rule_questions": 8,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 0,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed_ms": 172.55,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short"
+        ],
+        "both_ids": [
+          "x1",
+          "x2",
+          "x3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "x1-casual",
+          "x1-short",
+          "x2-casual",
+          "x2-short",
+          "x3-casual",
+          "x3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "x1",
+          "x2",
+          "x3"
+        ]
+      },
+      "changed_text": []
+    },
+    "y": {
+      "before": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 6,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 6,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 1185,
+        "output_tokens": 101,
+        "elapsed_ms": 5398.71,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "after": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 6,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 6,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 1185,
+        "output_tokens": 101,
+        "elapsed_ms": 5326.46,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ],
+        "both_ids": [
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "y1-casual",
+          "y1-short",
+          "y2-casual",
+          "y2-short",
+          "y3-casual",
+          "y3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "y1",
+          "y2",
+          "y3"
+        ]
+      },
+      "changed_text": []
+    },
+    "c": {
+      "before": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 12,
+        "model_declared_links": 1,
+        "auto_links": 0,
+        "rule_links": 4,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 5,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 5,
+        "visible_complete": 5,
+        "model_answerable": 2,
+        "model_visible_complete": 1,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 4,
+        "both": 2,
+        "intents": 3,
+        "input_tokens": 934,
+        "output_tokens": 211,
+        "elapsed_ms": 9419.55,
+        "reasons": {
+          "display_missing": 1,
+          "model_incomplete": 1
+        },
+        "incomplete": {
+          "c3-short": "display_missing",
+          "c3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short"
+        ],
+        "both_ids": [
+          "c1",
+          "c2"
+        ]
+      },
+      "after": {
+        "model_questions": 0,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 0,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "elapsed_ms": 131.25,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short",
+          "c3-casual",
+          "c3-short"
+        ],
+        "both_ids": [
+          "c1",
+          "c2",
+          "c3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [
+          "c3-casual",
+          "c3-short"
+        ],
+        "losses": [],
+        "retained": [
+          "c1-casual",
+          "c1-short",
+          "c2-casual",
+          "c2-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [
+          "c3"
+        ],
+        "losses": [],
+        "retained": [
+          "c1",
+          "c2"
+        ]
+      },
+      "changed_text": [
+        "c3-short",
+        "c3-casual"
+      ]
+    },
+    "d": {
+      "before": {
+        "model_questions": 1,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 6,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 1,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 436,
+        "output_tokens": 113,
+        "elapsed_ms": 5012.61,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short"
+        ],
+        "both_ids": [
+          "d1",
+          "d2",
+          "d3"
+        ]
+      },
+      "after": {
+        "model_questions": 1,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 6,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 8,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 8,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 0,
+        "model_visible_complete": 0,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 1,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 6,
+        "both": 3,
+        "intents": 3,
+        "input_tokens": 436,
+        "output_tokens": 113,
+        "elapsed_ms": 3431.05,
+        "reasons": {},
+        "incomplete": {},
+        "complete_ids": [
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short"
+        ],
+        "both_ids": [
+          "d1",
+          "d2",
+          "d3"
+        ]
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "d1-casual",
+          "d1-short",
+          "d2-casual",
+          "d2-short",
+          "d3-casual",
+          "d3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "d1",
+          "d2",
+          "d3"
+        ]
+      },
+      "changed_text": []
+    }
+  },
+  "new": {
+    "terminal": {
+      "before": "57f5952035f67c6e2bd82720f0ea0513d19cb4c40edc5b4f0a958b69f1106b12",
+      "after": "88e7b809e82651635e0cdb8f52ebb7d261533d0140f2e7c9bfa830be2a5600c0"
+    },
+    "reviews": {
+      "A": "2e581c76081d81bff6f865f113c17e2546535ab6354437e4b8b9ae5e2135de06",
+      "B": "c9c46373f48654dafd1f97c2936c9c086a3795558f99a1a3a01ca1af070d99c8"
+    },
+    "disagreements": [],
+    "cards_n": 36,
+    "all": {
+      "before": {
+        "model_questions": 13,
+        "failed": 0,
+        "rule_questions": 11,
+        "unlinked_raw_ids_or_tokens": 11,
+        "model_declared_links": 10,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 4,
+        "required": 32,
+        "required_cited": 6,
+        "answerable": 24,
+        "initial_complete": 15,
+        "display_complete": 18,
+        "visible_complete": 18,
+        "model_answerable": 10,
+        "model_visible_complete": 10,
+        "unknown": 8,
+        "unknown_cited": 1,
+        "complete_unverified": 0,
+        "calls": 13,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 32,
+        "complete": 5,
+        "both": 1,
+        "intents": 12,
+        "input_tokens": 7348,
+        "output_tokens": 1432,
+        "elapsed_ms": 50019.01,
+        "reasons": {
+          "model_incomplete": 5,
+          "display_missing": 6,
+          "rule_incomplete": 8
+        },
+        "incomplete": {
+          "g1-short": "model_incomplete",
+          "g1-casual": "display_missing",
+          "g2-casual": "display_missing",
+          "g2-short": "model_incomplete",
+          "g3-short": "rule_incomplete",
+          "g3-casual": "display_missing",
+          "h1-short": "display_missing",
+          "h1-casual": "display_missing",
+          "h2-casual": "rule_incomplete",
+          "h2-short": "rule_incomplete",
+          "i1-short": "rule_incomplete",
+          "i2-short": "model_incomplete",
+          "i3-short": "model_incomplete",
+          "i3-casual": "display_missing",
+          "j1-short": "rule_incomplete",
+          "j1-casual": "rule_incomplete",
+          "j2-casual": "rule_incomplete",
+          "j2-short": "rule_incomplete",
+          "j3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "h3-casual",
+          "h3-short",
+          "i1-casual",
+          "i2-casual",
+          "j3-short"
+        ],
+        "both_ids": [
+          "h3"
+        ],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 17,
+              "correct": 6,
+              "wrong": 1
+            },
+            "unknown": {
+              "correct": 8
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 17,
+              "correct": 6,
+              "wrong": 1
+            },
+            "unknown": {
+              "correct": 8
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 12,
+        "failed": 0,
+        "rule_questions": 12,
+        "unlinked_raw_ids_or_tokens": 9,
+        "model_declared_links": 10,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 4,
+        "required": 32,
+        "required_cited": 6,
+        "answerable": 24,
+        "initial_complete": 15,
+        "display_complete": 19,
+        "visible_complete": 19,
+        "model_answerable": 9,
+        "model_visible_complete": 9,
+        "unknown": 8,
+        "unknown_cited": 1,
+        "complete_unverified": 0,
+        "calls": 12,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 32,
+        "complete": 5,
+        "both": 1,
+        "intents": 12,
+        "input_tokens": 6842,
+        "output_tokens": 1329,
+        "elapsed_ms": 67384.14,
+        "reasons": {
+          "rule_incomplete": 10,
+          "display_missing": 5,
+          "model_incomplete": 4
+        },
+        "incomplete": {
+          "g1-short": "rule_incomplete",
+          "g1-casual": "display_missing",
+          "g2-casual": "display_missing",
+          "g2-short": "model_incomplete",
+          "g3-short": "rule_incomplete",
+          "g3-casual": "display_missing",
+          "h1-short": "rule_incomplete",
+          "h1-casual": "display_missing",
+          "h2-casual": "rule_incomplete",
+          "h2-short": "rule_incomplete",
+          "i1-short": "rule_incomplete",
+          "i2-short": "model_incomplete",
+          "i3-short": "model_incomplete",
+          "i3-casual": "display_missing",
+          "j1-short": "rule_incomplete",
+          "j1-casual": "rule_incomplete",
+          "j2-casual": "rule_incomplete",
+          "j2-short": "rule_incomplete",
+          "j3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "h3-casual",
+          "h3-short",
+          "i1-casual",
+          "i2-casual",
+          "j3-short"
+        ],
+        "both_ids": [
+          "h3"
+        ],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 17,
+              "correct": 6,
+              "wrong": 1
+            },
+            "unknown": {
+              "correct": 8
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 17,
+              "correct": 6,
+              "wrong": 1
+            },
+            "unknown": {
+              "correct": 8
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "h3-casual",
+          "h3-short",
+          "i1-casual",
+          "i2-casual",
+          "j3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "h3"
+        ]
+      },
+      "changed_text": [
+        "g1-short",
+        "g1-casual",
+        "h1-short",
+        "h1-casual"
+      ]
+    },
+    "dining": {
+      "before": {
+        "model_questions": 4,
+        "failed": 0,
+        "rule_questions": 6,
+        "unlinked_raw_ids_or_tokens": 3,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 0,
+        "required": 16,
+        "required_cited": 2,
+        "answerable": 12,
+        "initial_complete": 5,
+        "display_complete": 7,
+        "visible_complete": 7,
+        "model_answerable": 4,
+        "model_visible_complete": 4,
+        "unknown": 4,
+        "unknown_cited": 0,
+        "complete_unverified": 0,
+        "calls": 4,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 16,
+        "complete": 2,
+        "both": 1,
+        "intents": 6,
+        "input_tokens": 1881,
+        "output_tokens": 324,
+        "elapsed_ms": 11492.83,
+        "reasons": {
+          "model_incomplete": 2,
+          "display_missing": 5,
+          "rule_incomplete": 3
+        },
+        "incomplete": {
+          "g1-short": "model_incomplete",
+          "g1-casual": "display_missing",
+          "g2-casual": "display_missing",
+          "g2-short": "model_incomplete",
+          "g3-short": "rule_incomplete",
+          "g3-casual": "display_missing",
+          "h1-short": "display_missing",
+          "h1-casual": "display_missing",
+          "h2-casual": "rule_incomplete",
+          "h2-short": "rule_incomplete"
+        },
+        "complete_ids": [
+          "h3-casual",
+          "h3-short"
+        ],
+        "both_ids": [
+          "h3"
+        ],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 10,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 4
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 10,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 4
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 3,
+        "failed": 0,
+        "rule_questions": 7,
+        "unlinked_raw_ids_or_tokens": 1,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 0,
+        "required": 16,
+        "required_cited": 2,
+        "answerable": 12,
+        "initial_complete": 5,
+        "display_complete": 8,
+        "visible_complete": 8,
+        "model_answerable": 3,
+        "model_visible_complete": 3,
+        "unknown": 4,
+        "unknown_cited": 0,
+        "complete_unverified": 0,
+        "calls": 3,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 16,
+        "complete": 2,
+        "both": 1,
+        "intents": 6,
+        "input_tokens": 1375,
+        "output_tokens": 221,
+        "elapsed_ms": 9944.1,
+        "reasons": {
+          "rule_incomplete": 5,
+          "display_missing": 4,
+          "model_incomplete": 1
+        },
+        "incomplete": {
+          "g1-short": "rule_incomplete",
+          "g1-casual": "display_missing",
+          "g2-casual": "display_missing",
+          "g2-short": "model_incomplete",
+          "g3-short": "rule_incomplete",
+          "g3-casual": "display_missing",
+          "h1-short": "rule_incomplete",
+          "h1-casual": "display_missing",
+          "h2-casual": "rule_incomplete",
+          "h2-short": "rule_incomplete"
+        },
+        "complete_ids": [
+          "h3-casual",
+          "h3-short"
+        ],
+        "both_ids": [
+          "h3"
+        ],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 10,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 4
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 10,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 4
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "h3-casual",
+          "h3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "h3"
+        ]
+      },
+      "changed_text": [
+        "g1-short",
+        "g1-casual",
+        "h1-short",
+        "h1-casual"
+      ]
+    },
+    "devices": {
+      "before": {
+        "model_questions": 9,
+        "failed": 0,
+        "rule_questions": 5,
+        "unlinked_raw_ids_or_tokens": 8,
+        "model_declared_links": 8,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 4,
+        "required": 16,
+        "required_cited": 4,
+        "answerable": 12,
+        "initial_complete": 10,
+        "display_complete": 11,
+        "visible_complete": 11,
+        "model_answerable": 6,
+        "model_visible_complete": 6,
+        "complete_unverified": 0,
+        "unknown": 4,
+        "unknown_cited": 1,
+        "calls": 9,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 16,
+        "complete": 3,
+        "both": 0,
+        "intents": 6,
+        "input_tokens": 5467,
+        "output_tokens": 1108,
+        "elapsed_ms": 38526.18,
+        "reasons": {
+          "rule_incomplete": 5,
+          "model_incomplete": 3,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "i1-short": "rule_incomplete",
+          "i2-short": "model_incomplete",
+          "i3-short": "model_incomplete",
+          "i3-casual": "display_missing",
+          "j1-short": "rule_incomplete",
+          "j1-casual": "rule_incomplete",
+          "j2-casual": "rule_incomplete",
+          "j2-short": "rule_incomplete",
+          "j3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "i1-casual",
+          "i2-casual",
+          "j3-short"
+        ],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 7,
+              "wrong": 1,
+              "correct": 4
+            },
+            "unknown": {
+              "correct": 4
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 7,
+              "wrong": 1,
+              "correct": 4
+            },
+            "unknown": {
+              "correct": 4
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 9,
+        "failed": 0,
+        "rule_questions": 5,
+        "unlinked_raw_ids_or_tokens": 8,
+        "model_declared_links": 8,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 4,
+        "required": 16,
+        "required_cited": 4,
+        "answerable": 12,
+        "initial_complete": 10,
+        "display_complete": 11,
+        "visible_complete": 11,
+        "model_answerable": 6,
+        "model_visible_complete": 6,
+        "complete_unverified": 0,
+        "unknown": 4,
+        "unknown_cited": 1,
+        "calls": 9,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 16,
+        "complete": 3,
+        "both": 0,
+        "intents": 6,
+        "input_tokens": 5467,
+        "output_tokens": 1108,
+        "elapsed_ms": 57440.04,
+        "reasons": {
+          "rule_incomplete": 5,
+          "model_incomplete": 3,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "i1-short": "rule_incomplete",
+          "i2-short": "model_incomplete",
+          "i3-short": "model_incomplete",
+          "i3-casual": "display_missing",
+          "j1-short": "rule_incomplete",
+          "j1-casual": "rule_incomplete",
+          "j2-casual": "rule_incomplete",
+          "j2-short": "rule_incomplete",
+          "j3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "i1-casual",
+          "i2-casual",
+          "j3-short"
+        ],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 7,
+              "wrong": 1,
+              "correct": 4
+            },
+            "unknown": {
+              "correct": 4
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 7,
+              "wrong": 1,
+              "correct": 4
+            },
+            "unknown": {
+              "correct": 4
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "i1-casual",
+          "i2-casual",
+          "j3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": []
+      },
+      "changed_text": []
+    },
+    "g": {
+      "before": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 2,
+        "unlinked_raw_ids_or_tokens": 3,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 0,
+        "answerable": 6,
+        "initial_complete": 2,
+        "display_complete": 3,
+        "visible_complete": 3,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 0,
+        "both": 0,
+        "intents": 3,
+        "input_tokens": 998,
+        "output_tokens": 201,
+        "elapsed_ms": 6800.59,
+        "reasons": {
+          "model_incomplete": 2,
+          "display_missing": 3,
+          "rule_incomplete": 1
+        },
+        "incomplete": {
+          "g1-short": "model_incomplete",
+          "g1-casual": "display_missing",
+          "g2-casual": "display_missing",
+          "g2-short": "model_incomplete",
+          "g3-short": "rule_incomplete",
+          "g3-casual": "display_missing"
+        },
+        "complete_ids": [],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 6
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 6
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 1,
+        "failed": 0,
+        "rule_questions": 3,
+        "unlinked_raw_ids_or_tokens": 1,
+        "model_declared_links": 0,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 0,
+        "answerable": 6,
+        "initial_complete": 2,
+        "display_complete": 3,
+        "visible_complete": 3,
+        "model_answerable": 1,
+        "model_visible_complete": 1,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 1,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 0,
+        "both": 0,
+        "intents": 3,
+        "input_tokens": 492,
+        "output_tokens": 98,
+        "elapsed_ms": 3696.19,
+        "reasons": {
+          "rule_incomplete": 2,
+          "display_missing": 3,
+          "model_incomplete": 1
+        },
+        "incomplete": {
+          "g1-short": "rule_incomplete",
+          "g1-casual": "display_missing",
+          "g2-casual": "display_missing",
+          "g2-short": "model_incomplete",
+          "g3-short": "rule_incomplete",
+          "g3-casual": "display_missing"
+        },
+        "complete_ids": [],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 6
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 6
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": []
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": []
+      },
+      "changed_text": [
+        "g1-short",
+        "g1-casual"
+      ]
+    },
+    "h": {
+      "before": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 2,
+        "answerable": 6,
+        "initial_complete": 3,
+        "display_complete": 4,
+        "visible_complete": 4,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 2,
+        "both": 1,
+        "intents": 3,
+        "input_tokens": 883,
+        "output_tokens": 123,
+        "elapsed_ms": 4692.24,
+        "reasons": {
+          "display_missing": 2,
+          "rule_incomplete": 2
+        },
+        "incomplete": {
+          "h1-short": "display_missing",
+          "h1-casual": "display_missing",
+          "h2-casual": "rule_incomplete",
+          "h2-short": "rule_incomplete"
+        },
+        "complete_ids": [
+          "h3-casual",
+          "h3-short"
+        ],
+        "both_ids": [
+          "h3"
+        ],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 2,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 2,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 0,
+        "required": 8,
+        "required_cited": 2,
+        "answerable": 6,
+        "initial_complete": 3,
+        "display_complete": 5,
+        "visible_complete": 5,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 2,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 2,
+        "both": 1,
+        "intents": 3,
+        "input_tokens": 883,
+        "output_tokens": 123,
+        "elapsed_ms": 6247.91,
+        "reasons": {
+          "rule_incomplete": 3,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "h1-short": "rule_incomplete",
+          "h1-casual": "display_missing",
+          "h2-casual": "rule_incomplete",
+          "h2-short": "rule_incomplete"
+        },
+        "complete_ids": [
+          "h3-casual",
+          "h3-short"
+        ],
+        "both_ids": [
+          "h3"
+        ],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "h3-casual",
+          "h3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "h3"
+        ]
+      },
+      "changed_text": [
+        "h1-short",
+        "h1-casual"
+      ]
+    },
+    "i": {
+      "before": {
+        "model_questions": 6,
+        "failed": 0,
+        "rule_questions": 1,
+        "unlinked_raw_ids_or_tokens": 8,
+        "model_declared_links": 5,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 2,
+        "required": 8,
+        "required_cited": 3,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 5,
+        "visible_complete": 5,
+        "model_answerable": 4,
+        "model_visible_complete": 4,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 6,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 2,
+        "both": 0,
+        "intents": 3,
+        "input_tokens": 3845,
+        "output_tokens": 935,
+        "elapsed_ms": 30520.27,
+        "reasons": {
+          "rule_incomplete": 1,
+          "model_incomplete": 2,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "i1-short": "rule_incomplete",
+          "i2-short": "model_incomplete",
+          "i3-short": "model_incomplete",
+          "i3-casual": "display_missing"
+        },
+        "complete_ids": [
+          "i1-casual",
+          "i2-casual"
+        ],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 3,
+              "wrong": 1,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 3,
+              "wrong": 1,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 6,
+        "failed": 0,
+        "rule_questions": 1,
+        "unlinked_raw_ids_or_tokens": 8,
+        "model_declared_links": 5,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 2,
+        "required": 8,
+        "required_cited": 3,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 5,
+        "visible_complete": 5,
+        "model_answerable": 4,
+        "model_visible_complete": 4,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 0,
+        "calls": 6,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 2,
+        "both": 0,
+        "intents": 3,
+        "input_tokens": 3845,
+        "output_tokens": 935,
+        "elapsed_ms": 42928.9,
+        "reasons": {
+          "rule_incomplete": 1,
+          "model_incomplete": 2,
+          "display_missing": 1
+        },
+        "incomplete": {
+          "i1-short": "rule_incomplete",
+          "i2-short": "model_incomplete",
+          "i3-short": "model_incomplete",
+          "i3-casual": "display_missing"
+        },
+        "complete_ids": [
+          "i1-casual",
+          "i2-casual"
+        ],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 3,
+              "wrong": 1,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 3,
+              "wrong": 1,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "i1-casual",
+          "i2-casual"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": []
+      },
+      "changed_text": []
+    },
+    "j": {
+      "before": {
+        "model_questions": 3,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 3,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 2,
+        "required": 8,
+        "required_cited": 1,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 1,
+        "calls": 3,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 1,
+        "both": 0,
+        "intents": 3,
+        "input_tokens": 1622,
+        "output_tokens": 173,
+        "elapsed_ms": 8005.91,
+        "reasons": {
+          "rule_incomplete": 4,
+          "model_incomplete": 1
+        },
+        "incomplete": {
+          "j1-short": "rule_incomplete",
+          "j1-casual": "rule_incomplete",
+          "j2-casual": "rule_incomplete",
+          "j2-short": "rule_incomplete",
+          "j3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "j3-short"
+        ],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "after": {
+        "model_questions": 3,
+        "failed": 0,
+        "rule_questions": 4,
+        "unlinked_raw_ids_or_tokens": 0,
+        "model_declared_links": 3,
+        "auto_links": 0,
+        "rule_links": 0,
+        "extra": 2,
+        "required": 8,
+        "required_cited": 1,
+        "answerable": 6,
+        "initial_complete": 5,
+        "display_complete": 6,
+        "visible_complete": 6,
+        "model_answerable": 2,
+        "model_visible_complete": 2,
+        "complete_unverified": 0,
+        "unknown": 2,
+        "unknown_cited": 1,
+        "calls": 3,
+        "missing_usage": 0,
+        "truncated": 0,
+        "questions": 8,
+        "complete": 1,
+        "both": 0,
+        "intents": 3,
+        "input_tokens": 1622,
+        "output_tokens": 173,
+        "elapsed_ms": 14511.14,
+        "reasons": {
+          "rule_incomplete": 4,
+          "model_incomplete": 1
+        },
+        "incomplete": {
+          "j1-short": "rule_incomplete",
+          "j1-casual": "rule_incomplete",
+          "j2-casual": "rule_incomplete",
+          "j2-short": "rule_incomplete",
+          "j3-casual": "model_incomplete"
+        },
+        "complete_ids": [
+          "j3-short"
+        ],
+        "both_ids": [],
+        "judgments": {
+          "A": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          },
+          "B": {
+            "answerable": {
+              "abstain": 4,
+              "correct": 2
+            },
+            "unknown": {
+              "correct": 2
+            }
+          }
+        }
+      },
+      "complete_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": [
+          "j3-short"
+        ]
+      },
+      "both_ids": {
+        "gains": [],
+        "losses": [],
+        "retained": []
+      },
+      "changed_text": []
+    }
+  }
+}

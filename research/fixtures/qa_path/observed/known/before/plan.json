@@ -1,0 +1,46 @@
+{
+  "version": "qa-path-1",
+  "group": "known",
+  "application": "20ed30013123d3b8800fb9f2521e51bc5bb669dc",
+  "model": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "runtime": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
+  "flags": [
+    "--offline",
+    "--no-agent",
+    "--no-ui",
+    "--no-slots",
+    "--no-cache-prompt",
+    "--alias",
+    "qwen3",
+    "--reasoning",
+    "off",
+    "--ctx-size",
+    "2048",
+    "--parallel",
+    "1",
+    "--threads",
+    "6",
+    "--threads-http",
+    "2",
+    "--n-gpu-layers",
+    "0"
+  ],
+  "settings": {
+    "model": "qwen3",
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 256,
+    "cache_prompt": false
+  },
+  "corpus": "321d4f6205a75a58b3eb27b96a18e87760a6a6cab6aa0f3d7b2df494c1cde4a5",
+  "protocol": "c1f953360f68fe4d3d39fe2eae91610fdbb2b4acc8bbfc48b76a01a1f0a76a4b",
+  "tools": {
+    "run_qa_path.py": "a921cd22067ced32a416d14fc8b0e92c4c55170b2119cca5579bc97d6ad116b9",
+    "run_qa_fresh.py": "c98b4003f74098bd8d6eba1099b890e8cbbbfd85bf3e1eeb22ff19e58dadfe58",
+    "run_qa_transfer.py": "186daaf43a13212e547d954b85bb56e25b503f0a2bf165cbc263f584f73a509d",
+    "check_scoped_qa.py": "b9e642478804559322b7533576d0cad880829cc8c87c6da6e75a38f2c822487e",
+    "benchmark_local_llm.py": "251a4d355fb244166e4c1fd101624e8848895254e166dbf3fcc89f23bce535e6",
+    "run_qa_generation.py": "a59120017b90beb943ef6e69850b120074f08906e041793bc52fa74d2d518faa",
+    "isolated_check.py": "0029eca1b73ba6fcb15fdcfd3c4ebfc577cb28d4a3789c0e3e02cb06816ae848"
+  }
+}
