@@ -65,7 +65,7 @@ SOURCES = {
     ),
     "apps/api/app/qa": "__init__.py adapter.py booking_window.py delivery_fee.py device_capabilities.py grounding.py implicit_mouse.py meal_services.py order_schedule.py package_details.py pairing.py part_warranty.py routes.py scope_support.py scoped_facts.py service.py",
     "apps/api/app/research": (
-        "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py "
+        "bm25.py case_questions.py cases.py copy_intake.py copy_retest.py dataset.py manifest.py patches.py review.py scoped_copy.py "
         "case_order.py case_order_api.py case_order_report.py case_order_reading.py evaluation_io.py"
     ),
     "apps/api/app/retrieval": (
@@ -87,7 +87,8 @@ SOURCES = {
     ),
     "apps/web/src/assets": "hero.png react.svg vite.svg",
     "apps/web/src/components": (
-        "AppShell.tsx BrandMark.tsx CaseAnswers.tsx CaseReplay.tsx ComparePanel.tsx ConfirmDialog.tsx CopyReview.tsx CountUp.tsx "
+        "AppShell.tsx BrandMark.tsx CaseAnswers.tsx CaseReplay.tsx ComparePanel.tsx ConfirmDialog.tsx "
+        "CopyIntake.tsx CopyRetest.tsx CopyReview.tsx CountUp.tsx "
         "ClaimReview.tsx Drawer.tsx EmptyState.tsx EvalKindsPanel.tsx GeoProgress.tsx HighlightAnswer.tsx "
         "HistoryLinkPanel.tsx JadeChart.tsx MerchantSelect.tsx MetricExplain.tsx MonitorBatchControls.tsx "
         "MonitorChartsPanel.tsx MonitorConfirmPanel.tsx MonitorExecution.tsx MonitorHistoryReviewPanel.tsx "
@@ -95,7 +96,7 @@ SOURCES = {
     ),
     "apps/web/src/data": "home.ts",
     "apps/web/src/degeo": (
-        "MerchantAnalysis.tsx Report.tsx Research.tsx TaskBoard.tsx copy.ts optimize.css ui.tsx "
+        "MerchantAnalysis.tsx Report.tsx Research.tsx TaskBoard.tsx copy.ts intake.ts optimize.css ui.tsx "
         "useResource.ts"
     ),
     "apps/web/src/help": "topics.ts",

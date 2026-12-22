@@ -19,13 +19,13 @@ export function EvaluationPage() {
   const [tab, setTab] = useState("监测历史");
   const checking = params.get("review") === "claims";
   const paired = params.get("review") === "paired";
-  const view = checking ? "事实核查" : paired ? "两期对照" : tab;
+  const view = checking ? "事实核查" : paired ? "两期对照" : params.get("review") === "copy" ? "副本审核" : tab;
   function setView(label: string) {
     const next = new URLSearchParams(params);
     if (label === "事实核查") next.set("review", "claims");
-    else if (label === "两期对照") {
+    else if (label === "两期对照" || label === "副本审核") {
       next.delete("claim_run");
-      next.set("review", "paired");
+      next.set("review", label === "副本审核" ? "copy" : "paired");
     }
     else {
       next.delete("review");

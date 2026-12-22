@@ -19,7 +19,7 @@ def main():
     with local_site(chart_fixture=args.practice) as (url, server):
         with httpx.Client(base_url=url, trust_env=False, timeout=5) as api:
             mid = seed_demo(api)
-            for path in ("evaluation", "retrieval", "monitors/history", "optimize"):
+            for path in ("evaluation", "evaluation?review=copy", "retrieval", "monitors/history", "optimize"):
                 response = api.get(f"/{path}").raise_for_status()
                 if 'id="root"' not in response.text:
                     raise RuntimeError(f"Missing web entry on {path}")
@@ -35,6 +35,7 @@ def main():
         print(f"\n见引 · 临时演示库（退出后清除数据）\n"
               f"知识检索  {url}/retrieval?merchant_id={mid}\n"
               f"公开资料复测  {url}/evaluation?merchant_id={mid}\n"
+              f"副本录入与同题检索  {url}/evaluation?merchant_id={mid}&review=copy\n"
               "演示茶社及作息均为虚构。未加载业务配置或模型密钥。按 Ctrl+C 退出。", flush=True)
         if args.practice:
             print(f"虚构核查练习  {url}/evaluation?merchant_id={CHART_FIXTURE_ID}&review=claims\n"

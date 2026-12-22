@@ -1,5 +1,16 @@
 import { apiRequest } from "./http";
 
+export type Intake = {
+  kind: "hours" | "mouse" | "quantity"; brand: string; practice: boolean;
+  page_url: string; page_text: string; anchor: string;
+  source_url: string; source_text: string; quote: string;
+  valid_from: string; valid_until: string;
+  site: "unknown" | "missing" | "present";
+  kb: boolean | null; retrieval: boolean | null; context: boolean | null;
+  verifier: string; page_ref: string; source_ref: string;
+  page_confirmed: boolean; source_confirmed: boolean; fact_confirmed: boolean;
+};
+
 export type Material = {
   page: {
     document_id: string; text: string; source_url: string;
@@ -8,6 +19,9 @@ export type Material = {
   };
   case: {
     merchant_id: string; product_id: string; as_of: string;
+    intake?: Pick<Intake, "brand" | "verifier" | "page_ref" | "source_ref">;
+    anchor?: { text: string };
+    layers?: Pick<Intake, "site" | "kb" | "retrieval" | "context">;
     atom: { condition: string; attribute: string };
     evidence?: { source_url: string; evidence_span: { quote: string }; source_text: string; valid_from: string; valid_until: string };
   };
@@ -43,7 +57,25 @@ export type Replay = {
   mode: "decision" | "diagnosis"; reviewer: string; can_undo: boolean; checks: string[];
 };
 
+export type Retest = {
+  method: string; question: string;
+  rows: {
+    stage: "before" | "after" | "restored";
+    count: number; ties: number; contains_quote: boolean | null;
+    hit: { text: string; start: number; end: number; score: number } | null;
+  }[];
+};
+
 const root = "/api/research/review";
+export const prepare = (input: Intake) => apiRequest<{ material: Material; preview: Preview }>(root + "/prepare", {
+  method: "POST", body: JSON.stringify(input),
+}, "无法核对所填内容。");
+
+export const retest = (material: Material, records: Decision[]) => apiRequest<Retest>(root + "/retest", {
+  method: "POST", body: JSON.stringify({ material, records }, (key, value) =>
+    key === "acceptance_receipt" ? undefined : value),
+}, "同题检索失败。");
+
 export const replay = (archive: Archive) => apiRequest<Replay>(root + "/replay", {
   method: "POST", body: JSON.stringify(archive),
 }, "记录复算失败。");

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { decide, getSamples, inspect, replay, type Decision, type Material, type Preview, type Replay } from "../api/copyReview";
+import { decide, getSamples, inspect, prepare, replay, type Decision, type Intake, type Material, type Preview, type Replay } from "../api/copyReview";
 import { parseCopyFile, prepareReplay } from "../degeo/copy";
+import { CopyIntake } from "./CopyIntake";
+import { CopyRetest } from "./CopyRetest";
 
 const titles: Record<string, string> = {
   "jia-family": "青铃小馆 · 周末儿童餐椅",
@@ -20,6 +22,10 @@ const actions = {
   abstain: "事实或适用范围未通过校验，暂缓修改。",
 };
 const reasons: Record<string, string> = {
+  site_unknown: "请先核实目标页是否写明这项事实。",
+  site_evidence_mismatch: "未能在目标页唯一定位该原句，请人工核对。",
+  unobserved_layer: "请依次核对知识库、检索结果和回答上下文中的证据。",
+  stale_or_disputed_metadata: "资料存在争议、已失效或尚未生效。",
   retrieval_gap: "检索未返回该事实。",
   context_gap: "回答时未收到这条证据。",
   extraction_gap: "知识库没有提取到这条证据。",
@@ -73,12 +79,22 @@ export function CopyReview() {
     return () => request.abort();
   }, []);
 
-  async function open(input: File | Material, saved = false) {
-    if (busy) return;
+  function reset() {
+    setCurrent(undefined);
+    setError("");
+    setFile(undefined);
+    setArchive(undefined);
+  }
+
+  async function open(input: File | Material | Intake, saved = false) {
+    if (busy) return false;
+    setCurrent(undefined);
     setError("");
     setBusy(true);
     try {
-      if (saved && input instanceof File) {
+      if ("practice" in input) {
+        setCurrent(await prepare(input));
+      } else if (saved && input instanceof File) {
         if (input.size > 8_000_000) throw new Error("记录文件超过 8 MB。");
         const payload = prepareReplay(await input.text(), recent.current);
         const report = await replay(payload);
@@ -93,8 +109,10 @@ export function CopyReview() {
       setSession((value) => value + 1);
       setFile(undefined);
       setArchive(undefined);
+      return true;
     } catch (e) {
       setError(e instanceof SyntaxError ? "请选择有效的 JSON 文件。" : errorText(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -113,7 +131,9 @@ export function CopyReview() {
   return (
     <section aria-label="副本审核" className="max-w-5xl space-y-5">
       <div className="jade-glass-report space-y-3 p-5 text-sm [overflow-wrap:anywhere]">
-        <h2 className="font-semibold text-pine">用虚构门店练习</h2>
+        <h2 className="font-semibold text-pine">选择待核对的副本</h2>
+        <CopyIntake samples={samples} busy={busy} reset={reset} submit={open} />
+        <h3 className="border-t border-line pt-3 text-pine">用虚构门店练习</h3>
         <div className="flex flex-wrap gap-2">
           {samples.filter((sample) => !sample.page.copy_scope).map(sampleButton)}
         </div>
@@ -134,6 +154,7 @@ export function CopyReview() {
             disabled={busy} onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
+              reset();
               setFile(file);
             }} />
           {file && <p className="my-3 text-xs leading-6 text-pine">
@@ -153,6 +174,7 @@ export function CopyReview() {
           </p>
           <input type="file" accept=".json,application/json" aria-label="选择复核或诊断记录" className="max-w-full"
             disabled={busy} onChange={(event) => {
+              reset();
               setArchive(event.currentTarget.files?.[0]);
               event.currentTarget.value = "";
               setError("");
@@ -182,6 +204,13 @@ function Editor({ material, preview, report, receipt, busy, setBusy, remember }:
   const [error, setError] = useState("");
   const { action, reason, patch, synthetic } = preview.proposal;
   const evidence = material.case.evidence;
+  const intake = material.case.intake;
+  const layers = material.case.layers;
+  const observed = (value?: boolean | null) => value == null ? "未核实" : value ? "是" : "否";
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (intake) article.current?.scrollIntoView({ block: "start" });
+  }, [intake]);
   const canUndo = record?.operation === "accept" && (!report || (report.can_undo && !!receipt));
   async function submit(operation: Decision["operation"]) {
     if (busy || (report && operation !== "undo") || (operation === "undo" && !canUndo)) return;
@@ -203,7 +232,7 @@ function Editor({ material, preview, report, receipt, busy, setBusy, remember }:
     }
   }
   return (
-    <article className="jade-glass-report space-y-4 break-words p-5 text-sm leading-7 [overflow-wrap:anywhere] sm:p-6">
+    <article ref={article} className="jade-glass-report scroll-mt-4 space-y-4 break-words p-5 text-sm leading-7 [overflow-wrap:anywhere] sm:p-6">
       {report && <section className="rounded-xl border border-line bg-jade/50 p-4" role="status">
         <h3 className="font-semibold text-pine">{report.mode === "diagnosis" ? "诊断记录已复算" : "复核记录已复算"}</h3>
         <p>已核对{report.checks.join("、")}。</p>
@@ -220,7 +249,16 @@ function Editor({ material, preview, report, receipt, busy, setBusy, remember }:
         <p className="text-xs text-pine">{synthetic ? "虚构练习 · 不计入正式审核" : "导入副本 · 许可和身份由团队复核"}</p>
         <h2 className="mt-2 text-lg font-medium">{material.question}</h2>
         <p className="mt-2">本次只核对「{material.case.atom.condition} · {material.case.atom.attribute}」。问题中的其他要求需分别核实。</p>
-        <p className="mb-2 text-xs leading-6 text-muted">商家 {material.case.merchant_id} · 对象 {material.case.product_id} · 核对日期 {material.case.as_of}</p>
+        <p className="mb-2 text-xs leading-6 text-muted">商家 {intake?.brand ?? material.case.merchant_id} · 对象 {intake
+          ? material.case.product_id.slice(0, 12) : material.case.product_id} · 核对日期 {material.case.as_of}</p>
+        {intake && <div className="mb-3 rounded-xl border border-line p-3 text-xs leading-6">
+          <p>{synthetic ? "模拟登记" : "自报登记"} · {intake.brand} · 核验人 {intake.verifier} · 目标页许可 {intake.page_ref} · 证据页许可 {intake.source_ref}</p>
+          {layers && <p>目标页{layers.site === "missing" ? "缺少" : layers.site === "present" ? "已写明" : "未核实"}
+           　· 已提取 {observed(layers.kb)} · 已命中 {observed(layers.retrieval)} · 已进入回答上下文 {observed(layers.context)}</p>}
+          <p>请另行保管许可原件。登记和后续复核均不计入正式实验。</p>
+          <button className="text-pine underline" type="button" onClick={() =>
+            exportFile("copy-material-" + preview.preview_id.slice(0, 12) + ".json", material)}>下载含原文的录入材料</button>
+        </div>}
         <p className="font-medium text-pine">{actions[action]}{reasons[reason]}</p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -275,6 +313,8 @@ function Editor({ material, preview, report, receipt, busy, setBusy, remember }:
             ))}
           </div>
           <p className="text-xs leading-6 text-muted">同题检查中文相邻双字和完整英文词的重合，并查找证据原句。仅反映本地文本变化，不衡量事实准确性或 AI 推荐效果。</p>
+          <CopyRetest key={record.operation} material={material} records={record.restored && accepted ? [accepted, record] : [record]}
+            busy={busy} setBusy={setBusy} />
           <div className="flex flex-wrap gap-3">
             {canUndo && <button type="button" className={button} disabled={busy}
               onClick={() => submit("undo")}>撤销并核对原文</button>}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkIntake, emptyIntake, practiceIntake, sentences } from "./intake.ts";
 import { ACTION_LABEL, ABC_LABEL, GAP_LABEL, JOB_STATUS_LABEL, VERDICT_LABEL, evidenceLayerCaption, formatScore, gapHeadline, layerName } from "./copy.ts";
 import {
   compareTasks, emptyFilters, isRunning, issueSources, jobStatus, matchesTask, plain, platformList,
@@ -101,4 +102,27 @@ for (const invalid of [
   exported({ ...record, url: "https://example.test/copy?private" }),
   '{"material":{},"records":[]}', '{"material":{},"preview":{},"records":[{}]}', "null", "broken",
 ]) assert.throws(() => prepareReplay(invalid, recent));
+assert.deepEqual(sentences("🍵菜单。重复。重复。 前有空格。问句？原文。结尾"), ["🍵菜单。", "原文。"]);
+assert.deepEqual(sentences("店".repeat(160000)), []);
+assert.deepEqual([emptyIntake.site, emptyIntake.kb, emptyIntake.retrieval, emptyIntake.context], ["unknown", null, null, null]);
+const training = practiceIntake({
+  page: { source_url: "https://jia.test/shop", text: "青铃小馆。到店可借用小朋友的高脚椅。" },
+  case: {
+    anchor: { text: "到店可借用小朋友的高脚椅。" },
+    evidence: { source_url: "https://jia.test/note", source_text: "青铃小馆。周末儿童餐椅数量为6把。",
+      evidence_span: { quote: "周末儿童餐椅数量为6把。" } },
+  },
+}, new Date("2026-12-31T12:00:00Z"));
+assert.equal(training.valid_until, "2027-01-02");
+assert.match(checkIntake(training), /确认/);
+const entered = { ...training, page_confirmed: true, source_confirmed: true, fact_confirmed: true };
+assert.equal(checkIntake(entered), "");
+for (const patch of [
+  { practice: false }, { anchor: "另一句。" }, { source_url: entered.page_url },
+  { page_url: "https://jia.test/shop?private" }, { source_url: "https://jia.test/encoded%3Fkey" },
+  { valid_until: "2000-01-01" }, { verifier: "" }, { page_confirmed: false },
+  { source_confirmed: false }, { fact_confirmed: false },
+]) assert.ok(checkIntake({ ...entered, ...patch }));
+for (const unsafe of ["ｐａｓｓｗｄ=", "139 0000 0000", "contact@example.test", "密钥", '{"token":"example"}', "https://jia.test/doc?q=1"])
+  assert.match(checkIntake({ ...entered, page_text: entered.page_text + unsafe }), /尚未发送/);
 console.log("degeo copy.node-test ok");

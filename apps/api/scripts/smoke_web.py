@@ -246,6 +246,9 @@ def check_review(page, output, width):
 
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     button("副本审核").click()
+    page.wait_for_url("**review=copy*")
+    page.reload()
+    expect(button("副本审核")).to_have_attribute("aria-pressed", "true")
     button("青铃小馆 · 周末儿童餐椅").click()
     expect(button("通过并复测副本")).to_be_disabled()
     page.get_by_label("复核人代号").fill("demo-test")
@@ -305,6 +308,98 @@ def check_review(page, output, width):
         expect(button(case)).to_have_attribute("aria-pressed", "true")
         expect(button("通过并复测副本")).to_have_count(0)
         expect(page.get_by_text("暂缓修改。", exact=False)).to_be_visible()
+    check_copy_intake(page, output, width)
+
+
+def check_copy_intake(page, output, width):
+    """Exercise only reserved-domain training data, including a blocked local submission."""
+    import json
+    from playwright.sync_api import expect
+
+    button = lambda name: page.get_by_role("button", name=name, exact=True)
+    label = lambda name: page.get_by_label(name, exact=True)
+    posted = []
+
+    def capture(req):
+        if req.url.endswith("/review/prepare"):
+            posted.append(req.post_data_json)
+
+    page.on("request", capture)
+    page.get_by_text("直接录入获准副本", exact=True).click()
+    panel = page.get_by_label("副本审核").locator("form")
+    checks = panel.get_by_role("checkbox")
+
+    def confirm():
+        for i in range(3):
+            checks.nth(i).check()
+
+    expect(button("发送给当前服务并预览")).to_be_disabled()
+    expect(label("检索已命中")).to_have_value("null")
+    expect(label("目标页是否已有这项事实")).to_have_value("unknown")
+    button("门店时段").click()
+    expect(button("预览虚构练习")).to_be_disabled()
+    confirm()
+    field = label("目标页全文")
+    original = field.input_value()
+    field.fill(original + "联系 demo@example.test。")
+    expect(button("预览虚构练习")).to_be_disabled()
+    expect(label("建议在哪句后补充")).to_have_value("")
+    label("建议在哪句后补充").select_option(index=1)
+    confirm()
+    button("预览虚构练习").click()
+    expect(panel.get_by_role("alert")).to_contain_text("尚未发送")
+    assert not posted
+    field.fill(original)
+    label("建议在哪句后补充").select_option(index=1)
+    expect(label("目标页是否已有这项事实")).to_have_value("unknown")
+    expect(label("检索已命中")).to_have_value("null")
+    label("目标页是否已有这项事实").select_option("missing")
+    label("知识库已提取").select_option("true")
+    label("检索已命中").select_option("false")
+    confirm()
+    button("预览虚构练习").click()
+    expect(page.get_by_text("检索未返回该事实。", exact=False)).to_be_visible()
+    expect(button("通过并复测副本")).to_have_count(0)
+    page.get_by_text("直接录入获准副本", exact=True).click()
+    button("鼠标蓝牙").click()
+    confirm()
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    panel.get_by_role("heading").first.evaluate("el => el.scrollIntoView({block:'start'})")
+    page.screenshot(path=output / f"copy-intake-{width}.png", full_page=True, animations="disabled")
+    button("预览虚构练习").click()
+    expect(button("通过并复测副本")).to_be_disabled()
+    with page.expect_download() as event:
+        button("下载含原文的录入材料").click()
+    uploaded = event.value.path().read_bytes()
+    material = json.loads(uploaded)
+    assert material["page"]["origin"] == "synthetic" and material["case"]["intake"]["practice"]
+    assert material["case"]["intake"]["source_ref"] == "demo-note"
+    assert len(posted) == 2 and all(p["practice"] for p in posted)
+    page.remove_listener("request", capture)
+    label("导入副本文件").set_input_files({
+        "name": "form.json", "mimeType": "application/json", "buffer": uploaded})
+    expect(button("通过并复测副本")).to_have_count(0)
+    button("确认材料可用并预览").click()
+    label("复核人代号").fill("demo-02")
+    button("通过并复测副本").click()
+    button("用同一问题检索各版副本").click()
+    expect(label("审核后检索")).to_contain_text("包含完整证据原句")
+    expect(label("审核后检索")).to_contain_text(posted[-1]["quote"])
+    expect(label("原文检索")).to_contain_text("未含完整证据原句")
+    button("撤销并核对原文").click()
+    button("用同一问题检索各版副本").click()
+    expect(label("撤销后检索")).to_contain_text("未含完整证据原句")
+    assert label("原文检索").locator("blockquote").inner_text() == label("撤销后检索").locator("blockquote").inner_text()
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    label("同题检索结果").evaluate("el => el.scrollIntoView({block:'center'})")
+    page.screenshot(path=output / f"copy-retest-{width}.png", full_page=True, animations="disabled")
+    page.get_by_text("直接录入获准副本", exact=True).click()
+    button("清空并填写获准资料").click()
+    expect(label("品牌名")).to_have_value("")
+    expect(label("核验人代号")).to_have_value("")
+    expect(field).to_have_value("")
+    expect(button("发送给当前服务并预览")).to_be_disabled()
+    expect(label("同题检索结果")).to_have_count(0)
 
 
 def check_monitor(page, url):
@@ -539,6 +634,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
         assert len(history) == 2 and all(r["mode"] == "adaptive" and r["result_count"] == 1 for r in history)
     print("PASS: synthetic merchant, evidence, review, graph, adaptive search, history, "
           "desktop, mobile drawer, keyboard, page navigation, responsive widths, 5 public summary replays, "
+          "copy deep link, form, local sensitive text check, reimport, BM25 retest before and after undo, "
           "copy review, rollback, export, read-only record replay, internal fault, no-op, import, rejection, synthetic metrics, charts, "
           "claim accuracy vs citation support, repeated spans, partial support, reload, independent withdrawal, "
           "merchant creation and manual entry via UI, "
