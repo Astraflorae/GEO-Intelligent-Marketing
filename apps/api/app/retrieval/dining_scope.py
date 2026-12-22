@@ -32,7 +32,6 @@ _SITE = re.compile(r"路|街|巷|大道|胡同|广场|商场|中心|大厦|园�
 _QUOTED = re.compile(r'[「“《"]([^」”》"]{1,32})[」”》"]')
 _SPEECH = re.compile(r"^(?:(?:我们|我)?(?:想问一下|想问|想吃|想买|要吃|打算吃|订一套|点一套|想点|推出|供应)|请问|问下)")
 _SEGMENTS = re.compile(r"[。;!?\n]")
-_TABLE = re.compile(r"(?:留|[订定])(?:一?[张个])大?桌")
 _DELIVERY = re.compile(r"外卖|外送|配送|送餐|点餐|下单|订餐(?!桌|位)")
 _MIXED = re.compile(r"对比|比较|分别|各自|还是|和哪|相同|一样|通用|矛盾|冲突|不一致|是否|推荐|哪家|哪天|套餐")
 SERVICE_TERMS = {
@@ -122,9 +121,10 @@ def _price(text: str, merchant: str, requested: tuple[str, str]) -> int:
 
 def _booking_request(q: str) -> bool:
     request = meals._contact_query(meals._compact(q))
-    return bool(meals._CALL.search(request) and (meals._BOOK.search(request) or _TABLE.search(request))
+    return bool(meals._CALL.search(request) and meals._BOOK.search(request)
                 and not any(p.search(request) for p in
-                            (_MIXED, meals._OTHER, meals._OTHER_ASK, meals._NEGATIVE, meals._ASK_PRICE))
+                            (_MIXED, meals._OTHER, meals._OTHER_ASK, meals._NEGATIVE, meals._ASK_PRICE,
+                             meals._QUALIFIED, meals._TIMING))
                 and not re.search(r"\d{5}|分机|转接|哪天|提前多久|提前几|堂食时间|几时", request))
 
 
@@ -144,17 +144,16 @@ def _booking(text: str) -> int:
     body = re.sub(r"(?<=\d)提前(?=订[座位桌台])", "", meals._compact(text))
     phones = list(PHONE_RE.finditer(body))
     if (len(phones) != 1 or re.search(r"停车|转拨|改拨|另拨|取消|改期", body)
-            or any(p.search(body) for p in (meals._NEGATIVE, meals._DOUBT, meals._LIMIT))):
+            or any(p.search(body) for p in (meals._NEGATIVE, meals._DOUBT, meals._LIMIT, meals._QUALIFIED))):
         return 0
     line = next(line for line in _SEGMENTS.split(body) if PHONE_RE.search(line))
-    if not (meals._BOOK.search(line) or _TABLE.search(line)):
-        return -1 if _DELIVERY.search(line) and not (meals._BOOK.search(body) or _TABLE.search(body)) else 0
+    if not meals._BOOK.search(line):
+        return -1 if _DELIVERY.search(line) and not meals._BOOK.search(body) else 0
     if meals._OTHER.search(body):
         return 0
     # Keep the reservation purpose and the phone together. Do not carry a
     # number over from an adjacent sentence or unrelated service.
-    line = re.sub(r"(?<=\d)(?:办理预约|预约)$", "", line)
-    return int(bool(meals._phones(_TABLE.sub("订桌", line))))
+    return int(bool(meals._phones(line)))
 
 
 def _hours(q: str, text: str) -> int:
