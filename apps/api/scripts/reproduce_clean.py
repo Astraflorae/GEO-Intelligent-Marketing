@@ -40,7 +40,7 @@ SOURCES = {
     ),
     "apps/api/app/degeo": (
         "__init__.py actions.py booking_calendar.py call_window.py day_hours.py diagnose.py dining_details.py evidence.py facts.py features.py intent.py jobs.py judge.py "
-        "labels.py planner.py preview.py product_scope.py replay_export.py report.py requirements.py retrieve.py routes.py scenes.py similarity.py "
+        "labels.py planner.py preview.py preview_sources.py product_scope.py replay_export.py report.py requirements.py retrieve.py routes.py scenes.py similarity.py "
         "tasks.py tools.py traces.py"
     ),
     "apps/api/app/degeo/experiments": (
@@ -72,7 +72,7 @@ SOURCES = {
         "__init__.py adapt.py device_scope.py diagnostics.py dietary.py dining_scope.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
     ),
-    "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py paired_practice.py demo_web.py",
+    "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py paired_practice.py preview_practice.py demo_web.py",
     "apps/web": (
         "index.html package-lock.json package.json tsconfig.app.json tsconfig.json tsconfig.node.json "
         "vite.config.ts"
@@ -96,7 +96,7 @@ SOURCES = {
     ),
     "apps/web/src/data": "home.ts",
     "apps/web/src/degeo": (
-        "EvidencePreview.tsx MerchantAnalysis.tsx Report.tsx Research.tsx TaskBoard.tsx copy.ts intake.ts optimize.css ui.tsx "
+        "EvidencePreview.tsx MerchantAnalysis.tsx PreviewPicker.tsx Report.tsx Research.tsx TaskBoard.tsx copy.ts intake.ts optimize.css ui.tsx "
         "useResource.ts"
     ),
     "apps/web/src/help": "topics.ts",

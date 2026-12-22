@@ -87,12 +87,22 @@ function yesNo(value: boolean | null | undefined) {
   return value == null ? "未判定" : value ? "是" : "否";
 }
 
-function Issue({ issue, full = false }: { issue: ReportIssue; full?: boolean }) {
+type CheckQuestion = (question: string) => void;
+
+function Issue({ issue, full = false, onCheck }: { issue: ReportIssue; full?: boolean; onCheck?: CheckQuestion }) {
   const sources = issueSources(issue);
+  const raw = typeof issue.question === "string" ? issue.question : "";
+  const question = raw.trim();
   return (
     <li className="border-t border-line py-3 first:border-0">
       <h3 className="font-medium">{plain(issue.scene) || "其他需求"} · {plain(issue.headline || issue.verdict || issue.label) || "待核查"}</h3>
       <p className="text-pine">{issue.question}</p>
+      {onCheck && [...question].length >= 2 && [...raw].length <= 300 && (
+        <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button type="button" className="dg-link" onClick={() => onCheck(question)}>带着问题核对</button>
+          <span className="text-xs leading-5 text-pine">只带入问题，重置单题核对的草稿和对照。不会提交或修改记录。</span>
+        </div>
+      )}
       {issue.reason && <p>{plain(issue.reason)}</p>}
       {(issue.related != null || issue.supports_fact != null || issue.sufficient != null) && (
         <p className="mt-1 text-xs leading-6">主题相关：{yesNo(issue.related)} · 支持事实：{yesNo(issue.supports_fact)} · 足以回答：{yesNo(issue.sufficient)}</p>
@@ -125,9 +135,14 @@ export function Pipeline({ job }: { job: DegeoJob }) {
   );
 }
 
-export function Report({ job, merchant }: { job: DegeoJob; merchant: Merchant }) {
+export function Report({ job, merchant, onCheckQuestion }: {
+  job: DegeoJob; merchant: Merchant; onCheckQuestion?: CheckQuestion;
+}) {
   const { sections, merchant_view: view } = job.report;
   const overview = sections?.geo_overview;
+  const snapshotId = overview?.merchant?.id;
+  const onCheck = job.merchant_id === merchant.id && (snapshotId == null || snapshotId === merchant.id)
+    ? onCheckQuestion : undefined;
   const gaps = sections?.knowledge_gaps ?? [];
   const issues = view?.major_issues ?? gaps.filter(row => row.verdict !== "covered");
   const unresolved = view?.unresolved ?? sections?.unresolved ?? [];
@@ -152,18 +167,18 @@ export function Report({ job, merchant }: { job: DegeoJob; merchant: Merchant })
       <Performance report={job.report} />
       <section className="dg-panel">
         <h2>主要问题与原因</h2>
-        {issues.length ? <ul>{issues.map((issue, i) => <Issue key={i} issue={issue} />)}</ul> : <p>本报告未列出主要问题。</p>}
+        {issues.length ? <ul>{issues.map((issue, i) => <Issue key={i} issue={issue} onCheck={onCheck} />)}</ul> : <p>本报告未列出主要问题。</p>}
         {gaps.length > 0 && (
           <details className="dg-disclosure">
             <summary>全部场景的证据原文与排除原因（{gaps.length}）</summary>
-            <ul>{gaps.map((gap, i) => <Issue key={i} issue={gap} full />)}</ul>
+            <ul>{gaps.map((gap, i) => <Issue key={i} issue={gap} onCheck={onCheck} full />)}</ul>
           </details>
         )}
       </section>
       <TaskBoard merchant={merchant} snapshot={job} />
       <section className="dg-panel">
         <h2>尚未确定的问题</h2>
-        {unresolved.length ? <ul>{unresolved.map((item, i) => <Issue key={i} issue={item} />)}</ul> : <p>没有记录未决问题。</p>}
+        {unresolved.length ? <ul>{unresolved.map((item, i) => <Issue key={i} issue={item} onCheck={onCheck} />)}</ul> : <p>没有记录未决问题。</p>}
         <h2 className="mt-4">建议下一步</h2>
         <p>{plain(view?.next_step) || "先核实未决问题，再按任务中的实施方法与验收条件逐项检查。"}</p>
       </section>

@@ -9,6 +9,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from smoke_web import CHART_FIXTURE_ID, local_site, seed_demo
 from paired_practice import PRACTICE_ID
+from preview_practice import DINING_ID, MOUSE_ID
 
 
 def main():
@@ -37,7 +38,7 @@ def main():
                 if workspace["summary"]["coverage"] != {"n": 0, "d": 6, "rate": 0} or len(workspace["references"]) != 1:
                     raise RuntimeError("Unexpected practice data")
         copy_url = f"{url}/evaluation?merchant_id={mid}&review=copy"
-        preview_url = f"{url}/optimize?merchant_id={mid}&review=preview"
+        preview_url = f"{url}/optimize?merchant_id={DINING_ID if args.practice else mid}&review=preview"
         print(f"\n见引 · 临时演示库（退出后清除数据）\n"
               f"知识检索  {url}/retrieval?merchant_id={mid}\n"
               f"公开资料复测  {url}/evaluation?merchant_id={mid}\n"
@@ -45,6 +46,9 @@ def main():
               f"单题核对与修改前后对照  {preview_url}\n"
               "演示茶社及作息均为虚构。未加载业务配置或模型密钥。按 Ctrl+C 退出。", flush=True)
         if args.practice:
+            print(f"餐饮问题与知识库核对  {url}/optimize?merchant_id={DINING_ID}\n"
+                  f"鼠标问题与知识库核对  {url}/optimize?merchant_id={MOUSE_ID}\n"
+                  "在练习商家报告中选择「带着问题核对」。两份报告均用本地虚构资料生成。", flush=True)
             print(f"虚构核查练习  {url}/evaluation?merchant_id={CHART_FIXTURE_ID}&review=claims\n"
                   f"两期对照练习  {url}/evaluation?merchant_id={PRACTICE_ID}&review=paired\n"
                   "指标合成测试的所有问答、引用和图表均为界面练习，未发起真实平台请求。", flush=True)

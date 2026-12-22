@@ -71,6 +71,8 @@ def serve(port: int, chart_fixture: bool = False) -> None:
 
     if chart_fixture:
         seed_chart_fixture()
+        from preview_practice import seed as seed_preview
+        seed_preview()
         from paired_practice import seed
         from app.db import SessionLocal
         with SessionLocal() as db:
@@ -686,6 +688,95 @@ def check_evidence_preview(page, url, mid, width, output):
     assert changes == [url + "/api/degeo/preview"] * 7, changes
 
 
+def check_linked_preview(page, url, api, width, output):
+    from playwright.sync_api import expect
+    from preview_practice import EXAMPLES
+
+    mid, _, _, _, _, question, original, fact = EXAMPLES[0 if width == 1440 else 1]
+    jobs_url = f"/api/degeo/jobs?merchant_id={mid}"
+    jobs = api.get(jobs_url).raise_for_status().json()
+    assert len(jobs) == 1 and jobs[0]["report"]["merchant_view"]["major_issues"][0]["question"] == question
+    page.goto(f"{url}/optimize?merchant_id={mid}")
+    panel = page.locator("details.dg-preview")
+    carry = page.get_by_role("button", name="带着问题核对", exact=True).first
+    carry.click()
+    expect(panel).to_have_js_property("open", True)
+    expect(panel.get_by_role("button", name="知识库核对")).to_have_attribute("aria-pressed", "true")
+    expect(panel.get_by_label("顾客问题", exact=True)).to_have_value(question)
+    site = panel.get_by_label("网页摘录", exact=True)
+    kb = panel.get_by_label("已核实的知识摘录", exact=True)
+    run = panel.get_by_role("button", name="核对这道题")
+    result = panel.get_by_role("region", name="核对结果")
+    comparison = panel.get_by_role("region", name="同题对照")
+    expect(kb).not_to_be_editable()
+    expect(kb).to_have_value("")
+    expect(site).to_have_value("")
+    expect(run).to_be_disabled()
+    posts = []
+
+    def track(request):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            posts.append(request)
+
+    page.on("request", track)
+    for title, excerpt in [("选择已确认知识", fact), ("选择已采集网页", original)]:
+        panel.get_by_role("button", name=title, exact=True).click()
+        dialog = page.get_by_role("dialog", name=title)
+        expect(dialog).to_be_visible()
+        query = dialog.get_by_role("searchbox")
+        query.fill("并不存在的条件")
+        query.press("Enter")
+        expect(dialog).to_contain_text("未找到匹配的资料")
+        query.fill(excerpt[:4])
+        query.press("Enter")
+        expect(dialog.get_by_text(excerpt, exact=True)).to_be_visible()
+        assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        if title == "选择已采集网页":
+            page.screenshot(path=output / f"linked-picker-{width}.png", animations="disabled")
+        dialog.get_by_text(excerpt, exact=True).click()
+        expect(dialog).to_have_count(0)
+    expect(site).to_have_value(original)
+    expect(kb).to_have_value(fact)
+    run.click()
+    expect(result).to_contain_text("建议人工核实后补充网页")
+    expect(panel).to_contain_text("网页来自采集原文")
+    result.get_by_role("button", name="设为对照").click()
+    site.fill(original + fact)
+    expect(comparison).to_contain_text("待重新核对")
+    run.click()
+    expect(comparison).to_contain_text("核对结论已变化")
+    expect(result).to_contain_text("两份摘录都能支持回答")
+    expect(panel).to_contain_text("网页为采集原文的临时改稿")
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.screenshot(path=output / f"linked-compare-{width}.png", animations="disabled")
+    comparison.get_by_role("button", name="还原对照原文").click()
+    run.click()
+    expect(comparison).to_contain_text("核对结论未变化")
+    expect(site).to_have_value(original)
+    assert jobs == api.get(jobs_url).raise_for_status().json()
+    assert all(r.url in [url + "/api/degeo/preview/sources", url + "/api/degeo/preview/linked"] for r in posts)
+    calls = [r.post_data_json for r in posts if r.url.endswith("/linked")]
+    assert len(calls) == 3 and all(set(r["knowledge"]) == {"id", "revision"} for r in calls)
+    assert calls[0] == calls[2] and [c["page"] for c in calls] == [original, original + fact, original]
+    # Simulate another reviewer changing version, only in this disposable fixture.
+    iid = calls[0]["knowledge"]["id"]
+    api.put(f"/api/knowledge/items/{iid}", json={"review_status": "confirmed"}).raise_for_status()
+    with page.expect_response(url + "/api/degeo/preview/linked") as response:
+        run.click()
+    assert response.value.status == 409
+    expect(panel).to_contain_text("重新选择")
+    expect(comparison).to_have_count(0)
+    expect(result).to_have_count(0)
+    expect(kb).to_have_value("")
+    expect(run).to_be_disabled()
+    expect(panel.get_by_label("顾客问题", exact=True)).to_have_value(question)
+    site.fill("清除这份临时输入")
+    carry.click()
+    expect(site).to_have_value("")
+    expect(panel.get_by_label("顾客问题", exact=True)).to_have_value(question)
+    page.remove_listener("request", track)
+
+
 def smoke(url: str, output: Path, channel: str | None) -> None:
     import httpx
     from playwright.sync_api import expect, sync_playwright
@@ -727,6 +818,7 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
                 check_onboarding(page, url, width)
                 check_paired(page, url, output, width)
                 check_evidence_preview(page, url, mid, width, output)
+                check_linked_preview(page, url, api, width, output)
                 page.close()
             browser.close()
         assert not errors, errors

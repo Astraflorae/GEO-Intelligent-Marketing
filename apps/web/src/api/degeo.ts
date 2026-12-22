@@ -403,6 +403,62 @@ export function previewEvidence(body: PreviewText & { merchant_id: string }, sig
   });
 }
 
+export type PreviewSource = {
+  id: string;
+  revision: string;
+  content: string;
+  kind: string;
+  version: number | null;
+  source_class: "manual" | "official_site" | "same_brand_host";
+  section: string;
+  url: string;
+  collected_at: string;
+  updated_at: string;
+};
+
+export type PreviewChoices = {
+  merchant_id: string;
+  layer: "knowledge" | "site";
+  items: PreviewSource[];
+  next_offset: number | null;
+};
+
+export async function previewSources(merchant_id: string, layer: PreviewChoices["layer"], search: string,
+  offset: number, signal: AbortSignal) {
+  const reply = await request<PreviewChoices>("/api/degeo/preview/sources", {
+    method: "POST", body: JSON.stringify({ merchant_id, layer, search, offset }), signal, cache: "no-store",
+  });
+  if (reply?.merchant_id !== merchant_id || reply.layer !== layer || !Array.isArray(reply.items)
+      || !reply.items.every(item => typeof item?.content === "string" && item.content.trim()
+          && typeof item.id === "string" && /^[a-f0-9]{64}$/.test(item.revision))) {
+    throw new Error("资料列表与当前商家或来源不符，请刷新后重试。");
+  }
+  return reply;
+}
+
+export type LinkedEvidence = EvidenceResult & {
+  knowledge_revision: string;
+  passage_revision: string | null;
+  page_origin: "manual" | "draft" | "captured";
+  checked_at: string;
+};
+
+export async function previewLinked(merchant_id: string, text: PreviewText, knowledge: PreviewSource,
+  passage: PreviewSource | undefined, signal: AbortSignal) {
+  const select = ({ id, revision }: PreviewSource) => ({ id, revision });
+  const result = await request<LinkedEvidence>("/api/degeo/preview/linked", {
+    method: "POST", signal, cache: "no-store",
+    body: JSON.stringify({ merchant_id, question: text.question, page: text.page,
+      knowledge: select(knowledge), passage: passage ? select(passage) : null }),
+  });
+  const origin = !passage ? "manual" : text.page.trim() === passage.content.trim() ? "captured" : "draft";
+  if (result?.knowledge_revision !== knowledge.revision || result.passage_revision !== (passage?.revision ?? null)
+      || result.page_origin !== origin || !Number.isFinite(Date.parse(result.checked_at))) {
+    throw new Error("资料版本与本次选择不符，请重新选择。");
+  }
+  return result;
+}
+
 export function degeoMeta() {
   return request<{
     engine_version: string;

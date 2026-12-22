@@ -16,6 +16,8 @@ export function MerchantAnalysis({ merchant }: { merchant: Merchant }) {
   const [batchId, setBatchId] = useState("");
   const [selected, setSelected] = useState("");
   const [finished, setFinished] = useState<DegeoJob>();
+  const [handoff, setHandoff] = useState<{ question: string; merchantId: string; seq: number }>();
+  const currentHandoff = handoff?.merchantId === merchant.id ? handoff : undefined;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const jobs = history.data ?? [];
@@ -31,6 +33,10 @@ export function MerchantAnalysis({ merchant }: { merchant: Merchant }) {
       return fresh;
     }));
   }, [setData]);
+
+  function checkQuestion(question: string) {
+    setHandoff(previous => ({ question, merchantId: merchant.id, seq: (previous?.seq ?? 0) + 1 }));
+  }
 
   async function start(batch: string | null) {
     if (blocked) return;
@@ -80,7 +86,7 @@ export function MerchantAnalysis({ merchant }: { merchant: Merchant }) {
           <button type="button" className="dg-link" onClick={() => setSelected(finished.id)}>查看结果</button>
         </p>
       )}
-      <EvidencePreview key={merchant.id} merchant={merchant} />
+      <EvidencePreview key={`${merchant.id}:${currentHandoff?.seq ?? 0}`} merchant={merchant} handoff={currentHandoff} />
       {!job && !history.loading && !history.error && (
         <div className="dg-panel space-y-2">
           <h2>还没有分析报告</h2>
@@ -105,7 +111,7 @@ export function MerchantAnalysis({ merchant }: { merchant: Merchant }) {
               : job.status === "failed" && <Alert>分析执行失败，未记录具体原因。请核实数据后重试。</Alert>}
             {job.status === "cancelled" && <p>本次分析已取消，未生成完整报告。</p>}
             {!isRunning(job) && (job.report?.sections || job.report?.merchant_view) ? (
-              <Report merchant={merchant} job={job} />
+              <Report merchant={merchant} job={job} onCheckQuestion={checkQuestion} />
             ) : job.status === "completed" && <Alert>报告内容未保存，无法展示当时的结论。</Alert>}
             <Pipeline job={job} />
           </div>

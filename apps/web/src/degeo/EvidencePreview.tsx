@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
-import { previewEvidence, type EvidenceResult, type PreviewLayer, type PreviewText } from "../api/degeo";
+import { previewEvidence, previewLinked, type EvidenceResult, type LinkedEvidence, type PreviewChoices,
+  type PreviewLayer, type PreviewSource, type PreviewText } from "../api/degeo";
+import { PreviewPicker, SourceStamp } from "./PreviewPicker";
 import type { Merchant } from "../api/merchants";
 import { Alert } from "./ui";
 import { errorText } from "./useResource";
 
 const exercises = ["接听时间", "跨周预约", "资料冲突", "鼠标电池"] as const;
-type Mode = typeof exercises[number] | "自行填写";
+type Mode = typeof exercises[number] | "自行填写" | "知识库核对";
 
 const first: PreviewText = {
   question: "下午几点起能打 0000-2186415 订晚餐？",
@@ -27,6 +29,7 @@ const initial: Record<Mode, PreviewText> = {
     knowledge: "汀狐 K46 无线鼠标由两节七号（AAA）电池供电。",
   },
   自行填写: { question: "", page: "", knowledge: "" },
+  知识库核对: { question: "", page: "", knowledge: "" },
 };
 const fields = [
   { key: "question", label: "顾客问题", hint: "填写顾客的完整问题，至少两个字", limit: 300 },
@@ -142,13 +145,24 @@ function Review({ result, text, scope, onCompare }: {
   );
 }
 
-export function EvidencePreview({ merchant }: { merchant: Merchant }) {
+type PreviewProps = {
+  merchant: Merchant;
+  handoff?: { question: string; merchantId: string; seq: number };
+};
+
+export function EvidencePreview({ merchant, handoff }: PreviewProps) {
   const [params] = useSearchParams();
-  const startOpen = params.get("review") === "preview";
+  const carried = handoff?.merchantId === merchant.id ? handoff.question : "";
+  const startOpen = !!carried || params.get("review") === "preview";
   const panel = useRef<HTMLDetailsElement>(null);
-  const [mode, setMode] = useState<Mode>("接听时间");
-  const [drafts, setDrafts] = useState(initial);
-  const [result, setResult] = useState<EvidenceResult>();
+  const [mode, setMode] = useState<Mode>(carried ? "知识库核对" : "接听时间");
+  const [drafts, setDrafts] = useState(() => carried ? {
+    ...initial, 知识库核对: { ...initial.知识库核对, question: carried },
+  } : initial);
+  const [result, setResult] = useState<EvidenceResult | LinkedEvidence>();
+  const [picker, setPicker] = useState<PreviewChoices["layer"]>();
+  const [item, setItem] = useState<PreviewSource>();
+  const [passage, setPassage] = useState<PreviewSource>();
   const [reference, setReference] = useState<Reference>();
   const output = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -156,9 +170,11 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
   const pending = useRef<AbortController | null>(null);
   const text = drafts[mode];
   const custom = mode === "自行填写";
+  const linked = mode === "知识库核对";
   const edited = text !== initial[mode];
-  const scope = custom ? merchant.name + " · 临时摘录" : (edited ? "改编练习 · " : "虚构练习 · ") + mode;
-  const ready = fields.every(({ key, limit }) =>
+  const scope = linked ? merchant.name + " · 已确认知识第 " + item?.version + " 版"
+    : custom ? merchant.name + " · 临时摘录" : (edited ? "改编练习 · " : "虚构练习 · ") + mode;
+  const ready = (!linked || (item && text.knowledge === item.content)) && fields.every(({ key, limit }) =>
     [...text[key]].length <= limit && [...text[key].trim()].length >= (key === "question" ? 2 : 1));
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -196,6 +212,25 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
     setMode(name);
   }
 
+  function choose(record: PreviewSource) {
+    if (picker === "knowledge") {
+      setItem(record);
+      update({ ...text, knowledge: record.content });
+    } else if (picker === "site") {
+      setPassage(record);
+      update({ ...text, page: record.content });
+    }
+    setPicker(undefined);
+  }
+
+  function reset() {
+    if (linked) {
+      setItem(undefined);
+      setPassage(undefined);
+    }
+    update(initial[mode]);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ready || pending.current) return;
@@ -205,7 +240,9 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
     setError("");
     setResult(undefined);
     try {
-      const response = await previewEvidence({ merchant_id: merchant.id, ...text }, request.signal);
+      const response = linked && item
+        ? await previewLinked(merchant.id, text, item, passage, request.signal)
+        : await previewEvidence({ merchant_id: merchant.id, ...text }, request.signal);
       if (request.signal.aborted) return;
       if (response?.merchant_id !== merchant.id) throw new Error("未能核对当前商家，请重新提交。");
       if (!validLayer(response.site) || !validLayer(response.knowledge)
@@ -215,7 +252,16 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
       }
       setResult(response);
     } catch (err) {
-      if (!request.signal.aborted) setError(errorText(err));
+      if (!request.signal.aborted) {
+        if (linked) {
+          setReference(undefined);
+          setItem(undefined);
+          setPassage(undefined);
+          setDrafts({ ...drafts, 知识库核对: { ...initial.知识库核对, question: text.question,
+            page: passage ? "" : text.page } });
+        }
+        setError(errorText(err));
+      }
     } finally {
       if (pending.current === request) {
         pending.current = null;
@@ -232,6 +278,7 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
       </summary>
       <form autoComplete="off" onSubmit={submit} className="mt-4 space-y-3 border-t border-line pt-4">
         <div className="dg-preview-choices" role="group" aria-label="选择核对材料">
+          <button type="button" aria-pressed={linked} onClick={() => select("知识库核对")}>知识库核对</button>
           <button type="button" aria-pressed={custom} onClick={() => select("自行填写")}>自行填写</button>
           <span className="text-xs text-pine">虚构练习</span>
           {exercises.map(name => (
@@ -239,7 +286,8 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
           ))}
         </div>
         <p className="text-xs leading-5 text-pine">
-          {custom ? "当前商家为" + merchant.name + "。" : "练习内容与当前商家无关。"}
+          {linked || custom ? "当前商家为" + merchant.name + "。" : "练习内容与当前商家无关。"}
+          {linked ? "只核对所选资料，每次提交重新检查版本和时效。更换来源会清除对照。" : ""}
           请仅填写同一商家已获使用许可的摘录，勿输入私人信息。来源、归属和时效需自行核实。
         </p>
         <div className="grid gap-3 md:grid-cols-2">
@@ -247,18 +295,41 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
             const count = [...text[key]].length;
             const invalid = count > limit || (count > 0 && [...text[key].trim()].length < (key === "question" ? 2 : 1));
             return (
-              <label key={key} className={key === "question" ? "dg-field md:col-span-2" : "dg-field"}>
-                <span className="flex flex-wrap justify-between gap-x-2">
-                  <span>{label}</span>
+              <div key={key} className={key === "question" ? "dg-field md:col-span-2" : "dg-field"}>
+                <span className="flex flex-wrap items-center justify-between gap-x-2">
+                  <label htmlFor={"preview-" + key}>{label}</label>
                   <span className={invalid ? "text-[#91411f]" : ""}>
                     {invalid && (count > limit ? "已超出字数 " : key === "question" ? "至少两个字 " : "请填写原文 ")}
                     {count} / {limit}
                   </span>
                 </span>
-                <textarea aria-label={label} aria-invalid={invalid} required spellCheck={false}
-                  rows={key === "question" ? 2 : 3} placeholder={hint} value={text[key]}
+                {linked && key !== "question" && (
+                  <div className="flex min-h-8 flex-wrap items-center gap-x-4 text-sm">
+                    <button type="button" className="dg-link" disabled={busy}
+                      onClick={() => setPicker(key === "knowledge" ? "knowledge" : "site")}>
+                      {key === "knowledge" ? "选择已确认知识" : "选择已采集网页"}
+                    </button>
+                    {key === "page" && passage && (
+                      <button type="button" disabled={busy} className="dg-link"
+                        onClick={() => { setPassage(undefined); update({ ...text, page: "" }); }}>
+                        改为手填
+                      </button>
+                    )}
+                  </div>
+                )}
+                <textarea id={"preview-" + key} aria-label={label} aria-invalid={invalid} required spellCheck={false}
+                  readOnly={linked && key === "knowledge"} className="read-only:bg-jade/35"
+                  rows={key === "question" ? 2 : 3} value={text[key]}
+                  placeholder={linked && key === "knowledge" ? "请从本商家的已确认资料中选择一条" : hint}
                   onChange={event => update({ ...text, [key]: event.target.value }, key === "page")} />
-              </label>
+                {linked && key === "knowledge" && item && <SourceStamp source={item} />}
+                {linked && key === "page" && (passage ? (
+                  <div className="text-xs leading-5 text-pine">
+                    <p>{text.page.trim() === passage.content.trim() ? "已采集原文" : "本页临时改稿，未改变采集记录"}</p>
+                    <SourceStamp source={passage} />
+                  </div>
+                ) : <p className="text-xs text-pine">手填网页仅作模拟，系统无法验证其出处。</p>)}
+              </div>
             );
           })}
         </div>
@@ -266,14 +337,22 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
           <button type="submit" className="dg-primary" disabled={!ready || busy}>
             {busy ? "正在核对…" : "核对这道题"}
           </button>
-          {edited && <button type="button" className="dg-link" onClick={() => update(initial[mode])}>
-            {custom ? "清空填写" : "恢复原题"}
+          {edited && <button type="button" className="dg-link" onClick={reset}>
+            {custom || linked ? "清空填写" : "恢复原题"}
           </button>}
           <p className="text-xs leading-5 text-pine">仅提交到本服务临时核对，不写入业务库，不自动发布。</p>
         </div>
         {error && <Alert>{error}</Alert>}
         {(result || reference) && (
           <div ref={output} tabIndex={-1} className="scroll-mt-20 space-y-3">
+            {linked && result && "checked_at" in result && (
+              <p className="text-xs leading-5 text-pine">
+                {new Date(result.checked_at).toLocaleString("zh-CN", { hour12: false })} 已复核所选资料。
+                {result.page_origin === "captured" ? "网页来自采集原文。" : result.page_origin === "draft"
+                  ? "网页为采集原文的临时改稿。" : "网页为手填模拟。"}
+                只代表核对当时的状态。
+              </p>
+            )}
             {reference && <Comparison reference={reference} text={text} result={result}
               restore={() => update(reference.text, true)} cancel={() => setReference(undefined)} />}
             {result && <Review result={result} text={text} scope={scope}
@@ -281,6 +360,7 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
           </div>
         )}
       </form>
+      {picker && <PreviewPicker merchant={merchant} layer={picker} choose={choose} cancel={() => setPicker(undefined)} />}
     </details>
   );
 }
