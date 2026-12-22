@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import scoped_copy
+from . import copy_intake, copy_retest, scoped_copy
 from .bm25 import tokenize
 from .dataset import canonical_url, text_hash
 from .manifest import canonical_hash
@@ -80,6 +80,7 @@ def _inspect(item, *, undo=False):
                                                            source["valid_from"], source["valid_until"]))):
                 raise ValueError("invalid quote")
         review_day = date.today()
+        copy_intake.recheck(page, case, item.question, review_day)
         if not synthetic:
             if undo:
                 review_day = date.fromisoformat(case["as_of"])
@@ -100,6 +101,18 @@ def _inspect(item, *, undo=False):
         return {"preview_id": binding, "proposal": decision}
     except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError) as exc:
         raise HTTPException(422, "材料未通过核对，请检查原文哈希、来源、使用与改编许可、审核记录及修改位置。") from exc
+
+
+@router.post("/prepare")
+def prepare(form: copy_intake.CopyIntake) -> dict:
+    """Derive a review input without making the later editorial decision."""
+    try:
+        item = Material.model_validate(copy_intake.build(form, date.today()))
+    except copy_intake.IntakeError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except (ValueError, TypeError, OverflowError):
+        raise HTTPException(422, "请检查原文、来源地址与录入内容。") from None
+    return {"material": item, "preview": _inspect(item)}
 
 
 @router.post("/preview")
@@ -253,3 +266,15 @@ def replay(bundle: Replay) -> dict:
         return result
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError) as exc:
         raise HTTPException(422, "记录格式、操作顺序或时间有误，请选择完整的复核或诊断记录。") from exc
+
+
+@router.post("/retest")
+def retest(bundle: Replay) -> dict:
+    """Recompute every decision before using its texts, without issuing an undo receipt."""
+    checked = replay(bundle)
+    if not checked["records"]:
+        raise HTTPException(422, "请先通过或驳回一份副本，再进行同题检索。")
+    try:
+        return copy_retest.retest(checked["material"].model_dump(), checked["records"])
+    except ValueError:
+        raise HTTPException(422, "单个版本最多检索 4096 个片段，请保留完整材料并交人工核对。") from None
