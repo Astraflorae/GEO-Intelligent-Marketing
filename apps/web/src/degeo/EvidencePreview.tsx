@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { previewEvidence, type EvidenceResult, type PreviewLayer, type PreviewText } from "../api/degeo";
 import type { Merchant } from "../api/merchants";
 import { Alert } from "./ui";
@@ -142,6 +143,9 @@ function Review({ result, text, scope, onCompare }: {
 }
 
 export function EvidencePreview({ merchant }: { merchant: Merchant }) {
+  const [params] = useSearchParams();
+  const startOpen = params.get("review") === "preview";
+  const panel = useRef<HTMLDetailsElement>(null);
   const [mode, setMode] = useState<Mode>("接听时间");
   const [drafts, setDrafts] = useState(initial);
   const [result, setResult] = useState<EvidenceResult>();
@@ -158,6 +162,12 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
     [...text[key]].length <= limit && [...text[key].trim()].length >= (key === "question" ? 2 : 1));
 
   useEffect(() => () => pending.current?.abort(), []);
+
+  useEffect(() => {
+    if (!startOpen || !panel.current) return;
+    panel.current.open = true;
+    panel.current.scrollIntoView({ block: "start" });
+  }, [startOpen]);
 
   useEffect(() => {
     if (result) {
@@ -215,7 +225,7 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
   }
 
   return (
-    <details className="dg-panel dg-preview">
+    <details className="dg-panel dg-preview" ref={panel}>
       <summary aria-label="单题核对">
         <span className="font-display text-lg font-semibold">单题核对</span>
         <span className="text-xs leading-5 text-pine">对照网页和已核实的资料，判断能否回答顾客的问题</span>

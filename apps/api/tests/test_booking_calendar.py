@@ -93,3 +93,25 @@ def test_explicit_visit_cannot_overrule_contradictory_date_ranges():
     b = a.replace("3日至9日", "10日至16日")
     dual, verdict, edits = decide(q, [a], b)
     assert dual["conflict"] and verdict["next_action"] == "abstain" and not edits
+
+
+@pytest.mark.parametrize("question", [
+    "我在10月3号打电话，能订到最晚哪天的午餐？",
+    "想在10月3号打电话订10月8日的午餐，已经开放预订了吗？",
+    "10月3号打0000-8162401或0000-8162402，最早能订哪天的午餐？",
+    "想预订2028年10月8日的午餐，哪天能打电话订？",
+])
+def test_ambiguous_booking_dates_cannot_be_answered_by_a_contact_number(question):
+    page = "午餐订位请致电0000-8162401，开放预订日期待公布。"
+    for knowledge in ("10月8日午餐须致电0000-8162401提前订桌，接单日期还没定。", page):
+        request = call_window.request(question)
+        assert request and not request.supported
+        _, verdict, edits = decide(question, [page], knowledge)
+        assert verdict["verdict"] in ("theme_only", "insufficient")
+        assert verdict["next_action"] == "abstain" and not edits
+
+
+@pytest.mark.parametrize("status", ["待公布", "待通知", "还没定", "没有确定", "尚不明确"])
+def test_an_unconfirmed_release_does_not_authorize_an_edit(status):
+    _, verdict, edits = decide(Q, [MENU], OPEN + "最终开放日期" + status + "。")
+    assert verdict["verdict"] != "covered" and not edits

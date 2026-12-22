@@ -105,6 +105,12 @@ def request(question: str) -> Query | booking_calendar.DatedRequest | None:
         return None
     text = _compact(question)
     phones = _phones(text)
+    # A question may ask about booking dates without supplying the number.
+    # Keep it on the calendar path even if the caller or year is ambiguous.
+    # Otherwise a plain phone number could appear to answer the date question.
+    if (len(phones) != 1 and _CALL.search(text) and re.search(r"订|定桌|留座|预约", text)
+            and (dated := booking_calendar.parse(text, "", _meal(text), _stores(text)))):
+        return dated
     if not phones:
         return None
     phone = phones[0]

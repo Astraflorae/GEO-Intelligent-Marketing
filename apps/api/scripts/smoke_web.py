@@ -590,9 +590,13 @@ def seed_demo(api) -> str:
 def check_evidence_preview(page, url, mid, width, output):
     from playwright.sync_api import expect
 
-    page.goto(f"{url}/optimize?merchant_id={mid}")
+    page.goto(f"{url}/optimize?merchant_id={mid}" + ("&review=preview" if width == 390 else ""))
     panel = page.locator("details.dg-preview")
-    panel.locator("summary").click()
+    if width == 390:
+        expect(panel).to_have_js_property("open", True)
+    else:
+        expect(panel).to_have_js_property("open", False)
+        panel.locator("summary").click()
     result = panel.get_by_role("region", name="核对结果")
     run = panel.get_by_role("button", name="核对这道题")
     changes = []

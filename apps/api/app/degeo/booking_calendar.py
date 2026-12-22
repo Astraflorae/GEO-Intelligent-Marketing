@@ -15,10 +15,10 @@ _DATE = re.compile(r"(?<!\d)(?:(?P<y>20\d{2})年)?(?P<m>\d{1,2})月(?P<d>\d{1,2}
                    r"(?:\(?周(?P<weekday>[一二三四五六日天])\)?)?")
 _END = re.compile(r"^(?:至|到|-|~)(\d{1,2})[日号]")
 _WINDOW = re.compile(r"哪天|几号|什么日期|哪一?周|何时开始|开放日|什么时候开|哪[一几]天|日期")
-_CALL = re.compile(r"致电|来电|电话|专线|订位|预订|订座|预约|留座|订堂食|来订")
+_CALL = re.compile(r"致电|来电|电话|专线|打(?=\d|#)|订位|预订|订座|预约|留座|订堂食|来订")
 _TARGET = re.compile(r"能选|可选|能订.{0,6}(?:哪周|哪一周|几号|哪几天)|订的是|可(?:预约|预订).{0,6}(?:几号|哪天)|能预订哪")
 _VENUE = re.compile(r"素宴|鱼宴|家宴|面宴|夜宴|午宴|晚宴|年夜饭|海鲜宴|跨年晚餐")
-_UNCERTAIN = re.compile(r"待定|尚未|暂未|未确认|未确定|暂定|待核|尚待|待确认|未定|另行|暂停|调整|预计|据说|可能|有变|不确定|错误|作废|取消|已满|"
+_UNCERTAIN = re.compile(r"待定|尚未|暂未|未确认|未确定|暂定|待核|尚待|待确认|未定|待公布|待通知|还?没(?:有)?(?:确)?定|尚不明确|另行|暂停|调整|预计|据说|可能|有变|不确定|错误|作废|取消|已满|"
                         r"以.+为准|不接受电话|不能预约|不开放|未开放|不支持|禁止|不可|并非|不是|非本|已改|延后|提前至|更正|原先|周末除外|"
                         r"不再|更改|变更|例外|除外|推迟|临时|原定|过期|撤销|停用|会员|包间|订金|预付|网上|抽签|微信|外卖|外送|配送|团购|\?")
 _RELEASE = re.compile(r"开始接受|开始受理|接受预订|开放预订|开放订位|开始预订|首次开放|集中受理|开放时间|开订|首次受理|开始接听|"
@@ -72,7 +72,7 @@ def parse(question, number, meal, stores):
     specific = (len(stamps) == 2 and stamps[0][0] < stamps[1][0]
                 and re.search(r"#.*(?:能|可以|可否)(?:预订|订|预约)$", question[stamps[0][2]:stamps[1][1]]))
     visits = bool(_TARGET.search(question) or specific)
-    eligible = ((specific or (len(stamps) == 1 and _WINDOW.search(question))) and len(meal) <= 1 and len(stores) <= 1
+    eligible = (number and (specific or (len(stamps) == 1 and _WINDOW.search(question))) and len(meal) <= 1 and len(stores) <= 1
                 and not re.search(r"多少天|提前几|人数|最晚|还能订到|预约费|有空位|哪家|能否|可以吗|或者|外卖", question))
     return DatedRequest(number, stamps[0][0] if stamps else None, visits, bool(_HOUR_ASK.search(question)),
                         stamps[1][0] if specific else None, frozenset(meal), frozenset(_VENUE.findall(question)),
@@ -153,6 +153,10 @@ def assess(q: DatedRequest, content: str):
             relation = None
     timing = _times(text) if relation else None
     checks = [dict(label="订座号码和场次", value="号码和场次一致" if qualified else "未确认对应场次", ok=qualified)]
+    if not q.number:
+        checks.append(dict(label="问题中的订座专线", value="问题未指定唯一号码，无法核对两份资料的受理范围", ok=False))
+    if not q.anchor:
+        checks.append(dict(label="问题中的日期", value="缺少明确年份、日期无效或前后不一致", ok=False))
     if relation:
         call, first, last = relation
         checks.extend([
