@@ -16,7 +16,7 @@ import {
 } from "./icons";
 import { DataFlow } from "./DataFlow";
 import { Landscape } from "./Landscape";
-import { useVisual } from "./VisualProvider";
+import { useVisual } from "./visualContext";
 
 const icons = [
   ["总览", IconOverview],

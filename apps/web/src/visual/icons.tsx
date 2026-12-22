@@ -116,7 +116,8 @@ export function IconOptimize(props: IconProps) {
   );
 }
 
-export const navIcons = {
+
+const navIcons = {
   "/": IconOverview,
   "/merchants": IconMerchant,
   "/monitors": IconMonitor,
@@ -135,3 +136,8 @@ export const navIcons = {
   "/art": IconArt,
   "/help": IconQa,
 };
+
+export function NavIcon({ path, ...props }: IconProps & { path: string }) {
+  const Icon = navIcons[path as keyof typeof navIcons];
+  return Icon ? <Icon {...props} /> : null;
+}

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   batchDeleteMerchants,
@@ -28,61 +28,60 @@ export function MerchantsPage() {
   const { merchantId: globalMerchantId, setMerchantId } = useMerchant();
   const [query, setQuery] = useState("");
   const [industry, setIndustry] = useState("");
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [status, setStatus] = useState<Status>("loading");
-  const [selected, setSelected] = useState("");
+  const [directory, setDirectory] = useState<{ key: string; rows: Merchant[]; status: Status }>();
+  const [selected, setSelected] = useState<{ id: string; owner: string }>();
   const [checked, setChecked] = useState<string[]>([]);
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<Merchant | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [relations, setRelations] = useState<MerchantRelations | null>(null);
-  const [dialog, setDialog] = useState<DialogKind>(null);
-  const [impact, setImpact] = useState<MerchantImpact | null>(null);
+  const [details, setDetails] = useState<{ scope: string; data: MerchantRelations }>();
+  const [confirmation, setConfirmation] = useState<{
+    kind: DialogKind; target: Merchant | null; ids: string[]; impact?: MerchantImpact;
+  } | null>(null);
+  const request = useRef(0);
+  const dialog = confirmation?.kind;
+  const target = confirmation?.target;
+  const impact = confirmation?.impact;
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState("");
+  const key = JSON.stringify([query.trim(), industry, version]);
+  const merchants = directory?.key === key ? directory.rows : [];
+  const status = directory?.key === key ? directory.status : "loading";
+  const preferred = selected?.owner === globalMerchantId ? selected.id : globalMerchantId;
+  const current = merchants.find((item) => item.id === preferred) ?? merchants[0] ?? null;
+  const id = current?.id;
+  const scope = JSON.stringify([key, id, globalMerchantId]);
+  const relations = details?.scope === scope ? details.data : null;
 
   useEffect(() => {
     let alive = true;
-    const handle = window.setTimeout(() => {
-      setStatus("loading");
-      listMerchants({ q: query.trim(), industry })
-        .then((rows) => {
-          if (!alive) return;
-          setMerchants(rows);
-          setSelected((current) => {
-            if (rows.some((item) => item.id === current)) return current;
-            if (globalMerchantId && rows.some((item) => item.id === globalMerchantId)) return globalMerchantId;
-            return current || rows[0]?.id || "";
-          });
-          setChecked((current) => current.filter((id) => rows.some((item) => item.id === id)));
-          setStatus("ready");
-        })
-        .catch(() => {
-          if (!alive) return;
-          setMerchants([]);
-          setStatus("error");
-        });
-    }, query.trim() ? 280 : 0);
-    return () => {
-      alive = false;
-      window.clearTimeout(handle);
-    };
-  }, [globalMerchantId, industry, query, version]);
+    listMerchants({ q: query.trim(), industry })
+      .then((rows) => {
+        if (!alive) return;
+        setDirectory({ key, rows, status: "ready" });
+        setChecked((ids) => ids.filter((value) => rows.some((item) => item.id === value)));
+      })
+      .catch(() => {
+        if (alive) setDirectory({ key, rows: [], status: "error" });
+      });
+    return () => { alive = false; };
+  }, [industry, query, key]);
 
   useEffect(() => {
-    if (!selected) {
-      setRelations(null);
-      return;
-    }
-    getMerchantRelations(selected)
-      .then(setRelations)
-      .catch(() => setRelations(null));
-  }, [selected, version]);
+    if (!id) return;
+    let alive = true;
+    getMerchantRelations(id)
+      .then((data) => {
+        if (alive && data.merchant_id === id) setDetails({ scope, data });
+      })
+      .catch(() => { if (alive) setDetails(undefined); });
+    return () => { alive = false; };
+  }, [id, scope]);
 
-  const current = merchants.find((item) => item.id === selected) ?? null;
+  useEffect(() => () => { request.current++; }, [scope, checked, open]);
 
   function toggle(id: string) {
     setChecked((currentIds) => (currentIds.includes(id) ? currentIds.filter((item) => item !== id) : [...currentIds, id]));
@@ -91,21 +90,28 @@ export function MerchantsPage() {
   function openDelete(kind: DialogKind, ids: string[]) {
     setNotice("");
     setDialogError("");
-    merchantImpact(ids)
+    if (kind !== "clear-all" && !ids.length) return;
+    const token = ++request.current;
+    const snapshot = [...ids];
+    merchantImpact(snapshot)
       .then((row) => {
-        setImpact(row);
-        setDialog(kind);
+        if (request.current !== token) return;
+        if (kind !== "clear-all" && row.merchant_count !== snapshot.length) {
+          throw new Error("商家列表已变化，请重新选择。");
+        }
+        setConfirmation({ kind, target: current, ids: snapshot, impact: row });
       })
-      .catch((reason: unknown) => setNotice(reason instanceof Error ? reason.message : "无法读取删除影响。"));
+      .catch((reason: unknown) => {
+        if (request.current === token) setNotice(reason instanceof Error ? reason.message : "无法读取删除影响。");
+      });
   }
 
   function finish(message: string, options?: { clearSelection?: boolean; clearChecked?: boolean }) {
-    setDialog(null);
-    setImpact(null);
+    setConfirmation(null);
     setDialogError("");
     setNotice(message);
     if (options?.clearChecked !== false) setChecked([]);
-    if (options?.clearSelection) setSelected("");
+    if (options?.clearSelection) setSelected(undefined);
     setVersion((value) => value + 1);
   }
 
@@ -121,7 +127,7 @@ export function MerchantsPage() {
           onClick={() => {
             setNotice("");
             setError("");
-            setEditing(false);
+            setEditing(null);
             setOpen(true);
           }}
           className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine"
@@ -135,10 +141,10 @@ export function MerchantsPage() {
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setChecked(merchants.map((item) => item.id))} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">
+        <button type="button" disabled={status !== "ready"} onClick={() => setChecked(merchants.map((item) => item.id))} className="rounded-full bg-jade px-3 py-1 text-xs text-ink">
           全选当前列表
         </button>
-        <button type="button" disabled={checked.length === 0} onClick={() => openDelete("delete-batch", checked)} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">
+        <button type="button" disabled={status !== "ready" || checked.length === 0} onClick={() => openDelete("delete-batch", checked)} className="rounded-full bg-jade px-3 py-1 text-xs text-ink disabled:opacity-50">
           删除所选 {checked.length ? `(${checked.length})` : ""}
         </button>
         <button type="button" onClick={() => openDelete("clear-all", [])} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">
@@ -170,7 +176,7 @@ export function MerchantsPage() {
                   ? merchants.map((item) => (
                       <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-2 border-t border-line">
                         <input type="checkbox" checked={checked.includes(item.id)} aria-label={`选择 ${item.name}`} onChange={() => toggle(item.id)} />
-                        <button type="button" onClick={() => { setSelected(item.id); setMerchantId(item.id); }} className={`flex w-full items-baseline justify-between py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
+                        <button type="button" onClick={() => { setSelected(undefined); setMerchantId(item.id); }} className={`flex w-full items-baseline justify-between py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}>
                           <span>{item.name}</span>
                           <span className="text-xs">{item.city}</span>
                         </button>
@@ -182,7 +188,7 @@ export function MerchantsPage() {
             </ul>
           )}
         </div>
-        <AnimatePresence mode="wait">
+        <div>
           {current ? (
             <motion.article key={current.id} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="min-h-[420px] rounded-[28px] bg-jade p-8">
               <p className="text-[11px] tracking-[0.18em] text-pine">{current.industry}</p>
@@ -195,7 +201,7 @@ export function MerchantsPage() {
               <p className="mt-10 max-w-md text-sm leading-6 text-pine">商家资料保存在数据库中。监测任务只保存配置，尚未执行 AI 监测。网站诊断会真实请求官网，得到的是技术评分，不是 AI 推荐率。知识库只保存官网摘录和手工录入。</p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Link to={`/knowledge?merchant_id=${current.id}&merchant=${current.id}`} className="inline-flex rounded-full bg-ink px-4 py-2 text-sm text-white">打开知识库</Link>
-                <button type="button" onClick={() => { setEditing(true); setOpen(true); setError(""); }} className="rounded-full bg-white px-4 py-2 text-sm text-ink">修改商家</button>
+                <button type="button" onClick={() => { setEditing(current); setOpen(true); setError(""); }} className="rounded-full bg-white px-4 py-2 text-sm text-ink">修改商家</button>
               </div>
               {relations && relations.merchant_id === current.id ? (
                 <div className="mt-8 border-t border-line/70 pt-6">
@@ -203,7 +209,7 @@ export function MerchantsPage() {
                   <p className="mt-2 text-sm leading-6 text-pine">知识条目 {relations.knowledge_items} 条，机器可信 {relations.trusted_items ?? 0} 条，需关注 {relations.attention_items ?? 0} 条，人工已确认 {relations.confirmed_items} 条。网页正文 {relations.passages} 块。采集记录 {relations.crawl_jobs} 次。监测任务 {relations.monitoring_tasks} 个。诊断报告 {relations.diagnosis_reports} 份。对话 {relations.conversations ?? 0} 段。检索记录 {relations.retrieval_queries ?? 0} 条。</p>
                   <p className="mt-2 text-sm leading-6 text-ink">{relations.detail}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setDialog("clear-knowledge")} className="rounded-full bg-white px-3 py-1 text-xs text-ink">只清空知识资料</button>
+                    <button type="button" onClick={() => { request.current++; setDialogError(""); setConfirmation({ kind: "clear-knowledge", target: current, ids: [current.id] }); }} className="rounded-full bg-white px-3 py-1 text-xs text-ink">只清空知识资料</button>
                     <button type="button" onClick={() => openDelete("delete-one", [current.id])} className="rounded-full px-3 py-1 text-xs text-[#9a5a4a]">删除商家</button>
                   </div>
                 </div>
@@ -214,10 +220,11 @@ export function MerchantsPage() {
               <p className="text-sm text-pine">{status === "error" ? "商家目录读取失败。" : status === "loading" ? "正在读取商家目录" : "没有匹配的商家。"}</p>
             </motion.article>
           )}
-        </AnimatePresence>
+        </div>
       </div>
-      <Drawer open={open} title={editing ? "修改商家" : "新增商家"} kicker="目录" onClose={() => { setOpen(false); setEditing(false); }}>
+      <Drawer open={open} title={editing ? "修改商家" : "新增商家"} kicker="目录" onClose={() => { if (!submitting) { setOpen(false); setEditing(null); } }}>
         <form
+          key={editing?.id ?? "new"}
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -236,16 +243,16 @@ export function MerchantsPage() {
             setSubmitting(true);
             setError("");
             const draft = { name, site, industry: trade, city: city || "未填写", competitors };
-            const task = editing && current ? updateMerchant(current.id, draft) : createMerchant(draft);
+            const task = editing ? updateMerchant(editing.id, draft) : createMerchant(draft);
             task
               .then((created) => {
                 formElement.reset();
                 setOpen(false);
-                setEditing(false);
+                setEditing(null);
                 setNotice(editing ? "商家资料已更新。" : "已写入商家目录。");
                 setQuery("");
                 setIndustry("");
-                setSelected(created.id);
+                setSelected({ id: created.id, owner: globalMerchantId });
                 setVersion((value) => value + 1);
               })
               .catch((reason: unknown) => {
@@ -254,14 +261,15 @@ export function MerchantsPage() {
               .finally(() => setSubmitting(false));
           }}
         >
-          <Field name="name" label="名称" />
-          <Field name="site" label="官网" placeholder="https://" />
-          <Field name="city" label="城市" />
-          <Field name="competitors" label="竞品" placeholder="多个名称用顿号或逗号分开" />
+          <Field value={editing?.name} name="name" label="名称" />
+          <Field value={editing?.site} name="site" label="官网" placeholder="https://" />
+          <Field value={editing?.city} name="city" label="城市" />
+          <Field value={editing?.competitors.join("、")} name="competitors" label="竞品" placeholder="多个名称用顿号或逗号分开" />
           <label className="block text-xs text-muted">
             行业
-            <select name="industry" className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none">
+            <select defaultValue={editing?.industry ?? ""} name="industry" className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none">
               <option value="">请选择</option>
+              {editing?.industry && !["餐饮", "医疗", "零售", "本地服务"].includes(editing.industry) ? <option>{editing.industry}</option> : null}
               <option>餐饮</option>
               <option>医疗</option>
               <option>零售</option>
@@ -275,9 +283,9 @@ export function MerchantsPage() {
         </form>
       </Drawer>
       <ConfirmDialog
-        open={dialog === "clear-knowledge" && Boolean(current)}
+        open={dialog === "clear-knowledge" && Boolean(target)}
         title="只清空知识资料"
-        body={`将清空「${current?.name ?? ""}」的结构化知识、网页正文和采集记录。商家本身、监测任务、诊断报告仍保留。表结构和 .env 不会改动。`}
+        body={`将清空「${target?.name ?? ""}」的结构化知识、网页正文和采集记录。商家本身、监测任务、诊断报告仍保留。表结构和 .env 不会改动。`}
         deleted={["结构化知识（含已确认）", "网页正文", "采集记录与页面摘要"]}
         kept={["商家目录行", "监测任务", "诊断报告", "对话与检索历史", "表结构与 .env"]}
         phrase="清空知识库"
@@ -286,11 +294,11 @@ export function MerchantsPage() {
         confirmLabel="清空知识"
         busy={busy}
         error={dialogError}
-        onCancel={() => setDialog(null)}
+        onCancel={() => setConfirmation(null)}
         onConfirm={() => {
-          if (!current) return;
+          if (!target || busy) return;
           setBusy(true);
-          clearLibrary(current.id, "all", "清空知识库")
+          clearLibrary(target.id, "all", "清空知识库")
             .then((result) => finish(result.note, { clearChecked: false }))
             .catch((reason: unknown) => {
               const text = reason instanceof Error ? reason.message : "知识资料没有清空。";
@@ -302,8 +310,8 @@ export function MerchantsPage() {
       />
       <ConfirmDialog
         open={dialog === "delete-one" || dialog === "delete-batch"}
-        title={dialog === "delete-one" ? `删除商家「${current?.name ?? ""}」` : `删除所选 ${checked.length} 个商家`}
-        body={impact?.note ?? "删除前请核对影响。不会删除表结构或配置。"}
+        title={dialog === "delete-one" ? `删除商家「${target?.name ?? ""}」` : `删除所选 ${confirmation?.ids.length} 个商家`}
+        body={impact ? [impact.note, impact.names.join("、")].join(" ") : "删除前请核对影响。不会删除表结构或配置。"}
         deleted={impact?.deleted}
         kept={impact?.kept}
         phrase="确认删除"
@@ -312,13 +320,13 @@ export function MerchantsPage() {
         confirmLabel="删除商家"
         busy={busy}
         error={dialogError}
-        onCancel={() => { setDialog(null); setImpact(null); setDialogError(""); }}
+        onCancel={() => { setConfirmation(null); setDialogError(""); }}
         onConfirm={() => {
-          const ids = dialog === "delete-one" && current ? [current.id] : checked;
+          if (!confirmation?.ids.length || busy) return;
+          const ids = confirmation.ids;
           setBusy(true);
           batchDeleteMerchants(ids, "确认删除")
             .then((result) => {
-              if (current && ids.includes(current.id)) setSelected("");
               finish(`已删除 ${result.deleted} 个商家。`, { clearSelection: Boolean(current && ids.includes(current.id)) });
             })
             .catch((reason: unknown) => {
@@ -341,12 +349,12 @@ export function MerchantsPage() {
         confirmLabel="清空全部"
         busy={busy}
         error={dialogError}
-        onCancel={() => { setDialog(null); setImpact(null); setDialogError(""); }}
+        onCancel={() => { setConfirmation(null); setDialogError(""); }}
         onConfirm={() => {
           setBusy(true);
           clearAllMerchants("清空全部商家")
             .then((result) => {
-              setSelected("");
+              setSelected(undefined);
               finish(`已清空 ${result.deleted} 个商家。`, { clearSelection: true });
             })
             .catch((reason: unknown) => {
@@ -361,11 +369,11 @@ export function MerchantsPage() {
   );
 }
 
-function Field({ name, label, placeholder }: { name: string; label: string; placeholder?: string }) {
+function Field({ name, label, placeholder, value }: { name: string; label: string; placeholder?: string; value?: string }) {
   return (
     <label className="block text-xs text-muted">
       {label}
-      <input name={name} placeholder={placeholder} className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none" />
+      <input defaultValue={value ?? ""} name={name} placeholder={placeholder} className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none" />
     </label>
   );
 }

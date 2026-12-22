@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Merchant } from "../api/merchants";
 import { createTask, deleteTask, listPlatforms, listTasks, updateTask, type MonitoringPlatform, type MonitoringTask } from "../api/monitoring";
 import { useMerchant } from "../store";
@@ -17,13 +17,17 @@ function formatTime(value: string) {
 }
 
 export function MonitorTasks() {
+  const { merchantId } = useMerchant();
+  return <MerchantTasks key={merchantId} />;
+}
+
+function MerchantTasks() {
   const reduce = useReducedMotion();
   const { merchantId, merchants } = useMerchant();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [tasks, setTasks] = useState<MonitoringTask[]>([]);
+  const [result, setResult] = useState<{ scope: string; tasks: MonitoringTask[]; status: Status }>();
   const [platforms, setPlatforms] = useState<MonitoringPlatform[]>([]);
-  const [status, setStatus] = useState<Status>("loading");
   const [selected, setSelected] = useState("");
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState(false);
@@ -31,8 +35,11 @@ export function MonitorTasks() {
   const [draftKey, setDraftKey] = useState(0);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const scope = JSON.stringify([merchantId, query, statusFilter, version]);
+  const status = result?.scope === scope ? result.status : "loading";
+  const tasks = result?.scope === scope ? result.tasks : [];
 
   useEffect(() => {
     let alive = true;
@@ -52,29 +59,29 @@ export function MonitorTasks() {
   useEffect(() => {
     let alive = true;
     const handle = window.setTimeout(() => {
-      setStatus("loading");
       listTasks({ q: query.trim(), merchantId, status: statusFilter })
         .then((rows) => {
           if (!alive) return;
-          setTasks(rows);
-          setSelected((current) => (rows.some((item) => item.id === current) ? current : rows[0]?.id ?? ""));
-          setStatus("ready");
+          const matches = rows.filter((row) => !merchantId || row.merchant_id === merchantId);
+          setResult({ scope, tasks: matches, status: "ready" });
+          setSelected((current) => (matches.some((item) => item.id === current) ? current : matches[0]?.id ?? ""));
+          setConfirming("");
         })
         .catch(() => {
           if (!alive) return;
-          setTasks([]);
-          setStatus("error");
+          setResult({ scope, tasks: [], status: "error" });
         });
     }, query.trim() ? 280 : 0);
     return () => {
       alive = false;
       window.clearTimeout(handle);
     };
-  }, [merchantId, query, statusFilter, version]);
+  }, [merchantId, query, statusFilter, scope]);
 
   const current = tasks.find((item) => item.id === selected) ?? null;
 
   function openCreate() {
+    setConfirming("");
     setEditing(null);
     setDraftKey((value) => value + 1);
     setError("");
@@ -83,6 +90,8 @@ export function MonitorTasks() {
   }
 
   function openEdit(task: MonitoringTask) {
+    setConfirming("");
+    setDraftKey((value) => value + 1);
     setEditing(task);
     setError("");
     setNotice("");
@@ -97,7 +106,7 @@ export function MonitorTasks() {
           <h2 className="mt-2 text-3xl font-semibold text-ink">监测任务</h2>
           <p className="mt-2 max-w-xl text-sm text-muted">这里只保存任务配置。保存成功不代表已经向 AI 平台发起监测。</p>
         </div>
-        <button type="button" onClick={openCreate} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine">
+        <button type="button" disabled={submitting} onClick={openCreate} className="rounded-full bg-ink px-4 py-2 text-sm text-white transition-colors hover:bg-pine">
           新建任务
         </button>
       </div>
@@ -126,7 +135,7 @@ export function MonitorTasks() {
           ) : (
             <ul className="mt-4">
               {status === "loading" ? <li className="py-6 text-sm text-muted">正在读取监测任务</li> : null}
-              <AnimatePresence initial={false}>
+              <AnimatePresence key={scope} initial={false}>
                 {status === "ready"
                   ? tasks.map((item) => (
                       <motion.li key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -134,7 +143,8 @@ export function MonitorTasks() {
                           type="button"
                           onClick={() => {
                             setSelected(item.id);
-                            setConfirming(false);
+                            setConfirming("");
+                            setError("");
                           }}
                           className={`flex w-full items-baseline justify-between gap-3 border-t border-line py-3 text-left ${current?.id === item.id ? "text-ink" : "text-muted"}`}
                         >
@@ -149,7 +159,7 @@ export function MonitorTasks() {
             </ul>
           )}
         </div>
-        <AnimatePresence mode="wait">
+        <AnimatePresence key={current?.id ?? status} mode="wait">
           {current ? (
             <motion.article key={current.id} initial={reduce ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="min-h-[420px] rounded-[28px] bg-jade p-8">
               <p className="text-[11px] tracking-[0.18em] text-pine">{STATUS_LABEL[current.status] ?? current.status} · 配置</p>
@@ -176,10 +186,10 @@ export function MonitorTasks() {
                 </div>
               </div>
               <div className="mt-10 flex flex-wrap items-center gap-4">
-                <button type="button" onClick={() => openEdit(current)} className="rounded-full border border-ink px-4 py-2 text-sm text-ink">
+                <button type="button" disabled={submitting} onClick={() => openEdit(current)} className="rounded-full border border-ink px-4 py-2 text-sm text-ink">
                   修改
                 </button>
-                {confirming ? (
+                {confirming === current.id ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -187,12 +197,12 @@ export function MonitorTasks() {
                       deleteTask(current.id)
                         .then(() => {
                           setNotice("已删除监测任务。关联的问题和平台配置已一并移除。");
-                          setConfirming(false);
-                          setSelected("");
+                          setConfirming("");
+                          setSelected((id) => id === current.id ? "" : id);
                           setVersion((value) => value + 1);
                         })
                         .catch((reason: unknown) => {
-                          setError(reason instanceof Error ? reason.message : "删除失败。");
+                          setError(`任务「${current.task_name}」删除失败。${reason instanceof Error ? reason.message : ""}`);
                         })
                         .finally(() => setSubmitting(false));
                     }}
@@ -202,12 +212,11 @@ export function MonitorTasks() {
                     确认删除
                   </button>
                 ) : (
-                  <button type="button" onClick={() => setConfirming(true)} className="text-sm text-muted">
+                  <button type="button" disabled={submitting} onClick={() => setConfirming(current.id)} className="text-sm text-muted">
                     删除
                   </button>
                 )}
               </div>
-              {error && !open ? <p className="mt-4 text-sm text-[#9a5a4a]">{error}</p> : null}
             </motion.article>
           ) : (
             <motion.article key={status} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-h-[420px] rounded-[28px] bg-jade p-8">
@@ -216,8 +225,9 @@ export function MonitorTasks() {
           )}
         </AnimatePresence>
       </div>
+      {error && !open ? <p role="alert" className="mt-4 text-sm text-[#9a5a4a]">{error}</p> : null}
       <TaskDrawer
-        key={editing ? editing.id : `new-${draftKey}`}
+        key={draftKey}
         open={open}
         task={editing}
         merchants={merchants}
@@ -234,11 +244,11 @@ export function MonitorTasks() {
             .then((saved) => {
               setOpen(false);
               setNotice(editing ? "已更新监测任务。尚未执行 AI 监测。" : "已保存监测任务。尚未执行 AI 监测。");
-              setSelected(saved.id);
+              setSelected((id) => id === selected ? saved.id : id);
               setVersion((value) => value + 1);
             })
             .catch((reason: unknown) => {
-              setError(reason instanceof Error ? reason.message : "监测任务保存失败。");
+              setError(`任务「${draft.task_name}」保存失败。${reason instanceof Error ? reason.message : ""}`);
             })
             .finally(() => setSubmitting(false));
         }}
@@ -268,25 +278,14 @@ function TaskDrawer({
   onClose: () => void;
   onSubmit: (draft: { merchant_id: string; task_name: string; description: string; prompts: string[]; platforms: string[] }) => void;
 }) {
-  const merchantList = useRef(merchants);
-  merchantList.current = merchants;
-  const [merchant, setMerchant] = useState(task?.merchant_id ?? "");
+  const [merchantChoice, setMerchant] = useState(task?.merchant_id ?? "");
+  const merchant = merchantChoice || currentMerchantId || merchants[0]?.id || "";
+  const validMerchant = merchants.some((item) => item.id === merchant);
   const [name, setName] = useState(task?.task_name ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [prompts, setPrompts] = useState<string[]>(task && task.prompts.length ? [...task.prompts] : [""]);
   const [chosen, setChosen] = useState<string[]>(task?.platforms ? [...task.platforms] : []);
   const [localError, setLocalError] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    const list = merchantList.current;
-    setMerchant(task?.merchant_id || currentMerchantId || list[0]?.id || "");
-    setName(task?.task_name ?? "");
-    setDescription(task?.description ?? "");
-    setPrompts(task && task.prompts.length ? [...task.prompts] : [""]);
-    setChosen(task?.platforms ? [...task.platforms] : []);
-    setLocalError("");
-  }, [open, task, currentMerchantId]);
 
   function togglePlatform(platform: string) {
     setChosen((current) => (current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform]));
@@ -299,7 +298,7 @@ function TaskDrawer({
         onSubmit={(event) => {
           event.preventDefault();
           const nextPrompts = prompts.map((item) => item.trim()).filter(Boolean);
-          if (!merchant || !name.trim() || nextPrompts.length === 0 || chosen.length === 0) {
+          if (!validMerchant || !name.trim() || nextPrompts.length === 0 || chosen.length === 0) {
             setLocalError("请选择商家，并填写任务名称、至少一个问题和一个平台。");
             return;
           }
@@ -310,7 +309,7 @@ function TaskDrawer({
         <label className="block text-xs text-muted">
           商家
           <select value={merchant} onChange={(event) => setMerchant(event.target.value)} className="mt-1 w-full border-b border-line bg-transparent py-2 text-sm text-ink outline-none">
-            {merchants.length === 0 ? <option value="">暂无商家</option> : null}
+            {!validMerchant ? <option value={merchant} disabled>{merchants.length ? "请重新选择商家" : "暂无商家"}</option> : null}
             {merchants.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}

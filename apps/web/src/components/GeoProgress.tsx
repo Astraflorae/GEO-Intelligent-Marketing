@@ -26,17 +26,18 @@ function chipClass(status: Step["status"]) {
 }
 
 export function GeoProgress({ merchantId }: { merchantId: string }) {
+  if (!merchantId) {
+    return <p className="text-sm text-muted">在顶栏选择一家商家后，这里会给出下一步操作。全部商家只提供汇总，不跨商家对照。</p>;
+  }
+
+  return <MerchantProgress key={merchantId} merchantId={merchantId} />;
+}
+
+function MerchantProgress({ merchantId }: { merchantId: string }) {
   const [steps, setSteps] = useState<Step[]>([]);
-  const [next, setNext] = useState<Step | null>(null);
 
   useEffect(() => {
-    if (!merchantId) {
-      setSteps([]);
-      setNext(null);
-      return;
-    }
     let alive = true;
-    const expected = merchantId;
     Promise.allSettled([
       listReports(merchantId),
       getLibrary(merchantId),
@@ -45,7 +46,7 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
       listDegeoJobs(merchantId),
       listDegeoTasks(merchantId),
     ]).then((results) => {
-      if (!alive || expected !== merchantId) return;
+      if (!alive) return;
       const reports = results[0].status === "fulfilled" ? results[0].value : [];
       const library = results[1].status === "fulfilled" ? results[1].value : null;
       const questions = results[2].status === "fulfilled" ? results[2].value : [];
@@ -118,16 +119,14 @@ export function GeoProgress({ merchantId }: { merchantId: string }) {
         },
       ];
       setSteps(built);
-      setNext(built.find((item) => item.status === "missing" || item.status === "running") || null);
     });
     return () => {
       alive = false;
     };
   }, [merchantId]);
 
-  if (!merchantId) {
-    return <p className="text-sm text-muted">在顶栏选择一家商家后，这里会给出下一步操作。全部商家只提供汇总，不跨商家对照。</p>;
-  }
+  if (!steps.length) return <p className="text-sm text-muted" role="status">正在读取当前商家的进度…</p>;
+  const next = steps.find((item) => item.status !== "done");
 
   return (
     <div>

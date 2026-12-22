@@ -1,7 +1,7 @@
 import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listItems, type KnowledgeGraphPayload, type KnowledgeItem } from "../../api/knowledge";
-import { useVisual } from "../VisualProvider";
+import { useVisual } from "../visualContext";
 import { buildGraph, filterGraph, neighbors, wrapLabel } from "./buildGraph";
 import { buildMindGraph } from "./buildMind";
 import { drawGraph2d, focusCamera, hitNode, type Cam2 } from "./draw2d";
@@ -107,10 +107,6 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
 
   const effectiveViz: VizMode = viz === "3d" && webglOk ? "3d" : viz === "3d" ? "2d" : viz;
   const useForce = effectiveViz !== "mind";
-
-  useEffect(() => {
-    if (viz === "3d" && !webglOk) setNotice("此环境没有可用 WebGL，已回退平面图。");
-  }, [viz, webglOk]);
 
   useEffect(() => {
     autoRotate.current = auto && !reduced && effectiveViz === "3d";
@@ -219,7 +215,6 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
       const handle = mod.createView3d(canvas3.current);
       if (!handle) {
         setWebglOk(false);
-        setViz("2d");
         return;
       }
       view3.current = handle;
@@ -550,7 +545,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
           <button type="button" className={chip(effectiveViz === "2d")} onClick={() => setViz("2d")}>
             平面
           </button>
-          <button type="button" className={chip(viz === "3d")} onClick={() => setViz("3d")}>
+          <button type="button" className={chip(effectiveViz === "3d")} onClick={() => setViz("3d")}>
             立体
           </button>
           <button type="button" className={chip(auto)} disabled={effectiveViz !== "3d" || reduced} onClick={() => { userTouched3d.current = false; setAuto((v) => !v); }}>
@@ -673,6 +668,7 @@ export function KnowledgeGraph({ merchantId, payload, categories }: Props) {
           </div>
         ) : null}
       </div>
+      {viz === "3d" && !webglOk && <p className="mt-2 text-xs text-pine">此环境没有可用 WebGL，已回退平面图。</p>}
       {notice ? <p className="mt-2 text-xs text-pine">{notice}</p> : null}
       {selected ? (
         <aside className="kg-drawer" aria-label="节点详情">

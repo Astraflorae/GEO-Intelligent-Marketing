@@ -1,6 +1,7 @@
+import { pct } from "../metrics";
 import type { PlatformCompare } from "../api/monitoring";
 import { comparableVersion, familyLabel } from "../monitor/display";
-import { EmptyState, pct } from "./EmptyState";
+import { EmptyState } from "./EmptyState";
 import { MetricSummary } from "./MetricExplain";
 import { MagnetCard } from "../visual/MagnetCard";
 

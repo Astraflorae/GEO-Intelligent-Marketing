@@ -1,8 +1,9 @@
+import { pct } from "../metrics";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { ComparePanel } from "../components/ComparePanel";
 import { createExperiment, exportUrl, getCharts, getCompare, getMetrics, type MonitorCharts, type MonitorMetrics, type PlatformCompare } from "../api/monitoring";
-import { EmptyState, pct, Toast } from "../components/EmptyState";
+import { EmptyState, Toast } from "../components/EmptyState";
 import { MetricExplain } from "../components/MetricExplain";
 import { MonitorChartsPanel } from "../components/MonitorChartsPanel";
 import { visibilityScore } from "../monitor/display";

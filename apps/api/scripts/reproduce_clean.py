@@ -79,7 +79,7 @@ SOURCES = {
     ),
     "apps/web/public": "favicon.svg icons.svg",
     "apps/web/src": (
-        "App.css App.tsx index.css main.tsx merchant.ts metrics.ts motion.ts onboarding.ts store.tsx"
+        "App.css App.tsx index.css main.tsx merchant.ts metrics.ts motion.ts onboarding.ts store.ts StoreProvider.tsx"
     ),
     "apps/web/src/api": (
         "caseReplay.ts claims.ts copyReview.ts degeo.ts diagnosis.ts http.ts knowledge.ts merchants.ts monitorConfirm.ts "
@@ -109,7 +109,7 @@ SOURCES = {
     ),
     "apps/web/src/visual": (
         "ArtPlayground.tsx CrawlGraph.tsx DataFlow.tsx InkStage.tsx Landscape.tsx MagnetCard.tsx "
-        "MistGL.tsx PageFrame.tsx VisualProvider.tsx icons.tsx prefs.ts"
+        "MistGL.tsx PageFrame.tsx VisualProvider.tsx visualContext.ts icons.tsx prefs.ts"
     ),
     "apps/web/src/visual/kg": (
         "KnowledgeGraph.tsx buildGraph.ts buildMind.ts draw2d.ts forceSim.ts layoutMind.ts types.ts "

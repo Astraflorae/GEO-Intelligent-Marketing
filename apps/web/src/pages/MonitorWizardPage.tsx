@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   clearQuestions,
@@ -60,37 +60,45 @@ function MerchantWizard() {
   const [draftVersion, setDraftVersion] = useState<BankVersion | null>(null);
   const [confirmed, setConfirmed] = useState<BankVersion | null>(null);
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
-  const [profileDraft, setProfileDraft] = useState("");
+  const profileRevision = useRef(0);
+  const [profileInput, setProfileDraft] = useState<string | null>(null);
+  const profileDraft = profileInput ?? (profile?.product_classes ?? []).join("、");
+  const [revision, setRevision] = useState(0);
 
   function reloadQuestions() {
-    if (!merchantId) return;
-    listQuestions({ merchantId }).then(setQuestions).catch(() => setQuestions([]));
-    listBankVersions(merchantId, "draft")
-      .then((rows) => setDraftVersion(rows[0] ?? null))
-      .catch(() => setDraftVersion(null));
-    listBankVersions(merchantId, "confirmed")
-      .then((rows) => setConfirmed(rows[0] ?? null))
-      .catch(() => setConfirmed(null));
-    getBusinessProfile(merchantId)
-      .then((row) => {
-        setProfile(row);
-        setProfileDraft((row.product_classes ?? []).join("、"));
-      })
-      .catch(() => setProfile(null));
+    setRevision((value) => value + 1);
   }
 
   useEffect(() => {
+    if (!merchantId) return;
+    let active = true;
+    listQuestions({ merchantId })
+      .then((rows) => { if (active) setQuestions(rows.filter((row) => row.merchant_id === merchantId)); })
+      .catch(() => { if (active) setQuestions([]); });
+    listBankVersions(merchantId, "draft")
+      .then((rows) => { if (active) setDraftVersion(rows.find((row) => row.merchant_id === merchantId) ?? null); })
+      .catch(() => { if (active) setDraftVersion(null); });
+    listBankVersions(merchantId, "confirmed")
+      .then((rows) => { if (active) setConfirmed(rows.find((row) => row.merchant_id === merchantId) ?? null); })
+      .catch(() => { if (active) setConfirmed(null); });
+    const reading = profileRevision.current;
+    getBusinessProfile(merchantId)
+      .then((row) => { if (active && reading === profileRevision.current) setProfile(row); })
+      .catch(() => { if (active && reading === profileRevision.current) setProfile(null); });
+    return () => { active = false; };
+  }, [merchantId, revision]);
+
+  useEffect(() => {
+    let active = true;
     listPlatforms()
       .then((platformRows) => {
+        if (!active) return;
         setPlatforms(platformRows);
         setChosen(platformRows.filter((item) => item.availability === "connected" && item.queue_role === "live").map((item) => item.id));
       })
-      .catch(() => setError("平台名单读取失败。"));
+      .catch(() => { if (active) setError("平台名单读取失败。"); });
+    return () => { active = false; };
   }, []);
-
-  useEffect(() => {
-    reloadQuestions();
-  }, [merchantId]);
 
   function generate(family: "organic" | "brand_direct", replace = false) {
     setBusy(true);
@@ -194,7 +202,12 @@ function MerchantWizard() {
                       merchant_id: merchantId,
                       product_classes: profileDraft.split(/[、,，]/).map((item) => item.trim()).filter(Boolean),
                     })
-                      .then((row) => setProfile(row))
+                      .then((row) => {
+                        // An older profile read must not replace the saved response.
+                        profileRevision.current += 1;
+                        setProfile(row);
+                        setProfileDraft((current) => current === profileDraft ? null : current);
+                      })
                       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "画像没有保存。"))
                       .finally(() => setBusy(false));
                   }}
@@ -316,6 +329,9 @@ function MerchantWizard() {
                 setBusy(true);
                 confirmBankVersion(draftVersion.id)
                   .then((row) => {
+                    if (row.merchant_id !== merchantId || row.id !== draftVersion.id) {
+                      throw new Error("返回的题库版本与当前选择不符，请重新核对。");
+                    }
                     setConfirmed(row);
                     reloadQuestions();
                   })

@@ -28,3 +28,8 @@ export function recommendHeadline(metrics: MonitorMetrics | null | undefined): R
 export function isForeignReport(ownerId: string | null | undefined, selectedId: string): boolean {
   return Boolean(selectedId && ownerId && ownerId !== selectedId);
 }
+
+export function pct(value: number | null | undefined) {
+  if (value == null) return "待检测";
+  return `${(value * 100).toFixed(1)}%`;
+}

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { compareReports, createReport, diagnosisRules, getReport, listReports, type DiagnosisCheck, type DiagnosisCompare, type DiagnosisReport, type DiagnosisRules } from "../api/diagnosis";
 import { ScoreRing } from "../components/ScoreRing";
 import { isForeignReport } from "../metrics";
@@ -43,14 +43,21 @@ function evidenceLines(evidence: Record<string, unknown>) {
 }
 
 export function DiagnosisPage() {
+  const { merchantId } = useMerchant();
+  return <MerchantDiagnosis key={merchantId} />;
+}
+
+function MerchantDiagnosis() {
   const reduce = useReducedMotion();
-  const { merchantId, merchant, merchants } = useMerchant();
-  const [url, setUrl] = useState("");
-  const [urlEdited, setUrlEdited] = useState(false);
+  const { merchantId, merchant } = useMerchant();
+  const [draft, setDraft] = useState<string | null>(null);
+  const url = draft ?? merchant?.site ?? "";
+  const selection = useRef(0);
+  const comparisonRequest = useRef(0);
   const [rules, setRules] = useState<DiagnosisRules | null>(null);
   const [reports, setReports] = useState<DiagnosisReport[]>([]);
   const [activeId, setActiveId] = useState("");
-  const [report, setReport] = useState<DiagnosisReport | null>(null);
+  const report = reports.find((row) => row.id === activeId);
   const [compareWith, setCompareWith] = useState("");
   const [comparison, setComparison] = useState<DiagnosisCompare | null>(null);
   const [openKey, setOpenKey] = useState("");
@@ -68,71 +75,63 @@ export function DiagnosisPage() {
 
   useEffect(() => {
     let alive = true;
-    const expected = merchantId;
-    setReports([]);
-    setActiveId("");
-    setReport(null);
-    setCompareWith("");
-    setComparison(null);
-    setListError("");
     listReports(merchantId)
       .then((rows) => {
-        if (!alive || expected !== merchantId) return;
-        setReports(rows);
-        setActiveId(rows[0]?.id || "");
+        if (!alive) return;
+        const history = rows.filter((row) => !merchantId || row.merchant_id === merchantId);
+        // A newly created report may have arrived ahead of the initial history.
+        setReports((current) => [...current, ...history.filter((row) => !current.some((r) => r.id === row.id))]);
+        setActiveId((id) => id || history[0]?.id || "");
       })
       .catch(() => {
-        if (alive && expected === merchantId) setListError("历史报告暂时无法读取。");
+        if (alive) setListError("历史报告暂时无法读取。");
       });
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [merchantId]);
 
+  const running = report?.status === "running";
   useEffect(() => {
-    setUrlEdited(false);
-  }, [merchantId]);
-
-  useEffect(() => {
-    if (urlEdited) return;
-    if (merchant) setUrl(merchant.site);
-    else if (!merchantId) setUrl("");
-  }, [merchant, merchantId, merchants, urlEdited]);
-
-  useEffect(() => {
-    if (!activeId) {
-      setReport(null);
-      return;
-    }
+    if (!activeId) return;
     let alive = true;
-    const expectedMerchant = merchantId;
-    const expectedReport = activeId;
-    getReport(activeId)
-      .then((row) => {
-        if (!alive || expectedReport !== activeId || expectedMerchant !== merchantId) return;
-        setReport(row);
-      })
-      .catch(() => {
-        if (alive) setError("这份诊断报告没有读到。");
-      });
+    let pending = false;
+    const refresh = () => {
+      if (pending) return;
+      pending = true;
+      getReport(activeId)
+        .then((row) => {
+          if (!alive) return;
+          if (row.id !== activeId || (merchantId && row.merchant_id !== merchantId)) {
+            throw new Error("报告与当前选择不一致。");
+          }
+          setReports((current) => current.map((item) => item.id === activeId ? row : item));
+        })
+        .catch(() => {
+          if (alive) setError(running ? "诊断进度暂时没有读到。" : "这份诊断报告没有读到。");
+        })
+        .finally(() => { pending = false; });
+    };
+    refresh();
+    const handle = running ? window.setInterval(refresh, 700) : undefined;
     return () => {
       alive = false;
+      window.clearInterval(handle);
     };
-  }, [activeId, merchantId]);
+  }, [activeId, merchantId, running]);
 
-  const runningId = report?.status === "running" ? report.id : "";
-  useEffect(() => {
-    if (!runningId) return;
-    const handle = window.setInterval(() => {
-      getReport(runningId)
-        .then((row) => {
-          setReport(row);
-          setReports((current) => current.map((item) => (item.id === row.id ? row : item)));
-        })
-        .catch(() => setError("诊断进度暂时没有读到。"));
-    }, 700);
-    return () => window.clearInterval(handle);
-  }, [runningId]);
+  function resetComparison(id = "") {
+    comparisonRequest.current++;
+    setCompareWith(id);
+    setComparison(null);
+    setError("");
+  }
+
+  function selectReport(id: string) {
+    selection.current++;
+    resetComparison();
+    setNotice("");
+    setOpenKey("");
+    setActiveId(id);
+  }
 
   const catalog = rules?.checks ?? [];
   const arrived = new Map((report?.checks ?? []).map((item) => [item.key, item]));
@@ -142,27 +141,42 @@ export function DiagnosisPage() {
   const totalCount = catalog.length || Math.max(doneCount, 1);
 
   function start(targetUrl = url, targetMerchant = merchantId) {
-    setError("");
+    if (submitting) return;
+    const expected = selection.current;
+    resetComparison();
     setNotice("");
-    setComparison(null);
     setSubmitting(true);
     createReport({ merchant_id: targetMerchant || undefined, url: targetUrl.trim() })
       .then((row) => {
-        setReport(row);
-        setActiveId(row.id);
+        if ((row.merchant_id ?? "") !== targetMerchant) throw new Error("新报告与所选商家不一致。");
         setReports((current) => [row, ...current.filter((item) => item.id !== row.id)]);
-        setNotice("诊断已开始。进度来自后端刚刚完成的检查，不是预估进度。");
+        if (selection.current !== expected) return;
+        selectReport(row.id);
+        setNotice("诊断已开始。进度来自后端已经完成的检查。");
       })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "诊断没有开始。"))
+      .catch((reason: unknown) => {
+        if (selection.current === expected) setError(reason instanceof Error ? reason.message : "诊断没有开始。");
+      })
       .finally(() => setSubmitting(false));
   }
 
   function showCompare() {
-    if (!report || !compareWith || report.status !== "completed") return;
-    setError("");
+    if (!report || !compareWith || compareWith === report.id || report.status !== "completed") return;
+    resetComparison(compareWith);
+    const request = comparisonRequest.current;
     compareReports(report.id, compareWith)
-      .then(setComparison)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "对比没有完成。"));
+      .then((result) => {
+        if (request !== comparisonRequest.current) return;
+        if (result.left.id !== report.id || result.right.id !== compareWith ||
+            result.left.merchant_id !== report.merchant_id ||
+            result.right.merchant_id !== reports.find((item) => item.id === compareWith)?.merchant_id) {
+          throw new Error("报告与当前选择不一致，请重新选择。");
+        }
+        setComparison(result);
+      })
+      .catch((reason: unknown) => {
+        if (request === comparisonRequest.current) setError(reason instanceof Error ? reason.message : "对比没有完成。");
+      });
   }
 
   return (
@@ -171,7 +185,7 @@ export function DiagnosisPage() {
         <div className="mt-8 flex flex-wrap items-end gap-3 border-b border-line pb-3">
           <input
             value={url}
-            onChange={(event) => { setUrl(event.target.value); setUrlEdited(true); }}
+            onChange={(event) => setDraft(event.target.value)}
             placeholder="https://"
             className="min-w-[240px] flex-1 bg-transparent text-lg outline-none"
           />
@@ -224,7 +238,7 @@ export function DiagnosisPage() {
           <button type="button" onClick={() => start(report.requested_url, report.merchant_id ?? "")} className="mt-4 text-sm text-pine">重试这次诊断</button>
         ) : null}
 
-        <ul className="mt-8 border-t border-line">
+        <ul key={activeId} className="mt-8 border-t border-line">
           <AnimatePresence initial={false}>
             {(report?.checks ?? []).map((item) => (
               <CheckRow key={item.id} item={item} open={openKey === item.key} reduce={reduce} onToggle={() => setOpenKey((current) => (current === item.key ? "" : item.key))} />
@@ -234,7 +248,7 @@ export function DiagnosisPage() {
 
         {comparison ? (
           <div className="mt-8 border-t border-gold/70 pt-4">
-            <p className="text-sm text-ink">和另一份报告相比，右侧减左侧。</p>
+            <p className="text-sm text-ink">当前报告（{comparison.left.merchant_name || comparison.left.requested_url}）→ 对照报告（{comparison.right.merchant_name || comparison.right.requested_url}），右侧减左侧。</p>
             <ul className="mt-3 space-y-2">
               {comparison.deltas.map((item) => (
                 <li key={item.key} className="flex justify-between text-sm">
@@ -255,8 +269,8 @@ export function DiagnosisPage() {
           <AnimatePresence initial={false}>
             {reports.map((item) => (
               <motion.li key={item.id} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease }} className="border-t border-gold/70 pt-3 text-sm">
-                <button type="button" onClick={() => { setActiveId(item.id); setComparison(null); }} className="w-full text-left">
-                  <p className="truncate text-ink">{item.requested_url}</p>
+                <button type="button" aria-pressed={activeId === item.id} onClick={() => selectReport(item.id)} className="w-full text-left">
+                  <p className="truncate text-ink">{!merchantId && item.merchant_name ? item.merchant_name + " · " : ""}{item.requested_url}</p>
                   <p className="mt-1 text-pine">{item.status === "completed" ? `${item.score} · ${item.band_label}${historyMode(item.extract_mode)}` : item.status === "running" ? item.current_step || "诊断中" : "未完成"}</p>
                 </button>
               </motion.li>
@@ -266,13 +280,13 @@ export function DiagnosisPage() {
         {reports.filter((item) => item.status === "completed" && item.id !== report?.id).length > 0 && report?.status === "completed" ? (
           <div className="mt-6">
             <p className="text-xs text-muted">对比</p>
-            <select value={compareWith} onChange={(event) => setCompareWith(event.target.value)} className="mt-2 w-full border-b border-line bg-transparent py-1 text-xs outline-none">
+            <select value={compareWith} onChange={(event) => resetComparison(event.target.value)} className="mt-2 w-full border-b border-line bg-transparent py-1 text-xs outline-none">
               <option value="">选择另一份报告</option>
               {reports.filter((item) => item.status === "completed" && item.id !== report.id).map((item) => (
-                <option key={item.id} value={item.id}>{item.score} · {new Date(item.created_at).toLocaleString("zh-CN")}</option>
+                <option key={item.id} value={item.id}>{!merchantId ? (item.merchant_name || item.requested_url) + " · " : ""}{item.score} · {new Date(item.created_at).toLocaleString("zh-CN")}</option>
               ))}
             </select>
-            <button type="button" onClick={showCompare} className="mt-3 text-xs text-pine">查看分数变化</button>
+            <button type="button" disabled={!compareWith} onClick={showCompare} className="mt-3 text-xs text-pine">查看分数变化</button>
           </div>
         ) : null}
       </aside>

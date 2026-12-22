@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { inkEase } from "../motion";
-import { useVisual } from "./VisualProvider";
+import { useVisual } from "./visualContext";
 
 export function InkStage({ children }: { children: ReactNode }) {
   const location = useLocation();

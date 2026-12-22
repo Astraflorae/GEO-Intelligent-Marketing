@@ -1,6 +1,6 @@
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { useRef, type PointerEvent, type ReactNode } from "react";
-import { useVisual } from "./VisualProvider";
+import { useVisual } from "./visualContext";
 
 type MagnetCardProps = {
   children: ReactNode;

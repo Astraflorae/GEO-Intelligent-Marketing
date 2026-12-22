@@ -19,8 +19,3 @@ export function Toast({ text }: { text: string }) {
     </p>
   );
 }
-
-export function pct(value: number | null | undefined) {
-  if (value == null) return "待检测";
-  return `${(value * 100).toFixed(1)}%`;
-}

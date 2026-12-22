@@ -4,7 +4,7 @@ import { asSources, familyLabel, mappedUrls, metricLabel, sourceUrl, visibilityS
 import type { MonitorBatch, MonitorMetrics, MonitorRun } from "../api/monitoring";
 import { HighlightAnswer } from "./HighlightAnswer";
 import { MetricExplain, MetricSummary } from "./MetricExplain";
-import { pct } from "./EmptyState";
+import { pct } from "../metrics";
 import { CountUp } from "./CountUp";
 import { DataFlow } from "../visual/DataFlow";
 

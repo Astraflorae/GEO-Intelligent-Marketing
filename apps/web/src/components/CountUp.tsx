@@ -14,7 +14,6 @@ export function CountUp({ value, digits = 0, suffix = "" }: CountUpProps) {
 
   useEffect(() => {
     if (reduce) {
-      setShown(value);
       fromRef.current = value;
       return;
     }
@@ -25,18 +24,18 @@ export function CountUp({ value, digits = 0, suffix = "" }: CountUpProps) {
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = 1 - (1 - progress) ** 3;
-      setShown(from + (value - from) * eased);
+      fromRef.current = from + (value - from) * eased;
+      setShown(fromRef.current);
       if (progress < 1) {
         frame = requestAnimationFrame(tick);
-      } else {
-        fromRef.current = value;
       }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [reduce, value]);
 
-  const text = digits > 0 ? shown.toFixed(digits) : String(Math.round(shown));
+  const display = reduce ? value : shown;
+  const text = digits > 0 ? display.toFixed(digits) : String(Math.round(display));
   return (
     <span>
       {text}

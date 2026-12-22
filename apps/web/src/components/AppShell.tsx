@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { clearOnboardingDismissed, readOnboardingDismissed } from "../onboarding";
 import { useMerchant } from "../store";
-import { navIcons } from "../visual/icons";
+import { NavIcon } from "../visual/icons";
 import { Landscape } from "../visual/Landscape";
 import type { LandscapeTone } from "../visual/prefs";
-import { useVisual } from "../visual/VisualProvider";
+import { useVisual } from "../visual/visualContext";
 import { BrandMark } from "./BrandMark";
 import { MerchantSelect } from "./MerchantSelect";
 import { Onboarding } from "./Onboarding";
@@ -128,7 +128,6 @@ export function AppShell({ collapsed: desktopCollapsed, onToggle, children, tone
                 <p className={`px-3 pb-1 text-[10px] tracking-[0.18em] text-[#9fb3a6] ${collapsed ? "sr-only" : ""}`}>{group.label}</p>
               ) : null}
               {group.items.map((item) => {
-                const Icon = navIcons[item.to as keyof typeof navIcons];
                 return (
                   <NavLink
                     key={item.to}
@@ -145,7 +144,7 @@ export function AppShell({ collapsed: desktopCollapsed, onToggle, children, tone
                   >
                     {({ isActive }) => (
                       <>
-                        {Icon ? <Icon width={32} height={32} active={isActive} /> : null}
+                        <NavIcon path={item.to} width={32} height={32} active={isActive} />
                         {collapsed ? (
                           <span className="pointer-events-none absolute left-[calc(100%+8px)] z-20 hidden whitespace-nowrap rounded-md bg-[#1c2a22] px-2 py-1 text-xs text-[#f3efe4] shadow-lg group-hover:block">
                             {item.label}

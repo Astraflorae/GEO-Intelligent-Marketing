@@ -2,7 +2,7 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { MistGL } from "./MistGL";
 import type { LandscapeTone } from "./prefs";
-import { useVisual } from "./VisualProvider";
+import { useVisual } from "./visualContext";
 
 type LandscapeProps = {
   tone: LandscapeTone;
