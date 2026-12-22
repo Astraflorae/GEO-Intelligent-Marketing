@@ -44,7 +44,11 @@ def preview(body: PreviewIn, merchant_name: str) -> dict:
                extra={"freshness_status": "fresh"})
     kb = Doc("provided", "knowledge_items", "item", "kb", body.knowledge, "manual", "",
              extra={"review_status": "confirmed", "freshness_status": "fresh"})
-    q = body.question
+    return compare_documents(body.merchant_id, body.question, merchant_name, site, kb)
+
+
+def compare_documents(merchant_id: UUID, q: str, merchant_name: str, site: Doc, kb: Doc) -> dict:
+    """Check one pair using the provenance of the supplied documents."""
     dual = match_documents(q, [site], [kb], merchant_name=merchant_name)
     dual["retrieved_kb_ids"] = [kb.row_id]
     supply = dict(status="completed", pages_ok=1, bounded=True)
@@ -65,7 +69,7 @@ def preview(body: PreviewIn, merchant_name: str) -> dict:
         title = "建议人工核实后补充网页"
         explanation = "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。"
         if query:
-            info = call_window.assess(query, body.knowledge)
+            info = call_window.assess(query, kb.content)
             facts = "，".join(c["label"] + "为 " + c["value"] for c in info.checks[1:] if c["ok"])
             explanation = f"知识摘录给出的{facts}。网页摘录没有完整说明对应的预约安排。"
         next_step = "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。"
@@ -81,6 +85,8 @@ def preview(body: PreviewIn, merchant_name: str) -> dict:
         title = "证据不足，暂缓修改"
         explanation = "目前无法确认两份资料是否满足同一条件。"
         next_step = "保留网页原文，补充缺少的上下文或核对限制条件后重试。"
-    return dict(merchant_id=str(body.merchant_id), verdict=verdict, conflict=conflict, proposes_change=proposes,
+    if dual.get("duplicate_layers"):
+        next_step += " 两份材料可能同源或原文重合，不能作为两处独立佐证。"
+    return dict(merchant_id=str(merchant_id), verdict=verdict, conflict=conflict, proposes_change=proposes,
                 title=title, explanation=explanation, next_step=next_step,
-                site=_layer(dual, "site", body.page, query, q), knowledge=_layer(dual, "kb", body.knowledge, query, q))
+                site=_layer(dual, "site", site.content, query, q), knowledge=_layer(dual, "kb", kb.content, query, q))

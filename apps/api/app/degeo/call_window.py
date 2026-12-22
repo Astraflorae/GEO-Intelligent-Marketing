@@ -100,32 +100,52 @@ class Query:
     supported: bool
 
 
+def _implicit_request(text, mode, period, stores):
+    """A service-hours question without a dialled number must still identify one task."""
+    if re.search(r"号码|哪条|打哪个|打多少|多少钱|价格|几元|哪天|几号|哪一?周|提前|预付|订金|排队|地址|能坐|几桌|要求|"
+                 r"订满|限制|人数|够不够|会员|专享|日期|何时开放|开始预订|预约时间|放号|下周|本周|当日|当天|"
+                 r"节日|今晚|昨晚|明晚|(?:[一二三四五六七八九十\d]+)[月日号]|\d{3}|[/@#]", text):
+        return False
+    if not stores and re.search("店|分馆|分部", re.sub(r"本店|这家店|店里|店内|门店", "", text)):
+        return False
+    # A weekday close to a booking/arrival verb can refer to the meal. Do not
+    # silently read "订周三的桌" or "周三想吃饭" as a Wednesday phone call.
+    day = _DAY.search(text)
+    if day and day[0] not in ("每天", "每日", "天天"):
+        if not re.match(r"(?:[早中晚]上?|上午|下午|中午|傍晚|想|请问|还|能|可以|我|准备|再|才|都|从|,)*"
+                        r"(?:打|拨|接|致电|几点|几时|什么时候|何时|电话|订[位桌座](?:专线|电话|热线)|"
+                        r"[零一二三四五六七八九十两\d]+[点时:])", text[day.end():]):
+            return False
+    return not (period and mode == "range")
+
+
 def request(question: str) -> Query | booking_calendar.DatedRequest | None:
-    if not any(c.isdecimal() for c in question):
-        return None
     text = _compact(question)
+    has_call = _CALL.search(text)
+    if not has_call and not any(c.isdecimal() for c in text):
+        return None
     phones = _phones(text)
     # A question may ask about booking dates without supplying the number.
     # Keep it on the calendar path even if the caller or year is ambiguous.
     # Otherwise a plain phone number could appear to answer the date question.
-    if (len(phones) != 1 and _CALL.search(text) and re.search(r"订|定桌|留座|预约", text)
+    if (len(phones) != 1 and has_call and re.search(r"订|定桌|留座|预约", text)
             and (dated := booking_calendar.parse(text, "", _meal(text), _stores(text)))):
         return dated
-    if not phones:
-        return None
-    phone = phones[0]
-    masked = text[:phone.start()] + "#" + text[phone.end():]
-    if len(phones) == 1 and (dated := booking_calendar.parse(masked, _digits(phone[0]), _meal(masked), _stores(masked))):
+    phone = phones[0] if phones else None
+    number = _digits(phone[0]) if phone else ""
+    masked = text[:phone.start()] + "#" + text[phone.end():] if phone else text
+    if len(phones) == 1 and (dated := booking_calendar.parse(masked, number, _meal(masked), _stores(masked))):
         return dated
-    if not _CALL.search(text) or not _BOOK.search(text):
+    if not has_call or not _BOOK.search(text):
         return None
     periods = [*_HORIZON.finditer(masked)]
     days = frozenset(_days(masked))
-    multi = bool(re.search(r"哪两?个?时段|哪两段|哪几个时段|分几段", masked))
+    shifts = re.search(r"上午[和与及、]下午(?:分别|各)?", masked)
+    multi = bool(shifts or re.search(r"哪两?个?时段|哪两段|哪几个时段|分几段", masked))
     # A weekday after "订" may describe the visit, not the call.
     when = _DAY.sub(",", masked)
     times = [_clock(m) for m in day_hours._CLOCK.finditer(when)]
-    if not (multi or _HOUR.search(masked) or times or _SCHEDULE.search(masked)):
+    if not (multi or _HOUR.search(masked) or times or (phone and _SCHEDULE.search(masked))):
         return None
     if multi:
         mode = "multiple"
@@ -140,17 +160,19 @@ def request(question: str) -> Query | booking_calendar.DatedRequest | None:
     stores = frozenset(_stores(masked))
     meal = frozenset(_meal(re.sub(r"(午市|晚市)结束后", "", masked)))
     supported = (
-        len(phones) == 1 and len(times) <= 1 and all(times) and len(meal) <= 1 and len(stores) <= 1
+        (len(phones) == 1 or (not phones and _implicit_request(text, mode, period, stores)))
+        and len(times) <= 1 and all(times) and len(meal) <= 1 and len(stores) <= 1
         and (len(days) <= 1 or days == _ALL) and len(periods) <= 1 and not _periods(masked)
-        and not (_OTHER.search(masked) or _BAD_QUERY.search(masked))
+        and not (_OTHER.search(masked) or _BAD_QUERY.search(masked.replace(shifts[0], "") if shifts else masked))
         and not re.search(r"(?:订|预约)(?:这|下|本)?(?:周|星期|礼拜)[一二三四五六日天]", masked)
         and not re.search(r"停用|取消|临时|转接|是否还有|需要提前|提前多少|周末|节假日|几天|最晚预约", masked)
         and (not horizon or bool(re.search(r"(?:订|预约)(?:本周|下周|下一周|这周|当天|当日)", masked)))
         and (mode != "at" or (not _HOUR.search(masked) and
              bool(re.search(r"(?:点[半钟]?|时|:\d\d)(?:再|还|可以|能|能否|给|去|我|才|就|,)*(?:打|拨|致电|接(?:堂食)?(?:订位)?电话|有人接)", when))))
     )
-    return Query(_digits(phone[0]), mode, days or _ALL, (times[0] or "") if times else "",
-                 horizon, meal, stores, period[1] if period else "", bool(supported))
+    period_name = "上午和下午" if shifts else period[1] if period else ""
+    return Query(number, mode, days or _ALL, (times[0] or "") if times else "",
+                 horizon, meal, stores, period_name, bool(supported))
 
 
 def _hours(tail: str):
@@ -186,13 +208,22 @@ class Assessment:
     review: bool
     denied: bool
     windows: tuple
+    inferred_phone: str = ""
 
     @property
     def reason(self):
         return "、".join(c["label"] for c in self.checks if not c["ok"]) + "尚未核实"
 
 
-def _multiple(line, phone):
+def _split_hours(q, first, second):
+    if not first or not second or first[1] >= second[0]:
+        return ""
+    if q.period == "上午和下午" and not (first[1] <= "12:00" <= second[0] < "19:00"):
+        return ""
+    return "、".join(" 至 ".join(pair) for pair in (first, second))
+
+
+def _multiple(q, line, phone):
     left, tail = line[:phone.start()], line[phone.end():].strip(",:")
     if not (_SCHEDULE.search(line) and _days(line) == _ALL and len(_DAY.findall(line)) == 1):
         return ""
@@ -202,9 +233,7 @@ def _multiple(line, phone):
     if len(parts) != 2 or _VISIT.search(tail) or re.search("午市|晚市|堂食|送餐|休息", tail):
         return ""
     first, second = (time_range(_DAY.sub("", part)) for part in parts)
-    if not first or not second or first[1] >= second[0]:
-        return ""
-    return "、".join(" 至 ".join(pair) for pair in (first, second))
+    return _split_hours(q, first, second)
 
 
 def _around_phone(line, phone, days):
@@ -225,11 +254,121 @@ def _around_phone(line, phone, days):
     return (start, end, frozenset()) if start and end and start < end else None
 
 
+_RESERVE = r"(?:堂食|店内)?(?:早茶|早餐|午餐|晚餐)?(?:订[位座桌台]|预约|预订|留桌)"
+_LINE = r"(?:专线|电话|热线|联系电话|号码)"
+_DIAL = r"(?:致电|拨打?|打电话)"
+_CONTACT = re.compile(rf"{_RESERVE}(?:请|可)?(?:{_LINE}|{_DIAL})[为是:]*#")
+_SPAN = r"@(?:至|到|[-—–~]|接听至|接到)@"
+_HOURS = rf"(?:从|自|在|只在|仅在)?{_SPAN}(?:[,、或和及]{_SPAN})?"
+_BEFORE = re.compile(
+    rf"(?:{_HOURS}(?:有人)?接听{_RESERVE}{_LINE},?(?:{_LINE}[是为:]?)?#|"
+    rf"{_RESERVE}{_LINE}接听(?:时间|时段)[为是:]?{_HOURS},{_LINE}[是为:]?#|"
+    rf"{_RESERVE}(?:请|可)?{_HOURS}{_DIAL}#|"
+    rf"#{_HOURS}接听{_RESERVE}{_LINE})"
+)
+_AFTER = re.compile(rf"(?:(?:电话)?接听(?:时间|时段)?[为是:]?{_HOURS}|{_HOURS}(?:有人)?(?:接听|接线|接电话)|"
+                    rf"(?:从|自)?@接听至@)")
+_OMISSION = re.compile(r"(?:本页|网页)?(?:电话|专线|热线)?接听(?:时间|时段)(?:暂|尚)?未(?:公布|列出|列明|注明|标明|写明|公示)|"
+                       r"(?:本页|网页)?(?:暂|尚)?未(?:公布|列出|列明|注明|标明|写明|公示)(?:电话|专线|热线)?接听(?:时间|时段)")
+_SERVICE = re.compile(r"(?:早市|午市|晚市|早餐|午餐|晚餐)?(?:供餐|营业|开餐|迎客|用餐)(?:时间|时段)?[为是:]?"
+                      rf"(?:{_HOURS}|@)|(?:早市|午市|晚市|早餐|午餐|晚餐)?@(?:开餐|迎客|营业)")
+
+
+def _implicit_line(q, line):
+    """Read one self-contained, numbered booking notice. Never join a number to another sentence."""
+    if _meal(line) != q.meal or re.search(r"(?:订|预订|预约|留)(?:周|星期|礼拜)", line):
+        return False, None
+    days = _days(line)
+    if (days and not q.day <= days) or len(_DAY.findall(line)) > 1:
+        return False, None
+    raw = re.sub(rf"每?(?:{_DAY.pattern})", "", line).strip(",:")
+    clocks = list(day_hours._CLOCK.finditer(raw))
+    shape = day_hours._CLOCK.sub("@", raw)
+    if contact := _CONTACT.match(shape):
+        tail = shape[contact.end():].strip(",:")
+        if not tail or _OMISSION.fullmatch(tail):
+            return True, None
+        if not _AFTER.fullmatch(tail):
+            # Keep the explicit endpoint rules in one place.
+            timing = _hours(raw.partition("#")[2].strip(",:"))
+            if not timing or not days or q.mode == "multiple":
+                return False, None
+            return True, (*timing[1:], frozenset())
+    elif not _BEFORE.fullmatch(shape):
+        return False, None
+    if not days or len(clocks) not in (2, 4):
+        return False, None
+    slots = [time_range(raw[a.start():b.end()]) for a, b in zip(clocks[::2], clocks[1::2])]
+    if not all(slots):
+        return False, None
+    if len(slots) == 2:
+        if q.mode != "multiple" or not (both := _split_hours(q, *slots)):
+            return False, None
+        return True, (both, "", frozenset())
+    return (True, (*slots[0], frozenset())) if q.mode != "multiple" else (False, None)
+
+
+def _implicit(q, text, matches):
+    """Resolve a number locally. Cross-document agreement is checked in conflict()."""
+    numbers = {_digits(m[0]) for m in matches}
+    phone = next(iter(numbers)) if len(numbers) == 1 else ""
+    windows = []
+    linked = omitted = False
+    ambiguous = not phone or bool(re.search("[#@?]", text))
+    denied = bool(_BOOK.search(text) and not _OTHER.search(text)
+                  and re.search(r"停用|暂停|已取消|作废|勿拨|不再|不接受|不接听|无法接听|不受理|禁止", text)
+                  and (not _days(text) or q.day.intersection(_days(text)))
+                  and _meal(text) == q.meal and _stores(text) == q.stores)
+    for line in re.split(r"[。;!?]", text):
+        if not line:
+            continue
+        found = _phones(line)
+        if not found:
+            # Opening times may explain why two clocks are present. They
+            # never supply any part of a booking schedule.
+            for clause in line.split(","):
+                plain = _DAY.sub("", clause).removeprefix("每")
+                if _OMISSION.fullmatch(plain):
+                    omitted = True
+                    if _days(clause) and not q.day <= _days(clause):
+                        ambiguous = True
+                elif not _SERVICE.fullmatch(day_hours._CLOCK.sub("@", plain)):
+                    ambiguous = True
+            continue
+        if len(found) != 1:
+            ambiguous = True
+            continue
+        masked = line[:found[0].start()] + "#" + line[found[0].end():]
+        if q.stores:
+            branch = next(iter(q.stores))
+            if not masked.startswith(branch):
+                ambiguous = True
+                continue
+            masked = masked[len(branch):].lstrip(",:")
+        else:
+            masked = masked.removeprefix("本店")
+        bound, window = _implicit_line(q, masked)
+        linked |= bound
+        ambiguous |= not bound
+        if window:
+            windows.append(window)
+        elif _OMISSION.search(line):
+            omitted = True
+    windows = list(dict.fromkeys(windows))
+    stable = q.supported and not (denied or ambiguous or omitted and windows) and len(windows) <= 1
+    # A number-free question can produce a gap only when the site itself
+    # identifies a unique matching booking line and lacks its call hours.
+    review = not (linked and stable and not windows)
+    return _assessment(q, linked and bool(phone), windows, stable, review, denied, phone if linked else "")
+
+
 def assess(q: Query | booking_calendar.DatedRequest, content: str) -> Assessment:
     if isinstance(q, booking_calendar.DatedRequest):
         return booking_calendar.assess(q, content)
     text = _compact(content)
     matches = _phones(text)
+    if not q.phone:
+        return _implicit(q, text, matches)
     same = [m for m in matches if _digits(m[0]) == q.phone]
     linked = False
     generic_number = False
@@ -261,7 +400,7 @@ def assess(q: Query | booking_calendar.DatedRequest, content: str) -> Assessment
             continue
         linked = True
         if q.mode == "multiple":
-            if span := _multiple(line, phone):
+            if span := _multiple(q, line, phone):
                 windows.append((span, "", frozenset()))
             continue
         # A later sentence or another number must never supply a missing condition.
@@ -289,6 +428,18 @@ def assess(q: Query | booking_calendar.DatedRequest, content: str) -> Assessment
     unique = {_digits(m[0]) for m in matches}
     windows = list(dict.fromkeys(windows))
     stable = q.supported and not denial and not unresolved_call and len(unique) <= 1 and len(windows) <= 1
+    # The number and dining-room opening hours alone do not discuss the
+    # requested telephone schedule. Unclear call schedules require review.
+    review = bool(denial or _SCHEDULE.search(text) or _LOOKAHEAD.search(text.rstrip("。"))
+                  or (same and (not (linked or generic_number) or len(matches) > 1))
+                  or (not same and matches and _BOOK.search(text))
+                  or (linked and any(day_hours._CLOCK.search(line) and not _VISIT.search(line)
+                                     and not (re.search(r"午市|晚市|早市", line) and not _phones(line))
+                                     for line in re.split(r"[。;!]", text))))
+    return _assessment(q, linked, windows, stable, review, denial)
+
+
+def _assessment(q, linked, windows, stable, review, denial, inferred_phone=""):
     start, end, horizon = windows[0] if windows else ("", "", frozenset())
     if q.mode == "multiple":
         complete = bool(start)
@@ -306,8 +457,9 @@ def assess(q: Query | booking_calendar.DatedRequest, content: str) -> Assessment
     timing = {"start": "开始接听时间", "end": "停止接听时间", "range": "接听时段", "at": "来电时刻",
               "multiple": "分段接听时间"}[q.mode]
     interval = f"{start} 至 {end}" if start and end else f"{start} 起" if start else f"截至 {end}" if end else "缺少适用的接听时间"
+    contact = (f"订座专线 {inferred_phone}" if inferred_phone else "同号、同用途")
     checks = [
-        dict(label="订座号码和用途", value="同号、同用途" if linked else "未核实同一订座专线", ok=linked),
+        dict(label="订座号码和用途", value=contact if linked else "未核实同一订座专线", ok=linked),
         dict(label=timing, value=start if q.mode == "multiple" and start else interval, ok=complete),
     ]
     if q.horizon:
@@ -320,19 +472,12 @@ def assess(q: Query | booking_calendar.DatedRequest, content: str) -> Assessment
     value = ""
     if sufficient:
         value = start if q.mode in ("start", "multiple") else end if q.mode == "end" else f"{start}-{end}"
-    # The number and dining-room opening hours alone do not discuss the
-    # requested telephone schedule. Unclear call schedules require review.
-    review = bool(denial or _SCHEDULE.search(text) or _LOOKAHEAD.search(text.rstrip("。"))
-                  or (same and (not (linked or generic_number) or len(matches) > 1))
-                  or (not same and matches and _BOOK.search(text))
-                  or (linked and any(day_hours._CLOCK.search(line) and not _VISIT.search(line)
-                                     and not (re.search(r"午市|晚市|早市", line) and not _phones(line))
-                                     for line in re.split(r"[。;!]", text))))
-    return Assessment(checks, value, review, denial, tuple(windows))
+    return Assessment(checks, value, review, denial, tuple(windows), inferred_phone)
 
 
 def conflict(q: Query | booking_calendar.DatedRequest, entries: list[str]) -> bool:
     observed = [assess(q, text) for text in entries]
     windows = [r for o in observed for r in o.windows]
-    return bool((windows and any(o.denied for o in observed))
+    return bool(len({o.inferred_phone for o in observed if o.inferred_phone}) > 1
+                or (windows and any(o.denied for o in observed))
                 or any(len({w[i] for w in windows if w[i]}) > 1 for i in (0, 1)))

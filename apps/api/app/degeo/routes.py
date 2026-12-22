@@ -35,6 +35,7 @@ from app.degeo.labels import (
 from app.degeo.experiments.runner import cleanup_fixture_merchants, run_suite
 from app.degeo.planner import run_merchant
 from app.degeo.preview import PreviewIn, preview
+from app.degeo.preview_sources import LinkedPreview, SourceQuery, choices, linked_preview
 from app.degeo.report import PIPELINE
 from app.degeo.scenes import SCENES
 from app.degeo.tasks import list_tasks, set_status
@@ -152,6 +153,18 @@ def preview_excerpts(body: PreviewIn, response: Response, db: Session = Depends(
     if merchant is None:
         raise HTTPException(status_code=404, detail="商家不存在。")
     return preview(body, merchant.name)
+
+
+@router.post("/preview/sources")
+def preview_choices(body: SourceQuery, response: Response, db: Session = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return choices(db, body)
+
+
+@router.post("/preview/linked")
+def preview_linked(body: LinkedPreview, response: Response, db: Session = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return linked_preview(db, body)
 
 
 @router.post("/run")

@@ -54,6 +54,38 @@ def _library(db: Session, merchant_id: str) -> KnowledgeLibrary | None:
     return db.scalar(select(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == merchant_id))
 
 
+def passage_doc(passage: PagePassage, merchant_id: str, *, include_vector: bool = True) -> Doc:
+    return Doc(
+        row_id=passage.id,
+        table="page_passages",
+        kind="passage",
+        layer="site",
+        content=passage.content or "",
+        source_class=passage.source_class or "",
+        source_url=passage.source_url or "",
+        vector=passage.embedding if include_vector and isinstance(passage.embedding, list) else None,
+        extra={"merchant_id": merchant_id, "section_title": passage.section_title,
+               "page_id": passage.page_id, "freshness_status": passage.freshness_status,
+               "credibility": passage.credibility_score},
+    )
+
+
+def item_doc(item: KnowledgeItem, merchant_id: str) -> Doc:
+    return Doc(
+        row_id=item.id,
+        table="knowledge_items",
+        kind="item",
+        layer="kb",
+        content=item.content or "",
+        source_class=item.source_class or "",
+        source_url=item.source_url or "",
+        extra={"merchant_id": merchant_id, "section_title": item.section_title, "entity_key": item.entity_key,
+               "page_id": item.page_id, "item_kind": item.kind, "credibility": item.credibility_score,
+               "freshness_status": item.freshness_status, "review_status": item.review_status,
+               "trust_status": item.trust_status, "conflict_group_id": item.conflict_group_id},
+    )
+
+
 def load_site_docs(db: Session, merchant_id: str) -> list[Doc]:
     library = _library(db, merchant_id)
     if library is None:
@@ -63,21 +95,7 @@ def load_site_docs(db: Session, merchant_id: str) -> list[Doc]:
         PagePassage.library_id == library.id, PagePassage.source_class.in_(SITE_CLASSES),
         (PagePassage.merchant_id == merchant_id) | PagePassage.merchant_id.is_(None),
     )).all():
-        docs.append(
-            Doc(
-                row_id=passage.id,
-                table="page_passages",
-                kind="passage",
-                layer="site",
-                content=passage.content or "",
-                source_class=passage.source_class or "",
-                source_url=passage.source_url or "",
-                vector=passage.embedding if isinstance(passage.embedding, list) else None,
-                extra={"merchant_id": merchant_id, "section_title": passage.section_title,
-                       "page_id": passage.page_id, "freshness_status": passage.freshness_status,
-                       "credibility": passage.credibility_score},
-            )
-        )
+        docs.append(passage_doc(passage, merchant_id))
     # Official-source knowledge is still a KB item, not a second copy of a crawled passage.
     return docs
 
@@ -92,21 +110,7 @@ def load_kb_docs(db: Session, merchant_id: str) -> list[Doc]:
         .where(KnowledgeItem.library_id == library.id)
     ).all()
     for item in items:
-        docs.append(
-            Doc(
-                row_id=item.id,
-                table="knowledge_items",
-                kind="item",
-                layer="kb",
-                content=item.content or "",
-                source_class=item.source_class or "",
-                source_url=item.source_url or "",
-                extra={"merchant_id": merchant_id, "section_title": item.section_title, "entity_key": item.entity_key,
-                       "page_id": item.page_id, "item_kind": item.kind, "credibility": item.credibility_score,
-                       "freshness_status": item.freshness_status, "review_status": item.review_status,
-                       "trust_status": item.trust_status, "conflict_group_id": item.conflict_group_id},
-            )
-        )
+        docs.append(item_doc(item, merchant_id))
     return docs
 
 

@@ -62,6 +62,8 @@ _LOCATION_ASK = re.compile(r"收纳|收在|放在|放哪|藏在|藏哪|存放|�
 _MODE_ASK = re.compile(
     r"连法|连(?:接)?(?:上)?(?:电脑|笔记本|台式机)?的?(?:方式|模式|方法|类型|途径|办法)|"
     r"(?:几种|哪些|什么|如何|怎么).{0,6}(?:连接|连电脑|连上)|双模|蓝牙.{0,12}接收器")
+_DIRECT_BT = re.compile(r"(?:直接(?:用|通过)?连(?:接)?蓝牙|直接(?:用|通过)?蓝牙连|蓝牙直连)")
+_VARIANT = re.compile(MODEL_RE.pattern + r"\s*(?:[+/._]|(?:pro|max|mini|plus|se|lite|ultra|air)\b)", re.I | re.ASCII)
 _TERM_ASK = re.compile(r"多久|多长|几年|几个月|多少年|多少个月|期限|时长")
 _OTHER_ASK = re.compile(
     r"价格|价钱|多少钱|售价|推荐|比较|差别|评价|口碑|兼容|版本|续航|重量|充电|供电|几节|几号|dpi|"
@@ -92,6 +94,8 @@ def _detail_kind(question: str) -> str:
         return ""
     if warranty.TERM.search(q) and _TERM_ASK.search(q):
         return "warranty"
+    if _DIRECT_BT.search(q):
+        return "direct_bt"
     if _MODE_ASK.search(q):
         return "modes"
     if "电池" in q and _sized(q):
@@ -106,7 +110,7 @@ def detail_request(question: str) -> bool:
 
 _SUBJECT_LEAD = re.compile(
     r"^(?:请问|我?想问一下|想给|给|把|刚拆开|我?刚买的|我?已(?:经)?下单了|我?在你家下单|你们卖的|购买|买|"
-    r"打开|拉开|推开|翻开|将|每只|每台|本店(?:销售的|在售的)?)"
+    r"你们家的|掀开|揭开|打开|拉开|推开|翻开|将|每只|每台|本店(?:销售的|在售的)?)"
 )
 _SUBJECT_PREDICATE = {
     "cells": r"的?(?:电池|需|要|用|使用|采用|安装|装入|由|请|每只|无需|不)",
@@ -123,7 +127,15 @@ def _family(text: str) -> str:
     match = MODEL_RE.search(value)
     if not match:
         return ""
-    name = _SUBJECT_LEAD.sub("", value[:match.start()])
+    prefix = value[:match.start()]
+    if "系列" in prefix:
+        # Explicit series names may follow context in an earlier clause.
+        # Retain the *entire* series, even when the category precedes the SKU.
+        name = _SUBJECT_LEAD.sub("", prefix.rsplit(",", 1)[-1])
+        labelled = re.fullmatch(r"(?:无线鼠标)?([\u4e00-\u9fff]{1,10}系列)(?:无线鼠标)?", name)
+        return labelled[1] if labelled and "鼠标" not in labelled[1] else ""
+    name = _SUBJECT_LEAD.sub("", prefix)
+    name = re.sub(r"(?:无线|蓝牙|有线)?鼠标$", "", name)
     if (not re.fullmatch(r"[\u4e00-\u9fff]{2,8}", name)
             or re.search(r"型号|鼠标|这款|那款|这只|商品|产品|我的|这台|那个|系列|一款|的|下单|看中|"
                          r"在售|购入|购买|买|所售|数码|外设|店|为$", name)):
@@ -133,7 +145,21 @@ def _family(text: str) -> str:
 
 def _other_family(question: str, source: str) -> bool:
     name = _family(question)
-    return bool(name and (offered := _family(source)) and name != offered)
+    offered = _family(source)
+    if "系列" in question:
+        return not name or name != offered
+    return bool(name and offered and name != offered)
+
+
+def _subject_pattern(question: str, model: str) -> str:
+    """Exact subject, used only for interpreting a whole product statement."""
+    sku = re.escape(model)
+    family = re.escape(_family(question))
+    category = "无线鼠标" if "无线鼠标" in question else r"(?:无线)?鼠标"
+    first = rf"{family}(?:{sku}{category}|{category}{sku})"
+    if family.endswith("系列"):
+        return rf"(?:{first}|{category}{family}{sku})"
+    return first
 
 
 def _named_subject(question: str, span: str, kind: str) -> re.Match | None:
@@ -190,6 +216,49 @@ _JOIN_MODES = re.compile(
 
 _TRIPLE = r"(?:(?:三|3)种连接(?:方式|模式)?|三模)"
 _WIRED = re.compile(r"(?:插上|接入|插入)(?:随附的?|随盒的?|配套的?)?usb数据线(?:切到|切换到|进入)(?:usb)?有线模式")
+
+
+def _direct_bluetooth(question: str, text: str):
+    """A question about receiver-free Bluetooth requires an explicit direct link.
+
+    Never infer this from a list of connection modes or copy a sibling SKU's
+    capabilities. Only a labelled two-item contrast may omit the second family.
+    """
+    q = question.replace(" ", "")
+    model = MODEL_RE.search(q)[0]
+    family = _family(q)
+    subject = _subject_pattern(q, model)
+    context = r"(?:(?:我的?)?(?:笔记本|电脑)没有?(?:空的|多余的)?usb(?:接)?口了?,)?"
+    if not re.fullmatch(rf"{context}(?:请问)?{subject},?(?:能否|可不可以|能|可以|支持|是否支持)?(?:通过|用)?"
+                        rf"{_DIRECT_BT.pattern}(?:接)?(?:电脑|笔记本)?(?:吗|么|吧)?\??", q):
+        return
+    direct = r"(?:还|也)?(?:支持|可|可以|能)(?:通过|使用|用)?(?:蓝牙直连|直接连(?:接)?蓝牙)(?:电脑|笔记本)?"
+    no_receiver = rf"支持蓝牙(?:和(?:{_RF.pattern})两种连接方式)?,(?:使用)?蓝牙(?:连接)?时无(?:需|须)插入?(?:usb)?接收器"
+    for unit in re.findall(r"[^。；;！!？?\n]+[？?]?", text):
+        norm = warranty.normal(unit)
+        if model not in warranty.models(norm) or _LIMITED.search(norm) or _other_family(q, norm):
+            continue
+        span = norm.replace(" ", "")
+        if len(span) > 240:
+            continue
+        codes = MODEL_RE.findall(span)
+        if codes == [model]:
+            header = re.match(subject, span)
+        elif (family.endswith("系列") and len(codes) == 2 and codes[1] == model and codes[0] != model
+              and warranty.models(norm) == set(codes)):
+            # The sibling's own clause must be complete and neutral with
+            # respect to the second SKU; do not inherit any of its features.
+            header = re.match(rf"{re.escape(family + codes[0])}(?:无线鼠标)?(?:仅|只)?支持"
+                              rf"(?:蓝牙|(?:usb)?接收器)连接,{re.escape(model)}(?:无线鼠标)?", span)
+        else:
+            continue
+        if not header:
+            continue
+        body = span[header.end():].lstrip(",")
+        if re.fullmatch(direct, body) or re.fullmatch(no_receiver, body):
+            yield "direct-bt"
+        elif re.search(r"(?:不(?:能|可|支持)|无法).{0,6}蓝牙|仅支持接收器连接", body):
+            yield None
 
 
 def _three_modes(body: str) -> bool:
@@ -270,7 +339,7 @@ _TAIL_SLOT = (
 )
 
 
-def _storage(body: str) -> str:
+def _storage(body: str, *, opened_lid: bool) -> str:
     # A cover-opening instruction may name the same receiver twice. Do not
     # conflate two independent storage locations or two receivers.
     body = re.sub(rf"({_TAIL}),(?:[掀打揭]开|掀起){_TAIL}的?(?:软胶|橡胶)?盖即可把接收器插入卡槽$", r"\1", body)
@@ -278,6 +347,10 @@ def _storage(body: str) -> str:
         return ""
     body = re.sub(r"接收器(?:出厂时)?(?:已插入|预放在|预先放在)", "接收器放在", body)
     body = body.replace("接收器收纳口设在", "接收器收纳槽在")
+    if (opened_lid
+            and re.fullmatch(r"的?磁吸(?:式)?(?:上盖|顶盖),滚轮(?:后方|后面)(?:设有|有)(?:一个|个)?"
+                             r"(?:usb)?接收器(?:收纳槽|卡槽)", body)):
+        return "behind-wheel-under-magnetic-cover"
     if re.search(rf"接收器放在(?:鼠标)?{_SURFACE}电池盖内,收纳槽紧挨电池(?:正|负)极$", body):
         return "battery-bay"
     if re.search(_EXPOSED, body):
@@ -396,10 +469,13 @@ def _warranty_claim(question: str, prefix: str, body: str) -> str:
 def _detail_claims(question: str, text: str):
     kind = _detail_kind(question)
     q = warranty.normal(question)
-    if not kind or _LIMITED.search(q):
+    if not kind or _LIMITED.search(q) or _VARIANT.search(q):
         return
     if kind == "cells":
         yield from _cell_claims(q, text)
+        return
+    if kind == "direct_bt":
+        yield from _direct_bluetooth(q, text)
         return
     ask = q
     if kind == "warranty":
@@ -423,11 +499,13 @@ def _detail_claims(question: str, text: str):
     binding = re.compile(rf"(?:{sku}(?:是|为|型|款|这款|型号的|双模|三模)?{mouse}|{mouse}(?:型号为?)?{sku})")
     for unit in re.findall(r"[^。；;！!？?\n]+[？?]?", _introduced_statements(text, kind)):
         sentence = warranty.normal(unit)
-        if (len(sentence) > 240 or "?" in sentence or warranty.models(sentence) != {model}
+        if (len(sentence) > 240 or "?" in sentence or _VARIANT.search(sentence) or warranty.models(sentence) != {model}
                 or len(MODEL_RE.findall(sentence)) != 1 or _other_family(q, sentence)):
             continue
         span = sentence.replace(" ", "")
         match = binding.search(span) or _named_subject(q, span, kind)
+        if not match and _family(q).endswith("系列"):
+            match = re.match(_subject_pattern(q, model), span)
         if not match and kind == "modes" and name[0] == "无线鼠标" and "无线连接" in span:
             # A manual may call it simply a mouse when describing both
             # wireless modes. Never infer a radio from the model alone.
@@ -465,7 +543,8 @@ def _detail_claims(question: str, text: str):
             if "双模" in match[0] and value != "bluetooth+2.4g-receiver":
                 continue
         else:
-            value = _storage(body)
+            opened = re.fullmatch(r"(?:打开|掀开|揭开)" + _subject_pattern(q, model), span[:match.end()])
+            value = _storage(body, opened_lid=bool(opened))
         if value:
             yield value
 
@@ -486,10 +565,12 @@ def detail_checks(question: str, text: str) -> list[dict]:
     if not kind:
         return []
     models = warranty.models(question)
-    present = any(models & warranty.models(unit) and not _other_family(question, unit) for unit in _BOUNDARY.split(text))
+    present = any(models & warranty.models(unit) and not _other_family(question, unit) and not _VARIANT.search(unit)
+                  for unit in _BOUNDARY.split(text))
     values = detail_values(question, text)
     key = next(iter(values)) if len(values) == 1 else ""
     terms = {
+        "direct-bt": "可通过蓝牙直连",
         "2.4g-receiver": "2.4 GHz 接收器", "bluetooth": "蓝牙",
         "bluetooth+2.4g-receiver": "蓝牙和 2.4 GHz 接收器",
         "bluetooth+2.4g-receiver+usb": "蓝牙、2.4 GHz 接收器和 USB 有线",
@@ -497,8 +578,9 @@ def detail_checks(question: str, text: str) -> list[dict]:
         "bottom-exposed": "底面外露收纳槽", "bottom-tail-exposed": "底面后部外露收纳槽",
         "under-magnetic-back-cover": "磁吸后盖下方", "bottom-power-switch": "底部电源开关旁",
         "battery-bay": "电池仓内", "under-cover": "上盖下方",
+        "behind-wheel-under-magnetic-cover": "磁吸上盖下方，滚轮后方的接收器收纳槽",
     }
-    label = {"cells": "电池数量和规格", "modes": "连接方式", "storage": "接收器收纳位置",
+    label = {"cells": "电池数量和规格", "modes": "连接方式", "direct_bt": "蓝牙直连", "storage": "接收器收纳位置",
              "warranty": "整机保修期"}[kind]
     value = terms.get(key, "")
     if key and kind == "cells":
@@ -516,6 +598,37 @@ def detail_checks(question: str, text: str) -> list[dict]:
     ]
 
 
+_OMITTED = r"(?:(?:本页|网页|页面|说明书)(?:上|中)?|此处)?(?:未|没有)(?:标[注明]|写明|列[出明]|说明|给出|注明)"
+_RETURN_NOTICE = r"(?:(?:享受|支持|可享受)?(?:\d{1,2}|[一二两三四五六七八九十]{1,3})天无理由退货,)?"
+_WARRANTY_PERIOD = rf"{_WHOLE}的?(?:保修|质保)(?:期限|期|时长|时间)"
+_RECEIVER_IN_BOX = r"(?:(?:随盒|包装内|随机)?(?:附送|附带|配有|附有|内含)(?:一个|1个|个)?(?:迷你|微型)?(?:usb)?接收器,)?"
+
+
+def _explicit_omission(question: str, text: str, kind: str) -> bool:
+    """A narrow, complete statement of omission, not a denial of the service.
+
+    Do not erase ambiguous mentions, other clauses, exceptions or separate
+    sentences. A return window does not say how long warranty lasts; packing
+    a receiver does not give its storage location.
+    """
+    if kind not in {"storage", "warranty"} or len(text) > 240:
+        return False
+    q = warranty.normal(question)
+    span = warranty.normal(text).replace(" ", "").removesuffix("。")
+    model = MODEL_RE.search(q)[0]
+    if (len(MODEL_RE.findall(span)) != 1 or warranty.models(text) != {model}
+            or _other_family(q, span) or _LIMITED.search(span) or _OTHER_DEVICE.search(span)):
+        return False
+    start = re.match(_subject_pattern(q, model) + ",?", span)
+    if not start:
+        return False
+    body = span[start.end():]
+    if kind == "warranty":
+        consult = r"(?:请|可|需)?咨询(?:客服|售后)"
+        return bool(re.fullmatch(rf"{_RETURN_NOTICE}(?:{_WARRANTY_PERIOD}{consult}|{_OMITTED}{_WARRANTY_PERIOD})", body))
+    return bool("接收器" in body and re.fullmatch(rf"{_RECEIVER_IN_BOX}{_OMITTED}(?:接收器的?)?(?:收纳|存放)位置", body))
+
+
 def detail_may_answer(question: str, text: str) -> bool:
     """Flag incomplete or ambiguous same-model claims for review, never as proof."""
     kind = _detail_kind(question)
@@ -523,6 +636,8 @@ def detail_may_answer(question: str, text: str) -> bool:
         return False
     models = warranty.models(question)
     if len(models) != 1:
+        return False
+    if _explicit_omission(question, text, kind):
         return False
     if (kind == "cells" and models == warranty.models(text)
             and re.search(rf"(?:{_COUNT}\s*[节颗]|{_SIZE})\s*(?:碱性|干)?电池", text, re.I)):
@@ -539,7 +654,7 @@ def detail_may_answer(question: str, text: str) -> bool:
         if kind == "warranty" and warranty.TERM.search(span):
             if re.search(_WHOLE, span) or not re.search(r"接收器|电池|滚轮|按键|配件|充电线|鼠标垫", span):
                 return True
-        if kind == "modes":
+        if kind in {"modes", "direct_bt"}:
             if re.search(r"连接|配对|双模|单模|三模", span):
                 return True
             if re.search(r"蓝牙|bluetooth|2\.4\s*g", span) and not re.search(r"收纳|存放|质保|保修", span):
@@ -580,7 +695,8 @@ def catalog_conflict(question: str, entries: list[str]) -> bool:
 
 
 def _bound(span, question, models):
-    if _UNCERTAIN.search(span) or _ACCESSORY.search(span) or (_detail_kind(question) and _other_family(question, span)):
+    if (_UNCERTAIN.search(span) or _ACCESSORY.search(span) or _VARIANT.search(span)
+            or (_detail_kind(question) and _other_family(question, span))):
         return False
     names = PRODUCT_NAME_RE.findall(span)
     requested = [p for p in PRODUCT_NAME_RE.findall(question) if p.endswith("鼠标")] or ["鼠标"]
@@ -591,6 +707,13 @@ def _bound(span, question, models):
         return False
     if not all(any(p.endswith(q) for p in names) for q in requested):
         return False
+    if (len(models) == 1 and _detail_kind(question) == "cells" and len(MODEL_RE.findall(span)) == 1
+            and warranty.models(span) == warranty.models(question)):
+        # Whitespace around an SKU is optional for a compact product title.
+        # Only trust an exact, complete subject followed by a power predicate.
+        compact = warranty.normal(span).replace(" ", "")
+        if re.match(_subject_pattern(question, models[0].casefold()) + _SUBJECT_PREDICATE["cells"], compact):
+            return True
     return not models or (len(models) == 1 and any(
         name.endswith(requested[0]) for name in product_claims(span, models[0])))
 
@@ -617,7 +740,7 @@ def _cell_claims(question: str, text: str):
     # Do not strip an order condition or a request to order accessories.
     remainder = re.sub(r"下单了(?=[\u4e00-\u9fff]{0,12}[a-z]+-?\d)", "", remainder)
     if (not q or _OTHER_ASK.search(remainder) or re.search(
-            r"整机|保修|质保|连接|接收器|蓝牙|锂电|容量|电压|电池仓|电池舱|碱性|可充|电池寿命", q)):
+            r"整机|保修|质保|连接|接收器|蓝牙|锂电|容量|电压|电池仓|电池舱|碱性|可充|电池寿命|包装|随盒|赠送|附带|附送|标配", q)):
         return
     requested = {_SIZE_LOOKUP[size.upper()] for size in re.findall(rf"({_SIZE})(?:碱性|干)?电池", q, re.I)}
     model = MODEL_RE.search(question)[0]
@@ -650,6 +773,12 @@ def measurement(question: str, text: str) -> dict[str, set[str]]:
             continue
         values = fields[key] = set()
         for span in _BOUNDARY.split(text):
+            if key == "cells":
+                # A trailing inventory disclaimer only concerns what ships
+                # in the box. Keep all conditions on operating the device.
+                span = re.sub(r"[，,]\s*(?:包装(?:内|中)?|随盒)(?:不含|未附|不附带)(?:干)?电池\s*$", "", span)
+                if _OTHER_DEVICE.search(span):
+                    continue
             if len(models) != 1 or not _bound(span, question, models):
                 continue
             if re.search(r"不需要|无需|不使用|不能|并不|不含|不配|不等于|不超过|最多|最高|可选|另购|备用|赠送|可调|[~～]|\d\s*[-至到/]\s*\d", span):
