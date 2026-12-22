@@ -1,0 +1,1447 @@
+{
+  "inputs": "5a0168b8ff8660ada273710715dbe68f4ec9d0f7b59469960f221b922cbb363d",
+  "sources": {
+    "scripts/benchmark_diagnosis.py": "30d0fe8334d41a3f773d2a709a46dd4b1b330cd24f6bcbd5aac6ee53ffaeb37c",
+    "scripts/isolated_check.py": "0029eca1b73ba6fcb15fdcfd3c4ebfc577cb28d4a3789c0e3e02cb06816ae848",
+    "app/models.py": "8d2c337386a3fd7a401294c04f57f372336ae3b30d9104385e5f79321d1d54e8",
+    "app/monitor/questions.py": "8e22fcf532b07794bf9ba81c158dc20abc66a3021d9a22c08134c2bbdbe7e0f6",
+    "app/retrieval/__init__.py": "2137900dc307be238cf20e41cbaad82290759f3d492368e6a2fe9febab5bc530",
+    "app/retrieval/adapt.py": "a46b83dee785ecdd8bdd88f6883749b7c1c82648ce71877d1fc7ff3a28070886",
+    "app/retrieval/device_scope.py": "760365990fafa01bf015810e212fb327208c0064f1f209eb160afaef7b2a20de",
+    "app/retrieval/diagnostics.py": "fda92fd94c72c581a8cd52fdc321882ab9dda0fcd891f98c285970c234e67495",
+    "app/retrieval/dietary.py": "53de65a00c102f706bc147c2b6d5cf6b89f0878c48ca730390f3e7be68a29a13",
+    "app/retrieval/dining_scope.py": "b2a6ae0f92fbf10a14611565c6249d087f39909917098db90c38bf6b21ac8e64",
+    "app/retrieval/embedder.py": "f0228a0cfa97c9eaeb7623bd90638133de1b64841c07fc3dcab439f0d30629b0",
+    "app/retrieval/evidence_builder.py": "8f890be17146f512737783ac7da6f9790c9d613616657fcd8c95a699c86b1f20",
+    "app/retrieval/hybrid.py": "6b7f4dc5e4ee2aa62e7148cfa91ed7658394a7a97a45b11e9260536234afea60",
+    "app/retrieval/query_processor.py": "5676dc61ffe67e420456b23da40ca855cdf8325576292068eb3629b1319203aa",
+    "app/retrieval/ranker.py": "5f1fc4538f2ac06cc08cc424f48cd4bb37d23202c1acbf344707e38dcb83457d",
+    "app/retrieval/retriever.py": "7cdd743faad7f753f50eaa580d5b8c34d934fc84bd6ce55725ecde4c4540f467",
+    "app/retrieval/routes.py": "ec92ee3a3f9a86389702b6edf4e69d6e031de389313806e74e62636a10f52c7a",
+    "app/retrieval/routing.py": "a67db933eee632211925fb376b8b8657fd00ad09ba52933e3057883870053517",
+    "app/retrieval/service.py": "87c679dd15dd273fafbae1e818d88139b66686b815e37f66c6e9872409a4b52a",
+    "app/knowledge/__init__.py": "6629df34b5c7e501e553487472d123a1832fb37393f7a9ca3bf4293a3fa5bc46",
+    "app/knowledge/concurrency.py": "167942acda727b51416f0ff6e141ae0bac5583a27af84fc4c77823b51d33729d",
+    "app/knowledge/conflicts.py": "331f1f24cd3c62ede8e70ba209693e958bf7b953d02472836aaa24cadbedcea7",
+    "app/knowledge/credibility.py": "6bfb96af0a0b9f0dd27edb0405eec76d121cf9d551880cb69a41b59fcaf6fadd",
+    "app/knowledge/discover.py": "9327e518cf74c5f7a3921aa80b6ce99abab7501f7138d2e4234cda8ed14f009d",
+    "app/knowledge/display.py": "c43666cd7955da0e6c6f3ac873ca3ae481db68b2bd21df2ab4a058199ae7e65a",
+    "app/knowledge/domains.py": "eca6cadc0120f7c5d3f0cf8aa608f3b321d824c0a732b8f8d0001b44bc5a225d",
+    "app/knowledge/extract_info.py": "9c200da8d723f3048b3d6078fc625213ac6d7f6f4b19cc13079849033d09a127",
+    "app/knowledge/freshness.py": "d137917fb61f512ffc9769ec7aea9ba41d0b7ec383a245521b07d3a3fdffef8a",
+    "app/knowledge/graph_org.py": "fd67bcaf0abfa099e34303311e439290a7ce4d2ec557026d512ac7d207e42c2e",
+    "app/knowledge/limits.py": "2e56b06c8eb5f7ff5a60f10c8433ef88e8e8c13aa2249184af1a2cb20e590ea6",
+    "app/knowledge/ocr.py": "4bebe0fb62c2a1f56e74ef325b7107b63c7f96d1e3d4cb742f48a59399b3afd5",
+    "app/knowledge/passages.py": "a43e7f2a4364961ff4887b14e5ffbea97d87e8af2a99abc86d719e6d35f30df6",
+    "app/knowledge/reserved.py": "55dc2a26f3f2b0ecec1c7bf57e5c5ca530661f52b59c4309a3754a9de3dadefa",
+    "app/knowledge/routes.py": "20eb9c2d74687f2ff8015705224a6d384d6e4cc82c96c70b86daa100e57bd8ba",
+    "app/knowledge/service.py": "c115c70b30439e227aaa70ada01db4c6faa3ba2c487ea910bad2e9859f3b5a72",
+    "app/knowledge/source_class.py": "661b4131276c44da000ef54c5d39946776bc9c4cb4642722df5e67f945b1165c",
+    "app/knowledge/warranty.py": "e2089b50b90f552ae35737d5e006134cb5ab132ade92874e8b4b3b7883f1272a",
+    "app/degeo/__init__.py": "d83aa73e591a01feb013ce1eb8de8728fa5dd344e6572b87c906912e669a3452",
+    "app/degeo/actions.py": "2b873890522f5d6f58367be19cc2054ef54219f68a223b1f3ed0c9dbd9bca314",
+    "app/degeo/day_hours.py": "8cbf76d6192d27c4c10a82879a4f7c2b348d7ba29a5ee5b948505dead5c539ff",
+    "app/degeo/diagnose.py": "159c8a54ddb4d38b23b8ee6862d269ab2e1006981085dbb1bc8c4b70f9d70aad",
+    "app/degeo/dining_details.py": "2f9da0f1a4707586fedd108117d26d96fcd8980d1e7f40553c44abeb98788746",
+    "app/degeo/evidence.py": "69a42312c411326d79cd82465ddd9fa6863c8b474002c4bf69dd0696a11e3dac",
+    "app/degeo/facts.py": "b9c44c4f51dc39c064fd72224a040b5483d2e0bb6eb887dd62cbc8a128537142",
+    "app/degeo/features.py": "ba33a2ed04074bb14cba927592b44e2fb368c7b1894128b31df388b7df6902ba",
+    "app/degeo/intent.py": "e6c17ce28c5ae983b309bc2dbec09cb978824b868047b0b3899ae5f125430f7c",
+    "app/degeo/jobs.py": "a1fbc7b1ead91342f5e4fcded7ef6fe78b708d0b7276acc1d82447db70db845c",
+    "app/degeo/judge.py": "dcd69c86526eb5e81a1bca2f40c8dc2000b8d86967b7db845261faa62114aa8b",
+    "app/degeo/labels.py": "909aa18a5f48b09be18b78eb5f4c5413f6bac34ce0b1ff455b16a3a31149f44c",
+    "app/degeo/planner.py": "10c897c3313c99bba62ad73fc347dfb5dd4cfdeabd9be75850405d23b625f129",
+    "app/degeo/product_scope.py": "dc1a99bc73fd2375f5108e7dd496199fa6f334fd0fb11423fdac903509e120a0",
+    "app/degeo/replay_export.py": "16b87df6fef906b939da47e9270fdcb879aa51f0a37637a8223be672d65728e6",
+    "app/degeo/report.py": "88e285a316b4f91c1afe5b6b8db6566f760be339462ac6a96bdb5db16b079dd4",
+    "app/degeo/requirements.py": "693acc3708ef25ffc88b9a242956f0cc47fb27ff999b50ea93bdddcb19266d05",
+    "app/degeo/retrieve.py": "54516dd80a60f2f4ac6e872f62c5827c3eaecfc35a7970a3b6cb4cfe668e1e82",
+    "app/degeo/routes.py": "f44afa4ceb3171242beb305cddf1192049da30b1c8188d91dd510d4f2d549fab",
+    "app/degeo/scenes.py": "e56d2940343c77a0fe7f0f158409f421db23def4462dc727f96a774422e99b9c",
+    "app/degeo/similarity.py": "bd7b80c8487d19b9ce8a761eed3d0cdb0c3c459e116cd1a6a9c6000f701e4565",
+    "app/degeo/tasks.py": "a18788c16392f42f7b3e6a285a943d4f6f2e889be2110c5ba32a694095ba97e3",
+    "app/degeo/tools.py": "8e2cd2f3efdc53a227fa8b43eb421d0cc9dd665f6a411e74391143779c34be55",
+    "app/degeo/traces.py": "30fb66fe0583f290b9c1764e70661568a6e9141d1e7e50f7b6445b169663de35"
+  },
+  "rows": [
+    {
+      "id": "p01",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.12,
+          "sufficient": true,
+          "rejection": []
+        },
+        {
+          "id": "k",
+          "score": 0.2867,
+          "sufficient": true,
+          "rejection": []
+        }
+      ],
+      "verdict": "covered",
+      "next_action": "diagnose",
+      "scene": "contact",
+      "conflict": false,
+      "actions": []
+    },
+    {
+      "id": "p02",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.0,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.12,
+          "sufficient": true,
+          "rejection": []
+        }
+      ],
+      "verdict": "missing_site",
+      "next_action": "act",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "publish_on_site",
+          "evidence": [
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p03",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.2738,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.3508,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p04",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.1914,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.1914,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p05",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.62,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.87,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p06",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4303,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.5338,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p07",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.6015,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.4904,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p08",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.1825,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.2629,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p09",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.52,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.52,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p10",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4993,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.4533,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p11",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4662,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.62,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p12",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.2311,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.2867,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t01",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.5906,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.5906,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t02",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.7779,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.7516,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t03",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.7146,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.6335,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t04",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.5411,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.6463,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t05",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.7146,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.745,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t06",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.7867,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.5881,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t07",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.6566,
+          "sufficient": false,
+          "rejection": [
+            "联系方式未明确支持所问用途，或该用途已被排除",
+            "摘录里没有该类型可核对事实"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.7054,
+          "sufficient": false,
+          "rejection": [
+            "联系方式未明确支持所问用途，或该用途已被排除",
+            "摘录里没有该类型可核对事实"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t08",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4545,
+          "sufficient": false,
+          "rejection": [
+            "现有摘录不能直接回答该需求"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.5455,
+          "sufficient": false,
+          "rejection": [
+            "现有摘录不能直接回答该需求"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "other",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t09",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.8,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.7,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t10",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.6519,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.6732,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t11",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.739,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.7867,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t12",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.7944,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.7247,
+          "sufficient": false,
+          "rejection": [
+            "未核实订座用途与电话号码的对应关系"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "contact",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u01",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.495,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.2083,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u02",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4533,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.3333,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u03",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4533,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.4533,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u04",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.62,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.5,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u05",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4414,
+          "sufficient": false,
+          "rejection": [
+            "未在同一产品说明中核实鼠标品类、型号与所问属性"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.2143,
+          "sufficient": false,
+          "rejection": [
+            "未在同一产品说明中核实鼠标品类、型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u06",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4533,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.3333,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u07",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.4771,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.1786,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u08",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.5486,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.4286,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u09",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.52,
+          "sufficient": false,
+          "rejection": [
+            "未在同一产品说明中核实鼠标品类、型号与所问属性"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.52,
+          "sufficient": false,
+          "rejection": [
+            "未在同一产品说明中核实鼠标品类、型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u10",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.72,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.52,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u11",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.3571,
+          "sufficient": false,
+          "rejection": [
+            "摘录里没有该类型可核对事实"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.2857,
+          "sufficient": false,
+          "rejection": [
+            "摘录里没有该类型可核对事实"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "address",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u12",
+      "channel": "provided",
+      "retrieved": [
+        "k"
+      ],
+      "selected": [
+        {
+          "id": "s",
+          "score": 0.72,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性",
+            "网页已有相关表述，需核实后再判断是否缺失"
+          ]
+        },
+        {
+          "id": "k",
+          "score": 0.72,
+          "sufficient": false,
+          "rejection": [
+            "未核实指定鼠标型号与所问属性"
+          ]
+        }
+      ],
+      "verdict": "theme_only",
+      "next_action": "abstain",
+      "scene": "products",
+      "conflict": false,
+      "actions": [
+        {
+          "type": "investigate",
+          "evidence": [
+            "s",
+            "k"
+          ]
+        }
+      ]
+    }
+  ]
+}
