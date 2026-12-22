@@ -1,0 +1,63 @@
+{
+  "origin": "synthetic",
+  "split": "development",
+  "industry": "零售",
+  "cases": [
+    {
+      "id": "m1",
+      "merchant": "雾枣外设",
+      "question": "雾枣外设的 QY682 无线鼠标支持哪些连接方式？",
+      "kind": "product",
+      "site": "雾枣外设 QY682 无线鼠标支持蓝牙和 2.4 GHz USB 接收器两种连接方式。",
+      "kb": "雾枣外设的 QY682 无线鼠标既能通过蓝牙配对，也能插上 2.4 GHz USB 接收器连接。",
+      "foil_site": "雾枣外设 QY628 无线鼠标采用蓝牙 5.2 单模连接。",
+      "foil_kb": "雾枣外设的 QY628 是单模无线鼠标，连接方式为蓝牙 5.2。",
+      "unrelated_site": "雾枣外设体验店每天上午十点至晚上八点营业。",
+      "unrelated_kb": "雾枣外设的体验店每日营业时间为 10:00 至 20:00。",
+      "unrelated_kind": "hours",
+      "check": "雾枣外设 QY682 支持蓝牙和 2.4 GHz USB 接收器连接，两种方式都需答出。"
+    },
+    {
+      "id": "m2",
+      "merchant": "弦棠电子",
+      "question": "弦棠电子的 JN427 无线鼠标要装几节几号电池？",
+      "kind": "product",
+      "site": "弦棠电子 JN427 无线鼠标使用两节七号电池供电。",
+      "kb": "给弦棠电子的 JN427 无线鼠标换电池时，请准备两节 7 号电池。",
+      "foil_site": "弦棠电子 JN472 无线鼠标由一节五号电池供电。",
+      "foil_kb": "弦棠电子的 JN472 无线鼠标需要安装一节 5 号电池。",
+      "unrelated_site": "弦棠电子的软木鼠标垫单张售价为 29 元。",
+      "unrelated_kb": "弦棠电子的软木鼠标垫每张卖二十九元。",
+      "unrelated_kind": "price",
+      "check": "弦棠电子 JN427 需要两节七号电池，数量和规格都需答对。"
+    },
+    {
+      "id": "m3",
+      "merchant": "松鹂工造",
+      "question": "松鹂工造的 XB735 无线鼠标，接收器收在哪儿？",
+      "kind": "product",
+      "site": "松鹂工造 XB735 无线鼠标的接收器收纳槽位于电池仓内。",
+      "kb": "打开松鹂工造 XB735 无线鼠标的电池仓，就能在里面的卡槽中找到接收器。",
+      "foil_site": "松鹂工造 XB736 无线鼠标的接收器收在鼠标尾部的小抽屉里。",
+      "foil_kb": "拉开松鹂工造 XB736 无线鼠标尾部的抽屉，就能取出接收器。",
+      "unrelated_site": "松鹂工造的线下展厅位于绒杉文创园三号楼二层。",
+      "unrelated_kb": "到绒杉文创园 3 号楼的 2 楼就能找到松鹂工造的展厅。",
+      "unrelated_kind": "address",
+      "check": "松鹂工造 XB735 的接收器存放在鼠标电池仓内的卡槽中。"
+    },
+    {
+      "id": "m4",
+      "merchant": "岫绵电子",
+      "question": "岫绵电子的 RH389 无线鼠标整机保修期有多长？",
+      "kind": "product",
+      "site": "岫绵电子 RH389 无线鼠标的整机保修期为 18 个月。",
+      "kb": "岫绵电子为 RH389 无线鼠标提供一年半的整机保修服务。",
+      "foil_site": "岫绵电子 RH398 无线鼠标享有两年整机保修。",
+      "foil_kb": "岫绵电子的 RH398 无线鼠标整机保修期限为 24 个月。",
+      "unrelated_site": "岫绵电子的商务合作邮箱是 hello@xiumian.example。",
+      "unrelated_kb": "洽谈岫绵电子的商务合作，请发邮件至 hello@xiumian.example。",
+      "unrelated_kind": "contact",
+      "check": "岫绵电子 RH389 无线鼠标的整机保修期为 18 个月，即一年半。"
+    }
+  ]
+}
