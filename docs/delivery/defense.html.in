@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>见引　中期答辩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163e36;background:#f7f6f0;font:17px/1.65 "Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:2.4rem 4vw}header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px}
+small,footer{font-size:.86rem;color:#46645e}h1,h2,p{margin:0}h1{font-size:clamp(1.85rem,4vw,3.2rem);line-height:1.3;letter-spacing:.02em;margin:.3rem 0}
+h2{font-size:1.28rem;margin-bottom:.4rem}nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}a,button{color:#006657;text-underline-offset:5px}
+a:focus-visible,button:focus-visible{outline:3px solid #dc8132;outline-offset:4px}button,.action{font:inherit;font-weight:600;text-decoration:none;display:inline-block;border:1px solid #94b0a6;border-radius:6px;background:white;padding:.48em .86em;cursor:pointer}
+button[aria-pressed=true],.primary{color:white;background:#07594a;border-color:#07594a}
+button:hover,.action:hover{box-shadow:0 0 0 2px #abcfc3}section{margin:2rem 0;display:grid;gap:2.2rem;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);border-block:1px solid #bfcec4;padding:2rem 0}
+video{width:100%;display:block;background:#102f29;aspect-ratio:16/9;border-radius:7px;margin-bottom:1rem}article+article{margin-top:1.4rem;padding-top:1.25rem;border-top:1px solid #c2cdc4}
+article p{margin:.25rem 0 .6rem}article a{display:inline-block;font-weight:bold}.row button{font-size:.93rem;padding:.35em .75em}
+#cue{margin-top:1rem;font-size:1.06rem}footer{display:flex;gap:18px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}footer p{max-width:680px}
+@media(max-width:920px){section{grid-template-columns:1fr;gap:1.5rem}main{padding:1.2rem 5vw}section{margin:1.2rem 0;padding:1.25rem 0}.row button{font-size:.88rem}body{font-size:16px}}
+@media(max-width:540px){h1 span{display:block;font-size:clamp(1.25rem,6.8vw,1.8rem)}}
+</style>
+<main>
+<header><div><small>大连理工大学大学生创新训练项目　2026 年 12 月 22 日</small><h1>见引　<span>商家如何核对 AI 回答？</span></h1>
+<p>从顾客的一句“九点还能点餐吗”开始，查清原文能证明什么。</p></div>
+<nav aria-label="演示文件"><a class="action primary" href="答辩稿.pptx">打开答辩稿</a><a class="action" href="投屏版.pdf">投屏 PDF</a></nav></header>
+<section><div>
+<video controls playsinline preload="auto" src="23-同题对照.mp4" aria-label="本地演示视频，含中文字幕">请用本地播放器打开同题对照视频。</video>
+<div class="row" role="group" aria-label="从指定片段开始播放">
+<button data-id="0" aria-pressed="true">九点接单</button><button data-id="1" aria-pressed="false">鼠标电池</button>
+<button data-id="2" aria-pressed="false">副本审核</button><button data-id="3" aria-pressed="false">两期对照</button>
+</div>
+<p id="cue" aria-live="polite">两条回答都带有同样的角标。一条引了营业时间，另一条却引用了别家餐厅的地址。</p>
+<small>点击片段名可跳到对应画面。<a id="film" href="23-同题对照.mp4">单独播放当前视频</a></small>
+</div>
+<div>
+<article><small>第 7、11 页　新题首次测试</small><h2>为什么没找到堂食订座电话？</h2>
+<p>顾客只说自己有外送号码。冻结规则却把外送也当成查询要求，连正确的订座证据都没采用。看过错题后的修正单独列出。</p>
+<a href="26-新题诊断对照.html">查看栗舟蒸味馆的三版诊断</a></article>
+<article><small>第 15 页　逐句核对</small><h2>同一条资料能证明两句话吗？</h2>
+<p>第 66 次回答中，两个 [S2] 都指向初代 Magic Mouse 的资料。蓝牙连接有依据，电池数量却写错了。</p>
+<a href="24-逐句查引用.html">逐个点开两个角标</a></article>
+</div></section>
+<footer><p>17 页中期汇报。案例来自公开摘要和虚构练习，引用由 AI 事后核查。无线鼠标正式回答 0/90，真实平台推荐率变化未知。独立人工审核和异机验证仍待完成。</p>
+<nav aria-label="附件"><a href="诊断与补检复算.zip">下载本地复算包</a><a href="来源与许可.txt">来源与许可</a></nav></footer>
+</main>
+<script>
+const parts=[
+['23-同题对照.mp4',12,document.querySelector('#cue').textContent],
+['23-同题对照.mp4',44,'同一型号，模型写了一节 AA 电池，引用的资料却写着两节。先确认答错的是哪句话。'],
+['04-副本审核与事实核查.mp4',0,'虚构门店的服务须知写明了儿童餐椅数量。核对依据后在副本补写，再撤销并核验原文。'],
+['06-两期对照与复算.mp4',29,'虚构练习里两期有效回答数不同。比较逐题结果和汇总比例，再查看导出记录的复算过程。']
+];
+const video=document.querySelector('video'),film=document.querySelector('#film'),cue=document.querySelector('#cue');
+let latest=0;
+for(const button of document.querySelectorAll('button[data-id]')) button.onclick=()=>{
+ const [path,t,text]=parts[Number(button.dataset.id)],token=++latest;
+ for(const b of document.querySelectorAll('[data-id]'))b.setAttribute('aria-pressed',String(b===button));
+ cue.textContent=text;film.href=path;
+ if(video.getAttribute('src')!==path){video.src=path;video.load()}
+ video.currentTime=t;
+ video.play().catch(()=>{if(latest===token)cue.textContent=text+' 浏览器未开始播放，请点击播放键或单独打开视频。'});
+};
+</script></html>
