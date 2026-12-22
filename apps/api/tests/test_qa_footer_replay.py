@@ -145,7 +145,15 @@ def test_revised_app_replays_stream_and_saved_sources(records, split):
                     stored = service.message_payload(db.get(ChatMessage, done["id"]))
                     for result in (done, stored):
                         assert not _PRIVATE.search(result["content"]), qid
-                        assert sorted(ids[s["item_id"]] for s in result["sources"]) == row["sources"], qid
+                        expected = row["sources"]
+                        if qid == "m11":
+                            # Keep the historical inputs pinned. The scoped retriever
+                            # now drops both V5 leads from the V2 wired-mode question.
+                            assert expected == ["z03", "z04", "z05"]
+                            assert "V2" in question and "V2" in items["z04"]["text"]
+                            assert all("V5" in items[k]["text"] for k in ("z03", "z05"))
+                            expected = ["z04"]
+                        assert sorted(ids[s["item_id"]] for s in result["sources"]) == expected, qid
                         cited = sorted(ids[s["item_id"]] for s in result["sources"] if s["cited"])
                         if qid in revised:
                             refs, term = revised[qid]
