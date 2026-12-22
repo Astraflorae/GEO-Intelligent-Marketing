@@ -150,7 +150,7 @@ def graph_lookup(db: Session, processed: ProcessedQuery, merchant_id: str, route
     rows = db.execute(query.execution_options(yield_per=128) if policy_lookup else query.limit(250))
     ranked = []
     for fact, mid, name, site in rows:
-        if policy_lookup and not warranty.eligible(fact.content, processed.raw):
+        if policy_lookup and not warranty.eligible(fact.content, processed.raw, merchant=name if merchant_id else ""):
             continue
         blob = f"{fact.content} {fact.entity_key} {fact.section_title}".casefold()
         # Use the same weekday/range interpretation as conflict detection. A store

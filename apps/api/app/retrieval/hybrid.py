@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from sqlalchemy import func, or_, select
@@ -17,10 +18,10 @@ from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, R
 from app.retrieval.diagnostics import ChannelStats
 from app.retrieval.device_scope import device_match, device_request
 from app.retrieval.dietary import flag_partial, food_leads, keep_dishes, strict_diet
-from app.retrieval.dining_scope import dining_match
+from app.retrieval.dining_scope import SERVICE_TERMS, dining_match, service_request
 from app.retrieval.embedder import embed_query, embedding_status
 from app.retrieval.evidence_builder import EvidenceHit, build
-from app.retrieval.query_processor import merchant_mentions, process_query
+from app.retrieval.query_processor import SearchTerm, merchant_mentions, process_query
 from app.retrieval.ranker import rank
 from app.retrieval.retriever import retrieve
 from app.retrieval.adapt import classify_intent, fetch_limit, shape_hits
@@ -236,7 +237,8 @@ def _check_scope(db, result, question, merchant_id, kind, confirmed_only, limit,
             return device_match(question, hit.content)
         scope = "型号和所问属性"
     else:
-        if "店" not in question and "套餐" not in question and "人" not in question:
+        service = service_request(question)
+        if not service and "店" not in question and "套餐" not in question and "人" not in question:
             return channel, reason
         merchant = initial[0].merchant_name if initial else (
             db.scalar(select(Merchant.name).where(Merchant.id == merchant_id)) or "")
@@ -244,7 +246,7 @@ def _check_scope(db, result, question, merchant_id, kind, confirmed_only, limit,
             return channel, reason
         def match(hit):
             return dining_match(question, hit.content, merchant)
-        scope = "门店或套餐条件"
+        scope = service or "门店或套餐条件"
     ranked = [(match(h), h) for h in initial]
     exact = [h for grade, h in ranked if grade == 1]
     leads = [h for grade, h in ranked if grade in (None, 0)]
@@ -256,14 +258,18 @@ def _check_scope(db, result, question, merchant_id, kind, confirmed_only, limit,
         attempts.append("hybrid")
         # Use a named entity and its requested condition in place of the broad
         # literal-token filter. "四人套餐一共多少钱" need not occur verbatim.
-        words = _keyword_passages(db, result.processed, [merchant_id], limit)
+        lookup = result.processed
+        if scope in SERVICE_TERMS:
+            synonyms = [SearchTerm(t, "synonym") for t in SERVICE_TERMS[scope]]
+            lookup = replace(lookup, terms=synonyms + [t for t in lookup.terms if t.text not in SERVICE_TERMS[scope]])
+        words = _keyword_passages(db, lookup, [merchant_id], limit)
         vectors = _vector_passages(db, question, [merchant_id], limit)
         stats.update(keyword_passages=len(words), vector_passages=len(vectors), embed_status=embedding_status())
         for hit in _fuse([words, vectors], result.processed, limit):
             if (hit.source_kind != "passage" or hit.merchant_id != merchant_id
                     or hit.freshness_status == "stale" or match(hit) != 1):
                 continue
-            if warranty.TERM.search(question) and not warranty.eligible(hit.content, question):
+            if warranty.TERM.search(question) and not warranty.eligible(hit.content, question, merchant=hit.merchant_name):
                 continue
             extra.append(hit)
         if extra:

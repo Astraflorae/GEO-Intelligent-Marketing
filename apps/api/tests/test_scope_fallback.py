@@ -7,6 +7,7 @@ import pytest
 from app.db import SessionLocal
 from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage
 from app.retrieval import hybrid
+from app.knowledge import warranty
 
 
 @pytest.fixture
@@ -39,6 +40,10 @@ def shop():
 
 
 @pytest.mark.parametrize("label,industry,kind,query,wrong,answer", [
+    ("杏花小馆", "餐饮", "contact", "去杏花小馆堂食，提前订位打哪个电话？",
+     "杏花小馆外卖专线为0000-3456789。", "杏花小馆堂食订位专线为0000-7654321。"),
+    ("梅里小厨", "餐饮", "hours", "梅里小厨星期四几点开门，几点打烊？",
+     "梅里小厨周三营业时间为10:00至18:00。", "梅里小厨周四营业时间为11:00至20:00。"),
     ("花河小厨", "餐饮", "address", "花河小厨柳林店的地址在哪里？",
      "花河小厨春风店的地址是彩虹街31号。", "花河小厨柳林店的地址是月季路72号。"),
     ("方石数码", "零售", "products", "方石数码的 KP85 无线鼠标支持哪些连接方式？",
@@ -76,6 +81,23 @@ def test_stale_or_foreign_page_cannot_replace_address(shop):
     assert result.hits == [] and result.diagnostics["scope_check"]["excluded"] == 1
     assert result.diagnostics["scope_check"]["retried"]
     assert "未找到" in result.message
+
+
+def test_bound_seller_before_model_does_not_hide_conditions(shop):
+    db, make, record = shop
+    shop_name = "椿岭数码"
+    owner = make(shop_name, "零售")
+    q = "在椿岭数码买 TC-91 无线鼠标，整机能保修多久？"
+    claim = "椿岭数码销售的 TC-91 无线鼠标整机保修两年。"
+    expected = record(owner, "products", claim)
+    hit, = hybrid.retrieve_adaptive(db, q, owner[0]).hits
+    assert hit.item_id == expected
+    assert not warranty.eligible(claim, q)
+    assert not warranty.eligible(claim, q, merchant="其他商家")
+    assert not warranty.eligible(claim.replace(shop_name, ""), q, merchant=shop_name)
+    for condition in ("电池", "2024年购买的整机", "海外版整机", "翻新整机", "官网购买的整机"):
+        assert not warranty.eligible(claim, q.replace("整机", condition), merchant=shop_name)
+    assert not warranty.eligible(claim, q.replace(" TC", " 星光系列 TC"), merchant=shop_name)
 
 
 @pytest.mark.parametrize("conflict", [False, True])

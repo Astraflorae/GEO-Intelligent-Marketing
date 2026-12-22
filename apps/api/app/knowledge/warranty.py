@@ -166,7 +166,7 @@ def duration_question(content: str, question: str) -> bool:
     return True
 
 
-def eligible(content: str, question: str) -> bool:
+def eligible(content: str, question: str, *, merchant: str = "") -> bool:
     """Reject evidence when an explicitly requested condition is missing."""
     value, query = normal(content), normal(question)
     keys = models(query)
@@ -182,8 +182,15 @@ def eligible(content: str, question: str) -> bool:
             return False
     # An explicit family immediately preceding the code distinguishes products
     # sharing a short designation. Generic words like "这款" are not families.
+    before = query[:_MODEL.search(query).start()].rstrip()
+    # A short "在…买" can look like a product family. Accept the shorthand
+    # only for the selected seller named in both sources, immediately before
+    # the model. Keep the unmodified question for every policy qualifier.
+    seller = normal(merchant or "")
+    if seller and seller in value and before == f"在{seller}买":
+        before = ""
     prefix = re.split(r"[，,。:“”\s]|的|全新|翻新|购买|购入|请问|关于|这款|型号|核对|确认|产品|商品|鼠标",
-                      query[:_MODEL.search(query).start()].rstrip())[-1]
+                      before)[-1]
     if re.fullmatch(r"[\u4e00-\u9fff]{2,8}", prefix) and prefix not in value:
         return False
     for pattern in _CONDITIONS:
