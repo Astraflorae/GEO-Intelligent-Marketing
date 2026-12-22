@@ -6,12 +6,14 @@ import unicodedata
 from decimal import Decimal
 
 _SEAT = r"(?:座位|餐位|席位|桌位|餐桌|位子)"
-_TABLE = re.compile(r"(?:留|[订定])(?:一?[张个])大?桌(?!布|椅|面)")
+_TABLE = re.compile(r"(?:留|[订定])一?[张个](?:大|[两二三四五六七八九十\d]+人)?桌(?!布|椅|面)|留个座(?:位)?")
 _BOOK = re.compile(rf"订[座位桌台]|定[座桌台]|{_TABLE.pattern}|预[约订定留][^,]{{0,36}}?{_SEAT}|{_SEAT}预[订定约]|堂食预[订定约]")
 _TIMING = re.compile(r"多久|多长|提前量|何时|多少(?:天|分钟|小时)|几(?:天|分钟|小时|日|点)|最早|截止|之前|以后|来得及|时限|时间|期限")
 _ADVANCE = re.compile(rf"提前(?=(?:打电话)?(?:订[座位桌台]|预[约订定留]|{_TABLE.pattern}))")
 _QUALIFIED = re.compile(r"会员|专享|专用卡|需提前|须提前|至少提前|最少提前|限(?:定|时|量)|仅[对向为]|满\d+人|人以上|人以下")
 _CALL = re.compile(r"电话|热线|专线|号码|拨|打哪|打什么|打几|打多少")
+_PHONE_CONTEXT = re.compile(r"打(?:给)?\d{3}|接听|接电话|有人接|接线|接通")
+_BOOKING_CONTEXT = re.compile(r"订(?:早|午|晚)(?:饭|餐)|订包间|订包厢|订餐位|订.{0,12}(?:桌|座位|位子)|电话预约")
 _KNOWN_DELIVERY = re.compile(
     r"(?:我(?:们)?)?(?:现在|目前)?(?:手里|手上|手头|这边)?(?:只|已经|已)?(?:有|知道|记得|存了)"
     r"(?:一个)?(?:叫|点|订)?(?:外送|外卖|配送|送餐)(?:的)?(?:电话|热线|专线|号码)(?:号码)?(?:了)?"
@@ -55,7 +57,8 @@ def _compact(text: str) -> str:
 def kind(question: str) -> str:
     """Route even ambiguous questions in these families so they cannot fall back to a bare number."""
     q = _compact(question)
-    if _CALL.search(q) and _BOOK.search(q):
+    if (_CALL.search(q) or _PHONE_CONTEXT.search(q)) and (
+            _BOOK.search(q) or _BOOKING_CONTEXT.search(q) or _PHONE_CONTEXT.search(q) and _TIMING.search(q)):
         return "contact"
     if "套餐" in q and _PARTY.search(q) and _ASK_PRICE.search(q):
         return "price"
@@ -97,6 +100,8 @@ def _phones(sentence: str) -> set[str]:
             assigned = (_BOOK.search(before) and re.search(r"(?:电话|专线|热线|号码|拨打?|致电|打|:)(?:号码)?[:为是]?$", before))
             linked = direct and _BOOK.search(previous) and not _OTHER.search(previous)
             if (after == "办理预约" and linked and re.fullmatch(r"(?:请|可|可以|需)?(?:拨打?|致电|打)(?:电话)?", before)):
+                phones.add(number[0].replace("-", ""))
+            elif after == "预订" and re.fullmatch(r"(?:到店用餐|堂食)(?:请|可|可以)?(?:拨打?|致电)", before):
                 phones.add(number[0].replace("-", ""))
             elif not after and (assigned or linked) and not re.search(r"\d$", before):
                 phones.add(number[0].replace("-", ""))
@@ -208,6 +213,10 @@ def _scan(question: str, entries: list[str]) -> tuple[set[str], bool]:
     found, denied = set(), False
     if target == "contact":
         q = _contact_query(q)
+        # Route broader booking requests here to prevent a generic phone
+        # match from proving a schedule, private-room policy or party limit.
+        if not _BOOK.search(q) or _PHONE_CONTEXT.search(q) or re.search(r"那家|哪家|这几家", q):
+            return found, denied
         # Only normalize the adverb when the user asks for the number.
         # "提前多久" or a specific booking cutoff requires separate evidence.
         if _TIMING.search(q) or _QUALIFIED.search(q) or re.search(r"应该提前|需要提前|能提前|可提前|能订到|留得住|有空桌|还有位", q):
@@ -221,7 +230,7 @@ def _scan(question: str, entries: list[str]) -> tuple[set[str], bool]:
     meal = _meal(q) if target == "price" else None
     if target == "price" and (not meal or _CALL.search(q)):
         return found, denied
-    branches = _branches(q)
+    branches = _branches(q.replace("去店里", "去堂食") if target == "contact" else q)
     if len(branches) > 1:
         return found, denied
     for entry in entries:

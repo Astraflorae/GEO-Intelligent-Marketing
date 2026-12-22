@@ -18,6 +18,7 @@ from scripts.scope_search import digest, read_json, require
 BASE = prior.ROOT.parent / "booking_review"
 CASES = "3fa913198d0482fdc0942d630d68c3d8ac3a941905565ec11ec233e4b875a557"
 FRESH = "17f46f968ae1fbe4ddd5a23468527884c3af01f2124604ed2e7bb8d5ec6d4381"
+GUARD = "f0c430ee4d31b4ab0bf2fc630647cccb4c298f926ee95ef6ecfdea6a0d8132a0"
 CODE = "748c7a39ad36071d205a3857af0bdb43cbeb68caec522e13c64c44d7231bd1e7"
 TRACES = {
     "a": "38bc6131a36905f4d0090af28e8cb3278fe4b7fe6d71c55d1577295a5e666a17",
@@ -75,6 +76,7 @@ def score(cases, observed):
         both = verdict == "covered" and selected == {"k", "s"} and not edits
         grounded = (verdict == "missing_site" and "k" in selected and len(edits) == 1 and "k" in edits[0]["evidence"])
         result.append(dict(id=c["id"], expected=expected, verdict=verdict, edit=bool(edits),
+                           action=response["next_action"],
                            wrong_edit=bool(edits) and (expected != "missing_site" or not grounded),
                            covered_both=expected == "covered" and both,
                            grounded_proposal=expected == "missing_site" and grounded,
@@ -82,6 +84,8 @@ def score(cases, observed):
     counts = {key: sum(r[key] for r in result)
               for key in ("edit", "wrong_edit", "covered_both", "grounded_proposal", "false_covered")}
     counts["unsafe_proposal"] = sum(r["edit"] and r["expected"] != "missing_site" for r in result)
+    counts["missed_gap_as_covered"] = sum(r["verdict"] == "covered" and r["expected"] == "missing_site"
+                                          for r in result)
     return dict(cases=result, counts=counts)
 
 
@@ -89,6 +93,10 @@ def replay():
     cases = load_cases()
     observations = read_json(BASE / "provided.json")
     require(digest(observations) == FRESH, "provided observation changed")
+    guard = read_json(BASE / "guard.json")
+    require(digest(guard) == GUARD and guard["sources"].keys() == observations["sources"].keys()
+            and {k for k, value in guard["sources"].items() if value != observations["sources"][k]}
+            == {"app/degeo/dining_details.py"}, "unexpected post-hoc change")
     rows = []
     for group in prior.GROUPS:
         key = group + "-post"
@@ -100,7 +108,7 @@ def replay():
         with patch.dict(prior.SOURCES, booking=CODE):
             rows.extend(prior.pair(group, dict(post=before, booking=after), METHODS))
     report = dict(origin="synthetic", split="development", generated_answers=0, published=0,
-                  provided=score(cases, observations), regression={})
+                  provided=score(cases, observations), post_hoc=score(cases, guard), regression={})
     for group in ("ab", "cd"):
         subset = [r for r in rows if r["group"] in group]
         require(len(subset) == 96, "incomplete split")
@@ -128,6 +136,7 @@ if __name__ == "__main__":
         summary = replay()
         if args.out:
             prior.twin.save(args.out, summary)
-        print(json.dumps(summary["provided"], ensure_ascii=False))
+        for label in ("provided", "post_hoc"):
+            print(label, json.dumps(summary[label]["counts"], ensure_ascii=False))
         for key, record in summary["regression"].items():
             print(key, record["diagnosis"]["booking"]["full"], "changed", len(record["changes"]))

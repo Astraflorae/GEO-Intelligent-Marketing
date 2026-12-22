@@ -14,6 +14,28 @@ KB = "如需预留店内座位，可致电 0000-6254103 办理预约。"
 DELIVERY = "星瓯茶社外送点餐电话为0000-6254130。"
 
 
+@pytest.mark.parametrize("question", [
+    "午市忙，下午几点起能打 0000-6254103 订晚餐？",
+    "周六晚上能打 0000-6254103 订下周的位子吗？",
+    "订位专线几点开始接听？",
+    "电话订包间找谁？",
+    "四个人够得上打 0000-6254103 订桌的人数吗？",
+])
+def test_number_alone_does_not_prove_a_call_window_or_table_policy(question):
+    assert kind(question) == "contact"
+    assert not values(question, SITE)
+    _, result, edits = decide(question, [SITE + "晚市十七点半迎客。"], KB)
+    assert result["verdict"] != "covered" and result["next_action"] == "abstain" and not edits
+
+
+@pytest.mark.parametrize("question", ["提前订张两人桌，打哪个电话？", "想打电话留个座，号码是多少？"])
+def test_casual_table_requests_still_require_a_reservation_number(question):
+    assert kind(question) == "contact"
+    assert not values(question, DELIVERY)
+    assert values(question, SITE) == {"00006254103"}
+    assert not values(question, "客服电话为0000-6254130，支持网上订桌。")
+
+
 @pytest.mark.parametrize("question", QUESTIONS)
 def test_reservation_number_is_bound_to_the_service(question):
     assert kind(question) == "contact"
