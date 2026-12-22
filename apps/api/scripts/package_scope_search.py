@@ -17,6 +17,7 @@ STUDY = FIXTURES / "scope_search"
 PREVIEW = FIXTURES / "preview_transfer"
 REPLAYS = ("preview_transfer", "preview_followup", "preview_local")
 CASEBOOK = "见引-单题核对复查.html"
+LINKED = "见引-知识库核对复查.html"
 FILES = (
     *(APP / "scripts" / (x + ".py") for x in (
         "scope_search", "observe_transfer", "twin_run", "twin_score", "benchmark_diagnosis", "benchmark_local_llm")),
@@ -42,14 +43,24 @@ FILES = (
         "dining", "mouse", "reserve_new", "device_new", "before", "trial", "display", "local",
         "final", "final_display", "guard", "guard_display")),
     *(PREVIEW / f"{g}{suffix}.json" for g in "abcd" for suffix in ("", "-latest", "-guard")),
+    APP / "scripts/linked_review.py",
+    APP / "app/research/linked_view.py",
+    APP / "research/tests/test_linked_view.py",
+    APP / "research/tests/test_linked_review.py",
+    Path("research/reports/linked_review.md"),
+    *(FIXTURES / "linked_review" / name for name in ("protocol.md", "dining.json", "mouse.json")),
+    *(FIXTURES / "linked_review/observed" / f"{name}.json"
+      for name in ("old", "trial", "linked", "post", "post-linked")),
 )
 FROZEN = ("summary.json", "scenes.json", "见引-检索证据对照.html")
 POST = ("post-hoc-regression.json",)
-PRODUCTS = FROZEN + POST + ("booking-review.json", CASEBOOK) + tuple(
+PRODUCTS = FROZEN + POST + ("booking-review.json", CASEBOOK, "linked-review.json", LINKED) + tuple(
     name.replace("_", "-") + ".json" for name in REPLAYS)
-README = """见引 · 核查单题诊断与自适应检索
+README = """见引 · 知识库核对、网页诊断与自适应检索
 
-解压后双击「见引-单题核对复查.html」，无需联网。建议从 E06 的错误建议开始看。
+解压后双击「见引-知识库核对复查.html」，无需联网。G、H 组共八个问题，各有三种网页条件。
+第一次测试 24 个场景全部暂缓。修正记录属于已见题复测。参见 research/reports/linked_review.md。
+此前两轮见「见引-单题核对复查.html」，建议从 E06 的错误建议开始看。
 E、F 为第二次冻结后新题，T、U 同题修正数据已用于开发。追加保护的结果单列。
 首轮本地小模型将 24 题都判为已覆盖。完整说明见 research/reports/preview_transfer.md。
 另可双击「见引-检索证据对照.html」，先看 C、D 组的原始结果。
@@ -67,13 +78,15 @@ python -I -B -S -X utf8 apps/api/scripts/booking_review.py --out repeat-booking.
 python -I -B -S -X utf8 apps/api/scripts/preview_transfer.py --out repeat-transfer.json
 python -I -B -S -X utf8 apps/api/scripts/preview_followup.py --out repeat-followup.json --html repeat.html
 python -I -B -S -X utf8 apps/api/scripts/preview_local.py --out repeat-local.json
+python -I -B -S -X utf8 apps/api/scripts/linked_review.py --out repeat-linked.json --html linked.html
 python -I -B -S -X utf8 -m unittest discover -s apps/api/research/tests
 
 第一条复算原始对照，可与根目录的 summary.json、scenes.json 和 HTML 逐字节比较。
 第二条结果对应 post-hoc-regression.json，post 是看过新题后的版本。fresh 仅标明题组来源。
 第三条复算订座诊断，结果对应 booking-review.json。提供知识的题组和同题回归单独列出。
 第四至六条分别复算首轮、第二轮及追加保护、事后小模型探索，与 preview-*.json 对应。
-第五条还会重新生成单题核对复查页。最后一条运行评分和展示测试，默认跳过可选的浏览器检查。
+第五条还会重新生成单题核对复查页。第七条复算本次三种网页条件的对照，与 linked-review.json
+和知识库核对复查页对应。最后一条运行评分和展示测试，默认跳过可选的浏览器检查。
 SHA256SUMS.txt 记录包内其余文件的 SHA-256。
 本包复算封存记录，不含模型权重、应用服务、数据库或在线采集环境。重新采集须另用完整仓库。
 """
@@ -85,6 +98,8 @@ def run(where: Path, *args: str):
 
 def render(where: Path, target: Path):
     target.mkdir()
+    run(where, "apps/api/scripts/linked_review.py", "--out", str(target / "linked-review.json"),
+        "--html", str(target / LINKED))
     run(where, "apps/api/scripts/booking_review.py", "--out", str(target / "booking-review.json"))
     for name in REPLAYS:
         output = target / (name.replace("_", "-") + ".json")
