@@ -69,6 +69,45 @@ def answer(page, record, counts):
     counts["answers"] += 1
 
 
+def compare_one_factor(page, questions, group, counts):
+    panel = questions.get_by_role("region", name="同题单项对照")
+    toggle = panel.get_by_role("button", name="只改一项")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    toggle.click()
+    cells = group["order"]["cells"]
+    versions = sorted({c["text"] for c in cells})
+    expect(button(panel, "只改摘要文字")).to_have_count(int(len(versions) == 2))
+    button(panel, "只改引用编号").click()
+    size = len(cells[0]["sources"])
+    for version in versions:
+        fixed = panel.get_by_label("固定摘要")
+        if len(versions) == 2:
+            fixed.select_option(version)
+        else:
+            expect(fixed).to_be_disabled()
+        for position in range(1, size + 1):
+            panel.get_by_label("固定位置").select_option(str(position))
+            records = [r for r in cells if r["text"] == version and r["position"] == position]
+            assert len(records) == size
+            for record in records:
+                label = f"编号 S{record['number']} · 第 {record['ordinal']} 次回答"
+                card = panel.get_by_role("region", name=label, exact=True)
+                expect(card).to_be_visible()
+                assert card.locator("p.whitespace-pre-wrap").text_content() == record["answer"]
+                prefix = "出现" if record["target_marker"] else "未出现"
+                expect(card).to_contain_text(f"{prefix}目标角标 [S{record['number']}]")
+                if record["reading"] == "E":
+                    expect(card).to_contain_text("核心回答有误或依据不足")
+                assert card.locator("details blockquote").all_text_contents() == [
+                    s["text"] for s in record["sources"]]
+                counts["order_cells"] += 1
+            layout(page)
+    button(panel, "只改输入位置").click()
+    expect(panel.get_by_label("固定位置")).to_have_count(0)
+    expect(panel.get_by_label("固定编号")).to_be_visible()
+    toggle.click()
+
+
 def review(page, data):
     counts = Counter()
     expect(page.locator(".snapshot")).to_have_text("离线快照")
@@ -106,6 +145,7 @@ def review(page, data):
                     counts["split_views"] += 1
                     counts["magic_split"] += int(key == "magic-mouse-gen1")
                 answer(page, record, counts)
+            compare_one_factor(page, questions, group, counts)
         button(questions, "原问题").click()
         expect(questions.locator("h4")).to_have_text(case["question"])
         undo = button(article, "撤销演示，回看原版排名")
@@ -119,13 +159,14 @@ def review(page, data):
         counts["cases"] += 1
     assert counts["magic_split"] == 1 and counts["cases"] == 5 and counts["paraphrases"] == 5
     assert counts["citation_clicks"] > 0 and counts["undo"] == 3
+    assert counts["order_cells"] == 114
     return counts
 
 
 def main():
     root = Path(__file__).resolve().parents[3]
     location = Path(sys.argv[1]).resolve(strict=True)
-    assert location == root / ".local/goal/demo/见引-五例实测.html"
+    assert location == root / ".local/goal/demo/见引-五例同题对照.html"
     data = json.load(sys.stdin)
     with sync_playwright() as driver:
         browser = driver.chromium.launch(channel="msedge", headless=True)

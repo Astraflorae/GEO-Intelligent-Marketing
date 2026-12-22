@@ -64,7 +64,10 @@ SOURCES = {
         "paired.py paired_mentions.py paired_stats.py scheduler.py service.py"
     ),
     "apps/api/app/qa": "__init__.py adapter.py booking_window.py delivery_fee.py device_capabilities.py grounding.py implicit_mouse.py meal_services.py order_schedule.py package_details.py pairing.py part_warranty.py routes.py scope_support.py scoped_facts.py service.py",
-    "apps/api/app/research": "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py",
+    "apps/api/app/research": (
+        "bm25.py case_questions.py cases.py dataset.py manifest.py patches.py review.py scoped_copy.py "
+        "case_order.py case_order_api.py case_order_report.py case_order_reading.py evaluation_io.py"
+    ),
     "apps/api/app/retrieval": (
         "__init__.py adapt.py diagnostics.py dietary.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
@@ -111,7 +114,10 @@ SOURCES = {
         "KnowledgeGraph.tsx buildGraph.ts buildMind.ts draw2d.ts forceSim.ts layoutMind.ts types.ts "
         "view3d.ts"
     ),
-    "research/datasets/open_examples_v1": "README.md case_answers.json cases.json protocol.md",
+    "research/datasets/open_examples_v1": (
+        "README.md case_answers.json cases.json protocol.md order_protocol.md order_reading.md"
+    ),
+    "research/datasets/open_examples_v1/order": "mixed.json uniform.json reader-a.json reader-b.json summary.json",
     "research/fixtures/bm25": "documents.jsonl queries_dev.jsonl",
     "research/fixtures/patches": "cases.json",
     "research/fixtures": "scoped_copies.json",

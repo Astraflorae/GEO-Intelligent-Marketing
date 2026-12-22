@@ -1,6 +1,7 @@
 """Read-only BM25 replays of attributed Chinese summaries, without a business database."""
 
 import json
+from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -105,9 +106,17 @@ def answers(case_id: str) -> dict:
     if not any(row.id == case_id for row in cases()):
         raise HTTPException(status_code=404, detail="找不到该公开案例。")
     try:
-        return recorded_answers()[case_id]
+        original = recorded_answers()[case_id]
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         raise HTTPException(status_code=503, detail="本地回答记录缺失或与资料版本不符。") from None
+    try:
+        from app.research import case_order_api
+        view = case_order_api.enrich(case_id, original)
+    except (ImportError, OSError, LookupError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
+        # This supplemental experiment is optional. Never attach partial labels
+        # or hide the independently verified historical answers on a bad join.
+        view = original
+    return deepcopy(view)
 
 
 @router.post("/{case_id}/replay")

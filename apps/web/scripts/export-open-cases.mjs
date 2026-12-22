@@ -10,7 +10,7 @@ import { build, normalizePath } from "vite";
 const web = fileURLToPath(new URL("../", import.meta.url));
 const repo = path.resolve(web, "../..");
 const api = path.join(repo, "apps/api");
-const output = path.join(repo, ".local/goal/demo/见引-五例实测.html");
+const output = path.join(repo, ".local/goal/demo/见引-五例同题对照.html");
 const python = path.join(api, process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python");
 const hash = (value, format = "hex") => createHash("sha256").update(value).digest(format);
 const requireOK = (ok, reason) => { if (!ok) throw new Error(reason); };
@@ -46,6 +46,7 @@ for r in rows:
     qa.require(result["run_hash"] == api.RUN_HASH and [q["kind"] for q in result["questions"]] ==
                ["original","paraphrase"], "unexpected answer set")
     for q in result["questions"]:
+        qa.require(q.get("order", {}).get("cells"), "missing verified order comparison")
         expected = [arm for arm in qa.ARMS if (r.id, q["kind"], arm) in jobs]
         qa.require([a["arm"] for a in q["records"]] == expected, "incomplete comparison")
         for a in q["records"]:
