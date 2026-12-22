@@ -15,7 +15,9 @@ from app.knowledge.domains import hostname, registrable_domain
 from app.knowledge.limits import RETRIEVAL_SNIPPET_CHARS
 from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, PagePassage, RetrievalQuery
 from app.retrieval.diagnostics import ChannelStats
+from app.retrieval.device_scope import device_match, device_request
 from app.retrieval.dietary import flag_partial, food_leads, keep_dishes, strict_diet
+from app.retrieval.dining_scope import dining_match
 from app.retrieval.embedder import embed_query, embedding_status
 from app.retrieval.evidence_builder import EvidenceHit, build
 from app.retrieval.query_processor import merchant_mentions, process_query
@@ -171,6 +173,9 @@ def retrieve_adaptive(
             attempts.append("keyword")
             channel = "keyword"
             reason += " 已按短词组补充查找。"
+    if merchant_id and not route.conflicts_only and not strict_diet(question):
+        channel, reason = _check_scope(db, result, question, merchant_id, kind, confirmed_only,
+                                       limit, attempts, channel, reason)
     if (not route.conflicts_only and not warranty.TERM.search(question)
             and warranty.models(question)):
         # A shared SKU alone does not make a warranty clause evidence for
@@ -214,6 +219,71 @@ def retrieve_adaptive(
                   "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)},
     }
     return result
+
+
+def _check_scope(db, result, question, merchant_id, kind, confirmed_only, limit, attempts, channel, reason):
+    """Check explicit conditions before treating a nonempty retrieval as a hit.
+
+    Only add unreviewed passages for the selected merchant, never infer an
+    approved fact or replace a conflict with a more convenient source.
+    """
+    initial = result.hits
+    if any(h.conflict_group_id or h.trust_status == "conflict" for h in initial):
+        return channel, reason
+    device = device_request(question)
+    if device:
+        def match(hit):
+            return device_match(question, hit.content)
+        scope = "型号和所问属性"
+    else:
+        if "店" not in question and "套餐" not in question and "人" not in question:
+            return channel, reason
+        merchant = initial[0].merchant_name if initial else (
+            db.scalar(select(Merchant.name).where(Merchant.id == merchant_id)) or "")
+        if dining_match(question, "", merchant) is None:
+            return channel, reason
+        def match(hit):
+            return dining_match(question, hit.content, merchant)
+        scope = "门店或套餐条件"
+    ranked = [(match(h), h) for h in initial]
+    exact = [h for grade, h in ranked if grade == 1]
+    leads = [h for grade, h in ranked if grade in (None, 0)]
+    excluded = len(initial) - len(exact) - len(leads)
+    retry = not (exact or confirmed_only or kind or "hybrid" in attempts)
+    extra = []
+    stats = dict(result.diagnostics or {})
+    if retry:
+        attempts.append("hybrid")
+        # Use a named entity and its requested condition in place of the broad
+        # literal-token filter. "四人套餐一共多少钱" need not occur verbatim.
+        words = _keyword_passages(db, result.processed, [merchant_id], limit)
+        vectors = _vector_passages(db, question, [merchant_id], limit)
+        stats.update(keyword_passages=len(words), vector_passages=len(vectors), embed_status=embedding_status())
+        for hit in _fuse([words, vectors], result.processed, limit):
+            if (hit.source_kind != "passage" or hit.merchant_id != merchant_id
+                    or hit.freshness_status == "stale" or match(hit) != 1):
+                continue
+            if warranty.TERM.search(question) and not warranty.eligible(hit.content, question):
+                continue
+            extra.append(hit)
+        if extra:
+            channel = "hybrid"
+    result.hits = (exact + extra + leads)[:limit]
+    for index, hit in enumerate(result.hits, 1):
+        hit.rank = index
+    stats["scope_check"] = {"constraint": scope, "excluded": excluded, "matched": len(exact),
+                            "leads": len(leads), "retried": retry, "added_passages": len(extra)}
+    stats["structured_after_filter"] = sum(h.source_kind == "item" for h in result.hits)
+    result.diagnostics = stats
+    reason += f" 已核对{scope}，排除 {excluded} 条不符资料。"
+    if retry:
+        reason += f" 同商家补检找到 {len(extra)} 条符合条件的网页线索。"
+    if extra:
+        result.message = "补检返回未经审核的网页正文，请核对适用条件与原始来源。"
+    elif not exact:
+        result.message = (f"仅有部分线索，尚不能确认{scope}。" if leads
+                          else f"当前范围内未找到符合{scope}的证据。")
+    return channel, reason
 
 
 def retrieve_hybrid(

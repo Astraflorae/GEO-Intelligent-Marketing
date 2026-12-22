@@ -69,7 +69,7 @@ SOURCES = {
         "case_order.py case_order_api.py case_order_report.py case_order_reading.py evaluation_io.py"
     ),
     "apps/api/app/retrieval": (
-        "__init__.py adapt.py diagnostics.py dietary.py embedder.py evidence_builder.py hybrid.py query_processor.py "
+        "__init__.py adapt.py device_scope.py diagnostics.py dietary.py dining_scope.py embedder.py evidence_builder.py hybrid.py query_processor.py "
         "ranker.py retriever.py routes.py routing.py service.py"
     ),
     "apps/api/scripts": "isolated_check.py smoke_web.py smoke_onboarding.py paired_practice.py demo_web.py",
