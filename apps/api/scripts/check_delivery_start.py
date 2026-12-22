@@ -27,7 +27,8 @@ def check(browser, root, width, screenshots):
     assert links == files, sorted(links ^ files)
     has_links = "24-逐句查引用.html" in links
     has_twins = "25-同题故障对照.html" in links
-    assert len(links) == 25 + int(has_links) + int(has_twins)
+    has_transfer = "26-新题诊断对照.html" in links
+    assert len(links) == 25 + int(has_links) + int(has_twins) + int(has_transfer)
     assert page.locator("video").get_attribute("src") == "23-同题对照.mp4"
     video = page.locator("video")
     expect(video).to_have_js_property("videoWidth", 1920)
@@ -86,11 +87,24 @@ def check(browser, root, width, screenshots):
         expect(page.locator("#prediction")).to_contain_text("诊断未命中")
         expect(page.locator("#documents [data-retrieved=true]")).to_contain_text("杏池")
         page.go_back()
+    if has_transfer:
+        page.locator('a[href^="26-"]').click()
+        expect(page.locator("#after")).to_have_text("57 / 96")
+        expect(page.locator("#question")).to_contain_text("栗舟")
+        expect(page.locator("#comparison .card").nth(1)).to_contain_text("诊断未命中")
+        expect(page.locator("#comparison .card").last).to_contain_text("严格命中")
+        if screenshots:
+            page.screenshot(path=screenshots / f"transfer-{width}.png", full_page=True)
+        page.locator("#group").select_option("seen")
+        page.locator("#case").select_option("d3")
+        expect(page.locator("#comparison .card").last).to_contain_text("漏检索")
+        page.go_back()
     expect(page.locator("a.cta")).to_be_visible()
     assert not errors, errors
     context.close()
     return dict(files=len(links), video_played=True, ordinals=[98, 114, 66], worksheet=True,
-                two_occurrences_checked=has_links, branch_mismatch_checked=has_twins, external_requests=0)
+                two_occurrences_checked=has_links, branch_mismatch_checked=has_twins,
+                held_case_checked=has_transfer, external_requests=0)
 
 
 def main():

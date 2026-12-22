@@ -16,7 +16,8 @@ from scripts.twin_run import digest, require
 
 BASE = trial.BASE.parent / "diagnosis_transfer"
 SOURCE = {"before": "f2e5e6b4e0178d2a9f3938786244716bcb39f5bf05145386b0b526402e521190",
-          "after": "8f0cc4183eae175d2a59573be2cf7d0c3defe6d1a59370db6689dc4d46af273d"}
+          "after": "8f0cc4183eae175d2a59573be2cf7d0c3defe6d1a59370db6689dc4d46af273d",
+          "review": "f0b7fdb8c070967a726565f6d898e00d03f209c3e12d9a89ab53ccc1b296195c"}
 BATCHES = ("seen", "a", "b")
 
 
@@ -78,13 +79,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--batch", choices=BATCHES, required=True)
     parser.add_argument("--baseline-api", type=Path, help="Trusted local apps/api snapshot at 0858257")
+    parser.add_argument("--frozen-api", type=Path, help="Trusted local apps/api snapshot at 67a696a")
+    parser.add_argument("--review-only", action="store_true", help="Run post-hoc development on the current version")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     cohort, data, key = build(args.batch)
-    if args.batch != "seen" and not args.baseline_api:
+    if not args.review_only and args.batch != "seen" and not args.baseline_api:
         parser.error("need --baseline-api")
+    if not args.review_only and not args.frozen_api:
+        parser.error("need --frozen-api")
     args.out.mkdir(parents=True, exist_ok=False)
-    for version in (("after",) if args.batch == "seen" else ("before", "after")):
-        traces = observe(data, API if version == "after" else args.baseline_api, version)
+    versions = ("review",) if args.review_only else (("after",) if args.batch == "seen" else ("before", "after"))
+    for version in versions:
+        root = {"before": args.baseline_api, "after": args.frozen_api, "review": API}[version]
+        traces = observe(data, root, version)
         trial.save(args.out / (version + ".json"), traces)
         print(args.batch, version, digest(cohort), digest(key), digest(traces), flush=True)

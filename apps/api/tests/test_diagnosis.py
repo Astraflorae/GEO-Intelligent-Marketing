@@ -1,3 +1,4 @@
+import socket
 import time
 
 from alembic import command
@@ -265,7 +266,20 @@ def test_render_failure_is_not_reported_as_missing_content() -> None:
     assert result.score == 48
 
 
-def test_browser_guard_blocks_private_targets_and_resource_limits() -> None:
+def test_browser_guard_blocks_private_targets_and_resource_limits(monkeypatch) -> None:
+    # Exercise the actual address checks without depending on the workstation's DNS.
+    def lookup(host, port):
+        if host == "offline.test":
+            raise socket.gaierror()
+        assert host in {"example.com", "mixed.test"} and port is None
+        addresses = ["93.184.216.34"]
+        if host == "mixed.test":
+            addresses.append("192.168.0.1")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, 0)) for address in addresses]
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    assert browser_request_decision("https://offline.test/", "document", 0, 0) == "block"
+    assert browser_request_decision("https://mixed.test/a.png", "image", 0, 0) == "block"
     assert browser_request_decision("about:blank", "document", 0, 0) == "passthrough"
     assert browser_request_decision("http://127.0.0.1/", "document", 0, 0) == "block"
     assert browser_request_decision("http://10.1.2.3/secret", "xhr", 0, 0) == "block"
