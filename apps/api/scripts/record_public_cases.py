@@ -21,11 +21,13 @@ from record_demo import FPS, SCALE, Timeline, wait_for_site
 from smoke_web import local_site
 
 OUTPUT = ROOT / ".local/goal/demo/geo-public-cases.mp4"
+ORDER_OUTPUT = OUTPUT.with_name("geo-same-question.mp4")
 RELEASE = "7eb93369f4f98c983f788fb8a6cc1d4e54ff2e65d0db76c9e09a792b7d0d93c6"
+UNIFORM = "2e558c19df0e3d0282fda9d4d12305875e71cfedc45a1a94d25fcb9a8755b220"
 MOUSE, SEAFOOD = "magic-mouse-gen1", "seafood-branches"
 
 
-def card(page, credits=None):
+def card(page, credits=None, *, order=False):
     """Separate editorial bookends. Derive every attribution from the case-list response."""
     if credits:
         seen = set()
@@ -55,6 +57,10 @@ def card(page, credits=None):
           <h1>有了引用，<br>回答就可靠吗？</h1>
           <p>01　无线鼠标的电池数量　　/　　02　分店的最后接单时间</p>
           <p class="sub">本地开发试验　 ·　 Qwen3-0.6B　 ·　 预先生成的回答</p>"""
+        if order:
+            content = (content.replace("有了引用，<br>回答就可靠吗？", "同一个问题，<br>只换一项呢？")
+                       .replace("无线鼠标的电池数量　　/　　02　分店的最后接单时间",
+                                "换编号，核对最后接单时间　　/　　02　换位置，核对电池数量"))
     page.goto("about:blank")
     page.set_content("""
         <style>
@@ -103,7 +109,86 @@ def underline(film, seconds, *phrases):
                        rf"{{\an7\pos({x},{y})\p1\bord0\1c&H277FC7&\fad(130,190)}}m 0 0 l {w} 0 {w} 4 0 4")
 
 
-def record(page, url, film):
+def record_contrasts(page, film, select, button, region):
+    contrast = region("同题单项对照")
+
+    def show(industry, case_id, y, stage, text):
+        select(industry, case_id, y)
+        page.wait_for_timeout(450)
+        film.caption(stage, text)
+        film.still(page, 4.08)
+        film.click(button("运行前后复测"))
+        toggle = contrast.get_by_role("button", name="只改一项")
+        expect(toggle).to_be_visible()
+        film.still(page, .4)
+        film.align(page, toggle, 280)
+        film.hold(.68)
+        film.click(toggle)
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        film.still(page, .28)
+        film.align(page, contrast, 70)
+
+    def cite(side, number):
+        film.click(side.get_by_role("button", name=f"查看来源 S{number}", exact=True).first)
+        panel = side.get_by_role("region", name="引用来源")
+        expect(panel).to_contain_text("CC BY-SA 4.0")
+        return panel.locator("blockquote")
+
+    def choose(label, value):
+        picker = contrast.get_by_label(label)
+        film.point(picker)
+        picker.select_option(value)
+        expect(picker).to_have_value(value)
+        film.still(page, .56)
+
+    show("餐饮", SEAFOOD, 78, "01   查分店", "天天渔港人民路店，今晚九点还能点餐吗？")
+    left = region("编号 S1 · 第 98 次回答")
+    right = region("编号 S2 · 第 114 次回答")
+    expect(contrast.get_by_label("固定位置")).to_have_value("1")
+    film.caption("01   换编号", "两份摘要的文字和顺序都一样。只把两家店的编号对调。")
+    underline(film, 4.2, (left, "仍然可以点餐"), (right, "无法确定"))
+    film.hold(4.2)
+    film.caption("01   查时间", "左边说还能点餐。点开一看，指南只写了营业时段。")
+    source = cite(left, 1)
+    film.still(page, .28)
+    film.align(page, left, 115)
+    underline(film, 4.8, (source, "09:00 至 21:00"), (left, "仍然可以点餐"))
+    film.hold(4.8)
+    film.caption("01   查店名", "右边说无法确定，却引用了大清花饺子。")
+    source = cite(right, 1)
+    underline(film, 4.52, (source, "大清花饺子"), (right, "无法确定"))
+    film.still(page, 4.52)
+    film.caption("01   保留原文", "先向分店核实最后接单时间，再决定是否补写。")
+    film.hold(3.68)
+
+    show("无线鼠标", MOUSE, 146, "02   查型号", "第一代 Magic Mouse 用几节电池？先看两版摘要。")
+    film.caption("02   换文字", "把目标摘要放在第 3 位，固定编号 S2。看右边的改写版。")
+    choose("固定位置", "3")
+    expect(contrast.get_by_label("固定编号")).to_have_value("2")
+    candidate = region("改写后 · 第 66 次回答")
+    underline(film, 3.12, (candidate, "一节 AA"))
+    film.hold(3.12)
+    film.caption("02   查原句", "回答写一节，点开 S2 却写着两节。引用对了型号，仍答错数量。")
+    source = cite(candidate, 2)
+    film.still(page, .28)
+    film.align(page, candidate, 110)
+    underline(film, 5.24, (source, "两节 AA"), (candidate, "一节 AA"))
+    film.hold(5.24)
+    film.caption("02   换位置", "保持改写版和编号 S2，比较三个输入位置。")
+    film.align(page, contrast, 70)
+    film.click(button("只改输入位置"))
+    film.still(page, .4)
+    choose("固定摘要", "candidate")
+    first = region("位置 1 · 第 50 次回答")
+    last = region("位置 3 · 第 66 次回答")
+    film.caption("02   看差异", "同一版文字，放在第 1 位答两节，放在第 3 位答一节。")
+    underline(film, 5.12, (first, "两节 AA"), (last, "一节 AA"))
+    film.hold(5.12)
+    film.caption("02   看范围", "每种输入只生成一次，不能据此认定哪个位置最好。")
+    film.hold(4.12)
+
+
+def record(page, url, film, *, order=False):
     errors, requests = [], []
 
     def local_only(route):
@@ -140,7 +225,7 @@ def record(page, url, film):
 
     def reword():
         film.click(button("换个问法"))
-        expect(answers).to_contain_text("上方的排名仅对应原问题")
+        expect(region("本地模型回答")).to_contain_text("上方的排名仅对应原问题")
 
     def select(industry, case_id, y):
         button(industry).click()
@@ -153,13 +238,34 @@ def record(page, url, film):
         main.evaluate("(el, delta) => el.scrollTop += delta", panel.bounding_box()["y"] - y)
         page.mouse.move(100, 40)
 
-    card(page)
-    film.caption("公开资料", "5 份公开摘要，24 条本机回答。这里选两例核对引用。")
+    if order:
+        experiments = [q["order"] for run in runs for q in run["questions"]]
+        if (len(experiments) != 10 or {x["run_hash"] for x in experiments} != {UNIFORM}
+                or sum(len(x["cells"]) for x in experiments) != 114):
+            raise ValueError("Unexpected uniform experiment")
+    card(page, order=order)
+    film.caption("同题对照" if order else "公开资料",
+                 "5 例，10 种问法，114 种输入。用两例看看模型怎样引用资料。"
+                 if order else "5 份公开摘要，24 条本机回答。这里选两例核对引用。")
     film.still(page, 4.0)
     page.goto(f"{url}/evaluation")
     button("跳过").click()
     button("收起导航").click()
     button("公开资料复测").click()
+    if order:
+        record_contrasts(page, film, select, button, region)
+    else:
+        record_original(page, film, button, region, reword, select, cite)
+    sequence = (SEAFOOD, MOUSE) if order else (MOUSE, SEAFOOD)
+    if errors or [path for method, path in requests if method != "GET"] != [
+            f"/api/research/cases/{cid}/replay" for cid in sequence for _ in range(2)]:
+        raise RuntimeError(errors or "Unexpected replay requests")
+    card(page, cases)
+    film.caption("资料说明", "本轮观察未经独立人工评审，不能推断线上推荐效果。")
+    film.still(page, 6.64)
+
+
+def record_original(page, film, button, region, reword, select, cite):
     answers = region("本地模型回答")
     left, right = region("原版回答"), region("候选副本回答")
     run = button("运行前后复测")
@@ -225,22 +331,16 @@ def record(page, url, film):
     film.still(page, 3.28)
     film.scroll(page, 1)
     film.hold(2.32)
-    if errors or [path for method, path in requests if method != "GET"] != [
-            f"/api/research/cases/{cid}/replay" for cid in (MOUSE, SEAFOOD) for _ in range(2)]:
-        raise RuntimeError(errors or "Unexpected replay requests")
-    card(page, cases)
-    film.caption("资料说明", "本轮观察未经独立人工评审，不能推断线上推荐效果。")
-    film.still(page, 6.64)
 
 
-def make(directory, channel):
+def make(directory, channel, *, order=False):
     film = Timeline(directory)
     with local_site() as (url, _), sync_playwright() as driver:
         browser = driver.chromium.launch(headless=True, channel=channel, args=["--disable-background-networking"])
         try:
             page = browser.new_page(viewport={"width": 1280, "height": 640}, device_scale_factor=SCALE,
                                     reduced_motion="reduce", locale="zh-CN", service_workers="block")
-            record(page, url, film)
+            record(page, url, film, order=order)
         finally:
             browser.close()
     for start, stage, text in film.captions:
@@ -261,14 +361,16 @@ def make(directory, channel):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", default="msedge" if os.name == "nt" else None)
+    parser.add_argument("--order", action="store_true", help="record same-question comparisons")
     args = parser.parse_args()
-    if OUTPUT.exists():
-        raise SystemExit(f"Refusing to overwrite {OUTPUT}")
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="public-cases-video-", dir=OUTPUT.parent.parent))
+    output = ORDER_OUTPUT if args.order else OUTPUT
+    if output.exists():
+        raise SystemExit(f"Refusing to overwrite {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="public-cases-video-", dir=output.parent.parent))
     print("Capture directory", work, flush=True)
-    os.link(make(work, args.channel), OUTPUT)
-    print(OUTPUT)
+    os.link(make(work, args.channel, order=args.order), output)
+    print(output)
 
 
 if __name__ == "__main__":

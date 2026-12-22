@@ -39,7 +39,7 @@
 
 | 学校承诺 | 现有依据与缺口 | 下一步和验收证据 |
 | --- | --- | --- |
-| 可部署的 Web 系统 | [Windows 缓存重装](clean_install.md)与[空缓存重建](../research/reports/uncached_install.md)使用相同的 293 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程 | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
+| 可部署的 Web 系统 | [Windows 缓存与空缓存重建](clean_install.md)使用相同的 305 份源文件，均已通过。新环境迁移至 202612190025、重建前端并验证桌面与窄屏流程。另见[空缓存安装方法](../research/reports/uncached_install.md) | 独立机器、其他操作系统及生产部署仍待验证。前端静态检查仍有警告，大资源包待优化 |
 | 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据。产品页与 FAQ 的[同型号保修冲突](../apps/api/tests/test_warranty_flow.py)可成组复核，拒绝一方后仍保留另一方待核 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
 | 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)第八轮首条命中 24/24，固定混合 18/24。[按陈述核对](../research/reports/retrieval_support.md)时，首条只能为 16 题提供全部直接事实的必要证据 | 素面资料仍不能保证所有配料符合要求。用独立问题与获准真实资料复测，保留所有版本 |
 | 多模型监测与 GEO Score | [监测计分](../research/reports/monitor_scoring.md)区分实体、推荐、好评、实际引用、官网归属与检索候选，阻断口径不一致的趋势。可见性按联网模式下成功的回答计算，引用分母剔除无法核实的记录，存在这类缺失时不报综合分。[逐句核查](../apps/api/tests/test_claim_reviews.py)仅统计明确执行搜索的成功回答，分开计算事实准确和引用支持 | 等待获准的实测。按同一模型和题集重复监测，人工核实事实及适用日期。核查代号为自报，团队本地使用需保证访问权限 |
@@ -49,7 +49,7 @@
 | 消融及对照 | [28 题规则消融](../research/reports/diagnosis_benchmark.md)已完成开发测试，关闭路由后准确率不变。[本地问答](../research/reports/local_llm.md)共 96 次真实离线生成，统计回答状态、引用、用量、时延和助手核对的错误 | 固定独立评测协议，加入未知题、真实许可材料与盲审，重复生成。区分回答状态、事实可靠性、修改效果与平台推荐 |
 | 3–5 个代表性案例 | [公开短摘要](../research/datasets/open_examples_v1/README.md)含 2 个餐饮与 3 个无线鼠标实例。支持本地原版、候选、撤销复测及[24 次本地问答](../research/reports/public_case_qa.md)的逐条核对 | 仍缺经商家确认的材料及多轮 AI 推荐率。受控本地结果和真实平台分别汇总 |
 | 数据与成果复算 | [T10 离线复算](../research/reports/reproduction_engineering.md)含 18 个合成单元，17 条预设回答与 1 次注入失败 | 替换为独立审核的获准材料后，重新封存、执行与核验。开发样本不进入留出集 |
-| 演示、文档与答辩 | [用户手册](delivery/user_acceptance.md)和[演示视频生成脚本](../apps/api/scripts/record_demo.py)已提供，录屏 69.68 秒，另有 [71.56 秒副本及事实核查](../research/reports/review_demo.md) | 真实实验完成后更新研究报告、项目总结、成果汇编、答辩稿和视频 |
+| 演示、文档与答辩 | [用户手册](delivery/user_acceptance.md)和[演示视频生成脚本](../apps/api/scripts/record_demo.py)已提供，录屏 69.68 秒，另有 [71.56 秒副本及事实核查](../research/reports/review_demo.md)和[68.88 秒同题对照](../research/reports/public_case_video.md) | 真实实验完成后更新研究报告、项目总结、成果汇编、答辩稿和视频 |
 | 软著与竞赛 | 已备[技术说明稿](delivery/software_description.md)、[竞赛简介和讲稿](delivery/competition_brief.md)、[校选与申请底稿](delivery/filing/README.md)及空白复核表 | 计划申请 1 项软著、参加至少 1 项相关竞赛。团队确认、当届要求、实际提交、回执、结果均待办 |
 
 ## 研究程序与核查范围
