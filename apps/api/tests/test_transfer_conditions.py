@@ -64,7 +64,10 @@ def ask(catalog, qid, kind=""):
     ("e2", ("周六|星期六|礼拜六", "电话")),
     ("f1", ("14:00|下午2点|下午两点", "不能|已过|超过|已超|不再|已停|不接|过了|无法|晚于")),
     ("f2", ("微信", "提前一天|前一天|提前1天|今天")),
-], ids=["battery", "receiver", "warranty", "middle_button", "weekend", "delivery", "group"])
+    ("c3", ("栗壳", r"记住 2 台", "短按一次底部圆键", "不能用于推断同时连接数")),
+    ("e3", ("若外送与门店标价相同", r"26 元", r"4 元", r"合计约 30 元", "实际可送情况")),
+], ids=["battery", "receiver", "warranty", "middle_button", "weekend", "delivery", "group",
+        "paired_switch", "distance_total"])
 def test_grounded_conditions(catalog, pair, patterns, style):
     _, _, items, _, pairs = catalog
     row, ids = ask(catalog, f"{pair}-{style}")
@@ -91,6 +94,7 @@ def assert_abstention(row):
 @pytest.mark.parametrize("pair,entry", [
     ("c1", "c01"), ("c2", "c04"), ("d1", "d05"), ("d2", "d06"),
     ("e2", "e06"), ("f1", "f01"), ("f1", "f02"), ("f2", "f06"),
+    ("c3", "c02"), ("c3", "c03"), ("e3", "e04"), ("e3", "e05"),
 ])
 def test_other_merchant_cannot_supply_missing_conditions(catalog, pair, entry):
     items = catalog[2]
@@ -106,6 +110,8 @@ def test_other_merchant_cannot_supply_missing_conditions(catalog, pair, entry):
     ("c2", "c04", "电池盖内侧", "包装盒底部"),
     ("d1", "d05", "两年", "三年"),
     ("d2", "d06", "普通有声按键", "静音按键"),
+    ("c3", "c02", "两台", "三台"),
+    ("c3", "c03", "底部", "侧面"),
 ])
 def test_no_silent_model_choice(catalog, pair, entry, old, new):
     items = catalog[2]
@@ -119,7 +125,8 @@ def test_no_silent_model_choice(catalog, pair, entry, old, new):
     assert original["text"] not in row["content"] and other not in row["content"]
 
 
-@pytest.mark.parametrize("pair,entry", [("e2", "e06"), ("f1", "f02"), ("f2", "f06")])
+@pytest.mark.parametrize("pair,entry", [("e2", "e06"), ("f1", "f02"), ("f2", "f06"),
+                                         ("e3", "e04"), ("e3", "e05")])
 def test_branch_restrictions_are_not_universal(catalog, pair, entry):
     items = catalog[2]
     items[entry]["text"] = "仅限西街分店，" + items[entry]["text"]
