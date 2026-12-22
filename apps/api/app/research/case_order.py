@@ -55,18 +55,44 @@ def check_model(model):
                "changed model, runtime or decoding")
 
 
-def inputs():
+UNIFORM = "4a057bbde4b52006c69a93e3cd830a9290c57e74b0035c05fa72f48f69d4e466"
+
+
+def uniform_plan():
+    protocol = plan()
+    protocol["version"] = "open-case-order-uniform-1"
+    originals = qa.plan()["jobs"]
+    for job in protocol["jobs"]:
+        target = job["sources"][job["position"] - 1]
+        source = next(r for r in originals if
+                      r["case_id"] == job["case_id"] and r["kind"] == job["kind"]
+                      and r["arm"] == ("before" if job["text"] == "original" else "after"))
+        normalized = next(s["text"] for s in source["inputs"] if s["id"] == job["case_id"])
+        qa.require(target["text"] != normalized and target["text"].replace("，", ",") == normalized,
+                   "unexpected normalization difference")
+        target["text"] = normalized
+        job["prompt_hash"] = digest(messages(job))
+    hashes = {j["prompt_hash"] for j in protocol["jobs"]}
+    qa.require(len(hashes) == 114 and {j["prompt_hash"] for j in originals} <= hashes, "missing previous prompts")
+    return protocol
+
+
+def inputs(uniform=False):
     protocol = plan()
     qa.require(digest(protocol) == PLAN, "changed study plan")
+    if uniform:
+        protocol = uniform_plan()
+        qa.require(digest(protocol) == UNIFORM, "changed normalization plan")
     return protocol
 
 
 def verify(packet):
-    protocol = inputs()
+    protocol = inputs(packet["plan_hash"] == UNIFORM)
+    expected = digest(protocol)
     check_model(packet["model"])
     results = packet["responses"]
-    qa.require(set(packet) == {"model", "plan_hash", "responses", "run_hash"} and packet["plan_hash"] == PLAN
-               and packet["run_hash"] == digest([PLAN, packet["model"], results]), "run mismatch")
+    qa.require(set(packet) == {"model", "plan_hash", "responses", "run_hash"} and packet["plan_hash"] == expected
+               and packet["run_hash"] == digest([expected, packet["model"], results]), "run mismatch")
     for n, (job, res) in enumerate(zip(protocol["jobs"], results, strict=True), 1):
         qa.require(set(res) == {"ordinal", "prompt_hash", "status", "reason", "answer", "usage"}
                    and type(res["ordinal"]) is int and n == res["ordinal"] and job["prompt_hash"] == res["prompt_hash"],
@@ -87,10 +113,11 @@ def verify(packet):
     return protocol
 
 
-def from_log(folder):
+def from_log(folder, *, uniform=False):
     header = read_json(folder / "input.json")
-    protocol = inputs()
-    qa.require(digest(header["plan"]) == PLAN, "wrong input log")
+    protocol = inputs(uniform)
+    expected = digest(protocol)
+    qa.require(digest(header["plan"]) == expected, "wrong input log")
     check_model(header["model"])
     events = read_jsonl(folder / "attempts.jsonl")
     qa.require(len(events) == 2 * len(protocol["jobs"]), "incomplete attempts")
@@ -102,6 +129,6 @@ def from_log(folder):
                    "attempt sequence")
         responses.append(finish)
     model = header["model"]
-    packet = dict(plan_hash=PLAN, model=model, responses=responses, run_hash=digest([PLAN, model, responses]))
+    packet = dict(plan_hash=expected, model=model, responses=responses, run_hash=digest([expected, model, responses]))
     verify(packet)
     return packet
