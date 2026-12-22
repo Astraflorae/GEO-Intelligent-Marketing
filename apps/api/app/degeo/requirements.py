@@ -156,6 +156,86 @@ def _url_stores(url):
     return frozenset(name.strip().casefold() for name in names)
 
 
+_ADDRESS_STORE = re.compile(
+    r"(?<![a-z0-9·\u4e00-\u9fff])([a-z0-9·\u4e00-\u9fff]{1,48}?店)"
+    r"(?=$|[\W_]|地址|的|在|位于|位置|具体|详细|怎么|搬|暂|已|原|旧|不|是|门牌|营业|未|将|现)"
+)
+_ADDRESS_PREFIX = re.compile(r"^(?:请问|请告诉我|我?想知道|我?想去|我?想了解|麻烦查一下|去|的)+")
+_ADDRESS_DOUBT = re.compile(
+    r"不在|不位于|不是|并非|不再|未知|未核|未确认|待定|待核|不确定|可能|听说|据说|传闻|"
+    r"暂时|临时|原址|旧址|已迁|搬至|搬离|搬家|搬迁|停业|闭店|注销|是否|[?？]|"
+    r"收货地址|寄件地址|退货地址|配送地址|停车场|对面|旁边|附近"
+)
+_STREET_NUMBER = re.compile(r"(?<!\w)[a-z0-9\u4e00-\u9fff]{1,48}(?:路|街|大道|巷|镇|乡|弄)\d+号(?:\d+(?:楼|层|室|单元))*")
+
+
+def _address_names(text, merchant):
+    # Preserve a branch in parentheses. Compare whole names, never substrings
+    # such as 南岸店 inside 新南岸店. Exclude question wording from the name.
+    brand = re.split(r"[（(]", merchant or "")[0].strip().casefold()
+    text = text.casefold()
+    if brand and not brand.endswith("分店"):
+        text = text.replace(brand, " ")
+    text = re.sub(r"(?<=店)[和与及]|(?<=号)[是为]", " ", text)
+    names = {_ADDRESS_PREFIX.sub("", match[1]) for match in _ADDRESS_STORE.finditer(text)}
+    return names - _GENERIC - {"这家店", "这家门店", "该门店", "这家分店", "各店", "此店", "你们门店", "你们的门店"}
+
+
+def scope_address(question, merchant, rows):
+    """Limit single-address evidence before ranking and retrieval-ID checks."""
+    requested = _address_names(question, merchant)
+    if not requested:
+        return False
+    locations, identifiers, paths = set(), set(), set()
+    unresolved = len(requested) != 1
+    for row in rows:
+        if row.get("review_status") == "rejected":
+            continue
+        text = row["excerpt"]
+        heading = _address_names(row.get("section_title") or "", merchant)
+        names = heading | _address_names(text, merchant)
+        reason = ""
+        if names and names.isdisjoint(requested):
+            reason = "地址属于其他分店"
+        elif row["supports_fact"] or row["sufficient"] or (names and ("地址" in text or _ADDRESS_DOUBT.search(text))):
+            # An address without an explicit branch is not proof that the
+            # requested branch is absent. Do not propose a site edit on it.
+            numbered = [s for s in re.split(r"[。；;\n]", text) if re.search(r"\d+\s*号", s)]
+            if (names != requested or len(numbered) != 1
+                    or (heading | _address_names(numbered[0], merchant)) != requested
+                    or _ADDRESS_DOUBT.search(text) or _MULTI_STORE.search(text)):
+                reason = "无法确认所问分店与当前地址的对应关系"
+            else:
+                clause = re.sub(r"地址(?:是|为)?|位于|坐落在|店在", " ", numbered[0].casefold())
+                values = _STREET_NUMBER.findall(clause)
+                if len(values) != 1 or len(re.findall(r"\d+\s*号", clause)) != 1:
+                    reason = "需核实所问分店的唯一门牌"
+                elif row["sufficient"]:
+                    locations.add(values[0])
+                    try:
+                        slugs = _url_stores(row["url"])
+                    except ValueError:
+                        reason = "无法核对分店网址"
+                    else:
+                        branch = _branch(row)
+                        if branch:
+                            identifiers.add(branch)
+                        paths.update(slugs)
+                        tags = _address_names(" ".join([branch, *slugs]), merchant)
+                        if "" in slugs or tags - requested:
+                            reason = "分店标识与所问门店不一致"
+            unresolved |= bool(reason)
+        if reason:
+            row["reject_reasons"].append(reason)
+            row["sufficient"] = row["fact_supported"] = row["supports_fact"] = False
+    if unresolved:
+        for row in rows:
+            if row["sufficient"]:
+                row["reject_reasons"].append("分店或地址仍有歧义，需先人工复核")
+                row["sufficient"] = row["fact_supported"] = False
+    return len(locations) > 1 or len(identifiers) > 1 or len(paths) > 1
+
+
 def _counterclaim(question, rows, docs):
     """Scan beyond the winners. A Saturday closure also contradicts a weekend schedule."""
     requested = split_question(question)

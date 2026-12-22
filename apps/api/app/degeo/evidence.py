@@ -284,7 +284,9 @@ def _match_one(
                 row["sufficient"] = row["fact_supported"] = False
             else:
                 row["corroborated_only"] = True
-    conflict = _conflicting(sites + items, scene.kind) or any(
+    branch_conflict = (scene.kind == "address" and not scope_question
+                       and requirements.scope_address(question, merchant_name, sites + items))
+    conflict = branch_conflict or _conflicting(sites + items, scene.kind) or any(
         row["supports_fact"] and row.get("review_status") != "rejected"
         and (row.get("trust_status") == "conflict" or row.get("conflict_group_id")) for row in items
     )
