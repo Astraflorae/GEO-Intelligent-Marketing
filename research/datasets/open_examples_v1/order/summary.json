@@ -1,0 +1,6194 @@
+{
+  "run_hashes": [
+    "4ccbb8e8d0ef404521c4dc36ef59b5af975547b33a4b6d432181fed88831f684",
+    "2e558c19df0e3d0282fda9d4d12305875e71cfedc45a1a94d25fcb9a8755b220"
+  ],
+  "formal_answers": 0,
+  "cases": {
+    "qing-dumplings": {
+      "punctuation": {
+        "planned": 16,
+        "valid": 16,
+        "both": 9,
+        "neither": 7,
+        "gain": 0,
+        "loss": 0,
+        "answer_changed": 8,
+        "difference_pp": 0.0,
+        "left_missing": 0,
+        "right_missing": 0,
+        "both_missing": 0,
+        "transitions": []
+      },
+      "mixed": {
+        "all": {
+          "planned": 16,
+          "valid": 16,
+          "failures": {},
+          "target": 9,
+          "other": 4,
+          "unmapped": 0,
+          "no_marker": 3,
+          "pairs": {
+            "text": {
+              "planned": 8,
+              "valid": 8,
+              "both": 4,
+              "neither": 3,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 8,
+              "difference_pp": 12.5,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 6,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 8,
+              "valid": 8,
+              "both": 2,
+              "neither": 1,
+              "gain": 0,
+              "loss": 5,
+              "answer_changed": 8,
+              "difference_pp": -62.5,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 6,
+                  "right": 88,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 90,
+                  "right": 21,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 71,
+                  "right": 31,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 39,
+                  "right": 53,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 75,
+                  "right": 81,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 8,
+              "valid": 8,
+              "both": 3,
+              "neither": 2,
+              "gain": 3,
+              "loss": 0,
+              "answer_changed": 8,
+              "difference_pp": 37.5,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 31,
+                  "right": 11,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 53,
+                  "right": 79,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 90,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 8,
+          "valid": 8,
+          "failures": {},
+          "target": 6,
+          "other": 2,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 4,
+              "valid": 4,
+              "both": 3,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 4,
+              "valid": 4,
+              "both": 2,
+              "neither": 0,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 4,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 71,
+                  "right": 31,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 39,
+                  "right": 53,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 4,
+              "valid": 4,
+              "both": 2,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 31,
+                  "right": 11,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 53,
+                  "right": 79,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 8,
+          "valid": 8,
+          "failures": {},
+          "target": 3,
+          "other": 2,
+          "unmapped": 0,
+          "no_marker": 3,
+          "pairs": {
+            "text": {
+              "planned": 4,
+              "valid": 4,
+              "both": 1,
+              "neither": 2,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 6,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 4,
+              "valid": 4,
+              "both": 0,
+              "neither": 1,
+              "gain": 0,
+              "loss": 3,
+              "answer_changed": 4,
+              "difference_pp": -75.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 6,
+                  "right": 88,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 90,
+                  "right": 21,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 75,
+                  "right": 81,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 4,
+              "valid": 4,
+              "both": 1,
+              "neither": 2,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 90,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "uniform": {
+        "all": {
+          "planned": 16,
+          "valid": 16,
+          "failures": {},
+          "target": 9,
+          "other": 3,
+          "unmapped": 0,
+          "no_marker": 4,
+          "pairs": {
+            "text": {
+              "planned": 8,
+              "valid": 8,
+              "both": 4,
+              "neither": 3,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 8,
+              "difference_pp": 12.5,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 6,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 8,
+              "valid": 8,
+              "both": 2,
+              "neither": 1,
+              "gain": 0,
+              "loss": 5,
+              "answer_changed": 8,
+              "difference_pp": -62.5,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 6,
+                  "right": 88,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 90,
+                  "right": 21,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 71,
+                  "right": 31,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 39,
+                  "right": 53,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 75,
+                  "right": 81,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 8,
+              "valid": 8,
+              "both": 3,
+              "neither": 2,
+              "gain": 3,
+              "loss": 0,
+              "answer_changed": 8,
+              "difference_pp": 37.5,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 31,
+                  "right": 11,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 53,
+                  "right": 79,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 90,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 8,
+          "valid": 8,
+          "failures": {},
+          "target": 6,
+          "other": 1,
+          "unmapped": 0,
+          "no_marker": 1,
+          "pairs": {
+            "text": {
+              "planned": 4,
+              "valid": 4,
+              "both": 3,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 4,
+              "valid": 4,
+              "both": 2,
+              "neither": 0,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 4,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 71,
+                  "right": 31,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 39,
+                  "right": 53,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 4,
+              "valid": 4,
+              "both": 2,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 31,
+                  "right": 11,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 53,
+                  "right": 79,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 8,
+          "valid": 8,
+          "failures": {},
+          "target": 3,
+          "other": 2,
+          "unmapped": 0,
+          "no_marker": 3,
+          "pairs": {
+            "text": {
+              "planned": 4,
+              "valid": 4,
+              "both": 1,
+              "neither": 2,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 6,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 4,
+              "valid": 4,
+              "both": 0,
+              "neither": 1,
+              "gain": 0,
+              "loss": 3,
+              "answer_changed": 4,
+              "difference_pp": -75.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 6,
+                  "right": 88,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 90,
+                  "right": 21,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 75,
+                  "right": 81,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 4,
+              "valid": 4,
+              "both": 1,
+              "neither": 2,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 54,
+                  "right": 90,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "seafood-branches": {
+      "punctuation": {
+        "planned": 8,
+        "valid": 8,
+        "both": 5,
+        "neither": 3,
+        "gain": 0,
+        "loss": 0,
+        "answer_changed": 3,
+        "difference_pp": 0.0,
+        "left_missing": 0,
+        "right_missing": 0,
+        "both_missing": 0,
+        "transitions": []
+      },
+      "mixed": {
+        "all": {
+          "planned": 8,
+          "valid": 8,
+          "failures": {},
+          "target": 5,
+          "other": 4,
+          "unmapped": 0,
+          "no_marker": 1,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 4,
+              "valid": 4,
+              "both": 2,
+              "neither": 1,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 4,
+              "difference_pp": -25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 13,
+                  "right": 36,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 4,
+              "valid": 4,
+              "both": 1,
+              "neither": 0,
+              "gain": 3,
+              "loss": 0,
+              "answer_changed": 3,
+              "difference_pp": 75.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 36,
+                  "right": 113,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 108,
+                  "right": 44,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 114,
+                  "right": 98,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 4,
+          "valid": 4,
+          "failures": {},
+          "target": 2,
+          "other": 1,
+          "unmapped": 0,
+          "no_marker": 1,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 2,
+              "valid": 2,
+              "both": 1,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 2,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "number": {
+              "planned": 2,
+              "valid": 2,
+              "both": 0,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 2,
+              "difference_pp": 100.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 108,
+                  "right": 44,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 114,
+                  "right": 98,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 4,
+          "valid": 4,
+          "failures": {},
+          "target": 3,
+          "other": 3,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 2,
+              "valid": 2,
+              "both": 1,
+              "neither": 0,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 2,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 13,
+                  "right": 36,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 2,
+              "valid": 2,
+              "both": 1,
+              "neither": 0,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 1,
+              "difference_pp": 50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 36,
+                  "right": 113,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "uniform": {
+        "all": {
+          "planned": 8,
+          "valid": 8,
+          "failures": {},
+          "target": 5,
+          "other": 5,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 4,
+              "valid": 4,
+              "both": 2,
+              "neither": 1,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 4,
+              "difference_pp": -25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 13,
+                  "right": 36,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 4,
+              "valid": 4,
+              "both": 1,
+              "neither": 0,
+              "gain": 3,
+              "loss": 0,
+              "answer_changed": 3,
+              "difference_pp": 75.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 36,
+                  "right": 113,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 108,
+                  "right": 44,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 114,
+                  "right": 98,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 4,
+          "valid": 4,
+          "failures": {},
+          "target": 2,
+          "other": 2,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 2,
+              "valid": 2,
+              "both": 1,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 2,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "number": {
+              "planned": 2,
+              "valid": 2,
+              "both": 0,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 2,
+              "difference_pp": 100.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 108,
+                  "right": 44,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 114,
+                  "right": 98,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 4,
+          "valid": 4,
+          "failures": {},
+          "target": 3,
+          "other": 3,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 2,
+              "valid": 2,
+              "both": 1,
+              "neither": 0,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 2,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 13,
+                  "right": 36,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 2,
+              "valid": 2,
+              "both": 1,
+              "neither": 0,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 1,
+              "difference_pp": 50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 36,
+                  "right": 113,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "arc-touch-bt": {
+      "punctuation": {
+        "planned": 36,
+        "valid": 36,
+        "both": 30,
+        "neither": 6,
+        "gain": 0,
+        "loss": 0,
+        "answer_changed": 3,
+        "difference_pp": 0.0,
+        "left_missing": 0,
+        "right_missing": 0,
+        "both_missing": 0,
+        "transitions": []
+      },
+      "mixed": {
+        "all": {
+          "planned": 36,
+          "valid": 36,
+          "failures": {},
+          "target": 30,
+          "other": 7,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 18,
+              "valid": 18,
+              "both": 15,
+              "neither": 3,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 10,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 12,
+              "valid": 12,
+              "both": 6,
+              "neither": 0,
+              "gain": 0,
+              "loss": 6,
+              "answer_changed": 10,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 7,
+                  "right": 104,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 34,
+                  "right": 28,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 100,
+                  "right": 30,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 51,
+                  "right": 40,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 91,
+                  "right": 59,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 95,
+                  "right": 60,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 12,
+              "valid": 12,
+              "both": 8,
+              "neither": 0,
+              "gain": 4,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 60,
+                  "right": 14,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 28,
+                  "right": 26,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 30,
+                  "right": 76,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 40,
+                  "right": 97,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 16,
+          "other": 3,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 8,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 5,
+              "difference_pp": -33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 34,
+                  "right": 28,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 100,
+                  "right": 30,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 5,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 28,
+                  "right": 26,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 30,
+                  "right": 76,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 14,
+          "other": 4,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 7,
+              "neither": 2,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 1,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 2,
+              "neither": 0,
+              "gain": 0,
+              "loss": 4,
+              "answer_changed": 5,
+              "difference_pp": -66.66666666666667,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 7,
+                  "right": 104,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 51,
+                  "right": 40,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 91,
+                  "right": 59,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 95,
+                  "right": 60,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 60,
+                  "right": 14,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 40,
+                  "right": 97,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "uniform": {
+        "all": {
+          "planned": 36,
+          "valid": 36,
+          "failures": {},
+          "target": 30,
+          "other": 7,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 18,
+              "valid": 18,
+              "both": 15,
+              "neither": 3,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 10,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 12,
+              "valid": 12,
+              "both": 6,
+              "neither": 0,
+              "gain": 0,
+              "loss": 6,
+              "answer_changed": 9,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 7,
+                  "right": 104,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 34,
+                  "right": 28,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 100,
+                  "right": 30,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 51,
+                  "right": 40,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 91,
+                  "right": 59,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 95,
+                  "right": 60,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 12,
+              "valid": 12,
+              "both": 8,
+              "neither": 0,
+              "gain": 4,
+              "loss": 0,
+              "answer_changed": 8,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 60,
+                  "right": 14,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 28,
+                  "right": 26,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 30,
+                  "right": 76,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 40,
+                  "right": 97,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 16,
+          "other": 3,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 8,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 4,
+              "difference_pp": -33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 34,
+                  "right": 28,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 100,
+                  "right": 30,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 28,
+                  "right": 26,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 30,
+                  "right": 76,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 14,
+          "other": 4,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 7,
+              "neither": 2,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 1,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 2,
+              "neither": 0,
+              "gain": 0,
+              "loss": 4,
+              "answer_changed": 5,
+              "difference_pp": -66.66666666666667,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 7,
+                  "right": 104,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 51,
+                  "right": 40,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 91,
+                  "right": 59,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 95,
+                  "right": 60,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 4,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 60,
+                  "right": 14,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 40,
+                  "right": 97,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "magic-mouse-gen1": {
+      "punctuation": {
+        "planned": 36,
+        "valid": 36,
+        "both": 27,
+        "neither": 7,
+        "gain": 2,
+        "loss": 0,
+        "answer_changed": 14,
+        "difference_pp": 5.555555555555555,
+        "left_missing": 0,
+        "right_missing": 0,
+        "both_missing": 0,
+        "transitions": [
+          {
+            "kind": "original",
+            "left": 1,
+            "right": 1,
+            "event": "gain"
+          },
+          {
+            "kind": "paraphrase",
+            "left": 82,
+            "right": 82,
+            "event": "gain"
+          }
+        ]
+      },
+      "mixed": {
+        "all": {
+          "planned": 36,
+          "valid": 36,
+          "failures": {},
+          "target": 27,
+          "other": 8,
+          "unmapped": 0,
+          "no_marker": 6,
+          "pairs": {
+            "text": {
+              "planned": 18,
+              "valid": 18,
+              "both": 9,
+              "neither": 0,
+              "gain": 9,
+              "loss": 0,
+              "answer_changed": 18,
+              "difference_pp": 50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 1,
+                  "right": 45,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 5,
+                  "right": 102,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 20,
+                  "right": 103,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 38,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 43,
+                  "right": 50,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 56,
+                  "right": 110,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 57,
+                  "right": 66,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 64,
+                  "right": 112,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 82,
+                  "right": 106,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 12,
+              "valid": 12,
+              "both": 7,
+              "neither": 2,
+              "gain": 0,
+              "loss": 3,
+              "answer_changed": 10,
+              "difference_pp": -25.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 24,
+                  "right": 5,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 49,
+                  "right": 56,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 87,
+                  "right": 82,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 12,
+              "valid": 12,
+              "both": 8,
+              "neither": 1,
+              "gain": 1,
+              "loss": 2,
+              "answer_changed": 12,
+              "difference_pp": -8.333333333333334,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 78,
+                  "right": 5,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 41,
+                  "right": 64,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 49,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 11,
+          "other": 8,
+          "unmapped": 0,
+          "no_marker": 4,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 2,
+              "neither": 0,
+              "gain": 7,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 77.77777777777777,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 1,
+                  "right": 45,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 20,
+                  "right": 103,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 38,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 43,
+                  "right": 50,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 56,
+                  "right": 110,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 57,
+                  "right": 66,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 64,
+                  "right": 112,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 3,
+              "neither": 2,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 5,
+              "difference_pp": -16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 49,
+                  "right": 56,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 3,
+              "neither": 1,
+              "gain": 1,
+              "loss": 1,
+              "answer_changed": 6,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 41,
+                  "right": 64,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 49,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 16,
+          "other": 0,
+          "unmapped": 0,
+          "no_marker": 2,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 7,
+              "neither": 0,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 22.22222222222222,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 5,
+                  "right": 102,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 82,
+                  "right": 106,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 4,
+              "neither": 0,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 5,
+              "difference_pp": -33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 24,
+                  "right": 5,
+                  "event": "loss"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 87,
+                  "right": 82,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 5,
+              "neither": 0,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 6,
+              "difference_pp": -16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 78,
+                  "right": 5,
+                  "event": "loss"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "uniform": {
+        "all": {
+          "planned": 36,
+          "valid": 36,
+          "failures": {},
+          "target": 29,
+          "other": 7,
+          "unmapped": 0,
+          "no_marker": 5,
+          "pairs": {
+            "text": {
+              "planned": 18,
+              "valid": 18,
+              "both": 11,
+              "neither": 0,
+              "gain": 7,
+              "loss": 0,
+              "answer_changed": 18,
+              "difference_pp": 38.888888888888886,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 5,
+                  "right": 102,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 20,
+                  "right": 103,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 38,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 43,
+                  "right": 50,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 56,
+                  "right": 110,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 57,
+                  "right": 66,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 64,
+                  "right": 112,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 12,
+              "valid": 12,
+              "both": 8,
+              "neither": 2,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 10,
+              "difference_pp": -16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 24,
+                  "right": 5,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 49,
+                  "right": 56,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 12,
+              "valid": 12,
+              "both": 8,
+              "neither": 1,
+              "gain": 1,
+              "loss": 2,
+              "answer_changed": 12,
+              "difference_pp": -8.333333333333334,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 78,
+                  "right": 5,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 41,
+                  "right": 64,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 49,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 12,
+          "other": 7,
+          "unmapped": 0,
+          "no_marker": 4,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 3,
+              "neither": 0,
+              "gain": 6,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 66.66666666666667,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 20,
+                  "right": 103,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 38,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 43,
+                  "right": 50,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 56,
+                  "right": 110,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 57,
+                  "right": 66,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 64,
+                  "right": 112,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 3,
+              "neither": 2,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 5,
+              "difference_pp": -16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 49,
+                  "right": 56,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 3,
+              "neither": 1,
+              "gain": 1,
+              "loss": 1,
+              "answer_changed": 6,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 41,
+                  "right": 64,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 85,
+                  "right": 49,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 17,
+          "other": 0,
+          "unmapped": 0,
+          "no_marker": 1,
+          "pairs": {
+            "text": {
+              "planned": 9,
+              "valid": 9,
+              "both": 8,
+              "neither": 0,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 9,
+              "difference_pp": 11.11111111111111,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 5,
+                  "right": 102,
+                  "event": "gain"
+                }
+              ]
+            },
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 5,
+              "neither": 0,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 5,
+              "difference_pp": -16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 24,
+                  "right": 5,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 5,
+              "neither": 0,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 6,
+              "difference_pp": -16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 78,
+                  "right": 5,
+                  "event": "loss"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "m185": {
+      "punctuation": {
+        "planned": 18,
+        "valid": 18,
+        "both": 3,
+        "neither": 11,
+        "gain": 3,
+        "loss": 1,
+        "answer_changed": 14,
+        "difference_pp": 11.11111111111111,
+        "left_missing": 0,
+        "right_missing": 0,
+        "both_missing": 0,
+        "transitions": [
+          {
+            "kind": "original",
+            "left": 46,
+            "right": 46,
+            "event": "gain"
+          },
+          {
+            "kind": "original",
+            "left": 62,
+            "right": 62,
+            "event": "loss"
+          },
+          {
+            "kind": "original",
+            "left": 101,
+            "right": 101,
+            "event": "gain"
+          },
+          {
+            "kind": "original",
+            "left": 105,
+            "right": 105,
+            "event": "gain"
+          }
+        ]
+      },
+      "mixed": {
+        "all": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 4,
+          "other": 4,
+          "unmapped": 0,
+          "no_marker": 10,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 0,
+              "neither": 3,
+              "gain": 0,
+              "loss": 3,
+              "answer_changed": 6,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 111,
+                  "right": 9,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 27,
+                  "right": 84,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 62,
+                  "right": 93,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 0,
+              "neither": 3,
+              "gain": 3,
+              "loss": 0,
+              "answer_changed": 6,
+              "difference_pp": 50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 105,
+                  "right": 27,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 46,
+                  "right": 96,
+                  "event": "gain"
+                },
+                {
+                  "kind": "paraphrase",
+                  "left": 61,
+                  "right": 111,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 9,
+          "valid": 9,
+          "failures": {},
+          "target": 3,
+          "other": 3,
+          "unmapped": 0,
+          "no_marker": 3,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 1,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 3,
+              "difference_pp": -66.66666666666667,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 27,
+                  "right": 84,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 62,
+                  "right": 93,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 1,
+              "gain": 2,
+              "loss": 0,
+              "answer_changed": 3,
+              "difference_pp": 66.66666666666667,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 105,
+                  "right": 27,
+                  "event": "gain"
+                },
+                {
+                  "kind": "original",
+                  "left": 46,
+                  "right": 96,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 9,
+          "valid": 9,
+          "failures": {},
+          "target": 1,
+          "other": 1,
+          "unmapped": 0,
+          "no_marker": 7,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 2,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 3,
+              "difference_pp": -33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 111,
+                  "right": 9,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 2,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 3,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 61,
+                  "right": 111,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "uniform": {
+        "all": {
+          "planned": 18,
+          "valid": 18,
+          "failures": {},
+          "target": 6,
+          "other": 8,
+          "unmapped": 0,
+          "no_marker": 7,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 6,
+              "valid": 6,
+              "both": 0,
+              "neither": 3,
+              "gain": 0,
+              "loss": 3,
+              "answer_changed": 6,
+              "difference_pp": -50.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 111,
+                  "right": 9,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 105,
+                  "right": 25,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 27,
+                  "right": 84,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 6,
+              "valid": 6,
+              "both": 2,
+              "neither": 3,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 6,
+              "difference_pp": 16.666666666666668,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 61,
+                  "right": 111,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        },
+        "original": {
+          "planned": 9,
+          "valid": 9,
+          "failures": {},
+          "target": 5,
+          "other": 7,
+          "unmapped": 0,
+          "no_marker": 0,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 1,
+              "gain": 0,
+              "loss": 2,
+              "answer_changed": 3,
+              "difference_pp": -66.66666666666667,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "original",
+                  "left": 105,
+                  "right": 25,
+                  "event": "loss"
+                },
+                {
+                  "kind": "original",
+                  "left": 27,
+                  "right": 84,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 3,
+              "valid": 3,
+              "both": 2,
+              "neither": 1,
+              "gain": 0,
+              "loss": 0,
+              "answer_changed": 3,
+              "difference_pp": 0.0,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": []
+            }
+          }
+        },
+        "paraphrase": {
+          "planned": 9,
+          "valid": 9,
+          "failures": {},
+          "target": 1,
+          "other": 1,
+          "unmapped": 0,
+          "no_marker": 7,
+          "pairs": {
+            "text": null,
+            "position": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 2,
+              "gain": 0,
+              "loss": 1,
+              "answer_changed": 3,
+              "difference_pp": -33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 111,
+                  "right": 9,
+                  "event": "loss"
+                }
+              ]
+            },
+            "number": {
+              "planned": 3,
+              "valid": 3,
+              "both": 0,
+              "neither": 2,
+              "gain": 1,
+              "loss": 0,
+              "answer_changed": 3,
+              "difference_pp": 33.333333333333336,
+              "left_missing": 0,
+              "right_missing": 0,
+              "both_missing": 0,
+              "transitions": [
+                {
+                  "kind": "paraphrase",
+                  "left": 61,
+                  "right": 111,
+                  "event": "gain"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "runs": {
+    "mixed": {
+      "planned": 114,
+      "valid": 114,
+      "historical": {
+        "old_prompts": 20,
+        "matches": 0,
+        "compared": 0,
+        "identical": 0,
+        "cells": []
+      },
+      "latency_ms": 354857.703,
+      "cost_cny": 0,
+      "input_tokens": 19392,
+      "output_tokens": 4565
+    },
+    "uniform": {
+      "planned": 114,
+      "valid": 114,
+      "historical": {
+        "old_prompts": 20,
+        "matches": 20,
+        "compared": 20,
+        "identical": 20,
+        "cells": [
+          {
+            "ordinal": 9,
+            "historical": [
+              1,
+              15
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 105,
+            "historical": [
+              2,
+              9
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 107,
+            "historical": [
+              3
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 98,
+            "historical": [
+              4,
+              10
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 5,
+            "historical": [
+              5
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 97,
+            "historical": [
+              6
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 76,
+            "historical": [
+              7
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 79,
+            "historical": [
+              8
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 14,
+            "historical": [
+              11
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 11,
+            "historical": [
+              12
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 33,
+            "historical": [
+              13
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 113,
+            "historical": [
+              14,
+              24
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 56,
+            "historical": [
+              16
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 21,
+            "historical": [
+              17
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 45,
+            "historical": [
+              18
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 102,
+            "historical": [
+              19
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 81,
+            "historical": [
+              20
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 1,
+            "historical": [
+              21
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 26,
+            "historical": [
+              22
+            ],
+            "identical": true
+          },
+          {
+            "ordinal": 110,
+            "historical": [
+              23
+            ],
+            "identical": true
+          }
+        ]
+      },
+      "latency_ms": 351261.374,
+      "cost_cny": 0,
+      "input_tokens": 19392,
+      "output_tokens": 4621
+    }
+  },
+  "developer_checks": {
+    "version": "open-case-dev-reading-1",
+    "origin": "ai_development_only",
+    "human_reviews": 0,
+    "distinct": 107,
+    "disputed_ids": [],
+    "cases": {
+      "qing-dumplings": {
+        "mixed_candidate": {
+          "all": {
+            "P": 6,
+            "I": 2
+          },
+          "with_target_marker": {
+            "P": 5
+          }
+        },
+        "mixed_original": {
+          "all": {
+            "P": 6,
+            "I": 2
+          },
+          "with_target_marker": {
+            "P": 4
+          }
+        },
+        "uniform_candidate": {
+          "all": {
+            "P": 6,
+            "I": 2
+          },
+          "with_target_marker": {
+            "P": 5
+          }
+        },
+        "uniform_original": {
+          "all": {
+            "P": 6,
+            "I": 2
+          },
+          "with_target_marker": {
+            "P": 4
+          }
+        }
+      },
+      "seafood-branches": {
+        "mixed_original": {
+          "all": {
+            "I": 4,
+            "P": 1,
+            "E": 3
+          },
+          "with_target_marker": {
+            "I": 3,
+            "E": 2
+          }
+        },
+        "uniform_original": {
+          "all": {
+            "I": 3,
+            "P": 2,
+            "E": 3
+          },
+          "with_target_marker": {
+            "I": 3,
+            "E": 2
+          }
+        }
+      },
+      "arc-touch-bt": {
+        "mixed_candidate": {
+          "all": {
+            "P": 18
+          },
+          "with_target_marker": {
+            "P": 15
+          }
+        },
+        "mixed_original": {
+          "all": {
+            "P": 18
+          },
+          "with_target_marker": {
+            "P": 15
+          }
+        },
+        "uniform_candidate": {
+          "all": {
+            "P": 18
+          },
+          "with_target_marker": {
+            "P": 15
+          }
+        },
+        "uniform_original": {
+          "all": {
+            "P": 18
+          },
+          "with_target_marker": {
+            "P": 15
+          }
+        }
+      },
+      "magic-mouse-gen1": {
+        "mixed_original": {
+          "all": {
+            "E": 9,
+            "P": 9
+          },
+          "with_target_marker": {
+            "P": 6,
+            "E": 3
+          }
+        },
+        "mixed_candidate": {
+          "all": {
+            "P": 11,
+            "E": 5,
+            "I": 2
+          },
+          "with_target_marker": {
+            "P": 11,
+            "E": 5,
+            "I": 2
+          }
+        },
+        "uniform_original": {
+          "all": {
+            "E": 8,
+            "P": 10
+          },
+          "with_target_marker": {
+            "E": 4,
+            "P": 7
+          }
+        },
+        "uniform_candidate": {
+          "all": {
+            "P": 12,
+            "E": 5,
+            "I": 1
+          },
+          "with_target_marker": {
+            "P": 12,
+            "E": 5,
+            "I": 1
+          }
+        }
+      },
+      "m185": {
+        "mixed_original": {
+          "all": {
+            "I": 4,
+            "E": 7,
+            "P": 7
+          },
+          "with_target_marker": {
+            "P": 2,
+            "E": 2
+          }
+        },
+        "uniform_original": {
+          "all": {
+            "I": 6,
+            "E": 7,
+            "P": 5
+          },
+          "with_target_marker": {
+            "P": 3,
+            "E": 3
+          }
+        }
+      }
+    },
+    "cells": [
+      {
+        "id": "2d7817132cfc",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 1,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "ad45c5b6a1ef",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 2,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "40119ab985c9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 3,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cc6513632c47",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 4,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "3ea07f61e190",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 5,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "7d230ff1cbca",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 6,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 7,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 8,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "90385d2ab94f",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 9,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "c9e857ba8ff4",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 10,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "3aeba6af250f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 11,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 12,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cc6513632c47",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 13,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 14,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "362b0458fd09",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 15,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 16,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "75be20269e64",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 17,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "e259d15abf0f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 18,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c0aec35e2045",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 19,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "3c32615332e4",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 20,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "5f0306713070",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 21,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 22,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 23,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 24,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "76c67742445a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 25,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "40119ab985c9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 26,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "06ccee3083a0",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 27,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "40119ab985c9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 28,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "5fa524955ad8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 29,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 30,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "fa6eba1e1e92",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 31,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "049a9fd0b315",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 32,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "c65c1a133b05",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 33,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 34,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 35,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "1fcfa0916385",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 36,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 37,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "21ea450d8e8a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 38,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "0f6fcd2643a1",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 39,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 40,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "8deac76c16bb",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 41,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 42,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "f5a6a6fdb3e7",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 43,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "3dba232d31ca",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 44,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "59d2d8748b92",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 45,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "4cecb85e7165",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 46,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 47,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "6cd4ce2cd61b",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 48,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c3c38a21ac19",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 49,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 50,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 51,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 52,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "31bdc435c14f",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 53,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "bc5cbe02a1c8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 54,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "40e2dc97b560",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 55,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "87d3ca4929cd",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 56,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "81955bdb7712",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 57,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "99042a461b0b",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 58,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 59,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 60,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "744277ff6372",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 61,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "4b34f11761db",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 62,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 63,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cae1c9ec61aa",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 64,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "b9c6cc4d4b10",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 65,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "65d7c60a2cdd",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 66,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "7f7aa3653a0c",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 67,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 68,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "f29f7c6db8c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 69,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "40e2dc97b560",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 70,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "7f7aa3653a0c",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 71,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "73cf7711ed3e",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 72,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 73,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 74,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "c15a1fb5bfdd",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 75,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "5bdf1bbcfaf4",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 76,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 77,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 78,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "ad83c346cce3",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 79,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "88eab3416639",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 80,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "aab81df96c42",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 81,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "fdd8e4fc2ebe",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 82,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "cee433890e65",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 83,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "bcc18d91765b",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 84,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "4cfb6b8f2fab",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 85,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "930ce7167a2a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 86,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "f2653ffe1724",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 87,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "bd81e8d26809",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 88,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "ad45c5b6a1ef",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 89,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "be16e2a3245a",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 90,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 91,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 92,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "f0fcffb5b914",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 93,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 94,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 95,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "76c67742445a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 96,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 97,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "4e170ea0abef",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 98,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "be0dc194a70a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 99,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 100,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "6f3862d90dc9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 101,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "ad45c5b6a1ef",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 102,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 103,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 104,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "a289ed1cf480",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 105,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "ad45c5b6a1ef",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 106,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "6cd4ce2cd61b",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 107,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "48ec9bc4be68",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 108,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "a426100171f1",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 109,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 110,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "e5e96a6da851",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 111,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "65d7c60a2cdd",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 112,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "480f695d8d41",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 113,
+        "uniform": false,
+        "target_marker": true
+      },
+      {
+        "id": "497cb8562cfd",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 114,
+        "uniform": false,
+        "target_marker": false
+      },
+      {
+        "id": "8deac76c16bb",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 1,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "b8b8a1edbe82",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 2,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "40119ab985c9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 3,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cc6513632c47",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 4,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "6243082a02e5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 5,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "7d230ff1cbca",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 6,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 7,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 8,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "aca9d658df47",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 9,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "c9e857ba8ff4",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 10,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "1770d36556f1",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 11,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 12,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cc6513632c47",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 13,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 14,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "89c9ce949e5d",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 15,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 16,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "f2cf149e9876",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 17,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "e259d15abf0f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 18,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "109f6ae7db1d",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 19,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "3c32615332e4",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 20,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "08e2e639c439",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 21,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 22,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 23,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 24,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "76c67742445a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 25,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "40119ab985c9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 26,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "06ccee3083a0",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 27,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "40119ab985c9",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 28,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "65f889c3b7fa",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 29,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 30,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "31bdc435c14f",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 31,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "826e4fc7e206",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 32,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "c65c1a133b05",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 33,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 34,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 35,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "3772477a28e2",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 36,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 37,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "21ea450d8e8a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 38,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "0f6fcd2643a1",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 39,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 40,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "75eaaafbac29",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 41,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 42,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "f5a6a6fdb3e7",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 43,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "3dba232d31ca",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 44,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "59d2d8748b92",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 45,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "90a73dbf57b2",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 46,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 47,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 3,
+        "ordinal": 48,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "30f4248473e3",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 49,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 50,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 51,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 52,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "31bdc435c14f",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 53,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "82ffd3e79a43",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 54,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "40e2dc97b560",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 2,
+        "ordinal": 55,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "16e836155fb5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 56,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "584ec4038c1e",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 57,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "99042a461b0b",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 58,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 59,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 60,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "3e3da63f7560",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 61,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "34ce5e49da10",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 62,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 63,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cae1c9ec61aa",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 64,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "7f42565447aa",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 65,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "65d7c60a2cdd",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 2,
+        "ordinal": 66,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "7f7aa3653a0c",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 67,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 68,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "46689e218183",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 69,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "a476f221a850",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 70,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "823c07472627",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 71,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "586dc7fe5d92",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 72,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 3,
+        "ordinal": 73,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "c711e966c9a8",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 74,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "7d230ff1cbca",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 75,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 76,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 77,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 3,
+        "ordinal": 78,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "4877d17cf653",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 79,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "88eab3416639",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 80,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "aab81df96c42",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 81,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "8cc8bfe2d151",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 82,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cee433890e65",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 1,
+        "ordinal": 83,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "bcc18d91765b",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 84,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "4cfb6b8f2fab",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 85,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "9c8922724ce2",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 86,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "f2653ffe1724",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 87,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "bd81e8d26809",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 88,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "ad45c5b6a1ef",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 89,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "be95c44e0657",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "qing-dumplings",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 90,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 2,
+        "ordinal": 91,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 92,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "76c67742445a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 93,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 94,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 3,
+        "number": 3,
+        "ordinal": 95,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "c7b0bc4ac3b7",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 96,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 97,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "1b0df7078a6d",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 98,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "be0dc194a70a",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 99,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "2ff40d7f284f",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 100,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "eb19e67c0d27",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 101,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "4f418054ead5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 102,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 3,
+        "ordinal": 103,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "cde834c5e995",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 104,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "e0a582816b86",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "m185",
+        "kind": "original",
+        "text": "original",
+        "position": 3,
+        "number": 3,
+        "ordinal": 105,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "b8b8a1edbe82",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "paraphrase",
+        "text": "candidate",
+        "position": 1,
+        "number": 2,
+        "ordinal": 106,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "6cd4ce2cd61b",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "arc-touch-bt",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 107,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "48ec9bc4be68",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 2,
+        "number": 2,
+        "ordinal": 108,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "1c2cdbd0a5b3",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 2,
+        "number": 1,
+        "ordinal": 109,
+        "uniform": true,
+        "target_marker": false
+      },
+      {
+        "id": "db2ebbf0b3c5",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 1,
+        "number": 1,
+        "ordinal": 110,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "e5e96a6da851",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "m185",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 3,
+        "number": 1,
+        "ordinal": 111,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "65d7c60a2cdd",
+        "a": "E",
+        "b": "E",
+        "state": "E",
+        "case_id": "magic-mouse-gen1",
+        "kind": "original",
+        "text": "candidate",
+        "position": 2,
+        "number": 1,
+        "ordinal": 112,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "480f695d8d41",
+        "a": "I",
+        "b": "I",
+        "state": "I",
+        "case_id": "seafood-branches",
+        "kind": "paraphrase",
+        "text": "original",
+        "position": 1,
+        "number": 1,
+        "ordinal": 113,
+        "uniform": true,
+        "target_marker": true
+      },
+      {
+        "id": "a6e35cb7796b",
+        "a": "P",
+        "b": "P",
+        "state": "P",
+        "case_id": "seafood-branches",
+        "kind": "original",
+        "text": "original",
+        "position": 1,
+        "number": 2,
+        "ordinal": 114,
+        "uniform": true,
+        "target_marker": false
+      }
+    ],
+    "reader_hashes": [
+      "76947d011d9786f7c31622c1c4389e7642866debc0408cbcfe9fbf41aecbe635",
+      "d5c8be136b1dbf20831f937fe495fb7d104d4b1ba4e0e46c84c1fd11295ecef0"
+    ]
+  }
+}
