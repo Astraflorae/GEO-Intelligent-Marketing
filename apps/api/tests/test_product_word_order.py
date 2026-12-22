@@ -130,3 +130,93 @@ def test_direct_connection_must_be_attached_to_requested_sku():
     ):
         assert not detail_values(BT, text), text
         assert not decide(BT, ["本店介绍。"], text)[2]
+
+
+DRY = MODEL + "采用两节 AAA 干电池供电，不能插线充电。"
+USB = MODEL + "内置可充电锂电池，通过 USB-C 数据线充电。"
+POWER_CHOICE = MODEL + "用干电池还是插线充电？"
+SLOT = MODEL + "底部有 USB 接收器收纳槽。"
+NO_SLOT = MODEL + "机身没有 USB 接收器卡槽，请另行保管。"
+HAS_SLOT = "想携带" + MODEL + "旅行，有专门收纳接收器的槽吗？"
+
+
+@pytest.mark.parametrize("lead", ["在你家买", "我在你们家购买", "刚买了", "打算下单", "我准备携带", "我想带着", "带上"])
+def test_purchase_and_carrying_verbs_preserve_the_complete_family(lead):
+    for q, evidence in [(lead + MODEL + "整机能保修多久？", TERM_INFO),
+                        (lead + MODEL + "能收纳接收器吗，有槽吗？", SLOT),
+                        (lead + POWER_CHOICE, DRY)]:
+        assert detail_values(q, evidence)
+        for old, new in (("云鹭", "云鹭山"), ("云鹭", "新云鹭"), ("云鹭", "蓝鹭"),
+                         ("云鹭系列", ""), ("W-52", "W-52X"), ("W-52", "W-52 +")):
+            assert not detail_values(q, evidence.replace(old, new)), (q, old, new)
+            assert not decide(q, ["选购指南。"], evidence.replace(old, new))[2]
+
+
+def test_customer_and_store_warranty_wording_still_requires_the_same_event():
+    q = "在你们家购买" + MODEL + "整机质保多久？"
+    from_customer = "买了" + MODEL + "，自签收日开始计算，24个月内可以享受整机保修。"
+    from_store = "本店为" + MODEL + "提供24个月整机质保，质保期自签收日算起。"
+    assert detail_values(q, from_store) == detail_values(q, TERM_INFO) == {"24mo@signed"}
+    assert not detail_values(q, from_customer.replace("整机", "配件"))
+    assert not detail_values(q, from_customer.replace("整机保修", "换货"))
+    assert not detail_values(q, from_store.replace("本店为", "仅会员在本店购买"))
+    assert not detail_values(q, from_store.replace("质保期自签收日", "运费险自签收日"))
+    assert detail_conflict(q, [from_store, TERM_INFO.replace("两年", "一年")])
+    _, verdict, edits = decide(q, [from_customer], TERM_INFO)
+    assert verdict["verdict"] == "covered" and not edits
+
+
+def test_a_slot_is_not_the_same_as_shipping_with_a_receiver():
+    arrival = MODEL + "随机附带一个 USB 接收器，插入电脑就能使用。"
+    instruction = "外出前将" + MODEL + "翻过来，可以看见底部的专用收纳槽，将接收器插入槽中即可。"
+    assert detail_values(HAS_SLOT, instruction) == detail_values(HAS_SLOT, SLOT) == {"bottom-slot"}
+    assert not detail_values(HAS_SLOT, MODEL + "接收器放在底部。")
+    assert not detail_values(HAS_SLOT, instruction.replace("接收器", "备用电池"))
+    assert detail_conflict(HAS_SLOT, [NO_SLOT, SLOT])
+    dual, _, edits = decide(HAS_SLOT, [NO_SLOT], SLOT)
+    assert dual["conflict"] and not edits
+    _, verdict, edits = decide(HAS_SLOT, [arrival], SLOT)
+    assert verdict["verdict"] == "missing_site" and len(edits) == 1
+
+
+@pytest.mark.parametrize("q", [POWER_CHOICE, MODEL + "没电后，是更换电池还是充电呢？",
+                               MODEL + "是插线充电的，还是要换电池？"])
+def test_positive_power_evidence_and_conflicting_mechanisms(q):
+    second = MODEL + "打开电池盖换上两节七号干电池即可，鼠标不支持充电。"
+    assert detail_values(q, DRY) == detail_values(q, second) == {"replace-dry"}
+    assert detail_values(q, USB) == {"charge-built-in"}
+    dual, _, edits = decide(q, [USB], DRY)
+    assert dual["conflict"] and not edits
+    assert not detail_conflict(q, [DRY, USB.replace("云鹭", "金云鹭")])
+    _, verdict, edits = decide(q, [MODEL + "提供三款配色。"], DRY)
+    assert verdict["verdict"] == "missing_site" and len(edits) == 1
+    assert decide(q, [MODEL + "提供三款配色。" + DRY], DRY)[1]["verdict"] == "covered"
+    assert not detail_values(q, DRY + "上述说明仅限会员版。")
+    assert not detail_values(q, USB + "以上表述已失效。")
+    assert "更换干电池" in detail_checks(q, DRY)[1]["value"]
+
+
+@pytest.mark.parametrize("body", [
+    "不能充电。", "没有充电口。", "无需使用干电池。", "附送两节干电池，机身不能充电。",
+    "包装内附 USB-C 线。", "遥控器使用两节五号干电池，不能充电。",
+    "使用两节 AAA 干电池，另可通过 USB-C 充电。", "内置锂电池，用 USB-C 线充电，也可以换电池。",
+    "配套的充电座内置锂电池，通过 USB 线充电。", "可能内置锂电池，用 USB-C 线充电。",
+    "内置锂电池，用 USB-C 线充电。另可装两节五号电池。", "内置锂电池，用 USB-C 线充电？",
+    "会员版内置锂电池，通过 USB 线充电。", "电池包装印有通过 USB 线充电。",
+])
+def test_ambiguous_accessory_or_negative_statement_does_not_determine_power(body):
+    text = MODEL + body
+    assert not detail_values(POWER_CHOICE, text)
+    assert not decide(POWER_CHOICE, ["公司简介。"], text)[2]
+    assert not decide(POWER_CHOICE, [text], DRY)[2]
+
+
+def test_bluetooth_denial_must_explicitly_describe_the_required_receiver():
+    q = "我的笔记本支持蓝牙，" + MODEL + "能不插接收器直接用蓝牙连吗？"
+    info = MODEL + "只支持通过 2.4G 接收器连接，不支持蓝牙。"
+    page = MODEL + "用不了蓝牙，必须插入配套的 2.4G 接收器才能连接电脑。"
+    assert detail_values(q, info) == detail_values(q, page) == {"receiver-required"}
+    assert not detail_values(q, MODEL + "不支持蓝牙。")
+    assert not detail_values(q, page.replace("2.4G", "12.4G"))
+    assert not detail_values(q, page.replace("必须插入", "会员必须插入"))
+    assert detail_conflict(q, [info, MODEL + "支持蓝牙直连，无需插接收器。"])

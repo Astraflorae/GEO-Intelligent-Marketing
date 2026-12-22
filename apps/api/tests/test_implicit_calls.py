@@ -124,3 +124,50 @@ def test_narrower_weekday_and_named_store_have_to_match():
 def test_inferred_numbers_do_not_waive_freshness_and_confirmation(status):
     dual, _, edits = decide(Q, [LINE], REVERSED, **status)
     assert not dual["supporting_kb_ids"] and not edits
+
+
+@pytest.mark.parametrize("q,policy,wrong", [
+    (Q, HOURS, "堂食订位电话0000-1859307每天上午九点半开始接听，下午五点停止接听。"),
+    ("我周二有空给海泉食府打电话订位，什么时间有人接？",
+     "每周二，海泉食府堂食订位专线0000-1859307只在12:00至18:00由前台接听。",
+     "食府前台周二下午一点才开始接听堂食订座专线0000-1859307，接到下午六点。"),
+    ("工作日想打电话订桌，最晚接到几点？",
+     "工作日堂食订桌专线0000-1859307于19:00停止接听。",
+     "堂食订座请致电0000-1859307，工作日晚间接听这部专线的截止时间为八点。"),
+    ("堂食订位电话每天上午和下午分别几点接听？",
+     "堂食订座专线0000-1859307每日分两班接听，09:00至11:00，下午14:00至17:00，其余时间无人接听。",
+     "每日09:00至11:00、下午14:00至16:00有人接听堂食订位电话0000-1859307，其他时间请勿拨打。"),
+])
+def test_adding_a_correct_sentence_cannot_mask_an_existing_conflict(q, policy, wrong):
+    assert values(q, policy) and values(q, wrong)
+    for page in (wrong, wrong + policy, policy + wrong):
+        dual, result, edits = decide(q, [page], policy)
+        assert dual["conflict"] and result["next_action"] == "abstain" and not edits
+
+
+def test_only_an_explicit_reference_can_carry_the_booking_line_across_a_sentence():
+    q = "每天上午和下午分别几点打订位电话？"
+    continuation = "每天分两班接听这部订桌专线，上午九点至十一点，午后两点至五点。"
+    assert values(q, LINE + continuation) == {"09:00 至 11:00、14:00 至 17:00"}
+    for changed in (continuation.replace("这部", "另一部"), continuation.replace("订桌", "送餐"),
+                    continuation.replace("这部订桌专线", ""), "午市营业。" + continuation):
+        assert not values(q, LINE + changed)
+
+
+def test_instruction_to_give_a_name_is_not_a_time_or_an_eligibility_rule():
+    q = "去沐川小馆用餐，每天几点能打电话订桌？"
+    gap = "沐川小馆堂食订桌请打0000-1859307，请告知姓名和人数。"
+    _, verdict, edits = decide(q, [gap], HOURS)
+    assert verdict["verdict"] == "missing_site" and len(edits) == 1
+    for condition in ("六人起订", "先转订金", "仅限会员", "晚餐停订", "预计下月恢复"):
+        _, verdict, edits = decide(q, [gap.replace("请告知姓名和人数", condition)], HOURS)
+        assert not edits and verdict["verdict"] != "covered"
+
+
+def test_preposed_call_interval_must_govern_the_booking_line():
+    q = "周四可以打电话订位的时段？"
+    instruction = "每周四请在上午九点至下午三点之间拨打订位电话0000-1859307。"
+    assert values(q, instruction) == {"09:00-15:00"}
+    assert not values(q, instruction.replace("订位", "外送"))
+    assert not values(q, instruction.replace("之间", "开餐后"))
+    assert not values(q, instruction.replace("。", "，这段时间暂停接听。"))

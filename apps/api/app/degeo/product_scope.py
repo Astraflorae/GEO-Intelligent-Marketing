@@ -63,6 +63,7 @@ _MODE_ASK = re.compile(
     r"连法|连(?:接)?(?:上)?(?:电脑|笔记本|台式机)?的?(?:方式|模式|方法|类型|途径|办法)|"
     r"(?:几种|哪些|什么|如何|怎么).{0,6}(?:连接|连电脑|连上)|双模|蓝牙.{0,12}接收器")
 _DIRECT_BT = re.compile(r"(?:直接(?:用|通过)?连(?:接)?蓝牙|直接(?:用|通过)?蓝牙连|蓝牙直连)")
+_POWER_ASK = re.compile(r"(?:更?换|装)(?:干)?电池|(?:可更换|用)(?:干)?电池")
 _VARIANT = re.compile(MODEL_RE.pattern + r"\s*(?:[+/._]|(?:pro|max|mini|plus|se|lite|ultra|air)\b)", re.I | re.ASCII)
 _TERM_ASK = re.compile(r"多久|多长|几年|几个月|多少年|多少个月|期限|时长")
 _OTHER_ASK = re.compile(
@@ -92,6 +93,8 @@ def _detail_kind(question: str) -> str:
         return "storage"
     if _ACCESSORY.search(q):
         return ""
+    if "充电" in q and _POWER_ASK.search(q):
+        return "power"
     if warranty.TERM.search(q) and _TERM_ASK.search(q):
         return "warranty"
     if _DIRECT_BT.search(q):
@@ -112,6 +115,12 @@ _SUBJECT_LEAD = re.compile(
     r"^(?:请问|我?想问一下|想给|给|把|刚拆开|我?刚买的|我?已(?:经)?下单了|我?在你家下单|你们卖的|购买|买|"
     r"你们家的|掀开|揭开|打开|拉开|推开|翻开|将|每只|每台|本店(?:销售的|在售的)?)"
 )
+# Only remove a complete predicate before the family. In particular, a
+# comparison cannot be resolved by accepting a suffix of a longer name.
+_SERIES_LEAD = re.compile(
+    r"^(?:我?(?:打算|准备|刚刚|刚|想|要|计划)?(?:在你们?家|在贵店)?(?:购买|买|购入|下单)(?:了|的)?"
+    r"|我?(?:打算|准备|想|要|计划)?(?:带着|带上|携带)|(?:外出|出门|出差)前(?:把|将)|本店为)"
+)
 _SUBJECT_PREDICATE = {
     "cells": r"的?(?:电池|需|要|用|使用|采用|安装|装入|由|请|每只|无需|不)",
     "modes": r"的?(?:支持|连接|采用|提供|可|能|需|既|通过|只|仅|不|没有)",
@@ -131,7 +140,8 @@ def _family(text: str) -> str:
     if "系列" in prefix:
         # Explicit series names may follow context in an earlier clause.
         # Retain the *entire* series, even when the category precedes the SKU.
-        name = _SUBJECT_LEAD.sub("", prefix.rsplit(",", 1)[-1])
+        lead = prefix.rsplit(",", 1)[-1]
+        name = _SERIES_LEAD.sub("", lead) if _SERIES_LEAD.match(lead) else _SUBJECT_LEAD.sub("", lead)
         labelled = re.fullmatch(r"(?:无线鼠标)?([\u4e00-\u9fff]{1,10}系列)(?:无线鼠标)?", name)
         return labelled[1] if labelled and "鼠标" not in labelled[1] else ""
     name = _SUBJECT_LEAD.sub("", prefix)
@@ -224,16 +234,20 @@ def _direct_bluetooth(question: str, text: str):
     Never infer this from a list of connection modes or copy a sibling SKU's
     capabilities. Only a labelled two-item contrast may omit the second family.
     """
-    q = question.replace(" ", "")
+    q = _SERIES_LEAD.sub("", question.replace(" ", ""))
     model = MODEL_RE.search(q)[0]
     family = _family(q)
     subject = _subject_pattern(q, model)
-    context = r"(?:(?:我的?)?(?:笔记本|电脑)没有?(?:空的|多余的)?usb(?:接)?口了?,)?"
-    if not re.fullmatch(rf"{context}(?:请问)?{subject},?(?:能否|可不可以|能|可以|支持|是否支持)?(?:通过|用)?"
+    context = r"(?:(?:我的?)?(?:笔记本|电脑)(?:没有?(?:空的|多余的)?usb(?:接)?口了?|有蓝牙|支持蓝牙),)?"
+    if not re.fullmatch(rf"{context}(?:请问)?{subject},?(?:能否|可不可以|能|可以|支持|是否支持)?(?:不插(?:usb)?接收器)?(?:通过|用)?"
                         rf"{_DIRECT_BT.pattern}(?:接)?(?:电脑|笔记本)?(?:吗|么|吧)?\??", q):
         return
-    direct = r"(?:还|也)?(?:支持|可|可以|能)(?:通过|使用|用)?(?:蓝牙直连|直接连(?:接)?蓝牙)(?:电脑|笔记本)?"
+    direct = (r"(?:还|也)?(?:支持|可|可以|能)(?:通过|使用|用)?(?:蓝牙直连|直接连(?:接)?蓝牙)(?:电脑|笔记本)?"
+              r"(?:,(?:打开|开启)(?:电脑|笔记本)?蓝牙(?:搜索)?配对(?:即可)?)?"
+              r"(?:,(?:全程)?(?:不用|无需|不必)插入?(?:usb)?接收器)?")
     no_receiver = rf"支持蓝牙(?:和(?:{_RF.pattern})两种连接方式)?,(?:使用)?蓝牙(?:连接)?时无(?:需|须)插入?(?:usb)?接收器"
+    receiver_required = rf"(?:仅|只)支持(?:通过)?(?:随附的?|配套的?)?(?:{_RF.pattern})连接,不支持蓝牙(?:直连)?"
+    no_bluetooth = rf"(?:用不了|不支持)蓝牙(?:直连)?,(?:必须|需要)插[上入]?(?:配套的?|随附的?)?(?:{_RF.pattern})才?能?连接(?:电脑)?"
     for unit in re.findall(r"[^。；;！!？?\n]+[？?]?", text):
         norm = warranty.normal(unit)
         if model not in warranty.models(norm) or _LIMITED.search(norm) or _other_family(q, norm):
@@ -257,6 +271,8 @@ def _direct_bluetooth(question: str, text: str):
         body = span[header.end():].lstrip(",")
         if re.fullmatch(direct, body) or re.fullmatch(no_receiver, body):
             yield "direct-bt"
+        elif re.fullmatch(receiver_required, body) or re.fullmatch(no_bluetooth, body):
+            yield "receiver-required"
         elif re.search(r"(?:不(?:能|可|支持)|无法).{0,6}蓝牙|仅支持接收器连接", body):
             yield None
 
@@ -347,6 +363,9 @@ def _storage(body: str, *, opened_lid: bool) -> str:
         return ""
     body = re.sub(r"接收器(?:出厂时)?(?:已插入|预放在|预先放在)", "接收器放在", body)
     body = body.replace("接收器收纳口设在", "接收器收纳槽在")
+    if re.fullmatch(r"(?:翻过来,)?(?:就能|可|可以)?(?:看见|看到)(?:鼠标)?(?:底面|底部)的?专用收纳槽,"
+                    r"(?:把|将)(?:usb)?接收器(?:从电脑上?拔下来?)?(?:插进去|插入槽中|放进去)(?:即可)?", body):
+        return "bottom-slot"
     if (opened_lid
             and re.fullmatch(r"的?磁吸(?:式)?(?:上盖|顶盖),滚轮(?:后方|后面)(?:设有|有)(?:一个|个)?"
                              r"(?:usb)?接收器(?:收纳槽|卡槽)", body)):
@@ -454,6 +473,11 @@ def _warranty_claim(question: str, prefix: str, body: str) -> str:
         body = body[:included.start()]
     body = re.sub(r"^,?(?:售后说明:|在本店的|本店售出的商品)", "", body)
     body = re.sub(r",请保留购买凭证$", "", body)
+    # Bound the coverage period to the whole-device term. A return,
+    # exchange or extended service window never satisfies this grammar.
+    body = re.sub(rf"^,?(?P<start>{_SIGNED_START.pattern}),(?P<term>{_DURATION.pattern})内"
+                  rf"(?:都)?(?:能|可以?)?享受(?P<policy>{_POLICY})$", r"\g<start>提供\g<term>\g<policy>", body)
+    body = re.sub(rf",(?:保修|质保)期(?={_SIGNED_START.pattern}$)", ",", body)
     # Both anchors obey the same duration grammar. Preserve the event in
     # the resulting value so equal durations with different clocks clash.
     normalized = _SIGNED_START.sub("自购买日起", body)
@@ -464,6 +488,47 @@ def _warranty_claim(question: str, prefix: str, body: str) -> str:
     if term and _ASK_START.search(question):
         return term + "@purchase"
     return term
+
+
+_POWER_CUE = re.compile(r"电池|充电|供电|插线|usb(?:-[ac])?(?:数据)?线", re.I)
+
+
+def _power_claims(question: str, text: str):
+    """Require an affirmative description of how the mouse itself is powered.
+
+    A bare denial, an accessory in the box or a loose cable is insufficient.
+    Do not discard extra clauses that may introduce an alternative power source.
+    """
+    q = _SERIES_LEAD.sub("", question.replace(" ", ""))
+    model = MODEL_RE.search(q)[0]
+    subject = _subject_pattern(q, model)
+    charge = r"(?:插线|插电|插usb线|用usb线)?充电"
+    replace = r"(?:更?换|装|用)(?:干)?电池"
+    if not re.fullmatch(rf"(?:请问)?{subject}(?:没电(?:时|了|后))?,?是?(?:{replace}(?:的)?[、,]?还是(?:得|要)?{charge}"
+                        rf"|{charge}的?,?还是(?:得|要)?{replace})(?:呀|啊|呢|吗)?\??", q):
+        return
+    dry = (rf"(?:没电时,)?(?:打开(?:底盖|电池盖),?)?(?:换上|装入|使用|更换|采用|由|用)"
+           rf"{_COUNT}节(?:新的?)?(?:{_SIZE})(?:碱性)?干电池(?:供电|即可|就行)?"
+           rf",(?:这款|机身|鼠标)?(?:没有充电接口|(?:不能|不支持)(?:插线|插电)?充电)")
+    internal = (r"内置(?:可充电)?锂电池,(?:使用|通过|用)(?:usb(?:-?[ac])?|type-c)(?:数据线|线|接口)充电"
+                r"(?:,(?:无需|不需)(?:更?换|装|使用)干电池)?")
+    answers = set()
+    for span in warranty.normal(text).replace(" ", "").split("。"):
+        header = re.match(subject, span)
+        if not _POWER_CUE.search(span):
+            if span and (not header or _LIMITED.search(span) or _DOUBTFUL.search(span) or _OTHER_DEVICE.search(span)):
+                return
+            continue
+        if not header or _other_family(q, span) or len(span) > 200 or _LIMITED.search(span.replace("数据线充电", "")):
+            return
+        body = span[header.end():].removeprefix(",")
+        if re.fullmatch(dry, body, re.I):
+            answers.add("replace-dry")
+        elif re.fullmatch(internal, body):
+            answers.add("charge-built-in")
+        else:
+            return
+    yield from answers
 
 
 def _detail_claims(question: str, text: str):
@@ -477,9 +542,12 @@ def _detail_claims(question: str, text: str):
     if kind == "direct_bt":
         yield from _direct_bluetooth(q, text)
         return
-    ask = q
+    if kind == "power":
+        yield from _power_claims(q, text)
+        return
+    ask = _SERIES_LEAD.sub("", q) if "系列" in q else q
     if kind == "warranty":
-        ask = _PURCHASE_START.sub("", _SIGNED_START.sub("", q))
+        ask = _PURCHASE_START.sub("", _SIGNED_START.sub("", ask))
         ask = re.sub(r"^我?在你家下单了?", "", ask)
     if _OTHER_ASK.search(ask):
         return
@@ -545,12 +613,17 @@ def _detail_claims(question: str, text: str):
         else:
             opened = re.fullmatch(r"(?:打开|掀开|揭开)" + _subject_pattern(q, model), span[:match.end()])
             value = _storage(body, opened_lid=bool(opened))
+            if "槽" in q:
+                if "槽" not in body:
+                    continue
+                if value == "bottom":
+                    value = "bottom-slot"
         if value:
             yield value
 
 
 def detail_values(question: str, text: str) -> set[str]:
-    """Return comparable complete answers, never a partial or a denial."""
+    """Return comparable complete answers, never a partial or a bare denial."""
     return {v for v in _detail_claims(question, text) if v}
 
 
@@ -571,6 +644,10 @@ def detail_checks(question: str, text: str) -> list[dict]:
     key = next(iter(values)) if len(values) == 1 else ""
     terms = {
         "direct-bt": "可通过蓝牙直连",
+        "receiver-required": "不支持蓝牙直连，需使用 2.4 GHz 接收器",
+        "bottom-slot": "鼠标底部的接收器收纳槽",
+        "replace-dry": "更换干电池，机身不能插线充电",
+        "charge-built-in": "内置锂电池，通过 USB 充电",
         "2.4g-receiver": "2.4 GHz 接收器", "bluetooth": "蓝牙",
         "bluetooth+2.4g-receiver": "蓝牙和 2.4 GHz 接收器",
         "bluetooth+2.4g-receiver+usb": "蓝牙、2.4 GHz 接收器和 USB 有线",
@@ -580,7 +657,7 @@ def detail_checks(question: str, text: str) -> list[dict]:
         "battery-bay": "电池仓内", "under-cover": "上盖下方",
         "behind-wheel-under-magnetic-cover": "磁吸上盖下方，滚轮后方的接收器收纳槽",
     }
-    label = {"cells": "电池数量和规格", "modes": "连接方式", "direct_bt": "蓝牙直连", "storage": "接收器收纳位置",
+    label = {"cells": "电池数量和规格", "power": "机身供电方式", "modes": "连接方式", "direct_bt": "蓝牙直连", "storage": "接收器收纳位置",
              "warranty": "整机保修期"}[kind]
     value = terms.get(key, "")
     if key and kind == "cells":
@@ -639,6 +716,8 @@ def detail_may_answer(question: str, text: str) -> bool:
         return False
     if _explicit_omission(question, text, kind):
         return False
+    if kind == "power":
+        return bool(models & warranty.models(text) and _POWER_CUE.search(warranty.normal(text).replace(" ", "")))
     if (kind == "cells" and models == warranty.models(text)
             and re.search(rf"(?:{_COUNT}\s*[节颗]|{_SIZE})\s*(?:碱性|干)?电池", text, re.I)):
         return True
