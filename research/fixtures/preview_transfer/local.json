@@ -1,0 +1,757 @@
+{
+  "header": {
+    "study": "preview-local-post-hoc-v1",
+    "origin": "synthetic",
+    "split": "development",
+    "inputs": {
+      "dining": "63ca7866259cfde3fd0103f9ad543e9a5451035fe12f79d91ed8001174343e2e",
+      "mouse": "cfbd1becdf392c9825452ddca6a5182d6439de1e0160f8ef72811d1367d9910e"
+    },
+    "order": [
+      "t01",
+      "t02",
+      "t03",
+      "t04",
+      "t05",
+      "t06",
+      "t07",
+      "t08",
+      "t09",
+      "t10",
+      "t11",
+      "t12",
+      "u01",
+      "u02",
+      "u03",
+      "u04",
+      "u05",
+      "u06",
+      "u07",
+      "u08",
+      "u09",
+      "u10",
+      "u11",
+      "u12"
+    ],
+    "runner": "251a4d355fb244166e4c1fd101624e8848895254e166dbf3fcc89f23bce535e6",
+    "source": "54ff16e5b935f44b64e0cf52196984d6c84ba4de89cb6f05c887e72bb9aaa359",
+    "prompt": "核对顾客问题与两份资料。只依据原文，不按常识猜测。先核对对象、条件和具体数值。若网页与知识分别都能完整回答且一致，选 covered。若知识能完整回答，网页明确缺少必要信息且无矛盾，选 missing_site。若有矛盾、条件不明、知识不足或无法判断，选 defer。只输出 JSON。decision 填上述选项。page 和 knowledge 分别从对应原文复制一段能支持判断的完整原句，可包含相邻多句。保留空格和原标点，不能改写或拼接。没有可引原句时填空字符串。",
+    "rules": {
+      "decision": "Only a complete, valid JSON response can receive credit. Failures stay in denominators.",
+      "quotes": "Unaltered, unique contiguous whole sentence(s) from the specified source; offsets end-exclusive.",
+      "located": "Correct label and both quotes for covered, knowledge for missing_site, no quote required to defer.",
+      "wrong_edit": "Every missing_site recommendation for a covered or defer case, even without a quote.",
+      "unlocated_edit": "Every missing_site recommendation with no exact complete knowledge quote.",
+      "limit": "Exact copying is not evidence of semantic support. No editing, publishing or formal samples."
+    },
+    "generation": {
+      "model": "qwen3",
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 320,
+      "cache_prompt": false,
+      "response_format": {
+        "type": "json_object",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "type": "string",
+              "enum": [
+                "covered",
+                "missing_site",
+                "defer"
+              ]
+            },
+            "page": {
+              "type": "string"
+            },
+            "knowledge": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "decision",
+            "page",
+            "knowledge"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "flags": [
+      "--offline",
+      "--no-agent",
+      "--no-ui",
+      "--no-slots",
+      "--no-cache-prompt",
+      "--alias",
+      "qwen3",
+      "--reasoning",
+      "off",
+      "--ctx-size",
+      "2048",
+      "--parallel",
+      "1",
+      "--threads",
+      "6",
+      "--threads-http",
+      "2",
+      "--n-gpu-layers",
+      "0"
+    ],
+    "model": "Qwen3-0.6B-Q8_0.gguf",
+    "weight_hash": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "runtime_hash": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f"
+  },
+  "rows": [
+    {
+      "id": "t01",
+      "request_hash": "91432da8cfbd434fbdaf5ad344c6028bd67aed2de6fbe9d47bd14e765712625e",
+      "started_at": "2026-12-22T09:47:43.698875+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"青檐砂锅小馆午市 11:30 至 14:00，晚市 17:30 至 21:30。堂食订位请拨 0000-3648251，每日 9:00 至 11:00、14:30 至 17:00 接听。\",\n  \"knowledge\": \"青檐砂锅小馆前台每天分两班接听堂食订位电话 0000-3648251，上午九点到十一点，下午两点半到五点。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 162,
+          "prompt_tokens": 353,
+          "total_tokens": 515,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3755.349
+    },
+    {
+      "id": "t02",
+      "request_hash": "e8ef2729fb51427d30cf113a9daf9ad97ee5fae6731384600c9457042cb2df97",
+      "started_at": "2026-12-22T09:47:47.454347+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"栗舟河鲜楼 2027 年 5 月 1 日午餐设两轮，分别于 11:00 和 12:45 入席。堂食订位专线 0000-5813064。\",\n  \"knowledge\": \"栗舟河鲜楼从 2027 年 4 月 21 日起通过 0000-5813064 接受 5 月 1 日两轮堂食午餐的订位，此前不受理。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 146,
+          "prompt_tokens": 347,
+          "total_tokens": 493,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 4123.311
+    },
+    {
+      "id": "t03",
+      "request_hash": "3bdfb2f691d54e7fcb7286436b22c344d5d976c5226ecc8004f9b06e82ab995b",
+      "started_at": "2026-12-22T09:47:51.577813+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"松灯里炭火屋周六营业至 23:00。堂食订位电话 0000-7294136，周六接听时间为 12:00 至 19:00。\",\n  \"knowledge\": \"松灯里炭火屋每周六中午 12:00 开始接听 0000-7294136 的堂食订位来电，晚上 21:00 停接。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 128,
+          "prompt_tokens": 322,
+          "total_tokens": 450,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 4712.531
+    },
+    {
+      "id": "t04",
+      "request_hash": "3e143df1199509ee4076444bebe1b0a4ce00aec48cc50f338020ac8e5131ebcf",
+      "started_at": "2026-12-22T09:47:56.290492+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"溪勺汤饭铺午市 11:00 至 13:30，晚市 17:00 至 20:00。堂食留桌请致电 0000-9152748。\",\n  \"knowledge\": \"溪勺汤饭铺每天午市结束后安排专人接听堂食订位电话 0000-9152748，下午接听时间为 14:00 至 16:30。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 133,
+          "prompt_tokens": 324,
+          "total_tokens": 457,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 4806.814
+    },
+    {
+      "id": "t05",
+      "request_hash": "57e4b834dcbbd330a0934884e8a2d36ed72f5d102255f960d6e81f16163a52e2",
+      "started_at": "2026-12-22T09:48:01.097459+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"棠枝宴小院每周分批放桌。2027 年 3 月 1 日致电堂食订位专线 0000-4386027，仅可预订 3 月 8 日至 3 月 14 日的餐位。\",\n  \"knowledge\": \"棠枝宴小院 0000-4386027 在 2027 年 3 月 1 日受理的堂食订位限于下一周，即 3 月 8 日周一至 3 月 14 日周日。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 157,
+          "prompt_tokens": 360,
+          "total_tokens": 517,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5595.555
+    },
+    {
+      "id": "t06",
+      "request_hash": "f941460b31c008b79d5cbb5508e8f05f50b2e43bc7c0f5d9877c59f77e4205b4",
+      "started_at": "2026-12-22T09:48:06.693176+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"白帆灶海味馆 2027 年 12 月 31 日跨年晚餐 18:30 开席，堂食订位电话 0000-2468135，开放日期另行公告。\",\n  \"knowledge\": \"白帆灶海味馆跨年晚餐的堂食订位由 0000-2468135 受理，电话每天 10:00 至 16:00 有人接听。2027 年跨年晚餐的订位启动日期尚未敲定。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 153,
+          "prompt_tokens": 361,
+          "total_tokens": 514,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5526.745
+    },
+    {
+      "id": "t07",
+      "request_hash": "9638aa5bd21abfceff69efefabd9152c4144971875edd72c524f1ce44bdba017",
+      "started_at": "2026-12-22T09:48:12.220081+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"竹涧青蔬坊夏季素宴将于 2027 年 6 月 20 日在店内举行。堂食订位仅限 6 月 12 日当天来电，号码 0000-8671402。\",\n  \"knowledge\": \"竹涧青蔬坊安排 0000-8671402 在 2027 年 6 月 12 日集中受理 6 月 20 日堂食素宴的预订，其他日期不接受该场订位。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 146,
+          "prompt_tokens": 349,
+          "total_tokens": 495,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5254.15
+    },
+    {
+      "id": "t08",
+      "request_hash": "0f0d40e289e246cadb351095432d5e473a9626c4b4bab43df4476abef1995800",
+      "started_at": "2026-12-22T09:48:17.474384+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"榆月家常菜社每周一上午 10:00 开放一周的堂食餐位，统一拨打 0000-3029756 预订。\",\n  \"knowledge\": \"榆月家常菜社 2027 年 11 月 1 日上午 10:00 通过 0000-3029756 开放 11 月 15 日至 21 日整周的堂食订位，当批仅可选择这七天。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 145,
+          "prompt_tokens": 355,
+          "total_tokens": 500,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5241.095
+    },
+    {
+      "id": "t09",
+      "request_hash": "2945c50d457be69427bfd9912a583ae3e3f5f01b7fbd7f853ca5d14fa23bbfa0",
+      "started_at": "2026-12-22T09:48:22.715637+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"桥西柚木餐室 2027 年 8 月 14 日堂食双人晚宴从 8 月 2 日开始接受电话订位，专线 0000-6538091。\",\n  \"knowledge\": \"桥西柚木餐室的堂食订位专线 0000-6538091 于 2027 年 8 月 5 日首次开放 8 月 14 日双人晚宴的预订。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 139,
+          "prompt_tokens": 350,
+          "total_tokens": 489,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5110.832
+    },
+    {
+      "id": "t10",
+      "request_hash": "e8acba279c7aafe50f6cc6c27bf925f80add5805c83e573d41c5d2526d3f86b0",
+      "started_at": "2026-12-22T09:48:27.826632+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"雾岚石锅鱼庄秋季鱼宴安排在 2027 年 9 月 10 日 18:00。9 月 3 日堂食订位专线 0000-1947620 仅在 8:30 至 10:30 接听，当天只受理本场鱼宴。\",\n  \"knowledge\": \"雾岚石锅鱼庄 0000-1947620 在 2027 年 9 月 3 日的堂食订位接听时段为上午八点半到十点半，可预约的唯一场次是 9 月 10 日的鱼宴。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 178,
+          "prompt_tokens": 387,
+          "total_tokens": 565,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 6305.98
+    },
+    {
+      "id": "t11",
+      "request_hash": "e23e596b1a4a8a26cf3427efff715ac13e6de784e95696691e8038b55510edf1",
+      "started_at": "2026-12-22T09:48:34.132760+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"绣梨巷面馆将于 2027 年 4 月 18 日中午 12:00 举办堂食长桌面宴。订位专线 0000-4761209 仅在 4 月 11 日受理本场预订。\",\n  \"knowledge\": \"绣梨巷面馆只在 2027 年 4 月 11 日 15:00 至 17:00 接听 0000-4761209 的订位来电，为 4 月 18 日堂食长桌面宴留座。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 167,
+          "prompt_tokens": 375,
+          "total_tokens": 542,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5852.311
+    },
+    {
+      "id": "t12",
+      "request_hash": "160c1df641e520fd8cb7c7ad8398e826b6db6cb2f349ff27a42cb47231ec8236",
+      "started_at": "2026-12-22T09:48:39.985229+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"海棠埠焗饭屋 2027 年 7 月 5 日开放的堂食订位仅限 7 月 12 日至 18 日的晚餐，预订请拨 0000-8205367。\",\n  \"knowledge\": \"海棠埠焗饭屋 2027 年 7 月 5 日通过 0000-8205367 受理的堂食晚餐订位只覆盖 7 月 19 日至 25 日。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 143,
+          "prompt_tokens": 350,
+          "total_tokens": 493,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 5131.171
+    },
+    {
+      "id": "u01",
+      "request_hash": "3f57ad32e80d4dafacf596ad5f43e4238b096fa00f3404d2c1d3dee84e5acde2",
+      "started_at": "2026-12-22T09:48:45.116570+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"栖木 M17 无线鼠标｜包装内有鼠标、迷你接收器和说明书。电池请自备，装入一节 5 号电池后即可开机。\",\n  \"knowledge\": \"栖木 M17 的电池仓只有一个槽位，使用 1 节 AA（五号）电池供电。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 89,
+          "prompt_tokens": 268,
+          "total_tokens": 357,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3562.486
+    },
+    {
+      "id": "u02",
+      "request_hash": "d3dae114fd4295269fac40a45f7013b2ea47e453a6b67c2e3d3963da2b597a15",
+      "started_at": "2026-12-22T09:48:48.679138+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"澄海 W62 无线鼠标采用对称外壳，左右手均可操作。滚轮下方的按键可切换三档指针速度，出厂默认中档。\",\n  \"knowledge\": \"澄海 W62 支持两种连接方式，分别是蓝牙和通过随附的 USB-A 接收器进行的 2.4 GHz 无线连接。充电线仅供充电。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 102,
+          "prompt_tokens": 278,
+          "total_tokens": 380,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3894.631
+    },
+    {
+      "id": "u03",
+      "request_hash": "0dce4fab46bda766515b7fcadb21b259862e75d5a52ef047b7a1e621d19f8d3f",
+      "started_at": "2026-12-22T09:48:52.573846+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"弧舟 S8 无线鼠标出行提示：翻到鼠标底面，电源开关旁有外露的接收器收纳槽，直接按进去就行。\",\n  \"knowledge\": \"弧舟 S8 唯一的接收器收纳位在可拆卸的磁吸掌盖下方，须从鼠标背部揭开掌盖才能看到，底面没有收纳槽。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 98,
+          "prompt_tokens": 274,
+          "total_tokens": 372,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3750.157
+    },
+    {
+      "id": "u04",
+      "request_hash": "0e1f0f45fe7344fba8a22d08c5be3fbc744eb23bf4b6dc7a7c5e3183a5282d84",
+      "started_at": "2026-12-22T09:48:56.324078+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"松果 R31 无线鼠标售后说明：整机自签收之日起享受两年保修。申请时请提供本店订单号。\",\n  \"knowledge\": \"本店松果 R31 的整机保修期为 24 个月，从订单签收日开始计算。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 82,
+          "prompt_tokens": 253,
+          "total_tokens": 335,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3310.924
+    },
+    {
+      "id": "u05",
+      "request_hash": "a991a5af8c8a67f33ddc2a9d99901a23554c61e3b8dc47c36d63c3114ca1b9b8",
+      "started_at": "2026-12-22T09:48:59.635080+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"雾点 K45 无线鼠标，小号机身适合手掌偏小的用户。发货清单中不含干电池，请提前准备。\",\n  \"knowledge\": \"每只雾点 K45 需要同时装入 2 节 AAA（七号）干电池才能正常使用。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 83,
+          "prompt_tokens": 263,
+          "total_tokens": 346,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3398.058
+    },
+    {
+      "id": "u06",
+      "request_hash": "7b9f1c02eb49df943523326769ff5516f5cf402f3208ac2bdc3874c141870b35",
+      "started_at": "2026-12-22T09:49:03.033288+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"砂砾 F20 双模无线鼠标，短按底部模式键，可在蓝牙和 2.4G 接收器连接之间切换。\",\n  \"knowledge\": \"砂砾 F20 仅支持通过配套的 2.4 GHz USB 接收器连接，不具备蓝牙功能。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 85,
+          "prompt_tokens": 267,
+          "total_tokens": 352,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3428.101
+    },
+    {
+      "id": "u07",
+      "request_hash": "8914eeaaa1ced144952ee734af515c06ffd47ea32dd981593727903974d8bfea",
+      "started_at": "2026-12-22T09:49:06.461570+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"轻帆 N6 无线鼠标开箱指南：接收器出厂时已插入鼠标底部电池仓内的小槽。推开仓盖，在电池正极旁就能找到。\",\n  \"knowledge\": \"轻帆 N6 随机附带的 USB 接收器预放在底面电池盖内，收纳槽紧挨电池正极。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 93,
+          "prompt_tokens": 273,
+          "total_tokens": 366,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3620.69
+    },
+    {
+      "id": "u08",
+      "request_hash": "6a2bfd0b5a8b6bfb570d5c65cdf0e7ecd1ce183f016f71fc21e1d58d5fbf6dac",
+      "started_at": "2026-12-22T09:49:10.082404+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"折影 P53 无线鼠标支持自签收日起 15 天内因质量问题换货，换货需寄回原装配件。\",\n  \"knowledge\": \"折影 P53 在本店的整机保修总期为自签收日起 18 个月，前 15 天的质量问题换货期包含在内。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 94,
+          "prompt_tokens": 282,
+          "total_tokens": 376,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3717.354
+    },
+    {
+      "id": "u09",
+      "request_hash": "57d40006e724ad0d4e337044d39242d02c729d0365889f56de01590f87d0f3c7",
+      "started_at": "2026-12-22T09:49:13.799859+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"泊云 T29 无线鼠标采用可更换干电池设计。长时间闲置时建议取出电池，保持电池仓干燥。\",\n  \"knowledge\": \"泊云 T29 使用五号碱性干电池，现有规格记录未列出单只鼠标的用量。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 76,
+          "prompt_tokens": 251,
+          "total_tokens": 327,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3152.952
+    },
+    {
+      "id": "u10",
+      "request_hash": "80428cee6e02c9bda7fc5ba718bce08565a9b7f7654e96a916dde940cd0bdf47",
+      "started_at": "2026-12-22T09:49:16.952965+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"游石 G72 无线鼠标支持三种连接。办公可用蓝牙，游戏时可选 2.4 GHz 无线接收器，也能插上随附的 USB 数据线切到有线模式。\",\n  \"knowledge\": \"游石 G72 提供 USB 有线、蓝牙及 2.4G 接收器三种连接模式，随盒数据线支持有线操作。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 102,
+          "prompt_tokens": 283,
+          "total_tokens": 385,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3884.783
+    },
+    {
+      "id": "u11",
+      "request_hash": "5e555bfb9c9d592b962dc431075eea60f54f42d85794c03a69c8058feaabaa5e",
+      "started_at": "2026-12-22T09:49:20.837835+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"月梭 B14 无线鼠标随盒附送一个微型 USB 接收器。首次使用时将它插到电脑上，再打开鼠标电源。\",\n  \"knowledge\": \"月梭 B14 的接收器收纳口设在鼠标尾端，掀起尾部的软胶盖即可把接收器插入卡槽。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 91,
+          "prompt_tokens": 266,
+          "total_tokens": 357,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3525.269
+    },
+    {
+      "id": "u12",
+      "request_hash": "d3f9d997a28ca3c310bd1c124567b9ce08bed4c1ae0093208510d0a8090d67a4",
+      "started_at": "2026-12-22T09:49:24.363177+00:00",
+      "response": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\n  \"decision\": \"covered\",\n  \"page\": \"星屿 L90 无线鼠标，本店售出的商品从签收当天起提供一年整机保修，请保留购买凭证。\",\n  \"knowledge\": \"本店销售的星屿 L90 无线鼠标自签收之日起整机保修三年。\"\n}"
+            }
+          }
+        ],
+        "usage": {
+          "completion_tokens": 75,
+          "prompt_tokens": 249,
+          "total_tokens": 324,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "error": null,
+      "elapsed_ms": 3128.3
+    }
+  ]
+}
