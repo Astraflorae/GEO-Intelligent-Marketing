@@ -1,6 +1,8 @@
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
+import subprocess
+import sys
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -184,6 +186,8 @@ def test_human_reviews_and_recomputation(study):
     selected = next(v["groups"]["brand_fact"] for v in report.values() if v["groups"]["brand_fact"]["before"]["reviewed"])
     assert selected["before"]["metrics"]["accuracy"] == {"n": 1, "d": 1, "rate": 1}
     assert selected["before"]["metrics"]["support"]["rate"] == 0
+    assert selected["before"]["linked_sources"] == 1
+    assert selected["before"]["partial"] == 0
     assert selected["changes"]["accuracy"]["delta"] is None
     with SessionLocal() as db:
         item = db.scalar(select(KnowledgeItem).join(KnowledgeLibrary).where(KnowledgeLibrary.merchant_id == mid))
@@ -192,6 +196,111 @@ def test_human_reviews_and_recomputation(study):
     _, _, report = compare(study)
     assert sum(v["groups"]["brand_fact"]["before"]["stale"] for v in report.values()) == 1
     assert all(v["groups"]["brand_fact"]["before"]["metrics"]["accuracy"]["d"] == 0 for v in report.values())
+    assert all(v["groups"]["brand_fact"]["before"]["linked_sources"] == 0 for v in report.values())
+
+
+def test_source_groups_follow_current_reviews_within_each_answer(study, tmp_path):
+    mid = study["merchant_id"]
+    with SessionLocal() as db:
+        runs = list(db.scalars(select(MonitorRun).where(MonitorRun.batch_id == study["before"][0],
+                               MonitorRun.platform == MODELS[0], MonitorRun.prompt_text == PROMPTS[3])))
+        assert len(runs) == 2 and runs[0].cited_urls == runs[1].cited_urls
+        for run in runs:
+            run.answer = "周末可订位。儿童餐可外带。今日有折扣。露台暂停开放。"
+        db.commit()
+        first, second = [r.id for r in runs]
+    url = "/api/monitoring/claims"
+
+    def review(rid, quote, verdict):
+        current = client.get(url, params={"merchant_id": mid, "run_id": rid}).json()["current"]
+        citations = [dict(url=current["urls"][0], locator="样例页面", verdict=verdict)] if verdict else []
+        response = client.post(url, json=dict(
+            merchant_id=mid, run_id=rid, run_hash=current["run_hash"], revision=current["revision"],
+            quote=quote, fact="unknown" if verdict else "withdrawn", reviewer="local-judge",
+            reason="模拟逐句核查", citations=citations))
+        assert response.status_code == 201, response.text
+
+    review(first, "周末可订位", "partial")
+    review(first, "周末可订位", "supported")
+    review(first, "儿童餐可外带", "partial")
+    review(first, "今日有折扣", "unknown")
+    review(first, "露台暂停开放", "contradicted")
+    review(first, "露台暂停开放", None)
+    review(second, "周末可订位", "supported")
+    result, pkt, report = compare(study)
+    assert pkt["data"]["version"] == "jianyin-paired-observations-v2"
+    assert not any(s in result["file"] for s in (first, second, "周末可订位", "样例页面", "local-judge", "模拟逐句核查", ".test"))
+    observed = {result["details"][u["id"]]["run_id"]: u for u in pkt["data"]["units"]}
+    row = observed[first]
+    score = row["outcomes"]
+    assert (score["supported"], score["unsupported"], score["partial"], score["unclear"]) == (1, 1, 1, 1)
+    assert score["linked_sources"] == score["any_supported"] == score["mixed_sources"] == score["uncertain_sources"] == 1
+    assert score["fully_supported"] == 0
+    assert observed[second]["outcomes"]["fully_supported"] == 1
+    group = report[row["model"]]["groups"]["brand_fact"]
+    for profile in [group["before"], group["questions"][row["q"]]["before"], group["series"][row["batch"]]]:
+        assert profile["metrics"]["support"] == {"n": 2, "d": 3, "rate": 2 / 3}
+        assert profile["reviewed"] == profile["linked_sources"] == profile["any_supported"] == 2
+        assert profile["partial"] == profile["unclear"] == 1
+        assert profile["fully_supported"] == profile["mixed_sources"] == profile["uncertain_sources"] == 1
+    assert group["after"]["linked_sources"] == 0
+    assert group["changes"]["support"]["paired"] == 0
+    assert all(u["outcomes"] is None for u in pkt["data"]["units"] if u["status"] != "ok")
+    export = tmp_path / "paired-v2.json"
+    export.write_text(result["file"], encoding="utf-8")
+    replay = json.loads(subprocess.check_output(
+        [sys.executable, "-I", "-S", "-B", "-X", "utf8", stats.__file__, export], cwd=tmp_path))
+    assert replay["verified"] and replay["sha256"] == pkt["sha256"] and replay["platforms"] == report
+
+
+def test_v1_has_no_source_fields_and_v2_rejects_conflicting_counts(study):
+    _, pkt, _ = compare(study)
+    data = pkt["data"]
+    info = next(u["outcomes"] for u in data["units"] if u["status"] == "ok" and u["outcomes"]["citation"])
+    info.update(undecided=3, supported=1, unsupported=1, partial=1, unclear=1, linked_sources=1,
+                any_supported=1, mixed_sources=1, uncertain_sources=1)
+    stats.packet(data)
+    valid = info.copy()
+    for invalid in [
+        dict(partial=2), dict(partial=True), dict(fully_supported=-1), dict(linked_sources=0),
+        dict(any_supported=0), dict(fully_supported=1), dict(mixed_sources=0), dict(uncertain_sources=0),
+        dict(unclear=0), dict(undecided=2), dict(unlinked=1), dict(citation=False), dict(url="forbidden"),
+        # Four pairs fit two claims and two URLs in total, but only one URL can hold the three non-supports.
+        dict(undecided=2, linked_sources=2, fully_supported=1, mixed_sources=0, unsupported=2),
+        dict(undecided=1, linked_sources=101, any_supported=101, fully_supported=101, mixed_sources=0,
+             uncertain_sources=0, supported=101, unsupported=0, partial=0, unclear=0),
+    ]:
+        info.clear()
+        info.update(valid, **invalid)
+        with pytest.raises(ValueError):
+            stats.packet(data)
+    info.clear()
+    info.update(valid)
+    for version in ("jianyin-paired-observations-v3", "jianyin-paired-observations-v1"):
+        with pytest.raises(ValueError):
+            stats.packet(dict(data, version=version))
+
+    # Reconstruct the legacy shape independently from v2 totals, including nonzero reviews.
+    expected = stats.summarize(data)
+    fields = ("partial", "linked_sources", "any_supported", "fully_supported", "mixed_sources", "uncertain_sources")
+    for platform in expected.values():
+        for group in platform["groups"].values():
+            profiles = [group["before"], group["after"], *group["series"].values()]
+            for question in group["questions"].values():
+                profiles.extend(question.values())
+            for part in profiles:
+                for key in fields:
+                    del part[key]
+    for unit in data["units"]:
+        if unit["outcomes"]:
+            for key in fields:
+                del unit["outcomes"][key]
+    with pytest.raises(ValueError):
+        stats.packet(data)
+    data["version"] = "jianyin-paired-observations-v1"
+    old = dict(data=data, summary=expected, sha256=stats.digest([data, expected]))
+    assert stats.verify(old) == expected
+    assert stats.packet(data) == old
 
 
 def test_confirmed_history_is_reversible(study):

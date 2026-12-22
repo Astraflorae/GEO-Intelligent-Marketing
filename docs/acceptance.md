@@ -47,7 +47,8 @@
 | 多源知识图谱 | [冲突作用范围测试](../apps/api/tests/test_conflict_scopes.py)覆盖日期、周末、号码用途等。可按商家和关系查到证据。产品页与 FAQ 的[同型号保修冲突](../apps/api/tests/test_warranty_flow.py)可成组复核，拒绝一方后仍保留另一方待核 | 旧记录丢失的条件需获准重新抽取。多门店隐含适用范围、旧资料仍需人工审核 |
 | 自适应检索 | [餐饮合成开发集](../research/reports/retrieval_benchmark.md)第八轮首条命中 24/24，固定混合 18/24。[按陈述核对](../research/reports/retrieval_support.md)时，首条只能为 16 题提供全部直接事实的必要证据 | 素面资料仍不能保证所有配料符合要求。用独立问题与获准真实资料复测，保留所有版本 |
 | 多模型监测与 GEO Score | [监测计分](../research/reports/monitor_scoring.md)区分实体、推荐、好评、实际引用、官网归属与检索候选，阻断口径不一致的趋势。可见性按联网模式下成功的回答计算，引用分母剔除无法核实的记录，存在这类缺失时不报综合分。[逐句核查](../apps/api/tests/test_claim_reviews.py)仅统计明确执行搜索的成功回答，分开计算事实准确和引用支持 | 等待获准的实测。按同一模型和题集重复监测，人工核实事实及适用日期。核查代号为自报，团队本地使用需保证访问权限 |
-| 同题前后比较 | [两期对照](../research/reports/paired_monitoring.md)分平台核对同题、版本、参数、重复和缺失，用 64 条虚构记录验证导出和复算 | 对真实商家先固定参照、时间窗和分析方案。观察结果须与受控实验分开 |
+| 引用能否支持原句 | [虚构门店练习](delivery/user_acceptance.md)在同一回答两处相同原句分别判定支持、部分支持，检查刷新及独立撤回。[接口回归](../apps/api/tests/test_claim_reviews.py)还覆盖位置偏移、歧义编号、资料过期和旧记录 | 角标旁片段只是候选，需人核对楼层、日期、产品型号及原始页面。只计算选中片段 |
+| 同题前后比较 | [两期对照](../research/reports/paired_monitoring.md)分平台核对同题、版本、参数、重复和缺失，用 64 条虚构记录验证导出和复算。v2 新增部分支持和来源分组，v1 保留原统计 | 对真实商家先固定参照、时间窗和分析方案。观察结果须与受控实验分开 |
 | 诊断、优化、复测 | [副本测试](../apps/api/tests/test_copy_review.py)通过差异预览、驳回、复测、撤销、权限变化拦截。支持[受限数量、时段和连接条件](../research/reports/scoped_copy_engineering.md)，内部故障保留原文 | 仅支持单处补入原句。复核人代号属自报，团队仍须在受控环境核对身份、授权及适用条件 |
 | 无线鼠标首轮对照 | [数据审计](../research/reports/data_readiness.md)有 11 个候选页、45 条待审事实。0 个合格全文页，0 道封存题，正式回答 0/90 | 依照[资料清单](delivery/evidence_request.md)和[本轮配置](../research/reports/intake_engineering.md)准备 3 家同业商家、9 个目标页、36 个背景页、18 道已审开发题和 30 道独立留出题。固定原文 A、普通改写 B、选择性优化 D |
 | 消融及对照 | [28 题规则消融](../research/reports/diagnosis_benchmark.md)已完成开发测试，关闭路由后准确率不变。[本地问答](../research/reports/local_llm.md)共 96 次真实离线生成，统计回答状态、引用、用量、时延和助手核对的错误 | 固定独立评测协议，加入未知题、真实许可材料与盲审，重复生成。区分回答状态、事实可靠性、修改效果与平台推荐 |

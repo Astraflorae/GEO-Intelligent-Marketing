@@ -19,9 +19,14 @@ export const reasons = {
   unconfigured: "未配置", empty: "无正文", no_search: "未确认执行搜索", ok: "有效",
 };
 export type Fraction = { n: number; d: number; rate: number | null };
-export type Counts = {
+// v1 did not retain source groups or partial verdicts. An absent count is unknown.
+export type SourceCounts = {
+  unclear: number; partial?: number; linked_sources?: number; any_supported?: number;
+  fully_supported?: number; mixed_sources?: number; uncertain_sources?: number;
+};
+export type Counts = SourceCounts & {
   total: number; valid: number; reasons: Partial<Record<keyof typeof reasons, number>>; reviewed: number; stale: number;
-  undecided: number; unclear: number; unlinked: number; no_config: number; metrics: Record<Metric, Fraction>;
+  undecided: number; unlinked: number; no_config: number; metrics: Record<Metric, Fraction>;
 };
 type Change = {
   paired: number; questions: number; gain: number; loss: number; unchanged: number; delta: number | null;
@@ -32,12 +37,13 @@ export type Comparison = Record<Period, Counts> & {
 };
 export type Observation = {
   id: string; batch: string; q: string; model: string; status: keyof typeof reasons;
-  outcomes: null | { mention: boolean; recommend: boolean; citation: boolean; competitor: boolean;
-    correct: number; incorrect: number; supported: number; unsupported: number; undecided: number; unclear: number };
+  outcomes: null | (SourceCounts & { mention: boolean; recommend: boolean; citation: boolean; competitor: boolean;
+    correct: number; incorrect: number; supported: number; unsupported: number; undecided: number });
 };
 type Bundle = {
   sha256: string;
   data: {
+    version: "jianyin-paired-observations-v1" | "jianyin-paired-observations-v2";
     origin: "practice" | "monitor"; scoring_version: string; models: Record<string, string | null>;
     vocabulary: string;
     batches: Record<string, { period: Period; start: string; end: string; offline: number; vocabulary: string | null }>;

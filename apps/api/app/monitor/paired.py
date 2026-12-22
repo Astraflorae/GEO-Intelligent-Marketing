@@ -189,18 +189,15 @@ def _score(run, aliases, competitors, events, refs):
     values = dict(**score_mentions(run.answer, aliases, competitors), citation=bool(claims._urls(run)))
     counts = Counter()
     states = claims._state(events, claims._snapshot(run), refs)
-    for event in events:
-        if states[event.id] == "stale":
-            counts["stale"] += 1
-        if states[event.id] != "active":
-            continue
-        item = event.decision
+    counts["stale"] = sum(state == "stale" for state in states.values())
+    active = [event.decision for event in events if states[event.id] == "active"]
+    for item in active:
         counts[{"correct": "correct", "incorrect": "incorrect", "unknown": "undecided"}[item["fact"]]] += 1
         counts["unlinked"] += int(not item["citations"])
         for c in item["citations"]:
             counts[{"supported": "supported", "unknown": "unclear",
-                    "irrelevant": "unsupported", "contradicted": "unsupported"}[c["verdict"]]] += 1
-    return {**values, **{k: counts[k] for k in stats.MANUAL}}
+                    "partial": "unsupported", "irrelevant": "unsupported", "contradicted": "unsupported"}[c["verdict"]]] += 1
+    return {**values, **{k: counts[k] for k in stats.MANUAL_V1}, **claims._evidence_counts(active)}
 
 
 def _classify(question, aliases, competitors, previous):

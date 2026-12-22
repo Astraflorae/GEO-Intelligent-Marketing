@@ -189,3 +189,105 @@ def test_actual_marker_order_and_sensitive_parameters(sample):
     submit(sample, 422, run_hash=current["run_hash"], citations=[{**sample["citations"][0], "url": protected}])
     submit(sample, run_hash=current["run_hash"], citations=[{**sample["citations"][0], "url": masked}])
     assert "private-value" not in str(read(sample["merchant_id"]))
+
+
+def set_answer(sample, text, sources=None):
+    with SessionLocal() as db:
+        run = db.get(MonitorRun, sample["run_id"])
+        run.answer = text
+        run.search_sources = sources or [{"index": 3, "url": CITED}]
+        db.commit()
+    current = read(sample["merchant_id"])["current"]
+    sample["run_hash"] = current["run_hash"]
+    return current
+
+
+def test_adjacent_markers_preserve_offsets_and_hide_ambiguous_sources(sample):
+    text = "🥣 小店。周六可堂食。[ref_3][1]，周六可预约[3]。冲突[4]。未引用[5]。\n[ref_3]周末休息。"
+    current = set_answer(sample, text, [
+        {"index": 3, "url": CITED}, {"index": 1, "url": CITED},
+        {"index": 4, "url": CITED}, {"index": 4, "url": SEARCH_ONLY}, {"index": 5, "url": SEARCH_ONLY},
+    ])
+    assert current["markers"][CITED] == ["[ref_3]", "[1]", "[3]"]
+    assert SEARCH_ONLY not in str(current)
+    cursor = 0
+    expected = []
+    for marker, quote in [("[ref_3]", "周六可堂食"), ("[1]", "周六可堂食"), ("[3]", "周六可预约"), ("[ref_3]", "周末休息")]:
+        pos = text.index(marker, cursor)
+        cursor = pos + len(marker)
+        expected.append(dict(start=pos, end=cursor, url=CITED, marker=marker, quote=quote, quote_start=text.index(quote)))
+    assert current["occurrences"] == expected
+    for prefix in ("很" * 601, "好", "上一行\n"):
+        assert set_answer(sample, prefix + "[3]")["occurrences"][0]["quote"] == ""
+
+
+def test_repeated_spans_partial_support_revision_and_independent_withdrawal(sample):
+    mid = sample["merchant_id"]
+    text = "🥣 店铺。周六可堂食[ref_3]。周六可堂食[ref_3]。"
+    quote = "周六可堂食"
+    a, b = text.index(quote), text.rindex(quote)
+    current = set_answer(sample, text)
+    assert [row["quote_start"] for row in current["occurrences"]] == [a, b]
+    assert current["markers"][CITED] == ["[ref_3]"]
+    sample.update(quote=quote, reference=None, fact="unknown")
+    for pos in (None, a + 1, -1, False, str(a), 10**60):
+        submit(sample, 422, quote_start=pos)
+    linked = dict(url=CITED, verdict="supported", locator="第一段")
+    partial = dict(url=CITED, verdict="partial", locator="仅确认堂食")
+    submit(sample, 422, quote_start=a, citations=[linked, partial])
+    submit(sample, quote_start=a, citations=[linked])
+    submit(sample, 409, quote_start=b, citations=[partial])
+    submit(sample, 422, revision=1, quote="可堂食", quote_start=a + 2)
+    submit(sample, revision=1, quote_start=b, citations=[partial])
+    state = read(mid)
+    assert state["summary"]["support"] == dict(n=1, d=2, rate=0.5)
+    assert state["summary"]["evidence"] == dict(partial=1, linked_sources=1, any_supported=1, fully_supported=0,
+                                                 mixed_sources=1, uncertain_sources=0)
+    assert [e["quote_start"] for e in state["current"]["history"]] == [b, a]
+    submit(sample, revision=2, quote_start=b, citations=[{**partial, "verdict": "unknown"}])
+    state = read(mid)
+    assert state["summary"]["support"] == dict(n=1, d=1, rate=1)
+    assert state["summary"]["evidence"] == dict(partial=0, linked_sources=1, any_supported=1, fully_supported=0,
+                                                 mixed_sources=0, uncertain_sources=1)
+    assert [e["state"] for e in state["current"]["history"]] == ["active", "superseded", "active"]
+    sample.update(fact="withdrawn", citations=[])
+    submit(sample, 422, revision=3)
+    submit(sample, revision=3, quote_start=b)
+    assert read(mid)["summary"]["evidence"]["fully_supported"] == 1
+    submit(sample, 422, revision=4, quote_start=b)
+    submit(sample, revision=4, quote_start=a)
+    assert set(read(mid)["summary"]["evidence"].values()) == {0}
+
+
+def test_unique_legacy_key_and_same_source_on_another_answer(sample):
+    mid = sample["merchant_id"]
+    submit(sample)
+    submit(sample, 422, revision=1, quote_start=0)
+    submit(sample, revision=1, quote_start=ANSWER.index(QUOTE))
+    with SessionLocal() as db:
+        run = db.get(MonitorRun, sample["run_id"])
+        other = MonitorRun(merchant_id=mid, batch_id=run.batch_id, web_search=True, status="succeeded",
+                           search_executed=True, platform="unit", prompt_text="第二问", answer=ANSWER, cited_urls=[CITED])
+        db.add(other)
+        db.commit()
+        second = read(mid, run_id=other.id)["current"]
+    submit(sample, run_hash=second["run_hash"], run_id=second["id"],
+           citations=[dict(url=CITED, verdict="supported", locator="第二段")])
+    state = read(mid, run_id=sample["run_id"])
+    assert [(e["state"], e["quote_start"]) for e in state["current"]["history"]] == [
+        ("active", None), ("superseded", None)]
+    assert state["summary"]["evidence"] == dict(partial=0, linked_sources=2, any_supported=1, fully_supported=1,
+                                                 mixed_sources=0, uncertain_sources=0)
+
+
+def test_stale_position_reserves_changed_answer_until_withdrawal(sample):
+    sample.update(quote="周末休息")
+    text = "周末休息[3]。周末休息[3]。"
+    set_answer(sample, text)
+    submit(sample, quote_start=0)
+    set_answer(sample, "前缀。" + text)
+    assert read(sample["merchant_id"])["summary"]["stale"] == 1
+    submit(sample, 422, revision=1, quote_start=3)
+    submit(sample, revision=1, quote_start=0, fact="withdrawn", reference=None, citations=[])
+    submit(sample, revision=2, quote_start=3)
+    assert read(sample["merchant_id"])["summary"]["claims"] == 1

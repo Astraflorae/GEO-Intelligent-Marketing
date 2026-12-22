@@ -16,10 +16,12 @@ from smoke_onboarding import check_onboarding
 
 DIST = ROOT / "apps/web/dist"
 CHART_FIXTURE_ID = "00000000-0000-4000-8000-000000000042"
+CHART_ANSWER = ("🥣 仅用于界面测试。虚构门店周六营业至 20:00[ref_3]。\n"
+                "一楼，周六可堂食[ref_3]。二楼，周六可堂食[ref_3]。")
 
 
 def seed_chart_fixture():
-    """Only used by automated browser checks, never by the interactive demo."""
+    """Only for browser checks and the opt-in, isolated practice site."""
     from datetime import datetime, timezone
     from app.db import SessionLocal
     from app.models import KnowledgeItem, KnowledgeLibrary, Merchant, MonitorBatch, MonitorRun
@@ -51,7 +53,7 @@ def seed_chart_fixture():
                     platform="fixture", model="test", kind="web_search_api" if web else "chat",
                     web_search=web, search_requested=web, search_executed=web and success,
                     status="succeeded" if success else "failed", created_at=stamp, finished_at=stamp,
-                    answer="仅用于界面测试。虚构门店周六营业至 20:00[ref_3]。" if success else "", evidence=evidence if success else {},
+                    answer=CHART_ANSWER if success else "", evidence=evidence if success else {},
                     search_sources=[{"index": 3, "url": "https://charts.test/"}] if web and success else [],
                     cited_urls=["https://charts.test/"] if success else [],
                 ))
@@ -359,6 +361,48 @@ def check_claims(page, output, width):
     expect(stats).to_contain_text("暂无判断")
     expect(page.get_by_role("region", name="核查历史")).to_contain_text("已撤回")
 
+    quote = "周六可堂食"
+    field = page.get_by_role("textbox", name="回答原句", exact=True)
+    field.fill(quote)
+    position = page.get_by_label("选择原句位置", exact=True)
+    expect(position).to_have_value("")
+    expect(save).to_be_disabled()
+    starts = [CHART_ANSWER.index(quote), CHART_ANSWER.rindex(quote)]
+    position.select_option(str(starts[1]))
+    expect(position).to_have_value(str(starts[1]))
+    for number, (start, verdict, locator) in enumerate(zip(starts, ["supported", "partial"],
+            ["练习公告明确写一楼周六堂食", "二楼只写堂食，未说明星期几"]), 2):
+        page.get_by_role("button", name=f"核查第 {number} 处引用", exact=True).click()
+        expect(field).to_have_value(quote)
+        expect(position).to_have_value(str(start))
+        expect(page.get_by_label("引用判断 1", exact=True)).to_have_value("")
+        if number == 2:
+            page.get_by_role("region", name="按引用位置核查").evaluate(
+                "el => el.scrollIntoView({block: 'start', behavior: 'instant'})")
+            page.screenshot(path=output / f"claims-position-{width}.png", animations="disabled")
+        page.get_by_label("事实判断", exact=True).select_option("unknown")
+        page.get_by_label("引用判断 1", exact=True).select_option(verdict)
+        page.get_by_label("引用定位 1", exact=True).fill(locator)
+        fill_identity("仅核实模拟公告对该楼层的支持范围")
+        save.click()
+        expect(stats).to_contain_text(f"共 {number - 1} 条有效主张")
+    page.reload()
+    for phrase in ("1 / 6", "1 / 2", "部分支持 1 对", "已关联来源 1 组", "支持与未充分支持并存 1", "全部支持 0"):
+        expect(stats).to_contain_text(phrase)
+    history = page.get_by_role("region", name="核查历史")
+    expect(history).to_contain_text("引用部分支持")
+    assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.screenshot(path=output / f"claims-links-{width}.png", full_page=True, animations="disabled")
+    for remaining, start in zip([1, 0], reversed(starts)):
+        record = history.get_by_role("article").filter(has_text=f"从第 {start + 1} 个字符开始")
+        record.get_by_role("button", name="复核或撤回", exact=True).click()
+        expect(position).to_have_value(str(start))
+        fill_identity("按位置逐一撤回练习记录")
+        page.get_by_role("button", name="撤回这句判断", exact=True).click()
+        expect(stats).to_contain_text(f"共 {remaining} 条有效主张")
+        expect(stats).to_contain_text(f"全部支持 {remaining}")
+    expect(stats).to_contain_text("0 / 6")
+
 
 def check_paired(page, url, output, width):
     import json
@@ -496,7 +540,8 @@ def smoke(url: str, output: Path, channel: str | None) -> None:
     print("PASS: synthetic merchant, evidence, review, graph, adaptive search, history, "
           "desktop, mobile drawer, keyboard, page navigation, responsive widths, 5 public summary replays, "
           "copy review, rollback, export, read-only record replay, internal fault, no-op, import, rejection, synthetic metrics, charts, "
-          "claim accuracy vs citation support, reload, withdrawal, merchant creation and manual entry via UI, "
+          "claim accuracy vs citation support, repeated spans, partial support, reload, independent withdrawal, "
+          "merchant creation and manual entry via UI, "
           "hours, bluetooth, receiver, paired platform comparison, reference questions and offline replay")
 
 

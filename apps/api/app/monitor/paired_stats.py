@@ -3,15 +3,19 @@
 from collections import Counter, defaultdict
 from datetime import datetime
 import hashlib
+from itertools import combinations
 import json
 from statistics import fmean
 
-VERSION = "jianyin-paired-observations-v1"
+VERSION_V1 = "jianyin-paired-observations-v1"
+VERSION = "jianyin-paired-observations-v2"
 PERIODS = ("before", "after")
 EVENTS = ("mention", "recommend", "competitor", "citation")
 METRICS = (*EVENTS, "accuracy", "support")
 OUTCOMES = ("ok", "failed", "rate_limit", "timeout", "unconfigured", "cancelled", "empty", "no_search")
-MANUAL = ("correct", "incorrect", "undecided", "supported", "unsupported", "unclear", "unlinked", "stale")
+MANUAL_V1 = ("correct", "incorrect", "undecided", "supported", "unsupported", "unclear", "unlinked", "stale")
+EVIDENCE = ("partial", "linked_sources", "any_supported", "fully_supported", "mixed_sources", "uncertain_sources")
+MANUAL = MANUAL_V1 + EVIDENCE
 
 
 def digest(value):
@@ -24,8 +28,52 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def _validate_sources(info, linked_claims):
+    """Check that pair totals can be distributed among the anonymous source groups."""
+    if not linked_claims:
+        require(not any(info[key] for key in EVIDENCE), "未关联主张时不能统计来源。")
+        return
+    supported, unsupported, unclear = info["supported"], info["unsupported"], info["unclear"]
+    linked, positive, full = info["linked_sources"], info["any_supported"], info["fully_supported"]
+    mixed, uncertain = info["mixed_sources"], info["uncertain_sources"]
+    require(info["partial"] <= unsupported, "部分支持数超出未充分支持的配对数。")
+    # A positive source which is neither fully supported nor mixed needs an unknown verdict.
+    pending = positive - full - mixed
+    negative_or_pending = linked - positive
+    require(positive <= linked and pending >= 0 and pending <= uncertain <= linked - full,
+            "已关联来源分组不相符。")
+    # Place remaining unknowns on non-positive sources first. Any extra must be on
+    # mixed sources. This minimises mandatory pairs and leaves most room for repeats.
+    other_pending = min(negative_or_pending, uncertain - pending)
+    mixed_pending = uncertain - pending - other_pending
+    negative_only = negative_or_pending - other_pending
+    remaining = dict(supported=supported - positive, unsupported=unsupported - mixed - negative_only,
+                     unclear=unclear - uncertain)
+    # The v2 review form accepts at most 100 distinct URLs for each claim.
+    require(min(remaining.values()) >= 0 and supported + unsupported + unclear <= 100 * linked_claims,
+            "引用配对数与已关联来源或主张数不相符。")
+
+    # Each URL can occur only once per linked claim. After reserving mandatory
+    # pairs, every subset of verdicts must fit in the sources that can accept it.
+    capacity = {
+        ("supported",): full * (linked_claims - 1),
+        ("unsupported",): negative_only * (linked_claims - 1),
+        ("supported", "unclear"): pending * (linked_claims - 2),
+        ("supported", "unsupported"): (mixed - mixed_pending) * (linked_claims - 2),
+        ("supported", "unsupported", "unclear"): mixed_pending * (linked_claims - 3),
+        ("unsupported", "unclear"): other_pending * (linked_claims - 1),
+    }
+    require(min(capacity.values()) >= 0, "同一来源在一条主张中不能重复计数。")
+    for size in range(1, len(remaining) + 1):
+        for subset in combinations(remaining, size):
+            requested = set(subset)
+            slots = sum(n for kinds, n in capacity.items() if not requested.isdisjoint(kinds))
+            require(sum(remaining[key] for key in subset) <= slots, "引用判断数超出对应来源可关联的主张数。")
+
+
 def _validate(data):
-    require(data["version"] == VERSION and data["origin"] in {"practice", "monitor"}, "数据格式或来源不符。")
+    require(data["version"] in (VERSION_V1, VERSION) and data["origin"] in {"practice", "monitor"}, "数据格式或来源不符。")
+    manual = MANUAL if data["version"] == VERSION else MANUAL_V1
     windows = {key: [] for key in PERIODS}
     for batch in data["batches"].values():
         begin, end = (datetime.fromisoformat(batch[k]) for k in ("start", "end"))
@@ -64,15 +112,17 @@ def _validate(data):
             require(row["outcomes"] is None, "未成功联网的回答不能参与评分。")
             continue
         info = row["outcomes"]
-        require(row["config"] and set(info) == set(EVENTS + MANUAL), "缺少评分字段或模型配置。")
+        require(row["config"] and isinstance(info, dict) and set(info) == set(EVENTS + manual), "评分字段或模型配置不符。")
         require(all(type(info[k]) is bool for k in EVENTS), "自动指标必须为布尔值。")
-        require(all(type(info[k]) is int and info[k] >= 0 for k in MANUAL), "人工核查数无效。")
+        require(all(type(info[k]) is int and info[k] >= 0 for k in manual), "人工核查数无效。")
         require(not info["recommend"] or info["mention"], "推荐需同时满足提及。")
         require(data["has_competitors"] or not info["competitor"], "未设定竞品时不能标记竞品推荐。")
         statements = info["correct"] + info["incorrect"] + info["undecided"]
         pairs = info["supported"] + info["unsupported"] + info["unclear"]
         require(0 <= info["unlinked"] <= statements and pairs >= statements - info["unlinked"]
                 and (not pairs or (info["citation"] and info["unlinked"] < statements)), "引用和主张记录不相符。")
+        if data["version"] == VERSION:
+            _validate_sources(info, statements - info["unlinked"])
     require(actual == expected, "平台、问题、重复次数未完全对齐。")
 
 
@@ -80,7 +130,7 @@ def _rate(n, d):
     return dict(n=n, d=d, rate=n / d if d else None)
 
 
-def _profile(rows, available):
+def _profile(rows, available, fields):
     reasons = Counter(r["status"] for r in rows)
     valid = reasons.pop("ok", 0)
     flags = Counter()
@@ -96,7 +146,7 @@ def _profile(rows, available):
         support=_rate(flags["supported"], flags["supported"] + flags["unsupported"]))
     return dict(total=len(rows), valid=valid, reasons=dict(reasons), reviewed=flags["reviewed"],
                 no_config=sum(not r["request"] for r in rows), metrics=measures,
-                **{k: flags[k] for k in ("undecided", "unclear", "unlinked", "stale")})
+                **{k: flags[k] for k in fields})
 
 
 def _contrast(per_question, key, available):
@@ -126,6 +176,9 @@ def _contrast(per_question, key, available):
 
 def summarize(data):
     _validate(data)
+    fields = ("undecided", "unclear", "unlinked", "stale")
+    if data["version"] == VERSION:
+        fields += EVIDENCE
     by_group = defaultdict(list)
     for q, spec in data["questions"].items():
         by_group[spec["group"]].append(q)
@@ -142,13 +195,14 @@ def summarize(data):
             all_rows = [row for q in questions for row in units[model, q]]
             by_period = {phase: [r for r in all_rows if data["batches"][r["batch"]]["period"] == phase]
                          for phase in PERIODS}
-            questions_summary = {q: {phase: _profile([r for r in rows if r["q"] == q], available)
+            questions_summary = {q: {phase: _profile([r for r in rows if r["q"] == q], available, fields)
                                      for phase, rows in by_period.items()} for q in questions}
             groups[group] = dict(
-                before=_profile(by_period["before"], available), after=_profile(by_period["after"], available),
+                before=_profile(by_period["before"], available, fields),
+                after=_profile(by_period["after"], available, fields),
                 questions=questions_summary,
                 changes={key: _contrast(questions_summary, key, available) for key in METRICS},
-                series={batch: _profile([r for r in all_rows if r["batch"] == batch], available)
+                series={batch: _profile([r for r in all_rows if r["batch"] == batch], available, fields)
                         for batch in data["batches"]})
         reference_gap = None
         if "organic" in groups and "reference" in groups:

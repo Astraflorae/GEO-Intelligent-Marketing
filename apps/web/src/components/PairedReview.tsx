@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   comparePeriods, groups, listPeriods, metrics, reasons,
   type Batch, type Comparison, type Counts, type Fraction, type Group, type Metric, type Paired, type Period,
+  type SourceCounts,
 } from "../api/paired";
 
 const card = "jade-glass-report min-w-0 space-y-4 p-4 sm:p-6";
@@ -117,12 +118,30 @@ export function PairedReview({ merchant }: { merchant: string }) {
   </div>;
 }
 
-function CountsNote({ part, name }: { part: Counts; name: string }) {
+function SourceNote({ part }: { part: Counts | (SourceCounts & { unsupported: number }) }) {
+  const unsupported = "unsupported" in part ? part.unsupported : part.metrics.support.d - part.metrics.support.n;
+  return <div className="col-span-full w-full text-xs leading-5 text-muted">
+    <p>未充分支持 {unsupported} 对{part.partial != null && "（其中部分支持 " + part.partial + " 对）"} · 引用待定 {part.unclear} 对</p>
+    {part.linked_sources == null ? <p>旧版未记录部分支持和来源分组。</p> :
+      <div className="flex flex-wrap gap-x-3">
+        <strong className="text-pine">已关联来源 {part.linked_sources} 组</strong>
+        {part.linked_sources > 0 && <>
+          <span>至少支持一句 {part.any_supported}</span>
+          <span>全部支持 {part.fully_supported}</span>
+          <span>支持与未充分支持并存 {part.mixed_sources}</span>
+          <span>含待定 {part.uncertain_sources}</span>
+        </>}
+      </div>}
+  </div>;
+}
+
+function CountsNote({ part, name, support }: { part: Counts; name: string; support: boolean }) {
   const failed = Object.entries(part.reasons).map(([key, n]) => reasons[key as keyof typeof reasons] + " " + n).join(" · ");
   return <div className="rounded-2xl bg-white/70 p-4">
     <h3 className="font-medium">{name}有效 {part.valid} / {part.total} 条</h3>
     <p>{failed || "无排除记录"}{part.no_config > 0 && " · 参数未记录 " + part.no_config}</p>
-    <p className="text-xs leading-6 text-muted">已核回答 {part.reviewed} · 事实待定 {part.undecided} · 无关联引用 {part.unlinked} · 引用待定 {part.unclear} · 失效判断 {part.stale}</p>
+    <p className="text-xs leading-6 text-muted">已核回答 {part.reviewed} · 事实待定 {part.undecided} · 无关联引用 {part.unlinked}{!support && " · 引用待定 " + part.unclear} · 失效判断 {part.stale}</p>
+    {support && <SourceNote part={part} />}
   </div>;
 }
 
@@ -164,8 +183,9 @@ function Analysis({ entry, merchant, busy, compute }: {
       </div>
       <p className="text-xs leading-6 text-muted">模型 {config.model || "未记录"} · 版本 {config.version || "未记录"} · 每批每题 {entry.data.repeats} 次 · 共排除 {offline} 条离线任务。仅统计确认执行搜索且有正文的成功回答。</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <CountsNote part={summary.before} name="前期" /><CountsNote part={summary.after} name="后期" />
+        {periods.map(p => <CountsNote key={p} part={summary[p]} name={names[p]} support={metric === "support"} />)}
       </div>
+      {metric === "support" && <p className="text-xs leading-6 text-muted">引用支持率按主张与引用的配对计算。部分支持只计入分母，待定不计入分母。每份回答内相同网址算一组，跨回答分别计数。来源分组只反映人工关联的片段，各项可重叠。</p>}
       <div className="divide-y divide-line" role="group" aria-label="选择指标查看逐题变化">
         {keys.map((k) => <button type="button" aria-pressed={metric === k} key={k} onClick={() => setSelected(k)}
           className="grid w-full grid-cols-2 gap-1 rounded-xl p-3 text-left hover:bg-jade/40 aria-pressed:bg-jade sm:grid-cols-4 sm:items-center">
@@ -203,7 +223,7 @@ function Analysis({ entry, merchant, busy, compute }: {
         <p>事实准确率用符合所选资料的主张数除以可判对错的主张数。引用支持率用支持的配对数除以可判断的主张与引用配对数。人工核查选择的内容和范围可能不同，变化仅反映已核样本。</p>
         {Object.values(entry.data.batches).some(b => b.vocabulary !== entry.data.vocabulary) &&
           <p>部分批次的入队词表与当前不同或未留存。保留已有的点名记录，旧批次可能漏掉已删除的别名，请逐题核对。</p>}
-        <p>导出保留批次时段、代号、版本摘要和逐条计数，省略商家名、题干、回答、网址及审核人。只供内部复算。摘要可发现文件变化，无法证明来源或人工判定正确。模型版本可能由平台别名回填，无法保证供应商内部模型保持不变。</p>
+        <p>导出格式 {entry.data.version}。保留批次时段、代号、版本摘要和逐条计数，省略商家名、题干、回答、网址及审核人。只供内部复算。摘要可发现文件变化，无法证明来源或人工判定正确。模型版本可能由平台别名回填，无法保证供应商内部模型保持不变。</p>
       </details>
     </section>
     <section className={card}>
@@ -214,6 +234,7 @@ function Analysis({ entry, merchant, busy, compute }: {
           <p className="text-xs">{names[b.period]} {id} · {date(b.start)}</p>
           <div className="h-2 rounded-full bg-black/5" aria-hidden="true">{f.rate != null && <div className={"h-full rounded-full " + (b.period === "before" ? "bg-[#917342]" : "bg-pine")} style={{ width: percent(f.rate) }} />}</div>
           <p className="sm:text-right">{rate(f)}</p>
+          {metric === "support" && <SourceNote part={part} />}
         </div>;
       })}
       <button type="button" className={btn} aria-expanded={show} onClick={() => setShow(!show)}>{show ? "收起逐题证据" : "查看逐题证据"}</button>
@@ -230,6 +251,9 @@ function Evidence({ entry, merchant, model, summary, metric }: {
       <summary className="cursor-pointer text-pine">{q}　{entry.labels[q].text}
         <span className="ml-2 text-xs text-muted">{rate(pair.before.metrics[metric])} → {rate(pair.after.metrics[metric])}</span>
       </summary>
+      {metric === "support" && <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {periods.map(p => <CountsNote key={p} part={pair[p]} name={names[p]} support />)}
+      </div>}
       <ol className="mt-2 divide-y divide-line">
         {entry.data.units.filter((u) => u.model === model && u.q === q).map((u) => {
           const raw = entry.details[u.id], score = u.outcomes;
@@ -242,6 +266,7 @@ function Evidence({ entry, merchant, model, summary, metric }: {
               href={"/evaluation?" + new URLSearchParams({ merchant_id: merchant, review: "claims", claim_run: raw.run_id })}>
               核对原回答
             </a>}
+            {score && metric === "support" && <SourceNote part={score} />}
           </li>;
         })}
       </ol>
