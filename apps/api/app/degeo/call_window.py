@@ -164,6 +164,7 @@ def assess(q: Query, content: str) -> Assessment:
     linked = False
     generic_number = False
     windows = []
+    unresolved_call = False
     denial = bool((_BARRIER.search(text) or _periods(text)) and (same or _BOOK.search(text)))
     for line in re.split(r"[。;!?]", text):
         numbers = _phones(line)
@@ -171,6 +172,9 @@ def assess(q: Query, content: str) -> Assessment:
             continue
         phone = numbers[0]
         before, tail = line[:phone.start()], line[phone.end():]
+        unresolved_call |= bool(_SCHEDULE.search(line) and not (
+            _BOOK.search(before) and not _OTHER.search(line) and _stores(before) == q.stores
+            and _meal(before) == q.meal))
         if not _BOOK.search(before) or _OTHER.search(line) or _stores(before) != q.stores:
             continue
         if not re.search(r"(?:订[座桌位]|订餐位|预订|预约)(?:请|可)?(?:请拨|致电|拨打?|电话|专线|热线|号码|联系电话)?[为是:]*$", before):
@@ -199,7 +203,11 @@ def assess(q: Query, content: str) -> Assessment:
             if not q.day <= (days or leading):
                 continue
             windows.append((start, end, frozenset(horizon)))
-    stable = q.supported and not denial and len(matches) == 1 and len(windows) <= 1
+    # Adding an intact same-number policy after a contact-only sentence
+    # must be verifiable. Never combine parts of two incomplete policies.
+    unique = {(_digits(m[0])) for m in matches}
+    windows = list(dict.fromkeys(windows))
+    stable = q.supported and not denial and not unresolved_call and len(unique) == 1 and len(windows) <= 1
     start, end, horizon = windows[0] if windows else ("", "", frozenset())
     if q.mode == "at":
         complete = bool(start and end and start <= q.at < end)

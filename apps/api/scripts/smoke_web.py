@@ -634,6 +634,38 @@ def check_evidence_preview(page, url, mid, width, output):
             result.screenshot(path=output / f"preview-{part}-{width}.png", animations="disabled")
             if width == 390:
                 page.set_viewport_size(previous)
+        if sample == "接听时间":
+            # Only the page changes. Keep the question and supplied policy
+            # fixed, then verify a manual restoration gives the earlier verdict.
+            comparison = panel.get_by_role("region", name="同题对照")
+            site = panel.get_by_label("网页摘录", exact=True)
+            knowledge = panel.get_by_label("已核实的知识摘录", exact=True)
+            before = site.input_value()
+            after = before + knowledge.input_value()
+            result.get_by_role("button", name="设为对照").click()
+            site.fill(after)
+            expect(result).to_have_count(0)
+            expect(comparison).to_contain_text("待重新核对")
+            expect(comparison.locator("blockquote").first).to_have_text(before)
+            expect(comparison.locator("blockquote").last).to_have_text(after)
+            run.click()
+            expect(result).to_contain_text("两份摘录都能支持回答")
+            expect(comparison).to_contain_text("核对结论已变化")
+            expect(comparison).to_contain_text("网页文字已变化")
+            comparison.screenshot(path=output / f"preview-compare-{width}.png", animations="disabled")
+            comparison.get_by_role("button", name="还原对照原文").click()
+            expect(site).to_have_value(before)
+            expect(result).to_have_count(0)
+            run.click()
+            expect(result).to_contain_text("建议人工核实后补充网页")
+            expect(comparison).to_contain_text("核对结论未变化")
+            comparison.get_by_role("button", name="取消对照").click()
+            expect(comparison).to_have_count(0)
+            result.get_by_role("button", name="设为对照").click()
+            knowledge.fill("调整后的摘录。")
+            expect(comparison).to_have_count(0)
+            expect(result).to_have_count(0)
+            panel.get_by_role("button", name="恢复原题").click()
     panel.get_by_role("button", name="自行填写").click()
     expect(run).to_be_disabled()
     for name, value in [("顾客问题", "林帆 Z-84 无线鼠标需要几节几号电池？"),
@@ -647,7 +679,7 @@ def check_evidence_preview(page, url, mid, width, output):
     panel.get_by_role("button", name="清空填写").click()
     expect(run).to_be_disabled()
     page.remove_listener("request", track)
-    assert changes == [url + "/api/degeo/preview"] * 5, changes
+    assert changes == [url + "/api/degeo/preview"] * 7, changes
 
 
 def smoke(url: str, output: Path, channel: str | None) -> None:

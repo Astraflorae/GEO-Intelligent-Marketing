@@ -219,6 +219,8 @@ def _scan(question: str, entries: list[str]) -> tuple[set[str], bool]:
     found, denied = set(), False
     if target == "contact":
         q = _contact_query(q)
+        # “接听堂食订座的专线号码是多少” asks for a number, not a call window.
+        q = re.sub(r"接听(?=(?:堂食)?订[座桌位]的?(?:电话|热线|专线)(?:号码)?(?:是|为)?多少)", "", q)
         # Route broader booking requests here to prevent a generic phone
         # match from proving a schedule, private-room policy or party limit.
         if not _BOOK.search(q) or _PHONE_CONTEXT.search(q) or re.search(r"那家|哪家|这几家", q):

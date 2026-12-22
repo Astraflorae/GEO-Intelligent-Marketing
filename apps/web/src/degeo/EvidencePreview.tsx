@@ -70,18 +70,64 @@ function SourceReview({ label, text, layer }: { label: string; text: string; lay
   );
 }
 
-function Review({ result, text, scope }: { result: EvidenceResult; text: PreviewText; scope: string }) {
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    section.current?.focus({ preventScroll: true });
-    section.current?.scrollIntoView({ block: "start" });
-  }, []);
+type Reference = { text: PreviewText; result: EvidenceResult };
+
+function Comparison({ reference, text, result, restore, cancel }: {
+  reference: Reference; text: PreviewText; result?: EvidenceResult; restore: () => void; cancel: () => void;
+}) {
+  const old = reference.result;
+  const checked = result && result !== old;
+  const changed = checked && (result.verdict !== old.verdict || result.title !== old.title
+    || result.proposes_change !== old.proposes_change || result.conflict !== old.conflict);
+  const versions = [
+    { name: "对照版", page: reference.text.page, review: old },
+    { name: "当前版", page: text.page, review: checked ? result : undefined },
+  ];
+  return (
+    <section aria-label="同题对照" className="space-y-3 rounded-2xl border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display text-base font-semibold">同题对照</h3>
+        <div className="flex flex-wrap gap-x-4">
+          <button type="button" className="dg-link" onClick={restore}>还原对照原文</button>
+          <button type="button" className="dg-link" onClick={cancel}>取消对照</button>
+        </div>
+      </div>
+      <p className="text-xs leading-5 text-pine">
+        仅在本页临时对照，不代表平台推荐变化。更换商家、练习或修改问题、知识摘录会清除对照。
+      </p>
+      <p role="status" className="flex flex-wrap gap-2 text-xs">
+        <span className="dg-tag">{text.page === reference.text.page ? "网页文字未变化" : "网页文字已变化"}</span>
+        {checked && <span className="dg-tag">{changed ? "核对结论已变化" : "核对结论未变化"}</span>}
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        {versions.map(({ name, page, review }) => (
+          <div key={name} className="min-w-0 rounded-xl bg-jade/30 p-3">
+            <p className="text-xs text-pine">{name}</p>
+            <h4 className="font-semibold">{review?.title ?? "待重新核对"}</h4>
+            <p className="text-xs leading-5">{review?.explanation ?? "可手动编辑网页摘录，再点“核对这道题”。"}</p>
+            <blockquote className="mt-2 border-t border-line pt-2 whitespace-pre-wrap">
+              {page || "尚未填写网页摘录"}
+            </blockquote>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Review({ result, text, scope, onCompare }: {
+  result: EvidenceResult; text: PreviewText; scope: string; onCompare?: () => void;
+}) {
   const tone = result.conflict ? "conflict" : result.proposes_change ? "change"
     : result.verdict === "covered" ? "covered" : "review";
   return (
-    <section ref={section} tabIndex={-1} aria-label="核对结果" className="scroll-mt-20 space-y-3">
+    <section aria-label="核对结果" className="space-y-3">
       <div className="dg-preview-decision" data-tone={tone}>
-        <p className="text-xs leading-5">{scope} · 核对结果</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs leading-5">{scope} · 核对结果</p>
+          {onCompare && <button type="button" className="dg-link rounded-full border border-line bg-card px-3 py-1"
+            onClick={onCompare}>设为对照</button>}
+        </div>
         <h3 className="mt-1 font-display text-lg font-semibold">{result.title}</h3>
         <p>{result.explanation}</p>
         <p className="mt-2 border-t border-current/15 pt-2"><strong className="mr-3">下一步</strong>{result.next_step}</p>
@@ -99,6 +145,8 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
   const [mode, setMode] = useState<Mode>("接听时间");
   const [drafts, setDrafts] = useState(initial);
   const [result, setResult] = useState<EvidenceResult>();
+  const [reference, setReference] = useState<Reference>();
+  const output = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
@@ -111,6 +159,13 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
 
   useEffect(() => () => pending.current?.abort(), []);
 
+  useEffect(() => {
+    if (result) {
+      output.current?.focus({ preventScroll: true });
+      output.current?.scrollIntoView({ block: "start" });
+    }
+  }, [result, reference]);
+
   function invalidate() {
     pending.current?.abort();
     pending.current = null;
@@ -119,13 +174,15 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
     setBusy(false);
   }
 
-  function update(next: PreviewText) {
+  function update(next: PreviewText, keepReference = false) {
     invalidate();
+    if (!keepReference) setReference(undefined);
     setDrafts({ ...drafts, [mode]: next });
   }
 
   function select(name: Mode) {
     invalidate();
+    setReference(undefined);
     setMode(name);
   }
 
@@ -190,7 +247,7 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
                 </span>
                 <textarea aria-label={label} aria-invalid={invalid} required spellCheck={false}
                   rows={key === "question" ? 2 : 3} placeholder={hint} value={text[key]}
-                  onChange={event => update({ ...text, [key]: event.target.value })} />
+                  onChange={event => update({ ...text, [key]: event.target.value }, key === "page")} />
               </label>
             );
           })}
@@ -205,7 +262,14 @@ export function EvidencePreview({ merchant }: { merchant: Merchant }) {
           <p className="text-xs leading-5 text-pine">仅提交到本服务临时核对，不写入业务库，不自动发布。</p>
         </div>
         {error && <Alert>{error}</Alert>}
-        {result && <Review result={result} text={text} scope={scope} />}
+        {(result || reference) && (
+          <div ref={output} tabIndex={-1} className="scroll-mt-20 space-y-3">
+            {reference && <Comparison reference={reference} text={text} result={result}
+              restore={() => update(reference.text, true)} cancel={() => setReference(undefined)} />}
+            {result && <Review result={result} text={text} scope={scope}
+              onCompare={reference ? undefined : () => setReference({ text, result })} />}
+          </div>
+        )}
       </form>
     </details>
   );
