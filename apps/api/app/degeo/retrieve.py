@@ -22,6 +22,10 @@ def retrieve_score(question: str, search_out: dict[str, Any]) -> float:
 def gap_query(question: str, gap: dict[str, Any]) -> str:
     parts = [question.strip()]
     slot = str(gap.get("slot") or "").strip()
+    # A reservation line can be phrased as 专线 without any of the contact
+    # route's other cues. Keep the purpose in the question and retry by relation.
+    if slot == "contact":
+        slot = "联系方式"
     target = str(gap.get("target") or "").strip()
     if slot and slot not in parts[0]:
         parts.append(slot)
