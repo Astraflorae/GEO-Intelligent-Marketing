@@ -12,7 +12,7 @@ from app.research import intake, mouse_coverage as corpus, mouse_draft_rules as 
 from app.research.manifest import canonical_hash
 from app.research.intake_evidence import compare
 
-VERSION = "mouse-dev-workshop-v1"
+VERSION = "mouse-dev-workshop-v3"
 DRAFTS = intake.ROOT / "research/fixtures/mouse_dev_workshop/drafts.json"
 SPECIAL = {rules.LINK: "蓝牙或具名专用 USB 接收器", rules.WEIGHT: "净重 80 g 的电池计入口径"}
 OP = {"eq":"等于", "gte":"至少", "lte":"至多", "lt":"低于", "contains":"列出"}
@@ -84,9 +84,20 @@ def validate(drafts, originals, products):
 
 def vote(need, fact):
     attr, x, cond = fact["attribute"], fact["normalized_value"], fact["condition"]
-    if attr != need["attribute"] or any(type(cond.get(k)) is not type(v) or cond.get(k) != v
-                                       for k, v in need.get("condition", {}).items()):
+    if attr != need["attribute"]:
         return None
+    if (attr == "weight_g" and need.get("condition") == {"approximate":False}
+            and cond.get("approximate") is True):
+        # For the two label screens, the explicit qualifier alone fails the question.
+        return False
+    if any(type(cond.get(k)) is not type(v) or cond.get(k) != v
+           for k, v in need.get("condition", {}).items()):
+        return None
+    if attr == "receiver_type" and need["value"] == "Type-C":
+        # Branding or a protocol name cannot determine the physical connector.
+        if need["operator"] != "eq" or not isinstance(x, str):
+            return None
+        return {"Type-C":True, "USB-C":True, "Type-A":False, "USB-A":False}.get(x)
     if attr == "dpi_steps":
         if (need["operator"] != "contains" or need.get("unit") != fact.get("unit") or fact.get("unit") != "dpi"
                 or cond.get("scope") != "listed_steps" or not isinstance(x, list) or not x
@@ -102,8 +113,13 @@ def vote(need, fact):
         if need["operator"] in ("eq", "gte") and need["value"] > x:
             return False
         return None
-    if attr == "battery_type" and x == "锂电池":
-        fact = dict(fact, normalized_value="锂电")
+    if attr == "battery_type":
+        # Cell size (AA) and chemistry (lithium) can both apply to the same cell.
+        def battery_label(value):
+            return {"锂电池":"锂电", "AA电池（5号电池）":"AA"}.get(value, value)
+        if need["operator"] == "eq" and battery_label(x) == battery_label(need["value"]):
+            return True
+        return None
     return compare(need, fact)
 
 
@@ -114,7 +130,9 @@ def value_of(f):
     if f["attribute"] == "weight_g":
         data += "（" + "，".join(CONDITIONS[k] + " " + display(c.get(k, "unknown"))
                               for k in ("battery_included", "receiver_included", "cable_included")) + "）"
-    if c.get("driver_required"):
+    if f["fact_id"] == "fact-rapoo-mt750-adjustable_dpi":
+        data += "（驱动支持微调，是否必需待核）"
+    elif c.get("driver_required"):
         data += "（需要驱动）"
     return data
 
@@ -133,6 +151,12 @@ def judge_field(need, facts):
         state, reason = "match", "候选字段符合本项，尚待核对原页"
     elif votes == {False}:
         state, reason = "different", "记录的取值或明列档位不同，不能据此判定实际能力"
+        if need.get("condition") == {"approximate":False} and relevant[0]["condition"].get("approximate") is True:
+            reason = "参数标有约值，不符合本题的文字筛选条件。实际重量仍须核实"
+    elif need["attribute"] == "receiver_type" and need["value"] == "Type-C":
+        state, reason = "unknown", "接收器的名称不能说明插头是否为 Type-C，需核实接口规格"
+    elif need["attribute"] == "battery_type":
+        state, reason = "unknown", "电池尺寸与化学成分需分开核实，不能相互推断"
     else:
         state, reason = "unknown", "记录条件、精度或上限不足以完成核对"
     return dict(state=state, reason=reason, value=" / ".join(values), ids=[f["fact_id"] for f in relevant])

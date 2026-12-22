@@ -274,13 +274,13 @@
   {
     "id": "n11",
     "family": "power-weight-screen",
-    "text": "想把锂电办公鼠标列个备选清单。只看页面标出的重量数字，哪些写在 85 克以内，且没标“约”？",
+    "text": "想把锂电办公鼠标列个备选清单。只看参数栏的重量数字，哪些写在 85 克以内，且没标“约”？",
     "target": "rapoo-mt560-cn",
     "witness": [
       "fact-rapoo-mt560-battery_type",
       "fact-mt560-weight"
     ],
-    "boundary": "只用页面标称数字初筛。同样写的是克，附件和电池是否计入也可能不同，不能据此比较上手轻重或断定哪款更轻。",
+    "boundary": "只用参数栏初筛。其他位置可能标有约值，附件和电池是否计入也可能不同，不能据此比较上手轻重或断定哪款更轻。",
     "needs": [
       {
         "attribute": "battery_type",

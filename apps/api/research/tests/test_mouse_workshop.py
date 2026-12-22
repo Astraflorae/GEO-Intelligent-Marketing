@@ -24,7 +24,7 @@ class WorkshopTests(unittest.TestCase):
     def test_source_inventory_is_unchanged(self):
         self.assertEqual(w.canonical_hash(self.source), w.corpus.RECORDS)
         self.assertEqual(len(self.source["queries_dev"]), 6)
-        self.assertEqual(self.matrix["drafts"], "40dabff973b3dbb45dfee5102efba5969fe37341babbb0a9ae52ed830db35128")
+        self.assertEqual(self.matrix["drafts"], "65aa3bdbade778b49a53884aa820623ac72d76d0dcd68de07f63b5d0591632d4")
         self.assertEqual(self.matrix["split"], "dev_draft_only")
         self.assertFalse(any(self.matrix[k] for k in ("approved","formal","generation_allowed")))
         self.assertEqual(self.matrix["absent_brands"], ["双飞燕"])
@@ -86,6 +86,31 @@ class WorkshopTests(unittest.TestCase):
         self.assertEqual(q["rows"][0]["state"], "match")
         self.assertEqual(self.questions["n11"]["matched_brands"], ["绿联","雷柏"])
 
+    def test_cell_size_is_independent_of_chemistry(self):
+        for qid, name in (("n05","雷柏 MT560"), ("n08","绿联 MU101")):
+            row = next(r for r in self.questions[qid]["rows"] if r["name"] == name)
+            self.assertEqual(row["state"], "unknown")
+            check = row["checks"][self.questions[qid]["fields"].index("电池类型")]
+            self.assertEqual(check["state"], "unknown")
+            self.assertIn("电池尺寸", check["reason"])
+
+    def test_receiver_name_cannot_resolve_the_connector(self):
+        need = self.drafts[6]["needs"][0]
+        row = next(r for r in self.questions["n07"]["rows"] if r["brand"] == "罗技")
+        self.assertEqual(row["state"], "unknown")
+        self.assertEqual(row["checks"][0]["ids"], ["fact-logitech-m650-receiver_type"])
+        for label, expected in (("Type-A",False), ("USB-C",True), ("USB",None), ("Logi Bolt",None)):
+            self.assertIs(w.vote(need, dict(attribute="receiver_type", normalized_value=label, condition={})), expected)
+
+    def test_explicit_qualifier_differs_from_missing_weight_conditions(self):
+        for qid in ("n09", "n11"):
+            check = next(r for r in self.questions[qid]["rows"] if r["name"] == "雷柏 MT760")["checks"][-1]
+            self.assertEqual(check["state"], "different")
+            self.assertIn("约值", check["reason"])
+        self.assertIsNone(w.vote(self.drafts[10]["needs"][1], dict(attribute="weight_g",
+                                  normalized_value=81, unit="g", condition={})))
+        self.assertIn("是否必需待核", self.questions["n02"]["rows"][0]["checks"][0]["value"])
+
     def test_no_fusion_across_models_or_snapshots(self):
         facts = self.source["facts"]
         for pair in [[facts[0],facts[1]], [facts[0],dict(facts[0],fact_id="another",sku="different")]]:
@@ -99,7 +124,7 @@ class WorkshopTests(unittest.TestCase):
 
     def test_ranking_counts_distinct_questions_and_products(self):
         by = {(x["brand"],x["attribute"]):x for x in self.matrix["priorities"]}
-        self.assertEqual(by["罗技","DPI 档位"]["question_ids"], ["n01","n05","n09","n12"])
+        self.assertEqual(by["罗技","DPI 档位"]["question_ids"], ["n01","n05","n07","n09","n12"])
         self.assertEqual(by["罗技","DPI 档位"]["products"], 1)
         self.assertEqual(by["绿联","蓝牙连接"]["questions"], 3)
         for p in self.matrix["priorities"]:
