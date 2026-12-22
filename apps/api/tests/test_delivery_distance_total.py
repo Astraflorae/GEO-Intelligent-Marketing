@@ -127,3 +127,102 @@ def test_missing_conflicting_or_other_merchant_evidence():
                      FLAT.content.replace("1.5公里", "2公里")):
         _, refs, reason = ask(QUESTION, MENU, FLAT, item("another", conflict))
         assert not refs and reason == "conflicting_scoped_evidence"
+
+
+@pytest.mark.parametrize("key,required", [
+    ("g", ("2 份 × 28 元", "2500 米", "配送费为 6 元", "合计约 62 元")),
+    ("h", ("3 份 × 45 元", "超出 1.2 公里按 2 公里计", "配送费为 10 元", "合计约 145 元")),
+])
+@pytest.mark.parametrize("style", ["short", "casual"])
+def test_after_freeze_development_replay(key, required, style):
+    path = Path(__file__).resolve().parents[3] / "research/fixtures/qa_path/dining.json"
+    data = json.loads(path.read_text(encoding="utf8"))
+    pair = data["pairs"][key + "1"]
+    q = pair[style]
+    facts = [replace(item(k, **row), merchant_name=data["merchants"][key])
+             for k, row in data["items"].items() if k.startswith(key)]
+    assert [x.item_id for x in facts if related_clause(x.content, "", q, x.merchant_name)] == pair["requires"]
+    text, refs, reason = ask(q, *reversed(facts))
+    assert not reason and refs == pair["requires"]
+    assert all(phrase in text.splitlines()[0] for phrase in required)
+    assert all(data["items"][k]["text"] in text for k in refs)
+
+
+DELIVERY = item("dish", "海鲜面外送价为每份17.75元。", "products")
+BOUNDED = item("radius", "外送距离在一公里半以内（含1500米），每单另收五元运费。")
+STEP = item("step", "配送费：每单前1.5公里收取4.50元，超出部分每公里加收2元，不满一公里按一公里计费。")
+
+
+def order(distance):
+    return f"点两份海鲜面配送{distance}，含运费共多少元？"
+
+
+@pytest.mark.parametrize("distance,fee,total", [
+    ("500米", "4.50", "40.00"), ("一公里半", "4.50", "40.00"),
+    ("1501米", "6.50", "42.00"), ("2.5公里", "6.50", "42.00"),
+    ("2.501公里", "8.50", "44.00"), ("３５００米", "8.50", "44.00"),
+    ("3501米", "10.50", "46.00"), ("四公里半", "10.50", "46.00"),
+])
+def test_distance_rounds_up_only_the_excess_once_per_order(distance, fee, total):
+    body, refs, reason = ask(order(distance), STEP, DELIVERY)
+    assert not reason and refs == ["dish", "step"]
+    line = body.splitlines()[0]
+    assert f"配送费为 {fee} 元" in line and f"合计约 {total} 元" in line
+    assert "2 份 × 17.75 元 = 35.50 元" in line
+
+
+def test_price_threshold_fee_rate_and_quantity_are_read_from_the_evidence():
+    menu = item("other", "海鲜面的配送价是每份15元，含餐盒。", "products")
+    fee = item("fee", "运费，每单前750米2元，超出后每公里加1.25元，不足1公里按1公里算。")
+    text, ids, reason = ask("我这里离店两公里半，想一次叫三份海鲜面送来，算上运费总共多少钱？", menu, fee)
+    assert ids == ["other", "fee"] and not reason
+    assert "超出 1.75 公里按 2 公里计" in text and "合计约 49.50 元" in text
+    assert "合计约 40.50 元" in ask(order("一公里半"), DELIVERY, BOUNDED)[0]
+    assert ask(order("1.501公里"), DELIVERY, BOUNDED)[2]
+
+
+@pytest.mark.parametrize("phrase", [
+    "三公里多一点", "3公里半左右", "1.5公里半", "1米半", "1 500米", "1.5公里或2公里", "二三公里半",
+    "三公里多一点，地图上显示是2.9公里", "两公里出头，地图显示是3公里", "三公里多，地图显示是3公里",
+    "两公里半，地图显示是3.25公里", "两公里多，地图上显示大概是2.6公里",
+])
+def test_ambiguous_or_conflicting_distances_do_not_select_a_tariff(phrase):
+    q = f"我家离店{phrase}，一单叫三份海鲜面，含运费合计多少？"
+    _, refs, reason = ask(q, STEP, DELIVERY)
+    assert reason and not refs
+
+
+@pytest.mark.parametrize("before,after", [
+    ("每单", ""), ("每单", "每份"), ("前1.5公里", ""), ("前1.5公里", "前1.5公里不含"),
+    ("收取4.50元", ""), ("超出部分", ""), ("每公里", "每500米"), ("每公里", "每单"),
+    ("2元", "0元"), ("2元", "2元起"), ("，不满一公里按一公里计费", ""),
+    ("不满一公里按一公里计费", "按实际距离计算"), ("按一公里", "按两公里"), ("不满一公里", "不满半公里"),
+    ("配送费：", ""), ("配送费：", "会员配送费："), ("。", "，高峰另收2元。"),
+])
+def test_incomplete_or_qualified_tiers_are_not_extrapolated(before, after):
+    rule = item("bad", STEP.content.replace(before, after))
+    _, refs, reason = ask(order("3.1公里"), DELIVERY, rule)
+    assert reason and not refs
+
+
+@pytest.mark.parametrize("policy", [
+    "配送距离在1公里以内（含2公里），每单收4元配送费。",
+    "配送距离在1公里以内（不含1公里），每单收4元配送费。",
+    "配送距离在2公里以内，每份收4元配送费。",
+    "配送距离在2公里以内，每单收4元配送费，起送价另算。",
+])
+def test_radius_must_be_consistent_and_fee_per_order(policy):
+    assert ask(order("750米"), DELIVERY, item("bad", policy))[2]
+
+
+def test_other_tariffs_and_special_terms_can_veto_an_otherwise_complete_order():
+    q = order("2.5公里")
+    alternate = item("duplicate", STEP.content.replace("加收2元", "加收5元"))
+    for extra in (BOUNDED, alternate):
+        assert ask(q, DELIVERY, STEP, extra)[2] == "conflicting_scoped_evidence"
+    for text in ("超过2000米以外不接单。", "超出部分四舍五入。", "雨天每公里加1元。", "每单另收1元包装费。"):
+        assert related_clause(text, "", q, "谷雨小馆")
+        assert ask(q, STEP, DELIVERY, item("extra", text))[2]
+    for restriction in ({"merchant_id": "wrong"}, {"section_path": "配送/限时"},
+                        {"freshness_status": "stale"}, {"evidence": STEP.content + "仅限店内会员。"}):
+        assert ask(q, DELIVERY, replace(STEP, **restriction))[2]

@@ -85,3 +85,43 @@ def test_unsafe_source(changes):
 def test_conflict(q, rows):
     _, refs, reason = reply(q, SHOP, [hit(r, str(i)) for i, r in enumerate(rows)])
     assert not refs and reason == "conflicting_scoped_evidence"
+
+
+DEADLINE = "周末晚餐订位的截止时间是几点？"
+POLICY = "周六和周日的晚餐都能订位，须在用餐当天16点前完成预约。"
+
+
+@pytest.mark.parametrize("q,policy,expected", [
+    (DEADLINE, POLICY, "当天 16:00 前"),
+    ("周六或者周日晚上想来吃饭，最晚得在什么时候把位子订好呀？", POLICY, "当天 16:00 前"),
+    ("周五中午订座最迟几点？", "周二至周日午餐可订座，请在前一天18:30前完成预订。", "前一天 18:30 前"),
+    ("星期六晚餐订桌最晚几点？", "每日晚餐订座，需要在当天中午12点半前完成预约。", "当天 12:30 前"),
+])
+def test_deadline_and_channel_are_independent(q,policy,expected):
+    contact = "订位可通过店铺小程序的“留座”入口联系前台。"
+    assert request(q) and related(policy,q)
+    text,ids,reason = reply(q,SHOP,[hit(contact,"a"),hit(policy,"b")])
+    assert not reason and ids == ["b"]
+    assert expected in text and policy in text and "座位余量" in text
+
+
+@pytest.mark.parametrize("policy",[
+    POLICY.replace("周六和周日", "周六"), POLICY.replace("晚餐","午餐"),
+    POLICY.replace("16点","4点"), POLICY.replace("16点","1 6点"),
+    POLICY.replace("16点前","16点左右"), POLICY.replace("16点","24:30"),
+    "仅限大厅，"+POLICY, POLICY+"节假日除外。", "周末晚餐营业至晚上9点。",
+    "订位可通过店铺小程序的“留座”入口联系前台。",
+])
+def test_deadline_requires_complete_unambiguous_terms(policy):
+    text,ids,reason = reply(DEADLINE,SHOP,[hit(policy,"b")])
+    assert not ids and reason and "16:00" not in text
+
+
+@pytest.mark.parametrize("other",[
+    POLICY.replace("16点","17点"), "节日期间暂停预约。", "周六晚餐不接待散客。",
+    POLICY.replace("周六和周日","周日").replace("当天","前一天")
+])
+def test_deadline_exception_blocks_broader_policy(other):
+    assert related(other,DEADLINE)
+    _,ids,reason = reply(DEADLINE,SHOP,[hit(POLICY,"a"),hit(other,"b")])
+    assert not ids and reason

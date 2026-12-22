@@ -274,6 +274,7 @@ def _order(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
 
 
 _SEAT = re.compile(r"(?:儿童|宝宝|婴儿)(?:高脚椅|餐椅|座椅|椅)")
+_SEAT_NOTE = re.compile(_SEAT.pattern + r"|餐椅|高脚椅|暂停借用|停止借出|借用(?:限|需)")
 _SEAT_COST = re.compile(r"收费|免费|要钱|给钱|另付|另收|付钱|付费|花钱|费用")
 _BORROW = re.compile(
     r"(?:(?:我家)?(?:娃|孩子|小朋友)(?:坐不了|不能坐)大人的椅子,)?"
@@ -286,10 +287,30 @@ _FREE_SEAT = re.compile(
     r"免费(?:借用|使用|提供)儿童(?:餐椅|座椅|椅)|儿童(?:餐椅|座椅|椅)(?:可)?免费(?:借用|使用)"
 )
 _PAID_SEAT = re.compile(r"(?:借用|使用)儿童(?:餐椅|座椅|椅)(?:需要|需|要)?(?:收费|付费)")
-_VISIT = re.compile(r"打烊|关门|营业到|全天不营业|全天歇业|全天休息")
-_HOURS = re.compile(r"营业|打烊|关门|休息|休店|闭店|歇业|店休|暂停|例外|除外|公休|\d{1,2}:\d{2}\s*[-–—~至到]")
+_PLACE = r"大厅|大堂|堂食区|散台区|包间|包厢"
+_BORROW_FREE = re.compile(
+    rf"(?:店内|店里|(?:在)?(?P<place>{_PLACE}))?(?:能|可以|可否|能否|有没有|是否可以)?"
+    r"(?:免费|不用(?:花钱|付费|付钱)(?:就能|就可以)?)(?:借用|借|使用)的?"
+    r"(?:儿童|宝宝)(?:餐椅|座椅|椅)[吗么呀呢]?"
+)
+_LOAN = re.compile(
+    rf"(?P<place>{_PLACE})(?:内)?(?:备有|有|提供)(?:儿童|宝宝)(?:餐椅|座椅|椅),"
+    r"(?P<when>入座时|入座后|用餐时|就座时)(?:可以|可)?(?:向|找)(?P<who>店员|服务员|工作人员)免费借用"
+)
+_VISIT = re.compile(
+    r"打烊|关门|营业[至到]|开到几点|营业时间|营业时段|几点开门|开始营业|全天不营业|"
+    r"(?:歇业|休息|店休)[吗呢]?(?:$|[,;?]|并且|而且)"
+)
+_HOURS = re.compile(
+    r"营业|开门|打烊|关门|休息|休店|闭店|歇业|店休|停业|休业|暂停|例外|除外|公休|节假日|"
+    r"(?:\d{1,2}:\d{2}|[点时](?:半|[\d零一二三四五六七八九十]{1,3}分?)?)[-–—~至到]"
+)
 _WHEN = re.compile(r"每?(?:周末|(?:周|星期|礼拜)[一二三四五六日天])|每天|每日")
-_RANGE = re.compile(r"(?:的?营业时间|营业)?(?:是|为|:)?(\d\d?:\d\d)[-–—~至到](\d\d?:\d\d)")
+_RANGE = re.compile(r"(?:的?营业时间|营业)?(?:是|为|:)?从?([^,;]+?)(?:开始)?(?:营业)?[-–—~至到]([^,;]+)")
+_REMAINING = re.compile(r"(?:其余|其他|剩下)(?:六|6)天(?:均|都)?(.+)")
+_OPEN_ASK = r"(?:从)?几点(?:开门|开始营业|营业)"
+_CLOSE_ASK = r"(?:晚上)?(?:几点打烊|几点关门|营业[至到]几点|开到几点)"
+_WINDOW_ASK = re.compile(rf"(?:{_OPEN_ASK}(?:{_CLOSE_ASK}|到几点|几点结束)?|的?营业(?:时间|时段)(?:是几点)?)")
 _CLOSED = {"全天不营业", "全天歇业", "全天休息", "店休", "休息", "歇业"}
 _VISIT_TOPICS = {"营业时间", "营业安排", "营业时段", "门店设施", "儿童设施", "儿童餐椅"}
 
@@ -301,26 +322,36 @@ def visit_request(q: str) -> bool:
 
 
 def _seat_fee(q: str, name: str, hits: list[EvidenceHit]) -> Reply:
-    unknown = _uncertain("没有可核实的儿童餐椅借用费用说明。提供餐椅不代表免费。")
-    if not _BORROW.fullmatch(q):
+    unknown = _uncertain("无法核实所问区域和条件下的儿童餐椅借用费用。提供餐椅不代表免费。")
+    ask = _BORROW_FREE.fullmatch(q)
+    if not ask and not _BORROW.fullmatch(q):
         return unknown
     rules = {}
     for hit in hits:
         text = _without_name(hit.content, name)
-        if not _SEAT.search(text):
+        if not _SEAT_NOTE.search(text):
             continue
-        free = bool(_FREE_SEAT.fullmatch(text))
+        loan = _LOAN.fullmatch(text)
+        free = bool(loan or _FREE_SEAT.fullmatch(text))
         if (not free and not _PAID_SEAT.fullmatch(text)) or (
             hit.kind != "faq" or not _reliable(hit) or not _neutral_context(hit, _VISIT_TOPICS)
             or hit.content.strip() != (hit.evidence or "").strip()
         ):
             return unknown
-        rules.setdefault(free, hit)
+        if ask and ask["place"] and (not loan or loan["place"] != ask["place"]):
+            return unknown
+        scope = loan.groups() if loan else ()
+        rules.setdefault((free, scope), hit)
     if not rules:
         return unknown
-    if len(rules) > 1:
+    if len({free for free, _ in rules}) > 1:
         return "儿童餐椅的借用费用说明有分歧，请先核实。", [], _CONFLICT
-    free, hit = next(iter(rules.items()))
+    if len(rules) > 1:
+        return unknown
+    (free, scope), hit = next(iter(rules.items()))
+    if scope:
+        place, when, who = scope
+        return _quote(hit, f"在{place}用餐，{when}可向{who}免费借用儿童餐椅。其他区域和现场余量请另行确认。")
     cost = "免费" if free else "需要付费，具体金额请向门店确认"
     return _quote(hit, f"按原文，用餐时借用儿童餐椅{cost}。椅型和现场余量请另行确认。")
 
@@ -331,37 +362,68 @@ def _days(token: str) -> str:
     return "六日" if token.endswith("周末") else token[-1].replace("天", "日")
 
 
-def _schedule(text: str) -> dict[str, str] | None:
+def _interval(span: re.Match) -> tuple[str, str] | None:
+    start, end = (_CLOCK.fullmatch(t) for t in span.groups())
+    if not start or not end or (close := _minutes(end)) is None:
+        return None
+    opening = _minutes(start)
+    # For an explicitly same-day interval, e.g. 11点至20点半, the
+    # afternoon reading (23:00) is impossible. Leave ambiguous ranges open.
+    if opening is None and not start["period"] and ":" not in start[0]:
+        morning = _CLOCK.fullmatch("上午" + start[0])
+        if morning and (candidate := _minutes(morning)) is not None and candidate + 720 >= close:
+            opening = candidate
+    if opening is None or opening >= close:
+        return None
+    return f"{opening // 60:02}:{opening % 60:02}", f"{close // 60:02}:{close % 60:02}"
+
+
+def _schedule(text: str) -> dict[str, str | tuple[str, str]] | None:
     # Parse every clause, including exceptions following a plausible interval.
     result = {}
     for part in re.split("[,;]", text):
-        match = _WHEN.match(part.removeprefix("每逢"))
-        if not match:
-            return None
-        rule = part.removeprefix("每逢")[match.end():]
-        if rule in _CLOSED:
-            end = "全天歇业"
-        elif span := _RANGE.fullmatch(rule):
-            times = [_minutes(m) if (m := _CLOCK.fullmatch(t)) else None for t in span.groups()]
-            if None in times or times[0] >= times[1]:
+        part = part.removeprefix("每逢")
+        if match := _WHEN.match(part):
+            days = _days(match[0])
+            rule = part[match.end():]
+        elif rest := _REMAINING.fullmatch(part):
+            if len(result) != 1 or next(iter(result.values())) != "全天歇业":
                 return None
-            end = f"{times[1] // 60:02}:{times[1] % 60:02}"
+            days = _days("每天").replace(next(iter(result)), "")
+            rule = rest[1]
         else:
             return None
-        for day in _days(match[0]):
+        if rule in _CLOSED:
+            value = "全天歇业"
+        elif span := _RANGE.fullmatch(rule):
+            value = _interval(span)
+            if not value:
+                return None
+        else:
+            return None
+        for day in days:
             if day in result:
                 return None
-            result[day] = end
+            result[day] = value
     return result
 
 
 def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     q = _without_name(question, name)
+    q = re.sub(r"^(?:我们|我)?带(?:个|着)?(?:[一二两三四五六七八九0-9]岁(?:的)?)?(?:小朋友|小孩|孩子|宝宝)来吃饭,", "", q)
     if _SEAT.search(q) and _SEAT_COST.search(q):
         return _seat_fee(q, name, hits)
-    unclear = _uncertain("请分别核对具体星期、门店营业时间与儿童餐椅。临时安排需另行确认。")
-    q = re.sub(r"^(?:我们|我)?带(?:个|着)?(?:[一二两三四五六七八九0-9]岁(?:的)?)?(?:小孩|孩子|宝宝)来吃饭,", "", q)
+    topic = "具体星期和门店营业时间"
+    if _SEAT.search(q):
+        topic = "门店的营业时间和儿童餐椅安排" if _VISIT.search(q) else "儿童餐椅的提供条件和现场余量"
+    unclear = _uncertain(f"请核对{topic}。临时安排需另行确认。")
+    q = re.sub(rf"^(?:我|我们)?(?:想|打算|准备)({_WHEN.pattern})(?:过去|过来|来吃饭|到店),"
+               r"(?:想问下|想问一下|请问)?(?:那天|当天)?", r"\1", q)
     wanted = []
+    show_open = set()
+    # Keep the two halves of a same-day window together before splitting
+    # independent conditions (e.g. closing plus a seating question).
+    q = re.sub(rf"({_OPEN_ASK})[,;?、](?={_CLOSE_ASK}|几点结束)", r"\1", q)
     for part in re.split(r"[,;?]|并且|而且", q):
         if re.fullmatch(r"(?:店里)?(?:能给[他她]安排个|需要|是否有|有没有|有|是否提供|可提供|提供|能否提供|可以提供|备有)"
                         r"(?:儿童|宝宝)(?:餐椅|座椅|椅)(?:吗|呢)?", part):
@@ -372,7 +434,9 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
             return unclear
         ask = part[day.end():].rstrip("吗呢")
         when = _CLOCK.match(ask)
-        if ask not in {"几点打烊", "几点关门", "营业到几点", "全天不营业", "全天歇业", "全天休息"} and not (
+        if _WINDOW_ASK.fullmatch(ask):
+            show_open.update(_days(day[0]))
+        elif not re.fullmatch(_CLOSE_ASK, ask) and ask not in _CLOSED and not (
                 when and _minutes(when) is not None and ask[when.end():] in {"打烊", "关门"}):
             return unclear
         wanted.extend(_days(day[0]))
@@ -381,7 +445,7 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
     found = {}
     for hit in hits:
         text = _without_name(hit.content, name)
-        seat = "椅" in wanted and _SEAT.search(text)
+        seat = "椅" in wanted and _SEAT_NOTE.search(text)
         hours = any(k != "椅" for k in wanted) and _HOURS.search(text)
         if not seat and not hours:
             continue
@@ -402,7 +466,8 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
             if key not in wanted:
                 continue
             if key in found and found[key][0] != value:
-                return "同一门店的营业安排或儿童餐椅记录相互矛盾，请先核对原文。", [], _CONFLICT
+                label = "儿童餐椅" if key == "椅" else f"周{key}的营业安排"
+                return f"同一门店关于{label}的记录相互矛盾，请先核对原文。", [], _CONFLICT
             found.setdefault(key, (value, hit))
     missing = ["儿童餐椅" if k == "椅" else f"周{k}营业安排" for k in wanted if k not in found]
     if missing:
@@ -413,8 +478,12 @@ def _visit(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
         value = found[k][0]
         if k == "椅":
             lines.append(value + "儿童餐椅" + ("，到店时是否有空余需另行确认" if value == "提供" else ""))
+        elif value == "全天歇业":
+            lines.append("周" + k + value)
         else:
-            lines.append("周" + k + ("全天歇业" if value == "全天歇业" else "营业至 " + value))
+            opening, closing = value
+            prefix = f" {opening} 开门，" if k in show_open else ""
+            lines.append(f"周{k}{prefix}营业至 {closing}")
     if any(k != "椅" for k in wanted):
         lines.append("营业安排不代表最后接单时间")
     quotes = "\n".join(f"资料原文：“{h.content.strip()}”" for h in refs.values())
@@ -454,12 +523,10 @@ def supplementary_kinds(question: str, code: str) -> tuple[str, ...]:
     if (product_rule(question) or device_capabilities.component_request(question)
             or (code and device_capabilities.request(question))):
         return ("products", "faq", "introduction")
-    if not code and (booking_window.request(question) or delivery_fee.minimum_request(question)
+    if not code and (visit_request(question) or booking_window.request(question) or delivery_fee.minimum_request(question)
                      or delivery_fee.request(question) or delivery_fee.basket_request(question)
                      or meal_services.request(question) or order_schedule.request(question)):
         return ("hours", "faq", "products", "stores", "contact", "introduction")
-    if not code and visit_request(question):
-        return ("hours", "faq", "products")
     return ()
 
 
@@ -483,8 +550,9 @@ def related_clause(text: str, code: str, question: str = "", name: str = "") -> 
     if not code and order_schedule.request(question):
         return order_schedule.related(text, question)
     if not code and question and visit_request(question):
-        return bool((_SEAT.search(question) and _SEAT.search(_compact(text))) or
-                    (_VISIT.search(question) and _HOURS.search(_compact(text))))
+        q = _compact(question)
+        return bool((_SEAT.search(q) and _SEAT_NOTE.search(_compact(text))) or
+                    (_VISIT.search(q) and _HOURS.search(_compact(text))))
     if code:
         return code in _codes(text) and any(
             cue.search(_compact(text)) and (not question or cue.search(_compact(question)))

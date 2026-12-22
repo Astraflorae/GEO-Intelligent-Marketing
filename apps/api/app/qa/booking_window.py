@@ -14,7 +14,14 @@ _DAY_SCOPE = rf"(?:{_DAY}(?:至{_DAY})?|周末|每天|每日)"
 _DAY_QUERY = rf"(?P<day>{_DAY})"
 _GROUP = r"团(?:体)?餐"
 _DELIVERY = r"(?P<channel>外卖|外送)"
+_DINNER_DAY = rf"(?P<days>周末|周六(?:和|或|或者|、)周[日天]|{_DAY})"
+_MEAL = r"(?P<meal>午餐|中午|午市|晚餐|晚上|晚市)"
 _ASK = {
+    "deadline": (
+        rf"{_DINNER_DAY}的?{_MEAL}{_TABLE}的?(?:截止时间是|最晚|最迟)(?:几点|什么时候)",
+        rf"{_DINNER_DAY}{_MEAL}(?:想|打算)来吃饭,?(?:最晚|最迟)(?:得|要)?在?(?:几点|什么时候)"
+        r"(?:把)?(?:位子|座位|桌子)(?:订好|预订好)[呢呀啊]?",
+    ),
     "table": (
         rf"{_DAY_QUERY}{_TABLE}(?:最迟|最晚)(?:哪天|星期几|周几)(?P<method>{_CHANNEL})",
         rf"(?:我)?想订这?{_DAY_QUERY}的?(?:桌子|座位),我?到(?P<call>{_DAY})再(?P<method>{_CHANNEL})还?来得及吗",
@@ -33,6 +40,14 @@ _BOOKING = re.compile(
     rf"(?P<days>{_DAY_SCOPE}){_TABLE}(?:请|需|需要)?至少提前(?P<lead>{_NUM})天"
     rf"(?:通过|用)?(?P<method>{_CHANNEL})(?:预约|预订)"
 )
+_DEADLINE = re.compile(
+    rf"(?P<days>周六(?:和|、)周[日天]|{_DAY_SCOPE})的?{_MEAL}(?:都)?(?:能|可)?{_TABLE},"
+    rf"(?:请|须|需要|需)在(?:用餐)?(?P<when>当天|前一天)(?P<time>{_TIME})前完成(?:预约|预订|订位|订座)"
+)
+# A channel listing alone does not state a cutoff or restrict the booking day.
+_CONTACT_ONLY = re.compile(
+    rf"{_TABLE}可通过(?:店铺)?(?:小程序|公众号)(?:的[“「](?:留座|订位|订座|预约)[”」]入口)?联系(?:前台|店员)"
+)
 _BULK = re.compile(
     rf"(?P<limit>{_NUM})碗(?:及以上|起)的?{_GROUP}(?:需要|需|请)(?P<when>前|提前)(?P<lead>{_NUM})天"
     rf"(?:通过|用)?(?P<method>{_CHANNEL})(?:预约|预订)"
@@ -43,6 +58,7 @@ _HOURS = re.compile(
 )
 _STOP = re.compile(rf"营业日的?{_DELIVERY}(?:订单|单)(?:只接到|接到|截止到)(?P<end>{_TIME})")
 _CUES = {
+    "deadline": re.compile(_TABLE + r"|订餐|预订|预约|预定|停订|留座|暂停开放|不接待|不营业|临时休息"),
     "table": re.compile(_TABLE + r"|订餐|预订|预约|预定|停订"),
     "group": re.compile(_GROUP + r"|订餐|预订|预约|预定|停订|限购|最多.{0,5}碗"),
     "delivery": re.compile(r"营业|开门|打烊|歇业|休息|店休|接单|停送|暂停|截止|外[卖送].*(?:点|订单|限时|停止|仅限|不送)"),
@@ -87,7 +103,20 @@ def _method(m):
     return m["method"].removeprefix("打")
 
 
+def _meal(m):
+    return "午餐" if m["meal"] in ("午餐", "中午", "午市") else "晚餐"
+
+
+def _requested_days(m):
+    return {5, 6} if re.fullmatch(r"周六(?:和|或|或者|、)周[日天]", m["days"]) else _days(m["days"])
+
+
 def _resolve(kind, ask, facts):
+    if kind == "deadline":
+        when, end = facts["deadline"][0]
+        if not 0 <= end < 1440:
+            return ""
+        return f"{_meal(ask)}须在用餐{when} {_hm(end)} 前完成预约。请预留办理时间，座位余量需另行确认。"
     if kind == "table":
         lead, method = facts["table"][0]
         if not 1 <= lead <= 7 or _method(ask) != method:
@@ -143,7 +172,15 @@ def reply(question: str, name: str, hits: list[EvidenceHit]) -> Reply:
                 or hit.content.strip() != (hit.evidence or "").strip()
                 or re.search(r"\d\s+\d", hit.content)):
             return unknown
-        if kind == "table" and (m := _BOOKING.fullmatch(text)):
+        if kind == "deadline" and _CONTACT_ONLY.fullmatch(text):
+            continue
+        if kind == "deadline" and (m := _DEADLINE.fullmatch(text)):
+            if _meal(ask) != _meal(m) or _requested_days(ask).isdisjoint(_requested_days(m)):
+                continue
+            if not _requested_days(ask) <= _requested_days(m):
+                return unknown
+            key, value = "deadline", (m["when"], _minutes(m["time"]))
+        elif kind == "table" and (m := _BOOKING.fullmatch(text)):
             if _day(ask["day"]) not in _days(m["days"]):
                 continue
             key, value = "table", (_number(m["lead"]), _method(m))

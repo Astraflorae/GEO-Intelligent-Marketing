@@ -133,3 +133,35 @@ def test_branch_restrictions_are_not_universal(catalog, pair, entry):
     row, _ = ask(catalog, pair + "-short")
     assert_abstention(row)
     assert items[entry]["text"] not in row["content"]
+
+
+@pytest.mark.parametrize("style", ["short", "casual"])
+@pytest.mark.parametrize("pair,checks", [
+    ("g1", ["56", "62", "6 元"]),
+    ("g2", ["当天 16:00 前", "余量需另行确认"]),
+    ("h1", ["135", "145", "10 元"]),
+    ("g3", ["11", "20"]),
+    ("h2", ["大厅", "免费"]),
+    ("i1", ["蓝牙模式", "底部圆键", "短按", "3 台"]),
+    ("j1", ["蓝牙", "滚轮后方", "长按", "2 秒", "2 台"]),
+    ("i2", ["七十八克", "不含接收器"]),
+    ("i3", ["左侧", "网页前进", "网页后退"]),
+    ("j2", ["十八个月", "签收", "整机保修"]),
+    ("j3", ["布质收纳袋"]),
+    ("j4", ["充电线", "长度"]),
+])
+def test_post_observation_regression(catalog, pair, checks, style):
+    from scripts.run_qa_path import corpus
+
+    db = catalog[0]
+    merchants,items,questions,pairs = corpus("new")
+    row,ids = ask((db,merchants,items,questions,pairs),f"{pair}-{style}")
+    assert row["provider"] == "local_evidence", row["content"]
+    assert all(t in row["content"] for t in checks), row["content"]
+    if not pairs[pair]["requires"]:
+        assert_abstention(row)
+        return
+    assert row["trust"] == "grounded" and not row["refuse_reason"], row["content"]
+    cited = {ids[s["item_id"]] for s in row["sources"] if s["cited"]}
+    assert cited == set(pairs[pair]["requires"])
+    assert all(items[k]["text"] in row["content"] for k in cited)

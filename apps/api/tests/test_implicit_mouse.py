@@ -84,3 +84,45 @@ def test_incomplete_or_unverified_source(fields):
 @pytest.mark.parametrize("label", ["所有", "全店", "活动期间墨石", "旧款墨石", "M 6", "这款", "墨石和夕林"])
 def test_generic_or_qualified_label_is_not_a_model(label):
     assert not reply(Q, SHOP, [item(W.replace("墨石M6", label))])[1]
+
+
+@pytest.mark.parametrize("q,text", [
+    ("随包装附送的保护袋用什么材料？","竹声无线鼠标随盒附送一个帆布保护袋。"),
+    ("随附充电线的长度是多少米？","星颂鼠标随盒附带的充电线长度为1.25米。"),
+    ("整机保几年，从什么时候算？","晓鹿无线鼠标从开票之日起整机质保两年。"),
+    ("装入随附电池后不计接收器，鼠标有多重？","晴枫鼠标装入原装电池后重约68克，不包括接收器。"),
+    ("左侧前后两键有什么用？","鹤影鼠标左侧前键默认用于网页后退，后键默认用于网页前进。"),
+])
+def test_distinct_evidence_for_bundled_items_and_conditions(q,text):
+    assert request(q)
+    answer,refs,reason = reply(q,SHOP,[item(text)])
+    assert refs == ["a"] and not reason and text in answer
+    for changed in (replace(item(text),snippet=text[:-2]), replace(item(text),review_status="pending")):
+        assert not reply(q,SHOP,[changed])[1]
+    assert not reply(q,SHOP,[item(text),item("陌川鼠标支持蓝牙。","b")])[1]
+
+
+@pytest.mark.parametrize("q,text", [
+    ("随盒附送的收纳袋是什么材质？","晴枫鼠标兼容尼龙收纳袋。"),
+    ("随盒附送的收纳袋是什么材质？","晴枫鼠标随盒附带一根布质充电线和一个收纳袋。"),
+    ("随附充电线有多长？","晴枫鼠标随盒附带一根充电线和一个布质收纳袋。"),
+    ("随附充电线有多长？","晴枫鼠标可另购的充电线长2米。"),
+    ("随附充电线有多长？","晴枫鼠标随盒附带的充电线长1 2米。"),
+    ("整机保修多久，从哪天算起？","晴枫鼠标自签收之日起享受十八个月的按键保修。"),
+    ("整机保修多久，从哪天算起？","晴枫鼠标从购买当天起保修一年。"),
+    ("装上原配电池不含接收器，重多少克？","晴枫鼠标装上随附电池后重78克。"),
+    ("装上原配电池不含接收器，重多少克？","晴枫鼠标装上随附电池后重78克，包含接收器。"),
+    ("装上原配电池不含接收器，重多少克？","晴枫鼠标装上随附电池后重78克，不含接收器，仅限样品。"),
+    ("左侧前后两键的默认功能分别是什么？","晴枫鼠标左侧的前键默认用于网页前进，后键可设为网页后退。"),
+])
+def test_do_not_substitute_other_conditions_or_accessory_attributes(q,text):
+    assert request(q)
+    answer,refs,reason = reply(q,SHOP,[item(text)])
+    assert not refs and reason and text not in answer
+
+
+def test_bundle_material_must_agree_across_sources():
+    q = "随盒附送的收纳袋是什么材质？"
+    hits = [item(f"葵影鼠标随盒附送一个{fabric}收纳袋。",str(n)) for n,fabric in enumerate(["帆布","尼龙"])]
+    answer,refs,reason = reply(q,SHOP,hits)
+    assert not refs and reason and "不一致" in answer

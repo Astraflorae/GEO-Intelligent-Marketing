@@ -1,6 +1,8 @@
 """Do not join two unqualified Bluetooth clauses across products or stores."""
 from dataclasses import replace
 from datetime import UTC, datetime
+import json
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +16,9 @@ SHOP = "山林铺"
 QUESTION = "这款鼠标蓝牙能记住几台设备，如何切换？"
 COUNT = "云杉R8无线鼠标可以保存三台蓝牙设备的配对记录。"
 BUTTON = "短按一次云杉R8鼠标侧面的切换键即可在已配对的蓝牙设备之间切换。"
+SLOTS = "云杉R8无线鼠标内置4个蓝牙记忆槽，每个记忆槽对应一台设备。"
+MODE = "云杉R8鼠标在蓝牙模式下，长按滚轮前方的配对键三秒就会切换至下一台已配对的设备。"
+PATH = Path(__file__).resolve().parents[3] / "research/fixtures/qa_path/devices.json"
 
 
 def fact(text, key):
@@ -129,3 +134,78 @@ def test_never_fall_back_to_one_quote(count, button):
 def test_not_an_explicit_product_identity(subject):
     hits = [fact(t.replace("云杉R8", subject), key) for t, key in [(COUNT, "m"), (BUTTON, "s")]]
     assert not pairing.reply(QUESTION, SHOP, hits)[1]
+
+
+@pytest.mark.parametrize("style", ["short", "casual"])
+@pytest.mark.parametrize("key,parts", [
+    ("i1", ("岚尾豆", "最多可记住 3 台", "短按一次底部圆键", "下一台")),
+    ("j1", ("浮梭梨", "最多可记住 2 台", "长按滚轮后方的方键 2 秒", "另一台")),
+])
+def test_path_questions_quoted_after_development_review(key, parts, style):
+    data = json.loads(PATH.read_bytes())
+    row = data["pairs"][key]
+    q = row[style]
+    hits = [replace(fact(item["text"], item_id), kind=item["kind"], merchant_name=data["merchants"][key[0]])
+            for item_id, item in data["items"].items() if item_id.startswith(key[0])]
+    assert pairing.request(q) and rule_scope(q) == (q, "")
+    assert all(related_clause(h.content, "", q, h.merchant_name) for h in hits)
+    message, ids, reason = scoped_reply(q, list(reversed(hits)), "shop")
+    assert not reason and ids == row["requires"]
+    assert all(data["items"][id_]["text"] in message for id_ in ids)
+    summary = message.splitlines()[0]
+    assert all(part in summary for part in (*parts, "在蓝牙模式下", "已配对设备", "同时连接数"))
+    assert "静音" not in message and "接收器" not in message
+
+
+@pytest.mark.parametrize("gesture", ["按住", "长按"])
+def test_different_memory_quantity_position_and_hold_time(gesture):
+    instruction = MODE.replace("长按", gesture)
+    other = "云杉R8鼠标底部的滑块可以在静音点击与有声点击之间切换。"
+    q = "鼠标用蓝牙能记多少台电脑？配对后怎样从一台切换到下一台？"
+    message, ids, reason = scoped_reply(q, [fact(other, "a"), fact(instruction, "s"), fact(SLOTS, "m")], "shop")
+    assert not reason and ids == ["m", "s"] and SLOTS in message and instruction in message
+    assert "4 台" in message and "滚轮前方的配对键 3 秒" in message and "下一台" in message
+
+
+@pytest.mark.parametrize("bad", [
+    MODE.replace("蓝牙模式", "无线模式"), MODE.replace("在蓝牙模式下，", ""),
+    MODE.replace("三秒", ""), MODE.replace("三秒", "3.5秒"), MODE.replace("三秒", "1 3秒"),
+    MODE.replace("三秒", "约三秒"), MODE.replace("长按", "短按"), MODE.replace("长按", "双击"),
+    MODE.replace("下一台已配对的设备", "下一台设备"), MODE.replace("下一台已配对的设备", "静音点击"),
+    MODE.replace("下一台已配对的设备", "下一台未配对设备"),
+    MODE.replace("滚轮前方的", ""), MODE.replace("三秒", "三秒，短按两次"),
+    MODE.replace("长按", "每短按两次").replace("三秒", ""),
+    MODE + "此操作仅限新版。", MODE.replace("R8", "R9"),
+    "云杉R8鼠标侧面拨杆可在有声点击和静音点击之间切换。",
+])
+def test_mode_and_gesture_require_complete_instructions(bad):
+    text, ids, reason = scoped_reply(QUESTION, [fact(SLOTS, "m"), fact(bad, "s")], "shop")
+    assert not ids and reason and "4 台" not in text
+
+
+@pytest.mark.parametrize("bad", [
+    SLOTS.split("，")[0] + "。", SLOTS.replace("一台", "两台"), SLOTS.replace("蓝牙", "无线"),
+    SLOTS.replace("每个记忆槽", "部分记忆槽"), SLOTS.replace("每个记忆槽", "每个记忆位"),
+    SLOTS.replace("一台设备", "一台同时连接的设备"), SLOTS.replace("4个", "约4个"),
+    SLOTS + "需安装新驱动。", SLOTS.replace("4个", "1个"),
+])
+def test_each_memory_slot_must_explicitly_correspond_to_one_device(bad):
+    text, ids, reason = scoped_reply(QUESTION, [fact(bad, "m"), fact(MODE, "s")], "shop")
+    assert not ids and reason and "配对键" not in text
+
+
+@pytest.mark.parametrize("extra", [
+    MODE.replace("三秒", "4秒"), MODE.replace("前方", "后方"), MODE.replace("配对键", "切换键"),
+    MODE.replace("长按", "短按一次").replace("三秒", ""), SLOTS.replace("4个", "两个"),
+])
+def test_conflicting_times_keys_or_gestures(extra):
+    _, ids, reason = scoped_reply(QUESTION, [fact(SLOTS, "m"), fact(MODE, "s"), fact(extra, "x")], "shop")
+    assert not ids and reason == "conflicting_scoped_evidence"
+
+
+def test_equal_durations_are_compatible_but_mixed_exception_is_not_ignored():
+    hits = [fact(SLOTS, "m"), fact(MODE, "s"), fact(MODE.replace("三秒", "3秒钟"), "t")]
+    message, ids, reason = scoped_reply(QUESTION, hits, "shop")
+    assert not reason and ids == ["m", "s"] and "3 秒" in message
+    text = "云杉R8鼠标侧面拨杆可在有声点击和静音点击之间切换。蓝牙只能记住一台。"
+    assert not scoped_reply(QUESTION, [*hits, fact(text, "x")], "shop")[1]
