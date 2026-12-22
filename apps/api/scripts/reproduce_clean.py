@@ -39,7 +39,7 @@ SOURCES = {
         "monitoring.py schemas.py"
     ),
     "apps/api/app/degeo": (
-        "__init__.py actions.py call_window.py day_hours.py diagnose.py dining_details.py evidence.py facts.py features.py intent.py jobs.py judge.py "
+        "__init__.py actions.py booking_calendar.py call_window.py day_hours.py diagnose.py dining_details.py evidence.py facts.py features.py intent.py jobs.py judge.py "
         "labels.py planner.py preview.py product_scope.py replay_export.py report.py requirements.py retrieve.py routes.py scenes.py similarity.py "
         "tasks.py tools.py traces.py"
     ),

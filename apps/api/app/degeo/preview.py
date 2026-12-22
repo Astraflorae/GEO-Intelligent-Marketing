@@ -66,8 +66,8 @@ def preview(body: PreviewIn, merchant_name: str) -> dict:
         explanation = "知识摘录能支持回答，当前网页摘录缺少相应依据。仍需检查网页其他位置。"
         if query:
             info = call_window.assess(query, body.knowledge)
-            timing = info.checks[1]
-            explanation = f"知识摘录给出的{timing['label']}为 {timing['value']}。网页摘录没有说明对应的接听安排。"
+            facts = "，".join(c["label"] + "为 " + c["value"] for c in info.checks[1:] if c["ok"])
+            explanation = f"知识摘录给出的{facts}。网页摘录没有完整说明对应的预约安排。"
         next_step = "请核对来源和时效。确认网页确有遗漏后，在获准的副本中补充原句，再用同一问题核对。"
     elif verdict == "covered":
         title = "两份摘录都能支持回答"
