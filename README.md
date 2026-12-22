@@ -8,6 +8,8 @@
 
 ## 先看演示
 
+**检查网页是否需要修改**　[订座诊断的 12 个场景](research/reports/booking_review.md)对照了店里几点开餐、专线几点接听、能否跨周预约。运行 `python -I -B -S -X utf8 apps/api/scripts/booking_review.py` 可复算首次结果与同题修复记录。
+
 **逐条核对检索结果**　[餐饮和鼠标的同题对照](research/reports/scope_search.md)可在仓库根目录用 `python -I -B -S -X utf8 apps/api/scripts/scope_search.py --out repeat` 生成本地页面。打开 `repeat/见引-检索证据对照.html`，切换检索方式检查分店、人数、型号及网页出处。页面只展示冻结对照，后续同题修复和正式实验分开记录。
 
 **[从录入到撤销](docs/delivery/copy_replay.md#从原文开始录入)**　在已安装项目依赖的 Windows 工作副本双击 [demo-review.cmd](demo-review.cmd)，进入「副本审核」。展开「直接录入获准副本」，点「鼠标蓝牙」载入虚构练习。审核后用同一问题检索各版副本，再撤销并重跑。演示用临时数据库，退出前请保存所需记录。这里的检索限于一份副本，无法证明平台推荐率变化。

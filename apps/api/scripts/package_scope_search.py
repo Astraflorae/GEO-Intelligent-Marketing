@@ -25,14 +25,21 @@ FILES = (
     *(STUDY / name for name in ("c.json", "d.json", "protocol.md")),
     *(STUDY / "observed" / f"{group}-{v}.json" for group in "abcd" for v in ("prev", "trial", "post")),
     Path("research/reports/scope_search.md"),
+    Path("research/reports/booking_review.md"),
+    APP / "scripts/booking_review.py",
+    APP / "research/tests/test_booking_review.py",
+    *(FIXTURES / "booking_review" / name for name in (
+        "protocol.md", "fresh.json", "provided.json", "guard.json", "a.json", "b.json", "c.json", "d.json")),
 )
 FROZEN = ("summary.json", "scenes.json", "见引-检索证据对照.html")
 POST = ("post-hoc-regression.json",)
+PRODUCTS = FROZEN + POST + ("booking-review.json",)
 README = """见引 · 核查自适应检索
 
 解压后双击「见引-检索证据对照.html」，无需联网。先看 C、D 组的原始结果。
 切换检索方法可核对同题排序、网页、知识、索引可见性与相近干扰项。
 研究结论和计算口径见 research/reports/scope_search.md。所有数据均为虚构。
+订座诊断的独立题组、误判及回归见 research/reports/booking_review.md。
 请将冻结后新编题的首次结果与同题修复回归分开使用。正式回答数为零。
 
 在解压目录中打开终端，使用 Python 3.11 或更新版本运行以下命令。
@@ -40,11 +47,14 @@ README = """见引 · 核查自适应检索
 
 python -I -B -S -X utf8 apps/api/scripts/scope_search.py --out repeat
 python -I -B -S -X utf8 apps/api/scripts/scope_search.py --post-check --out repeat-post
+python -I -B -S -X utf8 apps/api/scripts/booking_review.py --out repeat-booking.json
 python -I -B -S -X utf8 -m unittest discover -s apps/api/research/tests
 
 第一条复算原始对照，可与根目录的 summary.json、scenes.json 和 HTML 逐字节比较。
 第二条结果对应 post-hoc-regression.json，post 是看过新题后的版本。fresh 仅标明题组来源。
-第三条运行评分和展示测试。SHA256SUMS.txt 记录包内其余文件的 SHA-256。
+第三条复算订座诊断，结果对应 booking-review.json。提供知识的题组和同题回归单独列出。
+第四条运行评分和展示测试。独立包默认跳过依赖浏览器驱动的可选检查。
+SHA256SUMS.txt 记录包内其余文件的 SHA-256。
 本包复算封存记录，不含模型权重、应用服务、数据库或在线采集环境。重新采集须另用完整仓库。
 """
 
@@ -55,6 +65,7 @@ def run(where: Path, *args: str):
 
 def render(where: Path, target: Path):
     target.mkdir()
+    run(where, "apps/api/scripts/booking_review.py", "--out", str(target / "booking-review.json"))
     for name, flags, files in (("frozen", (), FROZEN), ("post", ("--post-check",), POST)):
         out = target / name
         run(where, "apps/api/scripts/scope_search.py", *flags, "--out", str(out))
@@ -84,10 +95,10 @@ def pack(dest: Path):
             (root / p).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(source, root / p)
         render(root, temp / "products")
-        for filename in FROZEN + POST:
+        for filename in PRODUCTS:
             shutil.copyfile(temp / "products" / filename, root / filename)
         (root / "复算说明.txt").write_text(README, encoding="utf-8", newline="\n")
-        members = FILES + tuple(map(Path, FROZEN + POST + ("复算说明.txt",)))
+        members = FILES + tuple(map(Path, PRODUCTS + ("复算说明.txt",)))
         manifest = Path("SHA256SUMS.txt")
         (root / manifest).write_text(checksums(root, members), encoding="utf-8", newline="\n")
         tmpzip = temp / "study.zip"
@@ -102,13 +113,13 @@ def pack(dest: Path):
             raise ValueError("manifest mismatch")
         run(extracted, "-m", "unittest", "discover", "-s", "apps/api/research/tests")
         render(extracted, temp / "repeat")
-        for name in FROZEN + POST:
+        for name in PRODUCTS:
             if (temp / "repeat" / name).read_bytes() != (extracted / name).read_bytes():
                 raise ValueError("replay differs for " + name)
         shutil.copytree(extracted, dest)
         with archive.open("xb") as target:
             target.write(tmpzip.read_bytes())
-        print("verified", len(members), "files and manifest,", len(FROZEN + POST), "identical outputs")
+        print("verified", len(members), "files and manifest,", len(PRODUCTS), "identical outputs")
         print(archive, sha256(archive.read_bytes()).hexdigest())
 
 
