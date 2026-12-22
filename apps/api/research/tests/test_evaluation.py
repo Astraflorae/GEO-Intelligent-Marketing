@@ -34,6 +34,8 @@ class EvaluationTests(unittest.TestCase):
 
     def test_manual_endpoints_and_denominators(self):
         report = self.evaluate()
+        self.assertNotIn("candidate_outcomes", report["groups"][0]["arms"]["B"]["diagnostics"])
+        self.assertNotIn("candidate_status", report["repair_cases"][0])
         self.assertEqual((report["mode"], report["planned_n"], report["valid_n"]), ("synthetic", 9, 7))
         group = report["groups"][0]
         arms = group["arms"]
@@ -207,16 +209,18 @@ class EvaluationTests(unittest.TestCase):
                 self.evaluate()
             records.append(missing)
 
-    def test_shape_check_for_90_unconfigured_cells_only(self):
+    def _unconfigured_grid(self):
+        """In-memory schema exercise. No authorization, source files or model results."""
         self.plan.update(mode="controlled", manifest_hash="f"*64, holdout_hash="b"*64)
-        with self.assertRaisesRegex(ValueError, "controlled design"):
-            self.evaluate()
         targets, questions, repairs, results = [], [], [], []
         for i in range(6):
             doc, merchant = f"doc{i}", f"merchant{i // 2}"
             ids = dict(target_document_id=doc, target_merchant_id=merchant)
-            targets.append(dict(self.plan["targets"][0], **ids))
-            repairs.extend(dict(p, target_document_id=doc) for p in self.repairs[:2])
+            targets.append(copy.deepcopy(dict(self.plan["targets"][0], **ids)))
+            for p in self.repairs[:2]:
+                repairs.append(dict(p, target_document_id=doc, synthetic=False, candidate_status="pending_review",
+                                    candidate_id=ev.canonical_hash([doc, p["arm"]]), reason="private decision",
+                                    protected_damage=False, claims=[] if p["arm"] == "B" else p["claims"]))
             for j in range(5):
                 qid = f"q{i}_{j}"
                 questions.append(dict(self.plan["questions"][0], question_id=qid, split="holdout", **ids))
@@ -226,11 +230,82 @@ class EvaluationTests(unittest.TestCase):
         self.plan.update(targets=targets, questions=questions)
         for row in results:
             row.update(scope_hash=ev.canonical_hash(self.plan), context_map=[], synthetic=False, split="holdout")
+        return results, repairs
+
+    def test_shape_check_for_90_unconfigured_cells_only(self):
+        self.plan.update(mode="controlled", manifest_hash="f"*64, holdout_hash="b"*64)
+        with self.assertRaisesRegex(ValueError, "controlled design"):
+            self.evaluate()
+        results, repairs = self._unconfigured_grid()
         report = ev.evaluate(self.plan, results, repairs)
         self.assertEqual((report["planned_n"], report["valid_n"], len(report["groups"])), (90, 0, 4))
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            plan = base / "plan.json"
+            plan.write_text(json.dumps(self.plan), "utf8")
+            for name, rows in (("results", results), ("repairs", repairs)):
+                (base / name).write_text("".join(json.dumps(r) + "\n" for r in rows), "utf8")
+            subprocess.run([sys.executable, "-I", "-B", "-S", str(SCRIPT), "--plan", str(plan),
+                            "--results", str(base / "results"), "--repairs", str(base / "repairs"),
+                            "--out-dir", str(base / "score")], check=True, capture_output=True)
+            summary = (base / "score/sensitivity.md").read_text("utf8")
+            self.assertIn("编辑候选的处理结果", summary)
+            self.assertIn("| 全部 | D | 6 | 6 | 0 |", summary)
+            self.assertNotIn("private decision", summary)
         results[0]["synthetic"] = True
         with self.assertRaisesRegex(ValueError, "only non-synthetic"):
             ev.evaluate(self.plan, results, repairs)
+
+    def test_controlled_candidate_provenance_required(self):
+        results, repairs = self._unconfigured_grid()
+        for key in ("candidate_id", "candidate_status", "synthetic", "reason"):
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                row = dict(repairs[0])
+                del row[key]
+                ev.evaluate(self.plan, results, [row, *repairs[1:]])
+        for changes in (dict(synthetic=True), dict(synthetic=0), dict(reason=""), dict(reason="\u200b"),
+                        dict(candidate_id="g"*64), dict(candidate_id=repairs[1]["candidate_id"]),
+                        dict(candidate_status="succeeded"), dict(candidate_status="failed"),
+                        dict(candidate_status="skipped"), dict(changed_blocks=2), dict(schema_changes=1)):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                ev.evaluate(self.plan, results, [dict(repairs[0], **changes), *repairs[1:]])
+
+    def test_controlled_outcomes_cover_each_page_once_and_redact_private_reasons(self):
+        results, repairs = self._unconfigured_grid()
+        statuses = ("pending_review", "failed", "blocked", "refused", "cancelled", "incomplete")
+        for i, status in enumerate(statuses):
+            row = repairs[2*i]
+            row.update(candidate_status=status, action="rejected", after=row["before"], changed_blocks=0,
+                       reason="unverified_number" if status == "blocked" else "private text")
+            versions = self.plan["targets"][i]["versions"]
+            versions["B"] = versions["A"]
+            if i == 0:
+                row = repairs[1]
+                row.update(candidate_status="skipped", action="internal_fix", after=row["before"],
+                           changed_blocks=0, claims=[], effective=False, reason="retrieval_gap")
+                versions["D"] = versions["A"]
+        scope = ev.canonical_hash(self.plan)
+        targets = ev._index(self.plan["targets"], "target_document_id")
+        for row in results:
+            target = targets[row["target_document_id"]]
+            row.update(scope_hash=scope, target_version_hash=target["versions"][row["arm"]])
+        report = ev.evaluate(self.plan, results, repairs)
+        self.assertNotIn("private", json.dumps(report))
+        self.assertEqual(report, ev.evaluate(self.plan, results[::-1], repairs[::-1]))
+        overall, first, *_ = report["groups"]
+        self.assertNotIn("candidate_outcomes", overall["arms"]["A"]["diagnostics"])
+        self.assertEqual(overall["arms"]["B"]["diagnostics"]["candidate_outcomes"], dict(
+            slots=6, applied=0, not_applied=6, human_rejected=1, status_counts=dict.fromkeys(statuses, 1),
+            failure_reasons=dict(failed=1, unverified_number=1, refused=1, cancelled=1, incomplete=1)))
+        self.assertEqual(first["arms"]["B"]["diagnostics"]["candidate_outcomes"]["human_rejected"], 1)
+        self.assertEqual(first["arms"]["D"]["diagnostics"]["candidate_outcomes"], dict(
+            slots=2, applied=1, not_applied=1, human_rejected=0, status_counts=dict(skipped=1, pending_review=1),
+            failure_reasons={}))
+        self.assertEqual(report["repair_cases"][0]["reason_code"], "human_rejected")
+        self.assertEqual(report["repair_cases"][1]["reason_code"], "retrieval_gap")
+        for status in ("pending_review", "failed", "unknown"):
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                ev.evaluate(self.plan, results, [repairs[0], dict(repairs[1], candidate_status=status), *repairs[2:]])
 
     def test_cli_outputs_and_no_overwriting(self):
         with tempfile.TemporaryDirectory() as tmp:

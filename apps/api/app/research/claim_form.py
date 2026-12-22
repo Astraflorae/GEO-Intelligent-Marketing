@@ -65,13 +65,13 @@ function field(parent, name, cls, obj, key, options=null, refresh=false) {
 const verdicts={supported:"充分支持",partial:"部分支持",contradicted:"矛盾",unsupported:"无依据",unknown:"无法判断"};
 const needsEvidence=s=>["supported","partial","contradicted"].includes(s);
 const codes=s=>s.trim().split(/[\s,，]+/u).filter(Boolean);
-const trimmed=s=>typeof s==="string" && !!s.trim();
+const trimmed=s=>typeof s==="string" && /[\p{L}\p{N}\p{S}\p{P}]/u.test(s) && !/\p{C}/u.test(s.replace(/[\n\t]/g,""));
 const source=(t,id)=>t.sources.find(s=>s.citation_id===id);
 const adjacent=(t,end)=>t.markers.filter(m=>m.start>=end &&
     /^(?:[\s。、，,.;；！!?？]|\[S[1-9][0-9]*\])*$/u.test(excerpt(t.answer,end,m.start)));
 function validSpan(text,span) {
   return Number.isInteger(span.start) && Number.isInteger(span.end) && span.start>=0 &&
-    span.end<=chars(text).length && span.start<span.end && trimmed(span.quote) &&
+    span.end<=chars(text).length && span.start<span.end && typeof span.quote==="string" && span.quote.trim() &&
     span.quote===excerpt(text,span.start,span.end);
 }
 function rememberSelection() {
@@ -153,7 +153,7 @@ function showMentions(d) {
 function showCitation(card, link) {
   const m=task().markers.find(m=>m.start===link.start), id=m.citation_id;
   const src=source(task(),id), area=node("div","","citation");
-  area.append(node("b","["+id+"] "+(src?"来源支持程度":"本次输入未提供此来源")));
+  area.append(node("b","["+id+"] 第 "+(m.start+1)+" 字处 · "+(src?"来源支持程度":"本次输入未提供此来源")));
   field(area,"支持判断","support",link,"support",src?verdicts:{unknown:verdicts.unknown},true);
   if(needsEvidence(link.support)) {
     for(const s of link.evidence) {
@@ -253,13 +253,14 @@ function problem(i) {
         const ids=codes(c.facts);
         if(ids.length && c.correct!=="true") return "只有正确主张可以采纳事实。";
         if(new Set(ids).size!==ids.length) return "同一主张的事实代号不能重复。";
-        const seen=new Set();
+        const seen=new Map();
         for(const link of c.links) {
           used.add(link.start);
           const id=t.markers.find(m=>m.start===link.start).citation_id;
-          if(seen.has(id)) return "同一主张重复引用同一编号，请联系主持人核对。";
-          seen.add(id);
           if(!link.support) return "还有角标未核对。";
+          if(seen.has(id) && seen.get(id)!==link.support)
+            return "同一主张多次引用 ["+id+"]，请逐处核对并保持支持判断一致。";
+          seen.set(id,link.support);
           if(needsEvidence(link.support) && !link.evidence.length) return "请从对应来源划选证据。";
           if(!needsEvidence(link.support) && !trimmed(link.reason)) return "请填写该角标的判定原因。";
         }

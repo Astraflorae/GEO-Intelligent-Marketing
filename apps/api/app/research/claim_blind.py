@@ -93,7 +93,7 @@ def opinion(record):
 class Study:
     """Validated in-memory T07 inputs. Only packet() may be passed to render()."""
 
-    def __init__(self, mode, inputs, tasks, provenance=None, extra_merchants=()):
+    def __init__(self, mode, inputs, tasks, provenance=None, extra_merchants=(), *, repairs=None, completed_at=None):
         plan, audit, contexts, answers = inputs
         require(mode in ("rehearsal", "synthetic", "controlled"), "unsupported_mode")
         self.synthetic = mode != "controlled"
@@ -105,7 +105,10 @@ class Study:
                     and provenance["review_tasks_hash"] == digest(tasks)
                     and provenance["formal_answer_count"] == (0 if self.synthetic else len(tasks)), "unverified_ledger")
         generated, ledger = attribution._prepare(plan, audit, contexts, answers)
-        require(generated and digest(list(generated.values())) == digest(tasks), "stale_or_empty_tasks")
+        require(digest(list(generated.values())) == digest(tasks), "stale_or_empty_tasks")
+        self.repairs = repairs
+        self.completed_at = completed_at
+        self.run_hash = provenance["run_hash"] if mode in ("rehearsal", "controlled") else None
         self.inputs = inputs
         self.tasks = list(generated.values())
         self.questions = ev._index(plan["questions"], "question_id")
@@ -162,8 +165,11 @@ class Study:
                 and sheet["cursor"] in {e["code"] for e in plan["entries"]}, "invalid_progress")
         identity(sheet)
         stamp = sheet["reviewed_at"]
-        require(type(stamp) is str and "T" in stamp and datetime.fromisoformat(stamp).tzinfo is not None,
-                "invalid_timestamp")
+        try:
+            when = attribution._verify_time(sheet)
+        except ValueError as exc:
+            raise ValueError("invalid_timestamp") from exc
+        require(self.completed_at is None or when >= self.completed_at, "review_before_answers")
         records = {}
         for i, (entry, row) in enumerate(zip(plan["entries"], sheet["rows"], strict=True), 1):
             try:
@@ -175,7 +181,8 @@ class Study:
                 attribution._label(label, self.tasks[n], context, self.questions[context["question_id"]],
                                    self.inputs[0].get("source_urls", {}))
                 text(row["reason"])
-                require(ev._text(row["reason"]) if pair is not None else row["reason"] == "", "invalid_reason")
+                require(attribution._reason(row["reason"]) if pair is not None else row["reason"] == "",
+                        "invalid_reason")
                 record = dict(labels=label, reviewer_id=sheet["reviewer"], reviewed_at=stamp)
                 if pair is not None:
                     record["reason"] = row["reason"]

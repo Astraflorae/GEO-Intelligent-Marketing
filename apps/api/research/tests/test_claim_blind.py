@@ -101,6 +101,7 @@ class ClaimBlindTests(unittest.TestCase):
         for modify in (lambda s: s.update(draft=True), lambda s: s.update(version="dining-review-v1"),
                        lambda s: s.update(reviewer=" "), lambda s: s.update(reviewer="FIXTURE-2"),
                        lambda s: s.update(reviewed_at="2026-12-16T08:00:00"),
+                       lambda s: s.update(reviewed_at="9999-01-01T00:00:00Z"),
                        lambda s: s.update(cursor="missing"), lambda s: s["rows"].pop(),
                        lambda s: s["rows"].reverse(), lambda s: s["rows"][0].update(reason="unexpected"),
                        lambda s: s["rows"][0].update(code=s["rows"][1]["code"])):
@@ -166,6 +167,7 @@ class ClaimBlindTests(unittest.TestCase):
         pair, plan, third = self.adjudication()
         for modify in (lambda s: s.update(reviewer="Fixture-2"),
                        lambda s: s["rows"][0].update(reason=""),
+                       lambda s: s["rows"][0].update(reason="\u200b"),
                        lambda s: s.update(reviewed_at="2026-12-16T06:00:00Z")):
             wrong = deepcopy(third)
             modify(wrong)

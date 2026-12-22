@@ -221,6 +221,71 @@ class AttributionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             self.evaluate()
 
+    def test_no_override_on_consensus_even_if_identity_and_reason_are_valid(self):
+        record = self.item(self.reviews, "D")
+        decision = dict(copy.deepcopy(record["reviews"][0]), reviewer_id="fixture-3", reason="测试改判")
+        decision["labels"]["claims"][0]["citations"][0]["support"] = "contradicted"
+        record["decision"] = decision
+        with self.assertRaisesRegex(ValueError, "unexpected adjudication"):
+            self.evaluate()
+
+    def test_aliases_and_invisible_reasons_rejected_in_direct_replay(self):
+        record = self.item(self.reviews, "B")
+        initial, ruling = record["reviews"][1], record["decision"]
+        for row in (initial, ruling):
+            saved = row["reviewer_id"]
+            for alias in ("Fixture-1", "ＦＩＸＴＵＲＥ-1", "fixture-\u200b1", "\u200b"):
+                row["reviewer_id"] = alias
+                with self.subTest(alias=alias), self.assertRaises(ValueError):
+                    self.evaluate()
+            row["reviewer_id"] = saved
+        ruling["reason"] = "\u200b"
+        with self.assertRaisesRegex(ValueError, "adjudication"):
+            self.evaluate()
+        self.refusal()
+        self.labels("D")["unattached_markers"][0]["reason"] = "\u200b"
+        ruling["reason"] = "测试判定"
+        with self.assertRaisesRegex(ValueError, "invalid refusal marker"):
+            self.evaluate()
+
+    def test_aware_times_checked_chronologically_even_when_offsets_differ(self):
+        record = self.item(self.reviews, "B")
+        record["reviews"][0]["reviewed_at"] = "2020-01-01T09:00:00+08:00"
+        record["reviews"][1]["reviewed_at"] = "2020-01-01T02:00:00Z"
+        record["decision"]["reviewed_at"] = "2020-01-01T10:00:00+08:00"
+        self.evaluate()
+        for stamp in ("2020-01-01T09:59:59+08:00", "9999-01-01T00:00:00Z", "2020-01-01T10:00:00"):
+            record["decision"]["reviewed_at"] = stamp
+            with self.subTest(stamp=stamp), self.assertRaises(ValueError):
+                self.evaluate()
+
+    def test_repeated_source_keeps_each_span_and_counts_one_claim_source(self):
+        answer = self.item(self.answers, "D")
+        answer["answer"] = answer["answer"].replace("[S2]", "[S2][S2]")
+        task = self.item(self.tasks(), "D")
+        record = self.item(self.reviews, "D")
+        record["task_hash"] = task["task_hash"]
+        with self.assertRaisesRegex(ValueError, "unassigned"):
+            self.evaluate()
+        for rater in record["reviews"]:
+            refs = rater["labels"]["claims"][0]["citations"]
+            refs.append(dict(refs[0], start=task["markers"][1]["start"]))
+        result = self.evaluate()
+        evidence = self.item(result["evidence"], "D")["claims"][0]["links"]
+        self.assertEqual([link["start"] for link in evidence], [16, 20])
+        self.assertTrue(all(link["evidence"] for link in evidence))
+        self.assertEqual(self.item(result["results"], "D")["claims"][0]["citations"], {"S2": "supported"})
+        self.assertEqual(result["summary"]["agreement_by_pair"][0]["metrics"]["support"]["n"], 2)
+        score = ev.evaluate(self.plan, result["results"], self.repairs)["groups"][0]["arms"]["D"]
+        self.assertEqual(score["metrics"][ev.PRIMARY]["numerator"], 1)
+        refs = self.labels("D")["claims"][0]["citations"]
+        refs[1]["support"] = "partial"
+        with self.assertRaisesRegex(ValueError, "conflicting repeated citation"):
+            self.evaluate()
+        refs[1] = dict(refs[0])
+        with self.assertRaisesRegex(ValueError, "duplicate marker position"):
+            self.evaluate()
+
     def test_independent_pair_agreement_and_label_origins(self):
         review = self.item(self.reviews, "D")
         review["reviews"].reverse()

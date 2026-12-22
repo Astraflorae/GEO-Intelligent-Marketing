@@ -21,7 +21,7 @@ REFUSAL = "🗒️ 暂时无法确定。[S1][S99]"
 EMPTY = "请补充问题。"
 
 
-def study():
+def study(first_answer=ANSWER):
     """Three possible responses to one question, bound to a test-only T07 ledger."""
     question = "周末喝茶去哪里？" + INERT
     target = dict(target_document_id="page", target_merchant_id="tea")
@@ -32,7 +32,7 @@ def study():
                 questions=[dict(**target, question_id="q", natural_recommendation=True, fact_ids=["f1"])])
     sources = [dict(citation_id="S1", text=SOURCE)]
     audit, contexts, answers = [], [], []
-    for arm, answer in zip(ARMS, (ANSWER, REFUSAL, EMPTY), strict=True):
+    for arm, answer in zip(ARMS, (first_answer, REFUSAL, EMPTY), strict=True):
         page = dict(rank=1, document_id="page", version_hash=versions[arm], start=0, end=len(SOURCE))
         audit.append(dict(**target, probe_id=arm, arm=arm, question_id="q", synthetic=True,
                           target_version_hash=versions[arm], background_hash=digest([]), target_rank=1,
@@ -121,6 +121,48 @@ class ClaimFormBrowserTests(unittest.TestCase):
         out = self.folder / name
         exported.value.save_as(out)
         return out
+
+    def test_repeated_citation_needs_two_consistent_reviews(self):
+        from playwright.sync_api import expect
+
+        example = study(ANSWER.replace("[S99]", "[S1]"))
+        plan = assignment(range(3))
+        self.render(example.packet(plan))
+        loc = self.loc
+        loc("#reviewer").fill("fixture_1")
+        loc("#mode").select_option("answer")
+        highlight(loc("#answer"), CLAIM)
+        loc("#addClaim").click()
+        loc(".claim .relevant").select_option("true")
+        loc(".claim .correct").select_option("true")
+        cards = loc(".citation")
+        expect(cards).to_have_count(2)
+        self.assertNotEqual(cards.first.locator("b").inner_text(), cards.last.locator("b").inner_text())
+        for index, card in enumerate((cards.first, cards.last)):
+            card.locator("select.support").select_option("supported" if not index else "partial")
+            if index:
+                expect(loc("#warning")).to_contain_text("保持支持判断一致")
+                card.locator("select.support").select_option("supported")
+            highlight(loc("#source-S1"), CLAIM)
+            card.locator(".addEvidence").click()
+        loc("#next").click()
+        loc("#mode").select_option("refusal")
+        loc("#noClaim").fill("未给出事实主张")
+        for reason in loc(".orphan").all():
+            reason.fill("拒答后未关联主张")
+        loc("#next").click()
+        loc("#mode").select_option("empty")
+        loc("#noClaim").fill("\u200b")
+        self.blocked()
+        expect(loc("#warning")).to_contain_text("解释没有主张")
+        loc("#noClaim").fill("仅澄清")
+        sheet = json.loads(self.download("#save", "repeated.json").read_bytes())
+        records = example.validate(plan, sheet)
+        links = records[0]["labels"]["claims"][0]["citations"]
+        self.assertEqual(len(links), 2)
+        self.assertEqual(links[0]["start"] + 4, links[1]["start"])
+        self.assertTrue(all(link["evidence"][0]["quote"] == CLAIM for link in links))
+        self.assertFalse(self.errors)
 
     def test_spans_draft_refusal_and_complete_import(self):
         from playwright.sync_api import expect

@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import io
 import json
 import sys
 from pathlib import Path
@@ -43,6 +44,37 @@ def write_csv(stream, report):
                 writer.writerow({**base, "arm": comparison, "section": "paired", "metric_id": name, **values})
 
 
+def _candidates(report):
+    lines = ["## 编辑候选的处理结果", "", "B 为普通改写，D 为 DE-GEO。未应用包含主动保留、人工驳回和生成失败等情况。"
+             "各类数量按目标页统计，与回答数分开。具体失败原因见 evaluation.json 中的 candidate_outcomes。",
+             "", "| 范围 | 组 | 计划 | 已用 | 未用 | 人工驳回 | 主动跳过 | 拦截 | 生成失败 | 模型拒绝 | 取消 | 中断 |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for i, group in enumerate(report["groups"]):
+        label = f"商家 {i}" if i else "全部"
+        for arm in ("B", "D"):
+            outcomes = group["arms"][arm]["diagnostics"]["candidate_outcomes"]
+            row = [outcomes[k] for k in ("slots", "applied", "not_applied", "human_rejected")]
+            row.extend(outcomes["status_counts"].get(k, 0)
+                       for k in ("skipped", "blocked", "failed", "refused", "cancelled", "incomplete"))
+            lines.append(f"| {label} | {arm} | " + " | ".join(map(str, row)) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def artifacts(report):
+    """Render the four T08 files from a single in-memory evaluation."""
+    def pretty(data):
+        return json.dumps(data, allow_nan=False, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+
+    analysis = sensitivity.describe(report)
+    summary = sensitivity.markdown(analysis)
+    if report["mode"] == "controlled":
+        summary += "\n" + _candidates(report)
+    csv_data = io.StringIO(newline="")
+    write_csv(csv_data, report)
+    return {"evaluation.json": pretty(report), "sensitivity.json": pretty(analysis),
+            "sensitivity.md": summary, "metrics.csv": "\ufeff" + csv_data.getvalue()}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Score a complete, adjudicated A/B/D ledger offline.")
     parser.add_argument("--plan", type=Path, required=True)
@@ -53,16 +85,11 @@ def main():
     try:
         plan = read_json(args.plan)
         report = evaluation.evaluate(plan, read_jsonl(args.results), read_jsonl(args.repairs))
-        data = json.dumps(report, allow_nan=False, ensure_ascii=False, sort_keys=True, indent=2)
-        analysis = sensitivity.describe(report)
-        bounds = json.dumps(analysis, allow_nan=False, ensure_ascii=False, sort_keys=True, indent=2)
-        summary = sensitivity.markdown(analysis)
+        products = artifacts(report)
         args.out_dir.mkdir(parents=True, exist_ok=False)
-        (args.out_dir / "evaluation.json").write_text(data + "\n", encoding="utf-8")
-        (args.out_dir / "sensitivity.json").write_text(bounds + "\n", encoding="utf-8")
-        (args.out_dir / "sensitivity.md").write_text(summary, encoding="utf-8")
-        with (args.out_dir / "metrics.csv").open("x", encoding="utf-8-sig", newline="") as stream:
-            write_csv(stream, report)
+        for name, content in products.items():
+            with (args.out_dir / name).open("x", encoding="utf-8", newline="") as stream:
+                stream.write(content)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps({key: report[key] for key in ("mode", "planned_n", "valid_n", "scope_hash", "data_hash")}))

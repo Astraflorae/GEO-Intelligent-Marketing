@@ -18,6 +18,16 @@ ARMS = ("A", "B", "D")
 FAILURES = ("failed", "cancelled", "unconfigured", "incomplete", "invalid")
 SUPPORT = ("supported", "partial", "unsupported", "contradicted", "unknown")
 PRIMARY = "supported_target_citation"
+_CANDIDATE_FAILURES = ("refused", "failed", "cancelled", "incomplete", "blocked")
+_BLOCK_REASONS = {
+    "invalid_plain_text", "unknown_claim", "diagnosed_patch_mismatch", "unchanged_output",
+    "edit_limit_exceeded", "unverified_number", "protected_fact_changed", "inverse_mismatch",
+}
+_SKIP_REASONS = {
+    "missing_evidence", "site_unknown", "site_evidence_mismatch", "qualified_evidence_context",
+    "possible_existing_claim", "unobserved_layer", "extraction_gap", "retrieval_gap", "context_gap",
+    "already_supported", "unsupported_completion_strategy",
+}
 
 
 def canonical_hash(value):
@@ -277,6 +287,32 @@ def _repair(row, target):
     }
 
 
+def _candidate(row):
+    """Check T05 provenance fields. The custodian separately verifies the exact source ledger."""
+    _require(row.get("synthetic") is False and _digest(row.get("candidate_id")),
+             "non-synthetic candidate digest required")
+    status, action, reason = row.get("candidate_status"), row["action"], row.get("reason")
+    _require(_text(reason) and any(not c.isspace() and not unicodedata.category(c).startswith("C")
+                                   for c in reason), "candidate reason required")
+    _require(row["schema_changes"] == 0 and row["changed_blocks"] == int(action == "edit"),
+             "candidate block mismatch")
+    # Pending describes the generated candidate before human review. Its final
+    # disposition is encoded by the action, including a human veto.
+    if status == "pending_review":
+        _require(action in ("edit", "rejected"), "candidate decision mismatch")
+        code = "applied" if action == "edit" else "human_rejected"
+    elif status == "skipped":
+        _require(action == "abstain" or (row["arm"] == "D" and action in ("noop", "internal_fix", "collect")),
+                 "skipped candidate action mismatch")
+        code = reason if reason in _SKIP_REASONS else action
+    else:
+        _require(status in _CANDIDATE_FAILURES and action == "rejected", "invalid candidate failure")
+        # Never project free-form model errors, responses or review notes into summaries.
+        known = _BLOCK_REASONS if status == "blocked" else {"timeout", "engine_timeout", "engine_exit"}
+        code = reason if reason in known else status
+    return dict(candidate_id=row["candidate_id"], candidate_status=status, reason_code=code)
+
+
 def _ratio(n, d):
     return n / d if d and n is not None else None
 
@@ -365,13 +401,22 @@ def _repair_metrics(rows, original, hashes):
     for name, n, d in counts:
         missing = {} if d else {"not_applicable": count}
         metrics[name] = _metric(name, n, d, d, d, missing, hashes)
-    return {
+    result = {
         "metrics": metrics, "actions": dict(Counter(row["action"] for row in rows)),
         "effective_n": sum(row["effective"] for row in edits),
         "ineffective_harmless_n": sum(not row["effective"] and not row["wrong"] for row in edits),
         "changed_blocks": sum(row["changed_blocks"] for row in rows),
         "schema_changes": sum(row["schema_changes"] for row in rows),
     }
+    if rows and "candidate_status" in rows[0]:
+        status = Counter(row["candidate_status"] for row in rows)
+        reasons = Counter(row["reason_code"] for row in rows if row["candidate_status"] in _CANDIDATE_FAILURES)
+        result["candidate_outcomes"] = dict(
+            slots=count, applied=len(edits), not_applied=count - len(edits),
+            human_rejected=status["pending_review"] - len(edits),
+            status_counts=dict(status), failure_reasons=dict(reasons),
+        )
+    return result
 
 
 def _pairs(left, right, eligible):
@@ -430,6 +475,8 @@ def evaluate(plan, results, repairs):
     proposals = _index(repairs, "target_document_id", "arm")
     _require(set(ledger) == {(q, a) for q in questions for a in ARMS}, "missing or unplanned answer cells")
     _require(set(proposals) == {(d, a) for d in targets for a in ("B", "D")}, "missing or unplanned edit cells")
+    if plan["mode"] == "controlled":
+        _index(repairs, "candidate_id")
     scope_hash = canonical_hash(plan)
     hashes = {"scope_hash": scope_hash, "data_hash": canonical_hash(
         [[table[key] for key in sorted(table)] for table in (ledger, proposals)])}
@@ -449,6 +496,8 @@ def evaluate(plan, results, repairs):
     for doc, arm in sorted(proposals):
         try:
             edits[doc, arm] = _repair(proposals[doc, arm], targets[doc])
+            if plan["mode"] == "controlled":
+                edits[doc, arm].update(_candidate(proposals[doc, arm]))
         except ValueError as exc:
             raise ValueError(f"{doc}/{arm}: {exc}") from exc
     groups = []

@@ -60,7 +60,7 @@ def _consent(record, binding, earliest, now, *, issuing):
                     local_inference_approved=True, temporary_copy_approved=True,
                     private_journal_approved=True, independent_review_approved=True)
     _check(digest({k: record.get(k) for k in required}) == digest(required)
-           and intake._text(record.get("reference")), "answer_approval_missing_or_changed")
+           and intake._visible(record.get("reference")), "answer_approval_missing_or_changed")
     intake._reviewer_key(record["reviewer_id"])
     start, end = map(intake._instant, (record["reviewed_at"], record["expires_at"]))
     _check(earliest <= start <= now and start < end and (not issuing or now < end),

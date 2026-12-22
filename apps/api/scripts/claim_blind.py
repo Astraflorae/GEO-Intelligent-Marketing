@@ -9,10 +9,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "apps/api"))
-from app.research import blind, intake
+from app.research import attribution, blind, evaluation, intake
 from app.research.claim_blind import Study, digest, require
 from app.research.evaluation_io import read_json, read_jsonl
-from scripts import audit_rehearsal
+from scripts import audit_rehearsal, evaluate_geo
 
 
 def member(path):
@@ -49,7 +49,22 @@ def read_source(folder, mode, provenance, extra):
     require(plan.get("mode") == ("controlled" if mode == "controlled" else "synthetic"), "wrong_plan")
     rows = [read_jsonl(member(folder / f"{name}.jsonl"))
             for name in ("audit", "contexts", "answers", "review_tasks")]
-    return Study(mode, (plan, *rows[:3]), rows[-1], provenance, extra)
+    path = folder / "repairs.jsonl"
+    repairs = read_jsonl(member(path)) if mode != "synthetic" or path.exists() else None
+    completed_at = None
+    if mode != "synthetic":
+        # Tie the bytes used here to the run just reconstructed by the verifier.
+        metadata = ballot(folder / "trial.json")
+        require(metadata.pop("run_hash") == digest(metadata) == provenance["run_hash"]
+                and metadata["scope_hash"] == digest(plan) and metadata["trace_hash"] == digest(rows[0])
+                and metadata["context_hash"] == digest(rows[1]) and metadata["repairs_hash"] == digest(repairs),
+                "trial_inputs_changed")
+        events = read_jsonl(member(folder / "journal.jsonl"))
+        require(events and events[-1].get("kind") == "result", "incomplete_answer_log")
+        tail = events[-1]
+        require(tail.pop("digest") == digest(tail) == provenance["journal_tail"], "changed_answer_log")
+        completed_at = intake._instant(tail["recorded_at"])
+    return Study(mode, (plan, *rows[:3]), rows[-1], provenance, extra, repairs=repairs, completed_at=completed_at)
 
 
 def resolve(args):
@@ -115,6 +130,8 @@ def review_file(folder, index):
 def assignment(folder, study):
     record = load(folder / "private/assignment.json")
     require(record["source"] == study.binding, "source_changed")
+    if "repairs_hash" in record:
+        require(record["repairs_hash"] == digest(study.repairs), "repairs_changed")
     plans = record["plans"]
     study.validate_assignment(plans)
     proofs = record.get("forms", [None, None])
@@ -125,6 +142,7 @@ def assignment(folder, study):
 
 
 def prepare(folder, study):
+    require(study.tasks, "no_reviewable_answers")
     plans = study.assignments()
     study.validate_assignment(plans)
     packets = [study.packet(plan) for plan in plans]
@@ -132,7 +150,8 @@ def prepare(folder, study):
     forms = [freeze(page, packet) for page, packet in zip(pages, packets, strict=True)]
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / "private").mkdir(mode=0o700)
-    store(folder / "private/assignment.json", dict(source=study.binding, plans=plans, forms=forms))
+    store(folder / "private/assignment.json", dict(source=study.binding, plans=plans, forms=forms,
+                                                    repairs_hash=digest(study.repairs)))
     for i, page in enumerate(pages):
         write(review_file(folder, i), page)
     return assignment(folder, study)
@@ -184,7 +203,7 @@ def encode(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
 
 
-def conclude(folder, study, plans, *, file=None, replay=False):
+def _final_records(folder, study, plans, *, file=None, replay=False):
     pair, plan, previous = initial(folder, study, plans)
     final = folder / "private/final"
     require(final.resolve() == final, "invalid_destination")
@@ -208,11 +227,73 @@ def conclude(folder, study, plans, *, file=None, replay=False):
         for name, content in products.items():
             write(final / name, content)
         store(final / "receipt.json", receipt)
+    return records, summary, digest(receipt)
+
+
+def conclude(folder, study, plans, *, file=None, replay=False):
+    _, summary, _ = _final_records(folder, study, plans, file=file, replay=replay)
     return {k: summary[k] for k in ("planned_n", "failed_n", "reviewed_n", "disagreements")}
+
+
+def score(folder, study, *, verify):
+    """Rebuild T07 from ballots and use only those checked rows for T08."""
+    require(study.repairs, "missing_edit_ledger")
+    private = folder / "private"
+    dest = private / "score-v1"
+    require(dest.resolve() == dest, "invalid_destination")
+    if study.tasks:
+        plans = assignment(folder, study)
+        if study.run_hash is None:
+            # Older synthetic-only assignments had no bound edit ledger.
+            saved = load(private / "assignment.json")
+            require(saved.get("repairs_hash") == digest(study.repairs), "unbound_edit_ledger")
+        records, summary, receipt = _final_records(folder, study, plans, replay=True)
+    else:
+        # Every expected cell was checked by _prepare. An empty review file
+        # cannot take this branch if even one answer was successful.
+        require(not (private / "assignment.json").exists() and not (private / "final").exists(),
+                "unexpected_review_archive")
+        records = attribution.adjudicate(*study.inputs, [])
+        summary = records.pop("summary")
+        receipt = None
+    report = evaluation.evaluate(study.inputs[0], records["results"], study.repairs)
+    require(report["planned_n"] == summary["planned_n"] and report["valid_n"] == summary["reviewed_n"]
+            == len(study.tasks) and report["scope_hash"] == summary["scope_hash"], "score_coverage_mismatch")
+    products = evaluate_geo.artifacts(report)
+    audit = dict(version="claim-score-1", mode=report["mode"], binding=study.binding, run_hash=study.run_hash,
+                 review_receipt_hash=receipt, repairs_hash=digest(study.repairs), results_hash=digest(records["results"]),
+                 scope_hash=report["scope_hash"], data_hash=report["data_hash"],
+                 review_state="replayed" if study.tasks else "no_successful_answers",
+                 files={k: sha256(v.encode("utf8")).hexdigest() for k, v in products.items()})
+    if not verify:
+        if not study.tasks:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=False)
+            private.mkdir(mode=0o700)
+        dest.mkdir(mode=0o700, exist_ok=False)
+        for name, content in products.items():
+            write(dest / name, content)
+        store(dest / "receipt.json", audit)
+    require({p.name for p in dest.iterdir()} == set(products) | {"receipt.json"}
+            and digest(load(dest / "receipt.json")) == digest(audit), "score_receipt_mismatch")
+    for name, content in products.items():
+        check_file(dest / name, content)
+    return dict(planned_n=report["planned_n"], valid_n=report["valid_n"], failed_n=summary["failed_n"],
+                review_state=audit["review_state"], scoring_verified=True,
+                formal_answer_count=0 if study.synthetic else report["valid_n"])
 
 
 def execute(args):
     folder, study = resolve(args)
+    cmd = args.command
+    if cmd in {"score", "verify-score"}:
+        result = score(folder, study, verify=cmd == "verify-score")
+    else:
+        result = review_command(args, folder, study)
+    return dict(mode=args.mode, command=cmd, tasks_per_review=len(study.tasks), synthetic=study.synthetic,
+                participant_identity_verified_by_program=False, **result)
+
+
+def review_command(args, folder, study):
     cmd = args.command
     plans = prepare(folder, study) if cmd == "prepare" else assignment(folder, study)
     if cmd == "compare":
@@ -225,8 +306,7 @@ def execute(args):
         result = conclude(folder, study, plans, replay=True)
     else:
         result = dict(verified_forms=len(plans))
-    return dict(mode=args.mode, command=cmd, tasks_per_review=len(study.tasks), synthetic=study.synthetic,
-                participant_identity_verified_by_program=False, **result)
+    return result
 
 
 def main():
@@ -236,7 +316,7 @@ def main():
     for key in ("source", "bundle", "custody", "seal", "edits", "model-dir", "config", "extra-merchants"):
         parser.add_argument("--" + key, type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("prepare", "verify", "replay"):
+    for name in ("prepare", "verify", "replay", "score", "verify-score"):
         commands.add_parser(name)
     commands.add_parser("check").add_argument("file", type=Path)
     commands.add_parser("compare").add_argument("files", type=Path, nargs=2)

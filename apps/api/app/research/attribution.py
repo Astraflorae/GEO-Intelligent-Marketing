@@ -5,8 +5,9 @@ the audit log and the plan. Only the anonymous tasks go to the two reviewers.
 """
 
 import re
+import unicodedata
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from . import evaluation as ev
@@ -20,6 +21,16 @@ ATTACHED = re.compile(r"(?:[\s。、，,.;；！!?？]|\[S[1-9][0-9]*\])*")
 
 def markers(answer):
     return [{"citation_id": m[1], "start": m.start(), "end": m.end()} for m in MARKER.finditer(answer)]
+
+
+def _reason(value):
+    return (_text(value) and all(c in "\n\t" or not unicodedata.category(c).startswith("C") for c in value)
+            and any(unicodedata.category(c)[0] in "LNSP" for c in value))
+
+
+def _reviewer_key(value):
+    _require(_reason(value) and "\n" not in value and "\t" not in value, "invalid reviewer ID")
+    return unicodedata.normalize("NFKC", value).casefold()
 
 
 def _verify_context(trace, ctx, actual):
@@ -123,7 +134,7 @@ def _link(link, claim_end, task, mapping, sources, urls):
     if support in ("supported", "partial", "contradicted"):
         _require(evidence, "support judgment requires evidence")
     else:
-        _require(_text(link.get("reason")), "explain missing or unresolved support")
+        _require(_reason(link.get("reason")), "explain missing or unresolved support")
     detail = {**marker, "support": support, "reason": link.get("reason"), "evidence": []}
     if key not in sources:
         _require(support == "unknown" and not evidence, "a non-prompt reference cannot have evidence")
@@ -161,7 +172,7 @@ def _label(labels, task, row, question, urls):
             mentioned = True
             recommended |= recommendation is not None
     claims = _index(labels.get("claims"), "claim_id")
-    _require(claims or _text(labels.get("no_claim_reason")), "explain absence of claims")
+    _require(claims or _reason(labels.get("no_claim_reason")), "explain absence of claims")
     used, adopted, results, details = set(), set(), [], []
     seen_spans = set()
     for cid, claim in claims.items():
@@ -175,10 +186,14 @@ def _label(labels, task, row, question, urls):
         _require(isinstance(claim.get("citations"), list), "citation decisions required")
         links = [_link(link, end, task, mapping, sources, urls) for link in claim["citations"]]
         _require("correct" in claim and "relevant" in claim, "claim labels required")
-        by_id = {}
+        # Keep every printed occurrence in the evidence trail, but one verdict
+        # per claim/source in the scoring input. Distinct spans can share a source.
+        by_id, positions = {}, set()
         for link in links:
             key = link["citation_id"]
-            _require(key not in by_id, "repeated marker on one claim")
+            _require(link["start"] not in positions, "duplicate marker position on one claim")
+            positions.add(link["start"])
+            _require(key not in by_id or by_id[key] == link["support"], "conflicting repeated citation")
             by_id[key] = link["support"]
             used.add(link["start"])
         results.append({"claim_id": cid, "relevant": claim["relevant"], "correct": claim["correct"],
@@ -195,7 +210,7 @@ def _label(labels, task, row, question, urls):
     for entry in unattached:
         _require(isinstance(entry, dict) and set(entry) == {"start", "reason"}
                  and type(entry["start"]) is int and entry["start"] in by_start
-                 and entry["start"] not in used and _text(entry["reason"]), "invalid refusal marker")
+                 and entry["start"] not in used and _reason(entry["reason"]), "invalid refusal marker")
         used.add(entry["start"])
         orphans.append({**by_start[entry["start"]], "reason": entry["reason"]})
     _require(used == set(by_start), "unassigned or invented citation")
@@ -226,8 +241,11 @@ def _agreement(pairs, *, ordinal=False):
 
 def _verify_time(record):
     stamp = record.get("reviewed_at")
-    _require(_text(stamp) and datetime.fromisoformat(stamp).tzinfo is not None,
-             "timezone-aware review timestamp required")
+    _require(_text(stamp) and "T" in stamp, "review timestamp required")
+    instant = datetime.fromisoformat(stamp)
+    _require(instant.tzinfo is not None, "timezone-aware review timestamp required")
+    _require(instant <= datetime.now(UTC), "future review timestamp")
+    return instant
 
 
 def adjudicate(plan, audit, contexts, answers, reviews):
@@ -247,9 +265,10 @@ def adjudicate(plan, audit, contexts, answers, reviews):
         _require(review.get("kind") == ("synthetic" if task["synthetic"] else "human"), "wrong label origin")
         raters = _index(review.get("reviews"), "reviewer_id")
         _require(len(raters) == 2, "two distinct initial reviewers required")
-        if not task["synthetic"]:
-            for record in raters.values():
-                _verify_time(record)
+        identities = {_reviewer_key(name) for name in raters}
+        _require(len(identities) == 2, "duplicate reviewer identity")
+        times = [_verify_time(record) for record in raters.values()
+                 if not task["synthetic"] or "reviewed_at" in record]
         pair = tuple(sorted(raters))
         pairs = batches.setdefault(pair, {key: [] for key in ("mentioned", "recommended", "refused", "support")})
         labels = [raters[key].get("labels") for key in pair]
@@ -259,20 +278,22 @@ def adjudicate(plan, audit, contexts, answers, reviews):
         a, b = [{(c["start"], c["end"]) for c in detail} for _, detail in initial]
         spans += len(a) + len(b)
         overlaps += len(a & b)
-        la, lb = [{(c["start"], c["end"], link["start"]): link["support"]
+        la, lb = [{(c["start"], c["end"], link["citation_id"]): link["support"]
                    for c in detail for link in c["links"]} for _, detail in initial]
         pairs["support"].extend((la[pos], lb[pos]) for pos in la.keys() & lb.keys())
         disagree = labels[0] != labels[1]
         disagreements += disagree
         decision = review.get("decision")
-        if disagree or decision is not None:
+        if disagree:
             _require(isinstance(decision, dict) and _text(decision.get("reviewer_id"))
-                     and decision["reviewer_id"] not in raters and _text(decision.get("reason")),
+                     and _reviewer_key(decision["reviewer_id"]) not in identities and _reason(decision.get("reason")),
                      "independent adjudication and reason required")
-            if not task["synthetic"]:
-                _verify_time(decision)
+            if not task["synthetic"] or "reviewed_at" in decision:
+                when = _verify_time(decision)
+                _require(all(t <= when for t in times), "premature adjudication")
             result, detail = _label(decision.get("labels"), task, row, q, urls)
         else:
+            _require(decision is None, "unexpected adjudication on agreement")
             result, detail = initial[0]
         row.update(result, task_hash=task["task_hash"], review_hash=canonical_hash(review))
         evidence.append({"probe_id": pid, "review": review, "claims": detail, "disagreement": disagree,

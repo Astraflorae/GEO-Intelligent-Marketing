@@ -45,7 +45,7 @@ def _same(a, b):
 
 def _human(record, expected, start, now):
     _require(record.get("origin") == "manual_review" and record.get("approved") is True
-             and record.get("scope_hash") == expected and _text(record.get("reference")),
+             and record.get("scope_hash") == expected and intake._visible(record.get("reference")),
              "missing_or_unbound_review")
     intake._reviewer_key(record["reviewer_id"])
     at = intake._instant(record["reviewed_at"])
@@ -189,7 +189,7 @@ def _timeline(responses, reviews, design, start, now):
     latest = start
     for row in responses:
         _require(all(row[k] == controls[k] for k in ("model_hash", "settings_hash"))
-                 and _text(row.get("usage_reference")), "unbound_model_or_usage")
+                 and intake._visible(row.get("usage_reference")), "unbound_model_or_usage")
         end = intake._instant(row["finished_at"])
         _require(start <= intake._instant(row["started_at"]) <= end <= now, "execution_time")
         if row["calls"]:
@@ -203,7 +203,7 @@ def _timeline(responses, reviews, design, start, now):
     reviewed = latest
     for row in reviews:
         at = intake._instant(row["reviewed_at"])
-        _require(row["origin"] == "manual_review" and _text(row.get("reference")) and latest <= at <= now,
+        _require(row["origin"] == "manual_review" and intake._visible(row.get("reference")) and latest <= at <= now,
                  "candidate_review_time_or_origin")
         reviewed = max(reviewed, at)
     return reviewed
@@ -231,7 +231,7 @@ def _views(batch, pending, reviews, controls, decisions, start, now):
         accepted = bool(reviewed and reviewed["status"] == ("synthetic_accept" if fixture else "approved"))
         _require((status == "pending_review") == bool(reviewed), "review_coverage")
         _require(decision["origin"] == origin and _text(decision["reason"])
-                 and _text(decision["reference"]) and start <= intake._instant(decision["reviewed_at"]) <= now
+                 and intake._visible(decision["reference"]) and start <= intake._instant(decision["reviewed_at"]) <= now
                  and decision["action"] == ("use_candidate" if accepted else "retain_original")
                  and decision["version_checked"] is True, "release_decision_required")
         before = after = pages[doc]["text"]
