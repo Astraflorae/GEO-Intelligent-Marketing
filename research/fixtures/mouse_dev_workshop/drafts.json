@@ -1,0 +1,328 @@
+[
+  {
+    "id": "n01",
+    "family": "preset-pair",
+    "text": "修图时我习惯用 800 DPI，换到大屏办公会用 4000 DPI。哪些无线鼠标的预设档位表里能同时找到这两档？",
+    "target": "rapoo-mt760-cn",
+    "witness": [
+      "fact-rapoo-mt760-dpi_steps"
+    ],
+    "boundary": "两个数值都要出现在同一版本的档位表中。只给出调节范围或最高值，无法确定中间有哪些预设档。",
+    "needs": [
+      {
+        "attribute": "dpi_steps",
+        "operator": "contains",
+        "value": 800,
+        "unit": "dpi",
+        "condition": {
+          "scope": "listed_steps"
+        }
+      },
+      {
+        "attribute": "dpi_steps",
+        "operator": "contains",
+        "value": 4000,
+        "unit": "dpi",
+        "condition": {
+          "scope": "listed_steps"
+        }
+      }
+    ]
+  },
+  {
+    "id": "n02",
+    "family": "adjustment-endpoints",
+    "text": "我想自己调鼠标灵敏度。哪些款式写明 DPI 可调，调节下限不高于 100、上限至少到 4000？",
+    "target": "rapoo-mt750-2025-cn",
+    "witness": [
+      "fact-rapoo-mt750-adjustable_dpi",
+      "fact-rapoo-mt750-dpi_min",
+      "fact-rapoo-mt750-dpi_max"
+    ],
+    "boundary": "上下限和可调能力须对应同一年款。不能由端点推断任意整数都能设定，步长和驱动要求另查同版说明。",
+    "needs": [
+      {
+        "attribute": "adjustable_dpi",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "attribute": "dpi_min",
+        "operator": "lte",
+        "value": 100,
+        "unit": "dpi"
+      },
+      {
+        "attribute": "dpi_max",
+        "operator": "gte",
+        "value": 4000,
+        "unit": "dpi"
+      }
+    ]
+  },
+  {
+    "id": "n03",
+    "family": "dual-radio",
+    "text": "我希望同一只办公鼠标既能用蓝牙，又能用 2.4 GHz 无线连接。哪些产品把两种方式都列出来了？",
+    "target": "rapoo-mt760-mini-cn",
+    "witness": [
+      "fact-rapoo-mt760-mini-bluetooth",
+      "fact-rapoo-mt760-mini-wireless_2_4ghz"
+    ],
+    "boundary": "两项连接能力都需明确。仅有频段信息无法判断接收器接口、是否随附或两种连接能否同时工作。",
+    "needs": [
+      {
+        "attribute": "bluetooth",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "attribute": "wireless_2_4ghz",
+        "operator": "eq",
+        "value": true
+      }
+    ]
+  },
+  {
+    "id": "n04",
+    "family": "switching-ceiling",
+    "text": "实验室有七台电脑要轮流操作。哪些办公鼠标明确写了能切换设备，并把可切换数量的上限标为七台？",
+    "target": "rapoo-mt760nl-cn",
+    "witness": [
+      "fact-rapoo-mt760nl-device_switching",
+      "fact-rapoo-mt760nl-connected_device_count"
+    ],
+    "boundary": "只核对可切换数量的上限。能否同时连接、同时控制，或七台都能使用同一种协议，需要分别核查。",
+    "needs": [
+      {
+        "attribute": "device_switching",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "attribute": "connected_device_count",
+        "operator": "eq",
+        "value": 7,
+        "unit": null,
+        "condition": {
+          "count_semantics": "switchable_devices",
+          "bound": "at_most"
+        }
+      }
+    ]
+  },
+  {
+    "id": "n05",
+    "family": "replaceable-cell-preset",
+    "text": "我手边有五号电池，平时用 2000 DPI。哪些办公鼠标注明用 AA 电池，而且预设里就有这一档？",
+    "target": "ugreen-mu101-cn",
+    "witness": [
+      "fact-ugreen-mu101-battery_type",
+      "fact-ugreen-mu101-dpi_steps"
+    ],
+    "boundary": "电池类型本身不说明节数、是否附赠或能否在鼠标内充电。档位也要查同一型号。",
+    "needs": [
+      {
+        "attribute": "battery_type",
+        "operator": "eq",
+        "value": "AA电池（5号电池）"
+      },
+      {
+        "attribute": "dpi_steps",
+        "operator": "contains",
+        "value": 2000,
+        "unit": "dpi",
+        "condition": {
+          "scope": "listed_steps"
+        }
+      }
+    ]
+  },
+  {
+    "id": "n06",
+    "family": "rechargeable-lithium",
+    "text": "买办公鼠标时，我想挑用锂电池的，还要看到明确的充电说明。有哪些款式的资料同时提到这两点？",
+    "target": "ugreen-mu102-cn",
+    "witness": [
+      "fact-ugreen-mu102-battery_type",
+      "fact-ugreen-mu102-rechargeable"
+    ],
+    "boundary": "需另有可充电的记录。网页级线索不能套用到未核实的其他配置，也不能据此判断充电接口、充电速度或边充边用能力。",
+    "needs": [
+      {
+        "attribute": "battery_type",
+        "operator": "eq",
+        "value": "锂电"
+      },
+      {
+        "attribute": "rechargeable",
+        "operator": "eq",
+        "value": true
+      }
+    ]
+  },
+  {
+    "id": "n07",
+    "family": "receiver-connector-preset",
+    "text": "我的笔记本只有 Type-C 口。哪些鼠标写明接收器是 Type-C 接口，还列有 1200 DPI 预设档？",
+    "target": "ugreen-m520-cn",
+    "witness": [
+      "fact-ugreen-m520-receiver_type",
+      "fact-ugreen-m520-dpi_steps"
+    ],
+    "boundary": "要分清接收器接口与充电口。接口类型不证明无线协议、随盒附件或设备数量，具体配置仍需核对产品编码。",
+    "needs": [
+      {
+        "attribute": "receiver_type",
+        "operator": "eq",
+        "value": "Type-C"
+      },
+      {
+        "attribute": "dpi_steps",
+        "operator": "contains",
+        "value": 1200,
+        "unit": "dpi",
+        "condition": {
+          "scope": "listed_steps"
+        }
+      }
+    ]
+  },
+  {
+    "id": "n08",
+    "family": "bluetooth-version-power",
+    "text": "采购清单要求鼠标用锂电池，蓝牙版本标为 5.0。哪些型号明确支持蓝牙，也写清了版本和电池类型？",
+    "target": "rapoo-mt560-cn",
+    "witness": [
+      "fact-rapoo-mt560-bluetooth",
+      "fact-rapoo-mt560-bluetooth_version",
+      "fact-rapoo-mt560-battery_type"
+    ],
+    "boundary": "同一型号须有蓝牙支持、版本和供电三项记录。版本号无法保证某台电脑兼容，锂电类别也不说明续航。",
+    "needs": [
+      {
+        "attribute": "bluetooth",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "attribute": "bluetooth_version",
+        "operator": "eq",
+        "value": "5.0"
+      },
+      {
+        "attribute": "battery_type",
+        "operator": "eq",
+        "value": "锂电"
+      }
+    ]
+  },
+  {
+    "id": "n09",
+    "family": "travel-weight-preset",
+    "text": "出差用的鼠标我想先按参数表初筛。哪些款式列有 1200 DPI 这一档，标称重量不到 80 克，且没写“约”？",
+    "target": "rapoo-mt550-2025-cn",
+    "witness": [
+      "fact-rapoo-mt550-dpi_steps",
+      "fact-mt550-weight"
+    ],
+    "boundary": "仅比较同一年款的标称数字。刚好 80 克不符合筛选条件，未标约数也不保证实测重量或称重时含有电池。",
+    "needs": [
+      {
+        "attribute": "dpi_steps",
+        "operator": "contains",
+        "value": 1200,
+        "unit": "dpi",
+        "condition": {
+          "scope": "listed_steps"
+        }
+      },
+      {
+        "attribute": "weight_g",
+        "operator": "lt",
+        "value": 80,
+        "unit": "g",
+        "condition": {
+          "approximate": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "n10",
+    "family": "radio-switching",
+    "text": "我想找能在不同设备之间切换的办公鼠标，还得支持 2.4 GHz 无线连接。有哪些型号值得再查一下？",
+    "target": "rapoo-mt760pro-cn",
+    "witness": [
+      "fact-rapoo-mt760pro-device_switching",
+      "fact-rapoo-mt760pro-wireless_2_4ghz"
+    ],
+    "boundary": "需要同一版型支持这两项功能。不能推断所有设备都能用 2.4 GHz 切换，也不能借用相近型号的切换上限。",
+    "needs": [
+      {
+        "attribute": "device_switching",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "attribute": "wireless_2_4ghz",
+        "operator": "eq",
+        "value": true
+      }
+    ]
+  },
+  {
+    "id": "n11",
+    "family": "power-weight-screen",
+    "text": "想把锂电办公鼠标列个备选清单。只看页面标出的重量数字，哪些写在 85 克以内，且没标“约”？",
+    "target": "rapoo-mt560-cn",
+    "witness": [
+      "fact-rapoo-mt560-battery_type",
+      "fact-mt560-weight"
+    ],
+    "boundary": "只用页面标称数字初筛。同样写的是克，附件和电池是否计入也可能不同，不能据此比较上手轻重或断定哪款更轻。",
+    "needs": [
+      {
+        "attribute": "battery_type",
+        "operator": "eq",
+        "value": "锂电"
+      },
+      {
+        "attribute": "weight_g",
+        "operator": "lte",
+        "value": 85,
+        "unit": "g",
+        "condition": {
+          "approximate": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "n12",
+    "family": "switching-preset",
+    "text": "平时我要在办公电脑和个人电脑之间切换鼠标，还经常用 3200 DPI。哪些款式写明能切换设备，并把 3200 DPI 列为预设档？",
+    "target": "rapoo-mt760nl-cn",
+    "witness": [
+      "fact-rapoo-mt760nl-device_switching",
+      "fact-rapoo-mt760nl-dpi_steps"
+    ],
+    "boundary": "切换功能与预设档位要分别核对。两者同时具备也不能说明切换后会保留灵敏度设置。",
+    "needs": [
+      {
+        "attribute": "device_switching",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "attribute": "dpi_steps",
+        "operator": "contains",
+        "value": 3200,
+        "unit": "dpi",
+        "condition": {
+          "scope": "listed_steps"
+        }
+      }
+    ]
+  }
+]
