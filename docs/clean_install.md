@@ -1,5 +1,19 @@
 # Windows 上从空环境复现应用
 
+## 制作组内练习包
+
+使用[制作脚本](../apps/api/scripts/package_practice.py)时，在仓库根目录传入同一版本完成的离线、空缓存重建目录。程序逐文件比对两次构建和工作区，检查应用源文件清单，并保留本地练习所需的公开资料及依赖声明。输出路径必须尚不存在。以下为本机示例，换机请替换为该机两次复现所得的目录。
+
+```powershell
+py -3.14 -I -B -S -X utf8 apps/api/scripts/package_practice.py --offline .local/goal/clean-659967c63357 --uncached .local/goal/uncached-8c55a4691d8c --out 见引-Windows练习包.zip
+```
+
+2026-12-26　本机生成的压缩包共 377 个文件，1,660,943 字节，SHA-256 为 `c862f31a90beb01faabdbab1964146097204f5d5675b69971ef2f767c12fcf74`。包内 376 个文件和一份清单。运行前可将摘要通过可信渠道单独告知组员。更改启动器、说明或依赖版本后请重新计算摘要。该压缩包用于内部演示，不含数据库、已装 Python 依赖、模型或 PostgreSQL。
+
+在两个独立解压目录分别用 `--wheels` 从已核验的本地依赖安装和用 `Start.cmd --check` 从 PyPI 首次安装。另在已装目录重复运行自检并复用原有虚拟环境。三次均用 `GEO_TEST_PG_BIN` 指向本机 PostgreSQL 目录，完成临时库迁移、练习数据与页面入口核验后停止服务。浏览器交互另由下方同版本的两次重建覆盖。[组员操作说明](delivery/windows_practice.md)随包提供。
+
+## 本机重建记录
+
 2026-12-26　原句核查版又在[空依赖缓存](../research/reports/uncached_install.md)完成安装。新目录 `uncached-8c55a4691d8c` 通过 14 项检查，含 390 和 1440 两种宽度下的两期导出复算。与下方离线重建使用相同的 323 份源文件，均保存 41 张截图。两套新环境构建出的 45 个前端文件与工作树逐字节相同。这两次重建共用本机的运行时、浏览器和 PostgreSQL 工具。
 
 2026-12-22　原句核查版 `16d9e56` 在同一台 Windows 电脑完成离线重建 `clean-659967c63357`。使用 Python 3.14.3、Node 24.20.0，10 项检查通过，保存 41 张截图。323 份源文件清单 SHA-256 为 `0b861bdcd8bb8959f0c6a6c2b3e95cf9b2e78d741c19a4c5a286ae314a6ec4ac`，构建前后无变化。记录见本机 `.local/goal/clean-659967c63357/verification.json`。本次使用已有缓存，尚未换电脑复验。
