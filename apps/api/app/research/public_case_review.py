@@ -85,6 +85,9 @@ def _stamp(sheet):
 class Study:
     """Implements the local ballot archive interface with a separate development-only schema."""
 
+    # Public exercises have no controlled-study roster. Keep their archive format unchanged.
+    role_check = None
+
     def __init__(self):
         self.tasks, self.keys, self.credits = _release()
         self.binding = digest([VERSION, qa.RUN_HASH, self.tasks, self.keys, self.credits,

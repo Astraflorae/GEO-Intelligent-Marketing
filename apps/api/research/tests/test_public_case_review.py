@@ -132,6 +132,9 @@ class Reports(unittest.TestCase):
         self.assertFalse(self.third.exists())
         self.run_cli("finalize", "B.json", fail=True)
         self.assertEqual(self.run_cli("finalize")["reviewed_n"], 2)
+        final = self.folder / "private/final"
+        self.assertFalse((final / "review-roles.json").exists())
+        self.assertNotIn("review_roles_hash", cli.archive.load(final / "receipt.json"))
         self.assertEqual(self.run_cli("replay")["formal_answer_count"], 0)
         self.run_cli("finalize", fail=True)
         report = self.folder / "private/final/summary.json"
