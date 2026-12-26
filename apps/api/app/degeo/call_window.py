@@ -81,7 +81,7 @@ def time_range(text):
         return None
     start = _clock(first)
     end = _clock(second)
-    if first["period"] and not second["period"] and day_hours._number(second["hour"]) < 12:
+    if first["period"] and not second["period"] and not second["digital"] and day_hours._number(second["hour"]) < 12:
         carried = day_hours._CLOCK.fullmatch(first["period"] + second[0])
         end = _clock(carried) if carried else None
     return (start, end) if start and end and start < end else None
@@ -110,14 +110,14 @@ def _other_venue(text, merchant):
         return True
     if merchant in text:
         before, after = text.split(merchant, 1)
-        if before and not re.search(r"(?:问|给|去|到|在|向|找|订|约|联系|拨打|致电|关于|咨询|[,:。?])$", before):
+        if before and not re.search(r"(?:问|给|去|到|在|向|找|订|约|联系|拨打|致电|关于|咨询|听说|请问一下|[,:。?])$", before):
             return True
         if re.match(r"(?:[\w·]{0,8}(?:分店|分馆|饭店|餐厅|小馆|饭馆|饭堂|门店)|店(?:的|地址))", after):
             return True
         text = text.replace(merchant, "")
     # A generic description ("你们餐厅") is not a competing name.
     text = re.sub(r"(?:你们|贵|你家|这家|本)(?:饭店|餐厅|小馆|饭馆|饭堂|馆|店)", "", text)
-    return bool(re.search(r"[\u4e00-\u9fffA-Za-z0-9·]{2,}(?:餐厅|小馆|菜馆|饭堂|食府|酒楼|饭店|饭馆|面馆|饭庄)", text))
+    return bool(re.search(r"[\u4e00-\u9fffA-Za-z0-9·]{2,}(?:餐厅|小馆|菜馆|饭堂|食府|酒楼|饭店|饭馆|面馆|饭庄|火锅|砂锅)", text))
 
 
 def _implicit_request(text, mode, period, stores):
@@ -161,7 +161,7 @@ def request(question: str, *, merchant_name: str = "") -> Query | booking_calend
         return None
     periods = [*_HORIZON.finditer(masked)]
     days = frozenset(_days(masked))
-    shifts = re.search(r"上午[和与及、]下午(?:分别|各)?", masked)
+    shifts = re.search(r"(?:上午[和与及、]下午|早班[和与及、]晚班)(?:分别|各)?", masked)
     multi = bool(shifts or re.search(r"哪两?个?时段|哪两段|哪几个时段|分几段", masked))
     # A weekday after "订" may describe the visit, not the call.
     when = _DAY.sub(",", masked)
@@ -192,7 +192,9 @@ def request(question: str, *, merchant_name: str = "") -> Query | booking_calend
         and (mode != "at" or (not _HOUR.search(masked) and
              bool(re.search(r"(?:点[半钟]?|时|:\d\d)(?:再|还|可以|能|能否|给|去|我|才|就|,)*(?:打|拨|致电|接(?:堂食)?(?:订位)?电话|有人接)", when))))
     )
-    period_name = "上午和下午" if shifts else period[1] if period else ""
+    period_name = period[1] if period else ""
+    if shifts:
+        period_name = "早班和晚班" if shifts[0].startswith("早班") else "上午和下午"
     owner = _compact(merchant_name)
     supported = supported and not _other_venue(text, owner)
     return Query(number, mode, days or _ALL, (times[0] or "") if times else "",
@@ -239,8 +241,10 @@ class Assessment:
         return "、".join(c["label"] for c in self.checks if not c["ok"]) + "尚未核实"
 
 
-def _split_hours(q, first, second):
+def _split_hours(q, first, second, *, named_early_late=False):
     if not first or not second or first[1] >= second[0]:
+        return ""
+    if q.period == "早班和晚班" and not named_early_late:
         return ""
     if q.period == "上午和下午" and not (first[1] <= "12:00" <= second[0] < "19:00"):
         return ""
@@ -282,7 +286,7 @@ _RESERVE = r"(?:堂食|店内)?(?:早茶|早餐|午餐|晚餐)?(?:订[位座桌�
 _LINE = r"(?:专线|电话|热线|联系电话|号码)"
 _DIAL = r"(?:致电|拨打?|打(?:电话)?)"
 _CONTACT = re.compile(rf"{_RESERVE}(?:请|可)?(?:{_LINE}|{_DIAL})[为是:]*#")
-_SPAN = r"@(?:至|到|[-—–~]|接听至|接到)@"
+_SPAN = r"@(?:至|到|[-—–~]|接听至|接听到|接到)@"
 _HOURS = rf"(?:从|自|在|只在|仅在)?{_SPAN}(?:[,、或和及]{_SPAN})?"
 _BEFORE = re.compile(
     rf"(?:{_HOURS}(?:有人)?接听{_RESERVE}{_LINE},?(?:{_LINE}[是为:]?)?#|"
@@ -329,9 +333,9 @@ def _endpoints(raw):
     if not all(stamps):
         return None
     shape = day_hours._CLOCK.sub("@", raw)
-    start = r"(?:从|自|于)?@(?:才)?(?:起|开始)接听"
+    start = r"(?:从|自|于)?@(?:才)?(?:起|开始)(?:接听|接电话)"
     end = r"(?:于?@(?:停止|结束)接听|(?:在)?(?:只|仅)?(?:截至|接至|接到)@)"
-    if len(stamps) == 2 and stamps[0] < stamps[1] and re.fullmatch(start + ",?" + end, shape):
+    if len(stamps) == 2 and stamps[0] < stamps[1] and re.fullmatch(start + ",?(?:" + end + "|@结束)", shape):
         return stamps[0], stamps[1], frozenset()
     if len(stamps) == 1 and re.fullmatch(end, shape):
         return "", stamps[0], frozenset()
@@ -343,7 +347,10 @@ def _endpoints(raw):
 def _normalize_notice(raw):
     """Remove speaker and shift markers, preserving the service, number and clock order."""
     raw = raw.replace("午后", "下午").replace("晚间", "晚上")
-    raw = re.sub(r"(?:由)?(?:前台|专人)(?=接听)", "", raw)
+    raw = re.sub(r"(?:都)?(?:由|有)?(?:前台|专人|店员|工作人员|接线员)(?=接听|接电话)", "", raw)
+    raw = re.sub(rf"^(?:唯一的?|仅设一(?:部|条)|设有一(?:部|条))(?={_RESERVE}{_LINE})", "", raw)
+    raw = re.sub(r"^安排(?:专人|店员|前台)于(?=\d)", "", raw)
+    raw = re.sub(r"(?<=#),?人工接听(?=时段|时间)", ",接听", raw)
     lead, _, body = raw.partition(",")
     if body and re.fullmatch(rf"(?:下班后)?(?:想|如需|要)(?:打电话|来电|致电){_RESERVE}(?:的客人)?", lead):
         raw = re.sub(r"^请(?:留意|注意)", "", body)
@@ -389,6 +396,10 @@ _SEAT_NOTE = re.compile(
     r"(?:如需|需要|想要|要)(?:给(?:小朋友|孩子)留)?(?:靠窗的?(?:桌子|座位)|儿童餐椅|餐椅|宝宝椅)(?:的话)?,"
     rf"(?:请)?(?:在)?(?:{_RESERVE}|打电话|来电|致电)时(?:向前台|一起|一并)?(?:说|说明|告知)(?:就行|即可)?"
 )
+_CHILD_SEAT = re.compile(
+    r"(?:带(?:孩子|小孩|小朋友|宝宝)(?:的客人)?)?(?:可(?:以)?|能)(?:提前)?(?:预订|预约|留好?|预留)"
+    r"(?:儿童餐椅|儿童椅|宝宝椅)"
+)
 _PARTY_NOTE = re.compile(
     r"(?:已经|已)(?:订好|预订)(?:座位|餐位|餐桌)的客人也可以(?:打|拨打?)"
     r"(?:这个|该)(?:号码|电话)(?:更改|调整)(?:用餐)?人数"
@@ -425,6 +436,12 @@ def _assignment(line, phone):
         return line, False
     day = re.match(rf"每?(?:{_DAY.pattern}),?", masked)
     head = masked[day.end():] if day else masked
+    # Both clauses must specify the same activity. A nearby telephone
+    # without a second explicit role could belong to a different service.
+    formal = re.fullmatch(rf"(?:本店)?(?:接受|提供|支持)电话{_TABLE},"
+                          rf"{_RESERVE}(?:请|可)?(?:{_DIAL}|{_LINE}[为是:]?)#", head)
+    if formal:
+        return (day[0] if day else "") + "堂食订座专线" + phone[0], False
     invitation = _INVITATION.fullmatch(head)
     if not invitation and not _SHARED.fullmatch(head):
         return line, False
@@ -444,14 +461,67 @@ def _owned_notice(q, line):
             or _BARRIER.search(name) or _OTHER.search(name) or _DAY.search(name)
             or _meal(name) or _phones(name) or day_hours._CLOCK.search(name)):
         return line
+    # Arrival at the named restaurant does not establish the day of a
+    # phone call. Only accept this invitation with no other visit limits.
+    invitation = re.fullmatch(rf"(?:来|到){re.escape(name)}(?:吃饭|用餐|就餐),"
+                              rf"(?:想|如需)?(?:提前)?{_TABLE}(?:请|可)?{_DIAL}({_RESERVE}{_LINE}.+)", line)
+    if invitation and re.fullmatch(rf"{_RESERVE}{_LINE}#", _masked(invitation[1])):
+        return invitation[1]
     day = re.match(rf"每?(?:{_DAY.pattern}),?", line)
     pos = day.end() if day else 0
     if not line.startswith(name, pos):
         return line
     tail = line[pos + len(name):].removeprefix("的").removeprefix(":")
-    if not re.match(rf"(?:每?(?:{_DAY.pattern})|前台|{_RESERVE}|{_DIAL}|唯一|仅设|分两班|安排)", tail):
+    if not re.match(rf"(?:每?(?:{_DAY.pattern})|前台|{_RESERVE}|{_DIAL}|唯一|仅设|分两班|安排|接受|提供|支持|公布)", tail):
         return line
     return line[:pos] + tail
+
+
+def _masked(text):
+    numbers = _phones(text)
+    if len(numbers) != 1:
+        return ""
+    m = numbers[0]
+    return text[:m.start()] + "#" + text[m.end():]
+
+
+_SHIFT_HEADER = re.compile(rf"(?:分[两二2](?:班|段)接听{_RESERVE}{_LINE}[为是:]?#|"
+                           rf"{_RESERVE}{_LINE}[为是:]?#,?分[两二2](?:班|段)接听|"
+                           rf"(?:公布了?)?{_RESERVE}{_LINE}[为是:]?#的?接听(?:班次|时段)[为是:]?)")
+_SHIFT_START = r"(?:接听(?:时间|时段)?[为是:]?)?(?:从|自)?"
+_SHIFT_PAIR = re.compile(rf"(上午班|早班){_SHIFT_START}({_SPAN})[,、](下午班|晚班){_SHIFT_START}({_SPAN})")
+
+
+def _shift_window(q, raw):
+    """Two labelled shifts belong to one explicitly staffed reservation phone."""
+    shape = day_hours._CLOCK.sub("@", raw)
+    # Labelled clock pairs without an answering predicate may just be staff hours.
+    if not re.search("接听|接到", shape):
+        return None
+    header = _SHIFT_HEADER.match(shape)
+    if not header:
+        header = _CONTACT.match(shape)
+    if not header:
+        return None
+    rest = shape[header.end():].lstrip(",:")
+    pair = _SHIFT_PAIR.fullmatch(rest)
+    if not pair or (pair[1], pair[3]) not in (("早班", "晚班"), ("上午班", "下午班")):
+        return None
+    if not _SHIFT_HEADER.fullmatch(header[0]) and any(
+        not re.search(r"接听|接到", s) for s in re.split("[,、]", rest)
+    ):
+        return None
+    clocks = list(day_hours._CLOCK.finditer(raw))
+    if len(clocks) != 4:
+        return None
+    a, b, c, d = clocks
+    first = time_range(raw[a.start():b.end()])
+    second = time_range(raw[c.start():d.end()])
+    if not first or not second or not (first[0] < "12:00" <= second[0]):
+        return None
+    if pair[1] == "上午班" and (first[1] > "12:00" or second[0] >= "19:00"):
+        return None
+    return _split_hours(q, first, second, named_early_late=pair[1] == "早班")
 
 
 def _notices(text, q):
@@ -472,7 +542,12 @@ def _notices(text, q):
             line, invited = _assignment(owned, numbers[0])
             if i + 1 < len(parts):
                 following = parts[i + 1]
-                if _SEAT_NOTE.fullmatch(following) or _PARTY_NOTE.fullmatch(following):
+                header = _DAY.sub("", line.replace(numbers[0][0], "#")).strip(",")
+                if (_SHIFT_HEADER.fullmatch(header) and _DAY.search(line)
+                        and _SHIFT_PAIR.fullmatch(day_hours._CLOCK.sub("@", following))):
+                    line += "," + following
+                    parts[i + 1] = ""
+                elif any(note.fullmatch(following) for note in (_SEAT_NOTE, _CHILD_SEAT, _PARTY_NOTE)):
                     parts[i + 1] = ""
                 elif (not _DAY.search(line) and not _meal(line)
                       and (extra := _continuation(following, invited))):
@@ -489,7 +564,13 @@ def _implicit_line(q, line):
     days = _days(line)
     if (days and not q.day <= days) or len(_DAY.findall(line)) > 1:
         return False, None
-    raw = re.sub(rf"每?(?:{_DAY.pattern})", "", line).strip(",:")
+    clock = day_hours._CLOCK.search(line)
+    if clock and _DAY.search(line, clock.end()):
+        # A day on the second shift cannot be carried back to the first.
+        return False, None
+    raw = re.sub(rf"每?(?:{_DAY.pattern})", "", line.replace("全年每天", "每天").replace("全年每日", "每日")).strip(",:")
+    if q.mode == "multiple" and days and (shifts := _shift_window(q, raw)):
+        return True, (shifts, "", frozenset())
     raw = _normalize_notice(_subject(q, raw))
     clocks = list(day_hours._CLOCK.finditer(raw))
     shape = day_hours._CLOCK.sub("@", raw)
@@ -679,7 +760,10 @@ def _assessment(q, linked, windows, stable, review, denial, inferred_phone=""):
                            or "未明确允许预约该日期",
                            ok=q.horizon <= horizon))
     if not stable:
-        checks.append(dict(label="适用条件", value="有额外限制、多条记录或待确认信息", ok=False))
+        if not q.supported and _other_venue(q.context, q.merchant):
+            checks.append(dict(label="提问对象", value="请核对问题所指商家和分店是否与所选商家一致", ok=False))
+        else:
+            checks.append(dict(label="适用条件", value="有额外限制、多条记录或待确认信息", ok=False))
     sufficient = all(c["ok"] for c in checks)
     value = ""
     if sufficient:
