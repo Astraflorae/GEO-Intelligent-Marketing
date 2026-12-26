@@ -1,5 +1,22 @@
 # Windows 上从空环境复现应用
 
+2026-12-22　原句核查版 `16d9e56` 在同一台 Windows 电脑完成离线重建 `clean-659967c63357`。使用 Python 3.14.3、Node 24.20.0，10 项检查通过，保存 41 张截图。323 份源文件清单 SHA-256 为 `0b861bdcd8bb8959f0c6a6c2b3e95cf9b2e78d741c19a4c5a286ae314a6ec4ac`，构建前后无变化。记录见本机 `.local/goal/clean-659967c63357/verification.json`。本次使用已有缓存，尚未换电脑复验。
+
+**复查从监测回答到网页的核对过程。** 安装下文依赖后，在仓库根目录运行以下命令。第一条构建前端并检查两家虚构商户各有甲、乙两条练习回答，检查后退出。第二条在新的临时库运行[浏览器测试](../apps/api/scripts/smoke_web.py)。手动操作可双击 [demo-preview.cmd](../demo-preview.cmd)，在启动窗口打开「从虚构回答核对餐饮网页」或「从虚构回答核对鼠标网页」，按[验收手册](delivery/user_acceptance.md#从监测回答核对网页)操作。
+
+```powershell
+.\demo-preview.cmd --check
+& apps/api/.venv/Scripts/python.exe -I -B -X utf8 apps/api/scripts/smoke_web.py --output .local/goal/smoke-claims
+```
+
+检查截图 `answer-check-1440.png`（桐叶小馆）和 `answer-check-390.png`（汀狐配件），比对网页原文与临时改稿。脚本另行断言还原后重新出现缺口，返回时保留未提交的原句、判断和理由，核查记录没有变化。来源过期由报告入口单独验证。在临时库更新知识版本后，沿用旧选择提交应返回 HTTP 409，清除结果和对照，保留顾客问题并提示重新选择。
+
+2026-12-26　在开发机用 `--claims` 录制虚构鼠标练习，成片 `.local/goal/demo/geo-claims.mp4` 为 72.08 秒、1920 × 1080、无音轨。构建完成并安装下文所列录制工具后，可运行以下命令另存一份。输出必须是新文件。录制只使用临时库，不调用真实搜索平台。
+
+```powershell
+& apps/api/.venv/Scripts/python.exe -I -B -X utf8 apps/api/scripts/record_preview.py --claims --out new-claims.mp4
+```
+
 2026-12-22　应用 `3ebe7c8` 在同机完成离线重建 `clean-6f46f5e83dcb`。使用 Python 3.14.3 和 Node 24.20.0，10 项检查通过，保存 39 张截图。323 份源文件清单 SHA-256 为 `90cec3165b311fc00acc0b7a0c2d52cc203a802c04e24e8b9c202e62808ac03e`，源文件无变化。工作树和独立安装生成的 45 份前端文件相同。静态检查无警告。构建仍提示三维图和图表模块分别为 541 kB 和 560 kB。尚未换电脑复验。
 
 安装前后端依赖和 Edge 后，在仓库根目录执行下列命令可验证切换商家、改选报告和监测确认。第一项浏览器测试直接读取刚构建的页面并模拟延迟返回，第二项单独渲染监测控件。两项均不需要启动应用后端，使用断网浏览器和虚构数据。无付费请求和真实删除。
