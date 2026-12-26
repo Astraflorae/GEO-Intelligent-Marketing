@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from sqlalchemy import select
@@ -249,7 +250,8 @@ def _detail_checks(question, merchant, kind, rows):
         "products": (product_scope.detail_conflict, product_scope.detail_may_answer),
         "hours": (day_hours.conflict, day_hours.may_answer),
         "price": (dining_details.conflict, dining_details.may_answer),
-        "contact": (dining_details.conflict, dining_details.may_answer),
+        "contact": (partial(dining_details.conflict, merchant_name=merchant),
+                    partial(dining_details.may_answer, merchant_name=merchant)),
     }[kind]
     for row in rows:
         if row.get("review_status") == "rejected" or (

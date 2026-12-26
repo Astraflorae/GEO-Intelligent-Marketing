@@ -249,7 +249,7 @@ def evaluate_layers(
             "price": (dining_details.values, "未核实所问套餐、用餐人数和整套价格"),
             "contact": (dining_details.values, "未核实订座用途与电话号码的对应关系"),
         }[detail]
-        if detail == "contact" and (query := call_window.request(question)):
+        if detail == "contact" and (query := call_window.request(question, merchant_name=merchant_name)):
             inspected = call_window.assess(query, blob)
             values = {inspected.value} if inspected.value else set()
             reason = inspected.reason

@@ -60,7 +60,7 @@ def compare_documents(merchant_id: UUID, q: str, merchant_name: str, site: Doc, 
     proposes = (verdict == "missing_site" and not conflict and any(
         a["type"] == "publish_on_site" and a.get("auto_publish") is False and kb.row_id in a["evidence_ids"]
         for a in actions))
-    query = call_window.request(q)
+    query = call_window.request(q, merchant_name=merchant_name)
     if conflict:
         title = "两份资料存在冲突"
         explanation = "同一条件下的说法不一致，当前无法确定应采用哪一条。"

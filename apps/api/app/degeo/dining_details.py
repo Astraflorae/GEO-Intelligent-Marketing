@@ -169,9 +169,9 @@ def _meal(text: str) -> tuple[str, str] | None:
     return party, _title(text)
 
 
-def may_answer(question: str, text: str) -> bool:
+def may_answer(question: str, text: str, *, merchant_name: str = "") -> bool:
     """Guard against inferring absence from uncertain site copy. Never a positive fact test."""
-    if query := call_window.request(question):
+    if query := call_window.request(question, merchant_name=merchant_name):
         return call_window.assess(query, text).review
     q, target = _compact(question), kind(question)
     branches, meal = _branches(q), _meal(q)
@@ -269,17 +269,17 @@ def _scan(question: str, entries: list[str]) -> tuple[set[str], bool]:
     return found, denied
 
 
-def values(question: str, text: str) -> set[str]:
+def values(question: str, text: str, *, merchant_name: str = "") -> set[str]:
     """Only complete values. A contradictory denial prevents use even within one passage."""
-    if query := call_window.request(question):
+    if query := call_window.request(question, merchant_name=merchant_name):
         value = call_window.assess(query, text).value
         return {value} if value else set()
     found, denied = _scan(question, [text])
     return set() if denied else found
 
 
-def conflict(question: str, entries: list[str]) -> bool:
-    if query := call_window.request(question):
+def conflict(question: str, entries: list[str], *, merchant_name: str = "") -> bool:
+    if query := call_window.request(question, merchant_name=merchant_name):
         return call_window.conflict(query, entries)
     found, denied = _scan(question, entries)
     return len(found) > 1 or bool(found and denied)

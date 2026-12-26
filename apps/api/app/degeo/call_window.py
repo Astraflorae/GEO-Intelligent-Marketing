@@ -99,6 +99,25 @@ class Query:
     period: str
     supported: bool
     context: str = ""
+    merchant: str = ""
+
+
+def _other_venue(text, merchant):
+    """A named venue can be a neighbour or part of a longer name."""
+    if not merchant:
+        return False
+    if re.search(r"隔壁|对面|旁边|旁的|附近的|另一家|旁那家|分店|分馆|分部", text):
+        return True
+    if merchant in text:
+        before, after = text.split(merchant, 1)
+        if before and not re.search(r"(?:问|给|去|到|在|向|找|订|约|联系|拨打|致电|关于|咨询|[,:。?])$", before):
+            return True
+        if re.match(r"(?:[\w·]{0,8}(?:分店|分馆|饭店|餐厅|小馆|饭馆|饭堂|门店)|店(?:的|地址))", after):
+            return True
+        text = text.replace(merchant, "")
+    # A generic description ("你们餐厅") is not a competing name.
+    text = re.sub(r"(?:你们|贵|你家|这家|本)(?:饭店|餐厅|小馆|饭馆|饭堂|馆|店)", "", text)
+    return bool(re.search(r"[\u4e00-\u9fffA-Za-z0-9·]{2,}(?:餐厅|小馆|菜馆|饭堂|食府|酒楼|饭店|饭馆|面馆|饭庄)", text))
 
 
 def _implicit_request(text, mode, period, stores):
@@ -121,7 +140,7 @@ def _implicit_request(text, mode, period, stores):
     return not (period and mode == "range")
 
 
-def request(question: str) -> Query | booking_calendar.DatedRequest | None:
+def request(question: str, *, merchant_name: str = "") -> Query | booking_calendar.DatedRequest | None:
     text = _compact(question)
     has_call = _CALL.search(text)
     if not has_call and not any(c.isdecimal() for c in text):
@@ -174,8 +193,10 @@ def request(question: str) -> Query | booking_calendar.DatedRequest | None:
              bool(re.search(r"(?:点[半钟]?|时|:\d\d)(?:再|还|可以|能|能否|给|去|我|才|就|,)*(?:打|拨|致电|接(?:堂食)?(?:订位)?电话|有人接)", when))))
     )
     period_name = "上午和下午" if shifts else period[1] if period else ""
+    owner = _compact(merchant_name)
+    supported = supported and not _other_venue(text, owner)
     return Query(number, mode, days or _ALL, (times[0] or "") if times else "",
-                 horizon, meal, stores, period_name, bool(supported), text if not phone else "")
+                 horizon, meal, stores, period_name, bool(supported), text if not phone else "", owner)
 
 
 def _hours(tail: str):
@@ -284,7 +305,7 @@ def _subject(q, raw):
             continue
         label = raw[:heading.start()]
         subject = label.removesuffix("前台").removesuffix("的")
-        if ((label == "前台" or len(subject) >= 2 and subject in q.context)
+        if ((label == "前台" or not q.merchant and len(subject) >= 2 and subject in q.context)
                 and not _OTHER.search(subject) and not _BARRIER.search(subject) and not _VISIT.search(subject)
                 and not re.search(r"店|限|指定|停|分馆|区域|仅|需|只|专属|[#,]", subject)):
             return raw[heading.start():]
@@ -416,7 +437,24 @@ def _assignment(line, phone):
     return prefix + "堂食订座专线" + phone[0] + (tail or ""), bool(invitation and not tail)
 
 
-def _notices(text):
+def _owned_notice(q, line):
+    """Strip only the supplied merchant's literal title. Never infer a name from a substring."""
+    name = q.merchant
+    if (not name or q.stores or not re.fullmatch(r"[\w·]{2,40}", name)
+            or _BARRIER.search(name) or _OTHER.search(name) or _DAY.search(name)
+            or _meal(name) or _phones(name) or day_hours._CLOCK.search(name)):
+        return line
+    day = re.match(rf"每?(?:{_DAY.pattern}),?", line)
+    pos = day.end() if day else 0
+    if not line.startswith(name, pos):
+        return line
+    tail = line[pos + len(name):].removeprefix("的").removeprefix(":")
+    if not re.match(rf"(?:每?(?:{_DAY.pattern})|前台|{_RESERVE}|{_DIAL}|唯一|仅设|分两班|安排)", tail):
+        return line
+    return line[:pos] + tail
+
+
+def _notices(text, q):
     """A single adjacent sentence may clarify the role of a numbered notice."""
     parts = [line for line in re.split(r"[。;!?]", text) if line]
     for i, line in enumerate(parts):
@@ -426,7 +464,12 @@ def _notices(text):
             line = re.sub(r",(?:其余|其他)时间(?:无人接听|请勿拨打)$", "", line)
         phones = _phones(line)
         if len(phones) == 1:
-            line, invited = _assignment(line, phones[0])
+            owned = _owned_notice(q, line)
+            numbers = _phones(owned) if line != owned else phones
+            if len(numbers) != 1 or numbers[0][0] != phones[0][0]:
+                yield line
+                continue
+            line, invited = _assignment(owned, numbers[0])
             if i + 1 < len(parts):
                 following = parts[i + 1]
                 if _SEAT_NOTE.fullmatch(following) or _PARTY_NOTE.fullmatch(following):
@@ -484,7 +527,7 @@ def _implicit(q, text, matches):
     windows = []
     linked = omitted = False
     ambiguous = not phone or bool(re.search("[#@?]", text))
-    lines = list(_notices(text))
+    lines = list(_notices(text, q))
     text = "。".join(lines)
     denied = bool(_BOOK.search(text) and not _OTHER.search(text)
                   and re.search(r"停用|暂停|已取消|作废|勿拨|不再|不接受|不接听|无法接听|不受理|禁止", text)
